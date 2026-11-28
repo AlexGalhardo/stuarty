@@ -76,6 +76,10 @@ func (s *svc) CommandHelp(ctx context.Context, req CommandHelpRequest) (*Command
 			res.Text = "No edit operations in the domain " + reg.Domain() + " yet."
 		}
 
+		if reg.Domain() == command.DomainAudio {
+			res.Text += "\n\n" + soundOptionsHelp
+		}
+
 		return res, nil
 	}
 
@@ -358,3 +362,13 @@ func registryFor(video *command.Registry, domain string) (*command.Registry, *Er
 
 	return command.NewRegistry(domain), nil
 }
+
+// soundOptionsHelp documents the member `options` of the image tool with domain=audio (SDD-003 section 2.5.2). It is
+// here, and not in the tool definition, because the budget of NFR-020 has no room for a member each.
+const soundOptionsHelp = "The image tool with domain=audio takes `options`, an object (HTTP and the CLI carry these as " +
+	"members; others are refused by name):\n" +
+	"create: project_id, sample_rate (48000 or 44100), wait_ms.\n" +
+	"list: project_id, cursor, limit.\n" +
+	"export: bit_depth (wav 16, 24, 32; flac 16, 24), bitrate_kbps (mp3, aac, opus), vbr_quality (mp3, 0 best to 9), " +
+	"title, artist, album, date, comment, to_library (also keep the file as a Sound Asset).\n" +
+	"analyze: from, until (samples), series (one point per 100 ms), fx_id (the response of that EQ)."

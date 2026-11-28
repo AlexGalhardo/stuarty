@@ -3340,7 +3340,7 @@ The only tool of the connections domain (ADR-0043 item 3: an intent no other too
 ```json
 {
   "name": "image",
-  "description": "Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).",
+  "description": "Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness; options: command_help domain=audio). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3422,6 +3422,9 @@ The only tool of the connections domain (ADR-0043 item 3: an intent no other too
       },
       "hash": {
         "type": "string"
+      },
+      "options": {
+        "type": "object"
       }
     },
     "required": [
@@ -3452,7 +3455,7 @@ The `image` tool is the image documents of SDD-021 behind one tool, as `template
 
 `import` is `ImageImport` (epic 48): `path` (an absolute path on the machine of the server, read with the path rules of `MediaImport`, §2.6) or `hash` (an image already in the workspace, as `media_import` accepts) makes a new image document, sized as the file when both sides are at most 4,096 pixels, otherwise by `width` and `height` or a `preset`; with `image_id` the file is one more layer of that document (`base_revision`, `idempotency_key` and `dry_run` as in `edit`). It is one more action and two members (`path`, `hash`) of the same tool, not a tool of its own, and the wait for the ingest (`wait_ms`) is CLI and HTTP only, so the budget of §4.1 is held. The result is `ImageImportResult`.
 
-**Audio documents (epic 118, SDD-026) add no tool.** The 22nd tool would exceed `MaxTools` of NFR-020, and no existing intent fits an audio document better than the one that already serves documents: the `image` tool takes `domain` (`image`, the default, or `audio`) and, for the document, its `image_id` member (an `img_` or an `aud_` id: a second id member does not fit the budget), and `action` `create`, `list`, `show`, `edit`, `undo`, `redo` and `export` mean `SoundCreate`, `SoundList`, `SoundDescribe`, `SoundEdit`, `SoundUndo`, `SoundRedo` and `SoundExport` in the domain `audio`, plus one more value, `analyze` (`SoundAnalyze`). `edit` and `history` take `domain` `audio` with `image_id`. `format` also takes the audio formats, `hash` and `path` the file of `SoundCreate`; the bit depth, the bit rate, the tags and `to_library` of `SoundExport` are HTTP and CLI members, and MCP exports with the defaults of the format. A member that the pair (domain, action) does not use is refused, as `checkMembers` does for the image.
+**Audio documents (epic 118, SDD-026) add no tool.** The 22nd tool would exceed `MaxTools` of NFR-020, and no existing intent fits an audio document better than the one that already serves documents: the `image` tool takes `domain` (`image`, the default, or `audio`) and, for the document, its `image_id` member (an `img_` or an `aud_` id: a second id member does not fit the budget), and `action` `create`, `list`, `show`, `edit`, `undo`, `redo` and `export` mean `SoundCreate`, `SoundList`, `SoundDescribe`, `SoundEdit`, `SoundUndo`, `SoundRedo` and `SoundExport` in the domain `audio`, plus one more value, `analyze` (`SoundAnalyze`). `edit` and `history` take `domain` `audio` with `image_id`. `format` also takes the audio formats, `hash` and `path` the file of `SoundCreate`; the other options of HTTP and the CLI travel in one more member of the tool, `options`, an object (a member each would not fit the budget, and `command_help` with `domain` `audio` lists them): `create` takes `project_id`, `sample_rate` and `wait_ms`; `list` takes `project_id`, `cursor` and `limit`; `export` takes `bit_depth`, `bitrate_kbps`, `vbr_quality`, `title`, `artist`, `album`, `date`, `comment` and `to_library`; `analyze` takes `from`, `until`, `series` and `fx_id`. An option the action does not use, an unknown one and one of the wrong type are refused with `E_VALIDATION` and the path `options.<name>`; `options` on an image is refused as any member the action does not use. `SoundImportFile` and the reads of the screen stay HTTP only (exception E-3). A member that the pair (domain, action) does not use is refused, as `checkMembers` does for the image.
 
 #### `project_item`
 
