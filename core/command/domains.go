@@ -29,24 +29,24 @@ const MaxDomainSummary = 160
 var domains = []DomainInfo{
 	{
 		DomainProject,
-		"Productions: projects of a kind (text, video, image) with their workflow steps, timelines and images as items, the brief, bundles.",
+		"Productions: projects of a kind (text, video, image), workflow steps, items, the brief, bundles.",
 	},
 	{
 		DomainVideo,
-		"The timeline: edit operations, history, lint, frames and sheets, export and transcribe jobs, templates.",
+		"The timeline: edits, history, lint, frames, export and transcribe jobs, templates.",
 	},
 	{DomainImage, "Image documents: layers, text, shapes, templates with slots, export to PNG, JPEG or WebP."},
 	{DomainAudio, "Sound documents: tracks, clips, effects, loudness, export to WAV, FLAC, MP3, AAC or Opus."},
 	{
 		DomainWriting,
-		"Scripts, copy and captions of a production: revisions, network limits, duration estimate, drafts by a model.",
+		"Scripts, copy and captions: revisions, network limits, duration estimate, drafts by a model.",
 	},
 	{
 		DomainAsset,
-		"Files of the workspace: media import and inspection, the asset library (origin, tags, reuse), fonts.",
+		"Workspace files: media import, inspection, the asset library (origin, tags, reuse), fonts.",
 	},
 	{DomainPublish, "Publications and the approval queue that gates them and costly generations."},
-	{DomainProvider, "AI providers and generation: models, prices, text generation, the spend and its ceilings."},
+	{DomainProvider, "AI providers: models, prices, text generation, the spend and its ceilings."},
 	{DomainMemory, "The library: memory notes, skills, prompts and search."},
 	{DomainWorkspace, "The installation: command help, connections, brand kit, health, audit."},
 }

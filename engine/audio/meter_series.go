@@ -13,8 +13,8 @@ const (
 	lraRelativeGate = -20.0
 )
 
-// Point is one point of the series of a mix: one per 100 ms hop.
-type Point struct {
+// LevelPoint is one point of the series of a mix: one per 100 ms hop.
+type LevelPoint struct {
 	// Momentary and ShortTerm are LUFS; nil while the window is not full or the level is under the absolute gate.
 	Momentary *float64 `json:"momentary"`
 	ShortTerm *float64 `json:"short_term"`
@@ -37,8 +37,8 @@ func lufsOf(sum float64, n int) *float64 {
 
 // Series is the momentary and short-term loudness and the true peak at every hop written so far: point i is the
 // state at the end of the (i+1)th 100 ms.
-func (m *Meter) Series() []Point {
-	out := make([]Point, len(m.hops))
+func (m *Meter) Series() []LevelPoint {
+	out := make([]LevelPoint, len(m.hops))
 
 	var win [shortTermHops]float64 // the last hops, as a ring
 

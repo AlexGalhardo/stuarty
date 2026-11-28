@@ -67,6 +67,12 @@ var sealedCellsV2 = []cell{
 	{table: "image_operations", column: "diff", keys: []string{"image_id", "revision"}},
 	{table: "image_operations", column: "skipped", keys: []string{"image_id", "revision"}},
 	{table: "image_operations", column: "result", keys: []string{"image_id", "revision"}},
+	{table: "audio_documents", column: "document", keys: []string{"id"}},
+	{table: "audio_operations", column: "ops", keys: []string{"audio_id", "revision"}},
+	{table: "audio_operations", column: "inverse", keys: []string{"audio_id", "revision"}},
+	{table: "audio_operations", column: "diff", keys: []string{"audio_id", "revision"}},
+	{table: "audio_operations", column: "skipped", keys: []string{"audio_id", "revision"}},
+	{table: "audio_operations", column: "result", keys: []string{"audio_id", "revision"}},
 	{table: "document_backups", column: "document", keys: []string{"id"}},
 	{table: "idempotency_keys", column: "result", keys: []string{"project_id", "actor", "key"}},
 	{table: "asset_info", column: "description", keys: []string{"owner_user_id", "asset_hash"}},
@@ -204,7 +210,7 @@ func allSealedCells() []cell { return slices.Concat(sealedCells, sealedCellsV2) 
 // logTriggers are the append-only triggers of the two edit logs. Sealing an existing row updates columns they forbid
 // to change, so the sealing drops them and creates them again from the SQL the database holds, inside the one
 // transaction: the log is append-only for every other statement, before and after.
-var logTriggers = []string{"operations_append_only", "image_operations_append_only"}
+var logTriggers = []string{"operations_append_only", "image_operations_append_only", "audio_operations_append_only"}
 
 // withLogOpen runs fn with the append-only triggers of the edit logs dropped, and creates them again.
 func withLogOpen(ctx context.Context, ex database.Executor, fn func() error) error {

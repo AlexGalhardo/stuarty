@@ -64,6 +64,9 @@ func Pages(d *httpapi.Deps) func(r *router.Router, app *vukem.App) error {
 		// Edit Image, the image editor (epic 28, image_pages.go).
 		imagePages(r)
 
+		// Edit Sound, the sound editor (epic 118, sound_pages.go).
+		soundPages(r)
+
 		// The teleprompter of a project, in a window of its own (epic 66, teleprompter_pages.go).
 		teleprompterPage(r)
 

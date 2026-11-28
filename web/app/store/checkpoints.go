@@ -22,6 +22,11 @@ func timelineCheckpoints(ex database.Executor) checkpointRepo {
 	return checkpointRepo{ex: ex, table: "checkpoints", owner: "project_id"}
 }
 
+// soundCheckpoints is the checkpoints of the audio documents, over `audio_checkpoints` (SDD-005 section 5.13.1).
+func soundCheckpoints(ex database.Executor) checkpointRepo {
+	return checkpointRepo{ex: ex, table: "audio_checkpoints", owner: "audio_id"}
+}
+
 func imageCheckpoints(ex database.Executor) checkpointRepo {
 	return checkpointRepo{ex: ex, table: "image_checkpoints", owner: "image_id"}
 }

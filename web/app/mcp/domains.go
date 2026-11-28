@@ -15,8 +15,9 @@ import (
 // domain by its own nature. A tool gets an entry in the epic that registers the first non-video operation behind
 // it, never earlier, because every argument costs bytes of every tools/list (NFR-020).
 var served = map[string][]string{
-	"edit":         {command.DomainVideo, command.DomainImage},
-	"history":      {command.DomainVideo, command.DomainImage},
+	"edit":         {command.DomainVideo, command.DomainImage, command.DomainAudio},
+	"history":      {command.DomainVideo, command.DomainImage, command.DomainAudio},
+	"image":        {command.DomainImage, command.DomainAudio},
 	"command_help": command.DomainNames(),
 }
 
@@ -222,8 +223,8 @@ var toolDomains = map[string][]string{
 	"project_trash":  {command.DomainProject},
 	// project_item also serves the texts of a production (text, revisions, revert, check; SDD-019).
 	"project_item": {command.DomainProject, command.DomainWriting},
-	"edit":         {command.DomainVideo, command.DomainImage},
-	"history":      {command.DomainVideo, command.DomainImage, command.DomainWorkspace},
+	"edit":         {command.DomainVideo, command.DomainImage, command.DomainAudio},
+	"history":      {command.DomainVideo, command.DomainImage, command.DomainAudio, command.DomainWorkspace},
 	"view":         {command.DomainVideo},
 	"lint":         {command.DomainVideo},
 	// job_start also starts text.generate, image.generate, voice.generate and video.generate, the generations of
@@ -240,7 +241,7 @@ var toolDomains = map[string][]string{
 	"media_import":  {command.DomainAsset},
 	"media_inspect": {command.DomainAsset},
 	"font_import":   {command.DomainAsset},
-	"image":         {command.DomainImage},
+	"image":         {command.DomainImage, command.DomainAudio},
 	"library":       {command.DomainMemory},
 	"publication":   {command.DomainPublish},
 	// command_help answers for every domain; it is itself an operation of the workspace domain.

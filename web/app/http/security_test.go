@@ -248,7 +248,7 @@ func TestSecurity_T05_EveryOperationHasScope(t *testing.T) {
 		"GET /login",
 		"GET /settings/keys",
 		// The image editor (web/routes/image_pages.go): the pages read and change the document through /api/v1/images.
-		"GET /edit-image", "GET /edit-image/{image_id}",
+		"GET /edit-image", "GET /edit-image/{image_id}", "GET /edit-sound", "GET /edit-sound/{audio_id}",
 		// The teleprompter page of a project (web/routes/teleprompter_pages.go): it reads the script through /api/v1.
 		"GET /projects/{project_id}/teleprompter",
 		// The empty-state pages of the dashboard sections (web/routes/dashboard.go).

@@ -228,10 +228,10 @@ func (h *apiHandler) recordingPlace(c *web.Ctx, in recordingPlaceIn) (service.Ed
 // for itself and hands the body on.
 
 type recordingUploadBeginIn struct {
-	ProjectID string `json:"project_id,omitempty"                                    doc:"The recording destination. Omit to create a standalone recording."`
-	Container string `json:"container"        validate:"required,oneof=webm mp4" doc:"What the browser records: webm or mp4."`
-	Camera    bool   `json:"camera,omitempty"                                    doc:"A second track, the camera, will be uploaded."`
-	Label     string `json:"label,omitempty"                                     doc:"Optional plain text about what was shared."`
+	ProjectID string `json:"project_id,omitempty" doc:"The recording destination. Omit to create a standalone recording."`
+	Container string `json:"container"            doc:"What the browser records: webm or mp4."                            validate:"required,oneof=webm mp4"`
+	Camera    bool   `json:"camera,omitempty"     doc:"A second track, the camera, will be uploaded."`
+	Label     string `json:"label,omitempty"      doc:"Optional plain text about what was shared."`
 }
 
 type recordingUploadChunkIn struct {

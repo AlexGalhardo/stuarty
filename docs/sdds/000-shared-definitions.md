@@ -91,9 +91,9 @@
 | `SoundCreate` | `image` (`domain` `audio`, `action` create) | `sound:create` | `POST /audio-docs` (blank, or from an asset `hash`, a `path`, or a video asset; SDD-026 §9) | edit |
 | `SoundList` | `image` (`domain` `audio`, `action` list) | `sound:list` | `GET /audio-docs` | read |
 | `SoundDescribe` | `image` (`domain` `audio`, `action` show) | `sound:show` | `GET /audio-docs/{id}` | read |
-| `SoundEdit` | `edit` (`domain` `audio`, `audio_id`) | `sound:edit` | `POST /audio-docs/{id}/edit` | edit |
-| `SoundUndo`, `SoundRedo` | `history` (`domain` `audio`, `audio_id`; `action` undo, redo) | `sound:undo`, `sound:redo` | `POST /audio-docs/{id}/undo`, `POST /audio-docs/{id}/redo` | edit |
-| `SoundRevert`, `SoundDiff`, `SoundCheckpointCreate`, `SoundCheckpointList`, `SoundCheckpointRename`, `SoundCheckpointRemove` | `history` (`domain` `audio`, `audio_id`; `action` `revert`, `diff`, `checkpoint`, `checkpoints`, `rename_checkpoint`, `remove_checkpoint`) | `sound:revert`, `sound:diff`, `sound:checkpoint:create`, `sound:checkpoint:list`, `sound:checkpoint:rename`, `sound:checkpoint:remove` | `POST /audio-docs/{id}/revert`, `GET /audio-docs/{id}/diff`, `/audio-docs/{id}/checkpoints` (`GET`, `POST`) and `/audio-docs/{id}/checkpoints/{name}` (`PATCH`, `DELETE`) | read, edit |
+| `SoundEdit` | `edit` (`domain` `audio`, `image_id`) | `sound:edit` | `POST /audio-docs/{id}/edit` | edit |
+| `SoundUndo`, `SoundRedo` | `history` (`domain` `audio`, `image_id`; `action` undo, redo) | `sound:undo`, `sound:redo` | `POST /audio-docs/{id}/undo`, `POST /audio-docs/{id}/redo` | edit |
+| `SoundRevert`, `SoundDiff`, `SoundCheckpointCreate`, `SoundCheckpointList`, `SoundCheckpointRename`, `SoundCheckpointRemove` | `history` (`domain` `audio`, `image_id`; `action` `revert`, `diff`, `checkpoint`, `checkpoints`, `rename_checkpoint`, `remove_checkpoint`) | `sound:revert`, `sound:diff`, `sound:checkpoint:create`, `sound:checkpoint:list`, `sound:checkpoint:rename`, `sound:checkpoint:remove` | `POST /audio-docs/{id}/revert`, `GET /audio-docs/{id}/diff`, `/audio-docs/{id}/checkpoints` (`GET`, `POST`) and `/audio-docs/{id}/checkpoints/{name}` (`PATCH`, `DELETE`) | read, edit |
 | `SoundExport` | `image` (`domain` `audio`, `action` export) | `sound:export` | `POST /audio-docs/{id}/export` | edit |
 | `SoundAnalyze` | `image` (`domain` `audio`, `action` analyze) | `sound:analyze` | `GET /audio-docs/{id}/loudness` | read |
 | `SoundImportFile` | none | none | `POST /audio-docs/import/file` (a file or a microphone take, as the bytes of the request, becomes a new audio document or a clip of one; SDD-026 §9; HTTP only because the bytes are the request) | edit |
@@ -763,5 +763,4 @@ The operations of the registry of domain `audio` (`core/audio`, schemas in `core
 | `L_AUDIO_CLIPPING`, `L_AUDIO_LUFS_TARGET`, `L_AUDIO_DEAD_AIR`, `L_AUDIO_MONO_COMPAT`, `L_AUDIO_EMPTY` | lint code | the rules of SDD-026 section 6 |
 | `warm_room`, `smooth_deesser` | effect preset | the two presets of `fx.apply_preset` that are new in this epic |
 | `project_id` (on `SoundCreate`, `SoundList`, `SoundDescribe`) | field | the optional project an audio document is linked to (SDD-026 section 10); null for a standalone one |
-| `sound.export` | activity action | the audit record of a `SoundExport` |
 | `response`, `measured`, `final`, `lra`, `passes` | result member | what `SoundAnalyze` and `SoundExport` report (SDD-026 sections 5 and 6) |

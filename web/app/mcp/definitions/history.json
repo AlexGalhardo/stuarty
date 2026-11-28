@@ -1,19 +1,19 @@
 {
  "name": "history",
- "description": "Timeline revisions and checkpoints. Undo skips later changes by others. For images use domain=image and image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.",
+ "description": "Timeline revisions and checkpoints. Undo skips later changes by others. For images or sound: domain=image|audio, image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.",
  "inputSchema": {
   "type": "object",
   "properties": {
    "domain": {
     "enum": [
      "video",
-     "image"
-    ],
-    "default": "video"
+     "image",
+     "audio"
+    ]
    },
    "image_id": {
     "type": "string",
-    "pattern": "^img_[0-9a-hjkmnp-tv-z]{10}$"
+    "pattern": "^(img|aud)_[0-9a-hjkmnp-tv-z]{10}$"
    },
    "project_id": {
     "type": "string",
@@ -94,9 +94,15 @@
     "items": {
      "type": "object",
      "properties": {
-      "actor": { "x-untrusted": true },
-      "actor_label": { "x-untrusted": true },
-      "project_name": { "x-untrusted": true }
+      "actor": {
+       "x-untrusted": true
+      },
+      "actor_label": {
+       "x-untrusted": true
+      },
+      "project_name": {
+       "x-untrusted": true
+      }
      }
     }
    },

@@ -2035,6 +2035,16 @@ The types named in the tables of the operations. The arguments of each editing c
 | `found` | `string` | no |  |
 | `hint` | `string` | no |  |
 
+### MixLoudness
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `integrated_lufs` | `number (double)` or `null` | no |  |
+| `lra` | `number (double)` | no |  |
+| `noise_floor_dbfs` | `number (double)` | no |  |
+| `speech_to_noise_db` | `number (double)` or `null` | no |  |
+| `true_peak_dbtp` | `number (double)` or `null` | no |  |
+
 ### ModelView
 
 | Name | Type | Required | Description |
@@ -3463,6 +3473,258 @@ The types named in the tables of the operations. The arguments of each editing c
 | --- | --- | --- | --- |
 | `networks` | array of [`Description`](/docs/api/schemas#description) | no |  |
 | `redirect_path` | `string` | no |  |
+
+### SoundAnalyzeResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duration_ms` | `integer (int64)` | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `frequency` | array of `number (double)` | no |  |
+| `loudness` | [`MixLoudness`](/docs/api/schemas#mixloudness) | no |  |
+| `response` | array of `number (double)` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `series` | array of [`SoundPoint`](/docs/api/schemas#soundpoint) | no |  |
+| `sound_id` | `string` | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundCheckpointListResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `checkpoints` | array of [`Checkpoint`](/docs/api/schemas#checkpoint) | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundCreateResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `applied` | `boolean` | no |  |
+| `clip_id` | `string` | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `hash` | `string` | no |  |
+| `job_id` | `string` | no |  |
+| `lint` | [`LintTotals`](/docs/api/schemas#linttotals) | no |  |
+| `project_id` | `string` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `state` | `string` | no |  |
+| `text` | `string` | no |  |
+| `track_id` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundDescribeResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `document` | `any` | no |  |
+| `duration_ms` | `integer (int64)` | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `lint` | [`LintTotals`](/docs/api/schemas#linttotals) | no |  |
+| `name` | `string` | no |  |
+| `project_id` | `string` or `null` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sample_rate` | `integer` | no |  |
+| `sound_id` | `string` | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundDiffResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `count` | `integer` | no |  |
+| `entries` | array of [`DiffEntry`](/docs/api/schemas#diffentry) | no |  |
+| `from` | `integer (int64)` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `text` | `string` | no |  |
+| `to` | `integer (int64)` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundEditResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor` | `string` | no |  |
+| `applied` | `boolean` | no |  |
+| `base_revision` | `integer (int64)` | no |  |
+| `created` | array of `string` | no |  |
+| `description` | `string` | no |  |
+| `diff` | array of [`Change`](/docs/api/schemas#change) | no |  |
+| `dry_run` | `boolean` | no |  |
+| `effective` | array of [`OpEffect`](/docs/api/schemas#opeffect) | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `lint` | [`LintTotals`](/docs/api/schemas#linttotals) | no |  |
+| `replayed` | `boolean` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundExportResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `asset` | `string` | no |  |
+| `bytes` | `integer (int64)` | no |  |
+| `chapters` | `integer` | no |  |
+| `duration_ms` | `integer (int64)` | no |  |
+| `file` | `string` | no |  |
+| `final` | [`MixLoudness`](/docs/api/schemas#mixloudness) | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `format` | `string` | no |  |
+| `gain_db` | `number (double)` | no |  |
+| `measured` | [`MixLoudness`](/docs/api/schemas#mixloudness) | no |  |
+| `passes` | `integer` | no |  |
+| `path` | `string` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sha256` | `string` | no |  |
+| `sound_id` | `string` | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+| `verified` | [`SoundVerified`](/docs/api/schemas#soundverified) | no |  |
+
+### SoundHistoryEntry
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor` | `string` | no |  |
+| `at_ms` | `integer (int64)` | no |  |
+| `description` | `string` | no |  |
+| `kind` | `string` | no |  |
+| `revision` | `integer (int64)` | no |  |
+
+### SoundHistoryResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entries` | array of [`SoundHistoryEntry`](/docs/api/schemas#soundhistoryentry) | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundListResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `next_cursor` | `string` or `null` | no |  |
+| `sounds` | array of [`SoundSummary`](/docs/api/schemas#soundsummary) | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundOperation
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `args` | map of `any` | no | The arguments of the command. |
+| `op` | `string` | yes | A command name, as listed by GET /commands?domain=audio.. min length 1 |
+
+### SoundPoint
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `momentary` | `number (double)` or `null` | no |  |
+| `short_term` | `number (double)` or `null` | no |  |
+| `spectrum` | array of `number (double)` | no |  |
+| `true_peak_dbtp` | `number (double)` or `null` | no |  |
+
+### SoundRevertResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor` | `string` | no |  |
+| `applied` | `boolean` | no |  |
+| `base_revision` | `integer (int64)` | no |  |
+| `created` | array of `string` | no |  |
+| `description` | `string` | no |  |
+| `diff` | array of [`Change`](/docs/api/schemas#change) | no |  |
+| `dry_run` | `boolean` | no |  |
+| `effective` | array of [`OpEffect`](/docs/api/schemas#opeffect) | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `kind` | `string` | no |  |
+| `lint` | [`LintTotals`](/docs/api/schemas#linttotals) | no |  |
+| `replayed` | `boolean` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `same` | `boolean` | no |  |
+| `sound_id` | `string` | no |  |
+| `target` | `integer (int64)` | no |  |
+| `text` | `string` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundSpectrogramResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `bins` | `integer` | no |  |
+| `columns` | `integer` | no |  |
+| `data` | array of `string` | no |  |
+| `from` | `integer (int64)` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `until` | `integer (int64)` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundStepResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actor` | `string` | no |  |
+| `applied` | `boolean` | no |  |
+| `base_revision` | `integer (int64)` | no |  |
+| `created` | array of `string` | no |  |
+| `description` | `string` | no |  |
+| `diff` | array of [`Change`](/docs/api/schemas#change) | no |  |
+| `dry_run` | `boolean` | no |  |
+| `effective` | array of [`OpEffect`](/docs/api/schemas#opeffect) | no |  |
+| `findings` | array of [`Finding`](/docs/api/schemas#finding) | no |  |
+| `kind` | `string` | no |  |
+| `lint` | [`LintTotals`](/docs/api/schemas#linttotals) | no |  |
+| `replayed` | `boolean` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `skipped` | array of [`Skipped`](/docs/api/schemas#skipped) | no |  |
+| `sound_id` | `string` | no |  |
+| `step` | `integer (int64)` | no |  |
+| `untrusted_notice` | `string` | no |  |
+
+### SoundSummary
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `duration_ms` | `integer (int64)` | no |  |
+| `duration_samples` | `integer (int64)` | no |  |
+| `name` | `string` | no |  |
+| `project_id` | `string` or `null` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sample_rate` | `integer` | no |  |
+| `sound_id` | `string` | no |  |
+| `tracks` | `integer` | no |  |
+| `updated_ms` | `integer (int64)` | no |  |
+
+### SoundVerified
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `bytes` | `integer (int64)` | no |  |
+| `chapters` | `integer` | no |  |
+| `codec` | `string` | no |  |
+| `duration_ms` | `integer (int64)` | no |  |
+| `sample_rate` | `integer` | no |  |
+
+### SoundWaveformResult
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `from` | `integer (int64)` | no |  |
+| `max` | array of `integer` | no |  |
+| `min` | array of `integer` | no |  |
+| `revision` | `integer (int64)` | no |  |
+| `sound_id` | `string` | no |  |
+| `until` | `integer (int64)` | no |  |
+| `untrusted_notice` | `string` | no |  |
 
 ### Source
 

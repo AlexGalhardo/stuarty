@@ -2762,6 +2762,298 @@ Example:
 stuarty image:checkpoint:remove img_7k2m9x4q1b --name draft
 ```
 
+## `sound:create`
+
+Create an audio document, blank or with one clip of a sound or video file
+
+```text
+stuarty sound:create [--hash h | --path file] [--name n]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--name` | string |  | name of the sound (default: the name of the file) |
+| `--rate` | integer |  | sample rate, 48000 (default) or 44100 |
+| `--hash` | string |  | a sound or video already in the workspace (asset:list shows its hash) |
+| `--path` | string |  | an absolute path to an audio or video file on the machine of the server |
+| `--project` | string |  | link the sound to this project |
+| `--wait-ms` | integer |  | how long to wait for a file to be ingested, 0 to 25000 (default 10000) |
+| `--id` | string |  | identifier for the sound (omit it in network mode: the server chooses) |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:create --path /home/ana/voice/take-1.wav --name "Episode 12"
+```
+
+## `sound:list`
+
+List the audio documents
+
+```text
+stuarty sound:list [--project p]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--project` | string |  | only the sounds linked to this project |
+| `--cursor` | string |  | continue a list from this cursor |
+| `--limit` | integer | `20` | items per page |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:list --json
+```
+
+## `sound:show`
+
+Describe an audio document: its tracks, clips, effects, findings and its revision
+
+```text
+stuarty sound:show <id>
+```
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:show aud_7k2m9x4q1b
+```
+
+## `sound:edit`
+
+Apply a batch of sound operations (stuarty command:help --domain audio lists them)
+
+```text
+stuarty sound:edit <id> <op> k=v...
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--ops` | string |  | a JSON file with the batch, or - for standard input: \{"operations":[\{"op":"item.move","args":\{"item_id":"itm_m1n2p3q4r5","start":"2s"\}\}]\}, or only the array of \{op, args\}; base_revision, idempotency_key and dry_run may sit beside operations |
+| `--base` | integer |  | the revision the batch was planned against (default: the current one) |
+| `--key` | string |  | idempotency key |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty sound:edit aud_7k2m9x4q1b loudness.normalize preset=podcast_stereo
+```
+
+## `sound:undo`
+
+Undo the last step of the caller on a sound
+
+```text
+stuarty sound:undo <id>
+```
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty sound:undo aud_7k2m9x4q1b
+```
+
+## `sound:redo`
+
+Redo the last undone step of the caller on a sound
+
+```text
+stuarty sound:redo <id>
+```
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty sound:redo aud_7k2m9x4q1b
+```
+
+## `sound:export`
+
+Export an audio document to a WAV, FLAC, MP3, AAC or Opus file at its loudness target
+
+```text
+stuarty sound:export <id> [--format f]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--format` | string | `wav` | wav, flac, mp3, aac or opus |
+| `--depth` | integer |  | 16, 24 or 32 for a wav; 16 or 24 for a flac (default 24) |
+| `--bitrate` | integer |  | 24 to 320 kbps, for mp3, aac and opus |
+| `--vbr` | integer |  | 0 (best) to 9, for mp3, instead of a bit rate |
+| `--title` | string |  | the title tag (default: the name of the sound) |
+| `--artist` | string |  | the artist tag |
+| `--album` | string |  | the album tag |
+| `--date` | string |  | the date tag |
+| `--comment` | string |  | the comment tag |
+| `--to-library` | boolean | `false` | also keep the file as a Sound Asset |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:export aud_7k2m9x4q1b --format mp3 --bitrate 192 --title "Episode 12"
+```
+
+## `sound:analyze`
+
+Measure the mix of an audio document: loudness, true peak, range, and the response of an equaliser
+
+```text
+stuarty sound:analyze <id> [--fx afx_...] [--series]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--fx` | string |  | the id of an eq effect: its response is returned |
+| `--series` | boolean | `false` | one point per 100 ms of the meters and the spectrum |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:analyze aud_7k2m9x4q1b --json
+```
+
+## `sound:revert`
+
+Go back to the document of an earlier revision of a sound, as a new step that sound:undo takes back
+
+```text
+stuarty sound:revert <id> (--revision n | --checkpoint name) [--base n] [--dry-run]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--revision` | integer |  | the revision to go back to |
+| `--checkpoint` | string |  | the name of a checkpoint to go back to |
+| `--base` | integer |  | the revision you read (default the current one); an older one conflicts with other actors' changes |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty sound:revert aud_7k2m9x4q1b --checkpoint "before the agent" --dry-run
+```
+
+## `sound:diff`
+
+List what changed between two revisions of a sound, most significant first
+
+```text
+stuarty sound:diff <id> (--from n | --from-checkpoint name) [--until n]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--from` | integer |  | the revision the diff starts from |
+| `--from-checkpoint` | string |  | the name of a checkpoint the diff starts from |
+| `--until` | integer |  | the revision the diff ends at (default the current one) |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:diff aud_7k2m9x4q1b --from 12
+```
+
+## `sound:checkpoint:create`
+
+Name a revision of a sound so that it can be gone back to
+
+```text
+stuarty sound:checkpoint:create <id> --name <name> [--note t] [--revision n]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--name` | string |  | 1 to 60 characters, no slash |
+| `--note` | string |  | up to 300 characters |
+| `--revision` | integer |  | the revision to name (default the current one) |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:checkpoint:create aud_7k2m9x4q1b --name "before the agent"
+```
+
+## `sound:checkpoint:list`
+
+List the checkpoints of a sound, newest revision first
+
+```text
+stuarty sound:checkpoint:list <id>
+```
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:checkpoint:list aud_7k2m9x4q1b --json
+```
+
+## `sound:checkpoint:rename`
+
+Rename a checkpoint of a sound, and change its note
+
+```text
+stuarty sound:checkpoint:rename <id> --name <name> --new-name <name> [--note t]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--name` | string |  | the checkpoint to rename |
+| `--new-name` | string |  | the new name |
+| `--note` | string |  | replaces the note when given |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:checkpoint:rename aud_7k2m9x4q1b --name draft --new-name "first cut"
+```
+
+## `sound:checkpoint:remove`
+
+Remove a checkpoint of a sound; no revision is removed
+
+```text
+stuarty sound:checkpoint:remove <id> --name <name>
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--name` | string |  | the checkpoint to remove |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty sound:checkpoint:remove aud_7k2m9x4q1b --name draft
+```
+
 ## `asset:list`
 
 List the files of the library, with origin, tags and reuse

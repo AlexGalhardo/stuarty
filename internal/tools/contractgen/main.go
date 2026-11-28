@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,6 +69,10 @@ func run(out string) error {
 	if err := writeAudioCommands(out); err != nil {
 		return err
 	}
+
+	if err := writeAudioFx(out); err != nil {
+		return err
+	}
 	var errs []map[string]any
 	for _, code := range command.Codes() {
 		errs = append(
@@ -119,6 +124,25 @@ func writeImageCommands(out string) error {
 // core/schema/audio/commands and the snapshot core/schema/audio/commands.json.
 func writeAudioCommands(out string) error {
 	return writeRegistry(coreaudio.Registry(), filepath.Join(out, "audio"))
+}
+
+// writeAudioFx writes the effects of an audio document with the parameters of each (name, unit, range, default),
+// the presets and the loudness targets: what the effect rack of the Sound Editor draws its controls from, so the
+// ranges are those of the core and never a copy (SDD-026 section 5).
+func writeAudioFx(out string) error {
+	kinds := make([]map[string]any, 0, len(coreaudio.FxKinds))
+
+	for _, k := range coreaudio.FxKinds {
+		kinds = append(kinds, map[string]any{"kind": k, "params": coreaudio.FxParams(k)})
+	}
+
+	targets := map[string]float64{}
+	maps.Copy(targets, coreaudio.LoudnessPresets)
+
+	return write(filepath.Join(out, "audio", "fx.json"), map[string]any{
+		"kinds": kinds, "fx_presets": coreaudio.FxPresets, "loudness_presets": coreaudio.LoudnessPresetNames,
+		"loudness_targets": targets, "eq_bands": coreaudio.EQBands,
+	})
 }
 
 func writeCommands(out string) error {

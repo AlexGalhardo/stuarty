@@ -2051,7 +2051,7 @@
     "internal": false,
     "name": "caption.merge",
     "scope": "edit",
-    "summary": "Joins two captions of one track into one that spans both."
+    "summary": "Joins two captions of a track into one."
   },
   {
     "args_schema": {
@@ -3505,7 +3505,7 @@
     "internal": false,
     "name": "clip.set_effects",
     "scope": "edit",
-    "summary": "Sets a clip's effects: motion blur, glow, vignette, grain, RGB split, shake."
+    "summary": "Sets a clip's effects: blur, glow, vignette, grain, RGB split, shake."
   },
   {
     "args_schema": {

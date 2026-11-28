@@ -210,7 +210,7 @@ var toolCatalogue = map[string][]string{
 	"template":      {"list", "save", "new", "export", "import"},
 	"font_import":   nil,
 	"connection":    nil,
-	"image":         {"create", "list", "show", "edit", "undo", "redo", "export", "import"},
+	"image":         {"create", "list", "show", "edit", "undo", "redo", "export", "import", "analyze"},
 	"project_item": {
 		"add", "move", "rename", "trash", "restore", "brief", "briefing", "text", "revisions", "revert", "check",
 		"update", "promote", "skip", "unskip",

@@ -57,6 +57,39 @@ await writeFile(join(outDir, "commands.ts"), ts);
 // commands.json: the registry snapshot the UI coverage test reads.
 await writeFile(join(outDir, "commands.json"), `${JSON.stringify(commands, null, "\t")}\n`);
 
+// audio-fx.ts: the effects of an audio document, their parameters and the presets (SDD-026 section 5), from which the
+// effect rack of the Sound Editor draws its controls.
+const audioFx = await readJSON(join("audio", "fx.json"));
+await writeFile(
+	join(outDir, "audio-fx.ts"),
+	`${banner}
+export interface FxParamSpec {
+	name: string;
+	unit: string;
+	min: number;
+	max: number;
+	default: number;
+	off_zero?: boolean;
+	min_on?: number;
+}
+
+export interface FxKindSpec {
+	kind: string;
+	params: FxParamSpec[];
+}
+
+export const FX_KINDS: FxKindSpec[] = ${JSON.stringify(audioFx.kinds, null, "	")};
+
+export const FX_PRESETS: string[] = ${JSON.stringify(audioFx.fx_presets)};
+
+export const LOUDNESS_PRESETS: string[] = ${JSON.stringify(audioFx.loudness_presets)};
+
+export const LOUDNESS_TARGETS: Record<string, number> = ${JSON.stringify(audioFx.loudness_targets)};
+
+export const EQ_BANDS = ${audioFx.eq_bands};
+`,
+);
+
 // errors.ts and limits.ts.
 const errors = await readJSON("errors.json");
 await writeFile(

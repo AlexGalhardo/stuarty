@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	coreaudio "github.com/AlexGalhardo/stuarty/core/audio"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	coreimage "github.com/AlexGalhardo/stuarty/core/image"
 )
@@ -346,6 +347,8 @@ func registryFor(video *command.Registry, domain string) (*command.Registry, *Er
 		return video, nil
 	case command.DomainImage:
 		return coreimage.Registry(), nil
+	case command.DomainAudio:
+		return coreaudio.Registry(), nil
 	}
 
 	if !command.KnownDomain(domain) {

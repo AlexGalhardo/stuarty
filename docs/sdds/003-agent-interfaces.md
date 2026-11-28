@@ -798,14 +798,14 @@ type CheckpointListResult struct {
 
 #### 2.5.2 Audio documents (epic 118, SDD-026)
 
-An audio document has what an image has (§2.5.1 and the image operations of SDD-021 section 11), with the same rules: `SoundEdit` (`audio_id`, `base_revision`, `operations`, `idempotency_key`, `dry_run`; the operations of the registry `audio`, served by `command_help` with `domain` `audio`), `SoundUndo`, `SoundRedo`, `SoundRevert`, `SoundDiff` and `SoundCheckpoint*` (`audio_id` replaces `image_id`). The others:
+An audio document has what an image has (§2.5.1 and the image operations of SDD-021 section 11), with the same rules: `SoundEdit` (`image_id`, `base_revision`, `operations`, `idempotency_key`, `dry_run`; the operations of the registry `audio`, served by `command_help` with `domain` `audio`), `SoundUndo`, `SoundRedo`, `SoundRevert`, `SoundDiff` and `SoundCheckpoint*` (on MCP the id of the document is the member `image_id` of the tool, an `aud_` id; HTTP and the CLI name the document in the path or as the first argument). The others:
 
 - `SoundCreate`: `name?`, `sample_rate?` (48000 or 44100), one of `hash` (a ready audio or video asset: one clip on a `voice` track), `path` (an absolute path on the machine of the server, read with the path rules of `MediaImport`, §2.6) or none (a blank document), `project_id?`, `wait_ms?` (CLI and HTTP: the wait for the ingest of a `path`). Result `SoundCreateResult`: the document id, its revision, `description` and the findings.
 - `SoundList`: `project_id?`, `cursor?`, `limit?`. Result: summaries (id, name, revision, duration in samples and seconds, tracks, clips, owner, `project_id`).
 - `SoundDescribe`: the text view of SDD-026 section 6 (tracks, clips as `acl_… 0:00.000 → 0:12.480 (480000 samples)`, effects, markers, targets) and the lint findings.
-- `SoundExport`: `audio_id`, `format` (`wav`, `flac`, `mp3`, `aac`, `opus`), `bit_depth?` (wav, flac), `bitrate_kbps?`, `vbr_quality?`, `title?`, `artist?`, `album?`, `date?`, `comment?`, `to_library?`. Result: `file` (a name for `GET /audio-docs/{id}/exports/{name}`; MCP and the CLI return `path`), `bytes`, `duration_ms`, `measured` and `final` (loudness), `chapters`, `asset` (the hash when `to_library`), `verified` (the checks of the ffprobe verification).
-- `SoundAnalyze`: `audio_id`, `from?`, `until?` (samples). Result: the momentary, short-term and integrated loudness, the loudness range, the true peak, the noise floor and the lint findings of SDD-026 section 6, for the mix as it is; with `series: true` also one point per 100 ms (`momentary`, `short_term`, `true_peak_dbtp`, and `spectrum`, 64 log-spaced bands in dB) for the meters of the screen, and with `fx_id` the `response` of that EQ (128 points).
-- `SoundImportFile` (HTTP only): the bytes of the request are a file or a microphone take, `file_name`, `audio_id?`, `track_id?`, `start?` (samples), `name?`, `wait_ms?`; it makes a new document, or adds a clip to `audio_id`. At most `STUARTY_MAX_MEDIA_BYTES`.
+- `SoundExport`: the document, `format` (`wav`, `flac`, `mp3`, `aac`, `opus`), `bit_depth?` (wav, flac), `bitrate_kbps?`, `vbr_quality?`, `title?`, `artist?`, `album?`, `date?`, `comment?`, `to_library?`. Result: `file` (a name for `GET /audio-docs/{id}/exports/{name}`; MCP and the CLI return `path`), `bytes`, `duration_ms`, `measured` and `final` (loudness), `chapters`, `asset` (the hash when `to_library`), `verified` (the checks of the ffprobe verification).
+- `SoundAnalyze`: the document, `from?`, `until?` (samples). Result: the momentary, short-term and integrated loudness, the loudness range, the true peak, the noise floor and the lint findings of SDD-026 section 6, for the mix as it is; with `series: true` also one point per 100 ms (`momentary`, `short_term`, `true_peak_dbtp`, and `spectrum`, 64 log-spaced bands in dB) for the meters of the screen, and with `fx_id` the `response` of that EQ (128 points).
+- `SoundImportFile` (HTTP only): the bytes of the request are a file or a microphone take, `file_name`, `sound_id?`, `track_id?`, `start?` (samples), `name?`, `wait_ms?`; it makes a new document, or adds a clip to `sound_id`. At most `STUARTY_MAX_IMPORT_BYTES` (at most 1 GiB for an upload).
 - Reads of the screen (HTTP only, exception E-3): `SoundWaveform` (`from`, `until`, `buckets`, `track_id?`, `clip_id?`: the 8-bit min and max per bucket, per clip), `SoundSpectrogram` (`from`, `until`, `columns`, `bins`, `clip_id?`: bytes of magnitude), `SoundPreview` (the rendered mix as `audio/wav`, 16-bit, with range requests; `ETag` of the revision), `SoundHistory` (the entries of the log, as `ImageHistory`), `SoundFile` (an exported file).
 
 ### 2.6 Media
@@ -2028,16 +2028,16 @@ trashed prj_2x5c8d1f4g; restore it with project_trash restore=true
 ```json
 {
   "name": "edit",
-  "description": "Change a project (project_id) or image (domain=image, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.",
+  "description": "Change a project (project_id), image or sound (domain, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "domain": {
         "enum": [
           "video",
-          "image"
-        ],
-        "default": "video"
+          "image",
+          "audio"
+        ]
       },
       "project_id": {
         "type": "string",
@@ -2049,7 +2049,7 @@ trashed prj_2x5c8d1f4g; restore it with project_trash restore=true
       },
       "image_id": {
         "type": "string",
-        "pattern": "^img_[0-9a-hjkmnp-tv-z]{10}$"
+        "pattern": "^(img|aud)_[0-9a-hjkmnp-tv-z]{10}$"
       },
       "base_revision": {
         "type": "integer",
@@ -2221,6 +2221,7 @@ The result carries `isError: true` and no `structuredContent`; `content[0]` is t
           "project",
           "video",
           "image",
+          "audio",
           "writing",
           "asset",
           "publish",
@@ -2291,20 +2292,20 @@ errors: E_VALIDATION, E_INVALID_TIME, E_NOT_FOUND, E_ID_EXISTS, E_INVALID_STATE,
 ```json
 {
   "name": "history",
-  "description": "Timeline revisions and checkpoints. Undo skips later changes by others. For images use domain=image and image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.",
+  "description": "Timeline revisions and checkpoints. Undo skips later changes by others. For images or sound: domain=image|audio, image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "domain": {
         "enum": [
           "video",
-          "image"
-        ],
-        "default": "video"
+          "image",
+          "audio"
+        ]
       },
       "image_id": {
         "type": "string",
-        "pattern": "^img_[0-9a-hjkmnp-tv-z]{10}$"
+        "pattern": "^(img|aud)_[0-9a-hjkmnp-tv-z]{10}$"
       },
       "project_id": {
         "type": "string",
@@ -2385,9 +2386,15 @@ errors: E_VALIDATION, E_INVALID_TIME, E_NOT_FOUND, E_ID_EXISTS, E_INVALID_STATE,
         "items": {
           "type": "object",
           "properties": {
-            "actor": { "x-untrusted": true },
-            "actor_label": { "x-untrusted": true },
-            "project_name": { "x-untrusted": true }
+            "actor": {
+              "x-untrusted": true
+            },
+            "actor_label": {
+              "x-untrusted": true
+            },
+            "project_name": {
+              "x-untrusted": true
+            }
           }
         }
       },
@@ -3332,7 +3339,7 @@ The only tool of the connections domain (ADR-0043 item 3: an intent no other too
 ```json
 {
   "name": "image",
-  "description": "Images. action=create (preset or width+height; or from_template+values), list, show, edit (operations: command_help domain=image), undo, redo, export, import (path or hash of an image file; image_id adds a layer).",
+  "description": "Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3345,12 +3352,19 @@ The only tool of the connections domain (ADR-0043 item 3: an intent no other too
           "undo",
           "redo",
           "export",
-          "import"
+          "import",
+          "analyze"
+        ]
+      },
+      "domain": {
+        "enum": [
+          "image",
+          "audio"
         ]
       },
       "image_id": {
         "type": "string",
-        "pattern": "^img_[0-9a-hjkmnp-tv-z]{10}$"
+        "pattern": "^(img|aud)_[0-9a-hjkmnp-tv-z]{10}$"
       },
       "base_revision": {
         "type": "integer"
@@ -3437,7 +3451,7 @@ The `image` tool is the image documents of SDD-021 behind one tool, as `template
 
 `import` is `ImageImport` (epic 48): `path` (an absolute path on the machine of the server, read with the path rules of `MediaImport`, §2.6) or `hash` (an image already in the workspace, as `media_import` accepts) makes a new image document, sized as the file when both sides are at most 4,096 pixels, otherwise by `width` and `height` or a `preset`; with `image_id` the file is one more layer of that document (`base_revision`, `idempotency_key` and `dry_run` as in `edit`). It is one more action and two members (`path`, `hash`) of the same tool, not a tool of its own, and the wait for the ingest (`wait_ms`) is CLI and HTTP only, so the budget of §4.1 is held. The result is `ImageImportResult`.
 
-**Audio documents (epic 118, SDD-026) add no tool.** The 22nd tool would exceed `MaxTools` of NFR-020, and no existing intent fits an audio document better than the one that already serves documents: the `image` tool takes `domain` (`image`, the default, or `audio`) and `audio_id`, and `action` `create`, `list`, `show`, `edit`, `undo`, `redo` and `export` mean `SoundCreate`, `SoundList`, `SoundDescribe`, `SoundEdit`, `SoundUndo`, `SoundRedo` and `SoundExport` in the domain `audio`, plus one more value, `analyze` (`SoundAnalyze`). `edit` and `history` take `domain` `audio` with `audio_id`. `format` also takes the audio formats, `hash` and `path` the file of `SoundCreate`. A member that the pair (domain, action) does not use is refused, as `checkMembers` does for the image.
+**Audio documents (epic 118, SDD-026) add no tool.** The 22nd tool would exceed `MaxTools` of NFR-020, and no existing intent fits an audio document better than the one that already serves documents: the `image` tool takes `domain` (`image`, the default, or `audio`) and, for the document, its `image_id` member (an `img_` or an `aud_` id: a second id member does not fit the budget), and `action` `create`, `list`, `show`, `edit`, `undo`, `redo` and `export` mean `SoundCreate`, `SoundList`, `SoundDescribe`, `SoundEdit`, `SoundUndo`, `SoundRedo` and `SoundExport` in the domain `audio`, plus one more value, `analyze` (`SoundAnalyze`). `edit` and `history` take `domain` `audio` with `image_id`. `format` also takes the audio formats, `hash` and `path` the file of `SoundCreate`; the bit depth, the bit rate, the tags and `to_library` of `SoundExport` are HTTP and CLI members, and MCP exports with the defaults of the format. A member that the pair (domain, action) does not use is refused, as `checkMembers` does for the image.
 
 #### `project_item`
 
@@ -3884,8 +3898,8 @@ The tool list stays short while the product grows because a new domain adds **op
 
 | Tool | `video` (default) | `image` | `audio` (epic 118) | other domains |
 | --- | --- | --- | --- | --- |
-| `edit` | `Edit` (`project_id`) | `ImageEdit` (`image_id` instead of `project_id`) | `SoundEdit` (`audio_id` instead of `project_id`) | not served: `E_VALIDATION` |
-| `history` | `HistoryList`, `Undo`, `Redo`, and the six of §2.5.1 | `ImageUndo`, `ImageRedo`, `ImageRevert`, `ImageDiff`, `ImageCheckpointCreate`, `ImageCheckpointList`, `ImageCheckpointRename`, `ImageCheckpointRemove` (`image_id`); `action` `list` is not served (the list of an image is HTTP and the editor, SDD-000 §1) | `SoundUndo`, `SoundRedo`, `SoundRevert`, `SoundDiff`, `SoundCheckpoint*` (`audio_id`; `action` `list` is not served) | not served |
+| `edit` | `Edit` (`project_id`) | `ImageEdit` (`image_id` instead of `project_id`) | `SoundEdit` (`image_id` holds the `aud_` id, instead of `project_id`) | not served: `E_VALIDATION` |
+| `history` | `HistoryList`, `Undo`, `Redo`, and the six of §2.5.1 | `ImageUndo`, `ImageRedo`, `ImageRevert`, `ImageDiff`, `ImageCheckpointCreate`, `ImageCheckpointList`, `ImageCheckpointRename`, `ImageCheckpointRemove` (`image_id`); `action` `list` is not served (the list of an image is HTTP and the editor, SDD-000 §1) | `SoundUndo`, `SoundRedo`, `SoundRevert`, `SoundDiff`, `SoundCheckpoint*` (`image_id`; `action` `list` is not served) | not served |
 | `command_help` | the commands of the timeline registry | the commands of the image registry | the commands of the audio registry | that domain's commands (none yet: the answer says so and names the tools that serve the domain) |
 
 `command_help` also takes the topic `export` (epic 35), which is not a domain: it answers with the export presets and codecs of this machine (`ExportPresetList`, a video operation), and takes no `name`. `export_batch` of `job_start` and the `preset` of `lint` are reached the same way, through the tools that already exist.
@@ -4338,7 +4352,7 @@ Success codes are the `Op.Status`. Error statuses are the table of SDD-000 §8; 
 | `audio_docs.checkpoints.*` | `GET`, `POST /audio-docs/{id}/checkpoints`; `PATCH`, `DELETE /audio-docs/{id}/checkpoints/{name}` | none | as `images.checkpoints.*` | `Checkpoint` | read, edit | as `images.checkpoints.*` |
 | `audio_docs.export` | `POST /audio-docs/{id}/export` | none | `{format, bit_depth?, bitrate_kbps?, vbr_quality?, title?, artist?, album?, date?, comment?, to_library?}` | 200 `SoundExportResult` | edit | 404 `E_NOT_FOUND`; 422 `E_VALIDATION`, `E_LIMIT_EXCEEDED`, `E_EXPORT_FAILED` |
 | `audio_docs.loudness` | `GET /audio-docs/{id}/loudness` | `from`, `until` | none | 200 `SoundAnalyzeResult` | read | 404 `E_NOT_FOUND` |
-| `audio_docs.import_file` | `POST /audio-docs/import/file` | `file_name`, `audio_id`, `track_id`, `start`, `name`, `wait_ms`, `project_id` | the bytes of an audio file or a microphone take (at most `STUARTY_MAX_MEDIA_BYTES`) | 201 `SoundCreateResult` | edit | 413 `E_LIMIT_EXCEEDED`; 415 `E_VALIDATION`; 404 `E_NOT_FOUND` |
+| `audio_docs.import_file` | `POST /audio-docs/import/file` | `file_name`, `sound_id`, `track_id`, `start`, `name`, `wait_ms`, `project_id` | the bytes of an audio file or a microphone take (at most `STUARTY_MAX_IMPORT_BYTES` (at most 1 GiB for an upload)) | 201 `SoundCreateResult` | edit | 413 `E_LIMIT_EXCEEDED`; 415 `E_VALIDATION`; 404 `E_NOT_FOUND` |
 | `audio_docs.waveform`, `audio_docs.spectrogram` | `GET /audio-docs/{id}/waveform`, `/spectrogram` | `from`, `until`, `buckets` or `columns`, `bins`, `clip_id` | none | 200 JSON (bytes as base64) | read | 404 `E_NOT_FOUND` |
 | `audio_docs.preview`, `audio_docs.exports.get` | `GET /audio-docs/{id}/preview`, `GET /audio-docs/{id}/exports/{name}` | `rev` (preview) | none | 200 or 206 `audio/wav`, or the exported file | read | 404 `E_NOT_FOUND` |
 | `audio_docs.history` | `GET /audio-docs/{id}/history` | `cursor`, `limit` | none | 200 `SoundHistoryResult` | read | 404 `E_NOT_FOUND` |

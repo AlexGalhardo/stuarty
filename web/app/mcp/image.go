@@ -43,7 +43,8 @@ func checkImageMembers(action string, raw json.RawMessage) error {
 	}
 
 	for name := range given {
-		if name != "action" && !slices.Contains(want.required, name) && !slices.Contains(want.optional, name) {
+		if name != "action" && name != "domain" && !slices.Contains(want.required, name) &&
+			!slices.Contains(want.optional, name) {
 			return &service.Error{
 				Code: command.CodeValidation, Path: name, Message: name + " is not used by the action " + action + ".",
 			}
@@ -79,6 +80,7 @@ type imageArgs struct {
 	Quality        int                            `json:"quality"`
 	Path           string                         `json:"path"`
 	Hash           string                         `json:"hash"`
+	Domain         string                         `json:"domain"`
 	pageArgs
 }
 
@@ -86,6 +88,19 @@ func imageTool(ctx context.Context, svc service.Service, raw json.RawMessage) (*
 	in, err := decode[imageArgs](raw)
 	if err != nil {
 		return nil, err
+	}
+
+	if in.Domain == "" {
+		in.Domain = command.DomainImage
+	}
+
+	domain, err := routeDomain("image", in.Domain)
+	if err != nil {
+		return nil, err
+	}
+
+	if domain == command.DomainAudio {
+		return soundTool(ctx, svc, raw, &in)
 	}
 
 	if err := checkImageMembers(in.Action, raw); err != nil {

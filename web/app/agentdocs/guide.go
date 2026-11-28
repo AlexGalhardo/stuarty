@@ -7,6 +7,7 @@ import (
 	"strings"
 	"text/template"
 
+	coreaudio "github.com/AlexGalhardo/stuarty/core/audio"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	coreimage "github.com/AlexGalhardo/stuarty/core/image"
 )
@@ -100,6 +101,8 @@ func operationsOf(in Inputs, domain string) []*command.Command {
 		return in.Commands
 	case command.DomainImage:
 		return coreimage.Registry().List()
+	case command.DomainAudio:
+		return coreaudio.Registry().List()
 	}
 
 	return nil
