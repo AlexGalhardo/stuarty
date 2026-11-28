@@ -2353,6 +2353,27 @@ The controls of SDD-021 section 3.3, all in `image-editor/`; each sends one comm
 - **The brush and the stamp** (`state/tool.ts`, `canvas/usePaint.ts`, `canvas/brush.ts`). The tool is a setting of the screen (select, brush, heal; Esc goes back to select). The brush paints on the selected layer, a stroke on pointer up: the points are turned into thousandths of the box of the layer (the rotation of the layer taken back) and sent with `layer.mask_set` kind `strokes`, the strokes the mask already has sent again with the new one; a revealing brush starts a mask that shows nothing, a hiding brush one that shows everything. The stamp: Alt and a click choose the disc to copy, a click covers a part with it (`layer.spot_heal`, in pixels of the source, mirrored when the layer is flipped because the stamps are drawn before the flip, the radius held so that both discs lie inside it). The ring of the brush, the stroke on its way and the source of the stamp are drawn by the overlay.
 - **AI retouching.** "Generative fill", "Magic eraser", "Magic expand" and "Upscale" are operations of the same dialog as "Remove background" (section 24.14), with the same approval, estimate and strip. The region of the first two is what the person painted with the brush mask of the layer (every stroke marks it; the mask lies on the box and does not flip, so the strokes of a flipped layer are mirrored onto the picture that is sent); the dialog says so, and refuses to start with no region. Magic expand takes the pixels to add on each side and an optional text, the upscale a scale of 2 or 4.
 
+## 26. The sound editor (epic 118, SDD-026)
+
+`/edit-sound` and `/edit-sound/{audio_id}` are the pages of the audio documents. The rules of section 1 hold: the page draws what the service says and sends commands; it computes no sample, no loudness and no filter response.
+
+### 26.1 The launcher
+
+`/edit-sound` has a drop zone (WAV, MP3, FLAC, M4A, OGG, Opus, or a video whose audio is used), a "Record voice" button, and the list of the person's audio documents (`SoundList`). It works with no project (`/edit-video`, `/edit-image` of epic 105). `?asset=<hash>` opens a Sound Asset at once; `?project=<id>` links the new document to a project. A drop posts the bytes to `SoundImportFile` and goes to `/edit-sound/{audio_id}`.
+
+### 26.2 The studio
+
+Four regions, in the layout of the other editors (the scene bar above, panels at the sides, the canvas in the middle): the **timeline** (tracks with their clips as waveforms drawn from `SoundWaveform` on a canvas, a ruler in samples and seconds, the playhead, selection, split, trim and fade handles, markers and chapters), the **spectrogram** view (a canvas of `SoundSpectrogram`, switchable per track), the **inspector** (the selected clip, track or effect; every field has its help, FieldHelp, epic 112) and the **rack** (the effect chain of the selected track or of the master with the presets, the interactive parametric EQ curve over a live spectrum, and the loudness meters: momentary, short-term, integrated, true peak, with the target and its preset). Light and dark themes follow the design system.
+
+- **Playing.** The browser plays `SoundPreview` (the rendered mix at the current revision, so what is heard is what is exported) through the Web Audio API; the transport, the loop and the scrub are the page's. The meters do not measure the signal: `SoundAnalyze` returns the series of the mix, one point per 100 ms (momentary and short-term loudness, true peak, and the spectrum of that instant), and the page shows the point under the playhead. After an edit the preview is requested again with the new revision in `rev` and swapped at the playhead.
+- **Recording.** "Record" asks for the microphone, shows a level meter and a count-in, records with `MediaRecorder`, and posts the take to `SoundImportFile` with the `track_id` and `start` of the playhead; a take is one more clip (punch-in), so it is undone like any edit.
+- **The EQ curve** is drawn from the `response` the service returns for the current parameters (`SoundAnalyze`); a drag sends `fx.set` and the curve is asked again.
+- **Export dialog.** Format, depth or bitrate, loudness preset, tags, "Save to Sound Assets" and "Send to Video Editor" (it saves to the library and opens `/edit-video` for the asset); the result shows the measured loudness and true peak of the file.
+- **Keyboard.** Space plays and pauses, `S` splits at the playhead, `Delete` removes the selection, `Ctrl+Z` and `Ctrl+Shift+Z` undo and redo, `M` adds a marker, arrows nudge the playhead by a frame of the zoom, and every control is reachable without a pointer. Every error code has English and pt-BR text (epic 113).
+
+### 26.3 Tests
+
+Vitest for the controls; `bun run check:thin-client`, `check:i18n`, `check:input-help` and `check:error-i18n`; the Playwright spec `sound-editor.spec.ts` drops a file with no project, trims, applies a preset and an EQ band, normalises to -16 LUFS and exports a WAV and an MP3.
 ## Appendix A: Decisions of this SDD
 
 | # | Decision | Section |

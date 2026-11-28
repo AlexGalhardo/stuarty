@@ -3,7 +3,7 @@
 - Amended (2026-11-18) for Stuarty: the product is Stuarty (ADR-0031, ADR-0044). The command is `stuarty`, the variables are `STUARTY_*` and the workspace folder is `~/.stuarty`; section 13 lists the former names, which are still read. A new domain adds its names here first.
 - Status: Authoritative (2026-11-14). Every SDD uses these names exactly. A name is changed here first, then everywhere.
 - Depends on: ADR-0001, ADR-0006, ADR-0008, ADR-0015 to ADR-0020
-- Last change: 2026-11-27, section 1 (epic 105: standalone video and image sessions: `StandaloneVideoCreate`, `StandaloneVideoUpload`, `StandaloneVideoList`, `StandalonePromote`, `ImageOpenFromAsset`). Before that, 2026-11-25, section 1 (epic 64: the operations of an agent in the recording flow, `prp_`, `GET /api/v1/system/capture`). Before that, 2026-11-24, section 18 (epic 65: automatic zoom, smooth cursor, click highlight). Before that, 2026-11-24, section 17 (epic 71: caption styles, blur regions, voice presets). Before that, 2026-11-18, the rename to Stuarty (ADR-0044): every name that carried the product name, and section 13 with the former names. Before that, 2026-11-14: names added from the review of SDD-005, SDD-006 and SDD-007 (operations outside the agent surfaces, tables `document_backups`, `audit` and `api_keys`, `E_RATE_LIMITED`, workspace files, limit variables)
+- Last change: 2026-11-28, sections 1, 1.1, 2, 7, 9 and 21 (epic 118: audio documents and the Sound Editor, SDD-026: `Sound*`, domain `audio`, `aud_`). Before that, 2026-11-27, section 1 (epic 105: standalone video and image sessions: `StandaloneVideoCreate`, `StandaloneVideoUpload`, `StandaloneVideoList`, `StandalonePromote`, `ImageOpenFromAsset`). Before that, 2026-11-25, section 1 (epic 64: the operations of an agent in the recording flow, `prp_`, `GET /api/v1/system/capture`). Before that, 2026-11-24, section 18 (epic 65: automatic zoom, smooth cursor, click highlight). Before that, 2026-11-24, section 17 (epic 71: caption styles, blur regions, voice presets). Before that, 2026-11-18, the rename to Stuarty (ADR-0044): every name that carried the product name, and section 13 with the former names. Before that, 2026-11-14: names added from the review of SDD-005, SDD-006 and SDD-007 (operations outside the agent surfaces, tables `document_backups`, `audit` and `api_keys`, `E_RATE_LIMITED`, workspace files, limit variables)
 - Purpose: one place for the names that several specifications share, so that documents written in parallel agree.
 
 ## 1. Service operations
@@ -88,6 +88,16 @@
 | `ImageExport` | `image` (`action` export) | `image:export` | `POST /images/{id}/export` | edit |
 | `ImageImport` | `image` (`action` import) | `image:import` | `POST /images/import` (an image file from a path or a library hash becomes a new image document, or one more layer of the document `image_id`; SDD-021 §10) | edit |
 | `ImageImportFile` | none | none | `POST /images/import/file` (a file chosen in the browser, as the bytes of the request, becomes a new image document or a layer; SDD-021 §10.2; HTTP only because the bytes are the request) | edit |
+| `SoundCreate` | `image` (`domain` `audio`, `action` create) | `sound:create` | `POST /audio-docs` (blank, or from an asset `hash`, a `path`, or a video asset; SDD-026 §9) | edit |
+| `SoundList` | `image` (`domain` `audio`, `action` list) | `sound:list` | `GET /audio-docs` | read |
+| `SoundDescribe` | `image` (`domain` `audio`, `action` show) | `sound:show` | `GET /audio-docs/{id}` | read |
+| `SoundEdit` | `edit` (`domain` `audio`, `audio_id`) | `sound:edit` | `POST /audio-docs/{id}/edit` | edit |
+| `SoundUndo`, `SoundRedo` | `history` (`domain` `audio`, `audio_id`; `action` undo, redo) | `sound:undo`, `sound:redo` | `POST /audio-docs/{id}/undo`, `POST /audio-docs/{id}/redo` | edit |
+| `SoundRevert`, `SoundDiff`, `SoundCheckpointCreate`, `SoundCheckpointList`, `SoundCheckpointRename`, `SoundCheckpointRemove` | `history` (`domain` `audio`, `audio_id`; `action` `revert`, `diff`, `checkpoint`, `checkpoints`, `rename_checkpoint`, `remove_checkpoint`) | `sound:revert`, `sound:diff`, `sound:checkpoint:create`, `sound:checkpoint:list`, `sound:checkpoint:rename`, `sound:checkpoint:remove` | `POST /audio-docs/{id}/revert`, `GET /audio-docs/{id}/diff`, `/audio-docs/{id}/checkpoints` (`GET`, `POST`) and `/audio-docs/{id}/checkpoints/{name}` (`PATCH`, `DELETE`) | read, edit |
+| `SoundExport` | `image` (`domain` `audio`, `action` export) | `sound:export` | `POST /audio-docs/{id}/export` | edit |
+| `SoundAnalyze` | `image` (`domain` `audio`, `action` analyze) | `sound:analyze` | `GET /audio-docs/{id}/loudness` | read |
+| `SoundImportFile` | none | none | `POST /audio-docs/import/file` (a file or a microphone take, as the bytes of the request, becomes a new audio document or a clip of one; SDD-026 §9; HTTP only because the bytes are the request) | edit |
+| `SoundWaveform`, `SoundSpectrogram`, `SoundPreview`, `SoundHistory`, `SoundFile` | none | none | `GET /audio-docs/{id}/waveform`, `/spectrogram`, `/preview`, `/history`, `/exports/{name}` (SDD-012 §26) | read |
 | `ExportPresetList` | `command_help` (`domain` export) | `export:presets` | `GET /export-presets` | read |
 | `ExportCheck` | `lint` (with `preset`) | `export:check` | `GET /projects/{id}/export-check` | read |
 | `AudioMeasure` | `view` (`mode` audio) | `view --mode audio` | `GET /projects/{id}/audio-measure` | read |
@@ -209,6 +219,7 @@ Every operation belongs to one **domain**. The domain names are fixed here; a ne
 | `project` | productions: projects, their items, the brief, bundles | `ProjectList`, `ProjectCreate`, `ProjectGet`, `ProjectTrash`, `ProjectRestore`, `ProjectDescribe`, `ProjectDuplicate`, `ProjectItem*`, `Brief*`, `ProjectBundle*`, `StandalonePromote`, the event stream |
 | `video` | the timeline document: its edit commands, history, lint, frames, jobs, templates, OpenTimelineIO, the hand-off from a motion engine | `Edit` and the commands of the timeline registry, `HistoryList`, `Undo`, `Redo`, `HistoryRevert`, `HistoryDiff`, `Checkpoint*`, `Lint`, `View*`, `Motion*` (brief, check, replace; epic 33), `JobStart`, `JobGet`, `JobList`, `JobCancel`, `ExportFile`, `Template*`, `SnapPoints`, `ProjectOtio*`, `Export*` (presets, the check against one, the batch), `Recording*` (screen recordings, which are read and stopped as jobs and placed on a timeline, epic 61, SDD-025), `StandaloneVideo*` (standalone video sessions, epic 105) |
 | `image` | image documents (SDD-021) | `Image*` and the commands of the image registry |
+| `audio` | audio documents and the Sound Editor (SDD-026) | `Sound*` and the commands of the audio registry |
 | `writing` | written documents: scripts, copy and captions, with their revisions (SDD-019) | `Text*`, `CaptionValidate`, `ScriptEstimate` |
 | `asset` | files of the workspace: media, the asset library, fonts | `Media*`, `Asset*` (the library of epic 08: list, get, uses, set info, tag, rename), `Transcript*` (the word view and the filler detection of SDD-023), `FontImport`, `FontList` |
 | `publish` | publications and their approval | `Approval*` (the queue that gates a publication and a costly generation, SDD-015), `Social*` (the networks and the accounts a publication goes to), `Publish*` (validate, publish now, status; SDD-020), `Publication*` (the calendar: create, list, edit, schedule, send now, retry, cancel, duplicate; SDD-020 §23 to §31), `Calendar*` (the plan of a range, the note and theme of a day, quiet days, recurring slots and the `.ics` export; SDD-020 §30A) |
@@ -238,6 +249,8 @@ Rules: a command (an operation of a registry in `core/command`) takes its domain
 | `con_` | connection (SDD-014) | SDD-014 |
 | `img_` | image document | SDD-021 |
 | `lyr_` | layer of an image document | SDD-021 |
+| `aud_` | audio document | SDD-026 |
+| `atk_`, `acl_`, `afx_`, `amk_` | track, clip, effect and marker of an audio document | SDD-026 |
 | `apr_` | approval request (SDD-015) | SDD-015 |
 | `rul_` | approval rule (SDD-015) | SDD-015 |
 | `led_` | cost ledger entry (SDD-015) | SDD-015 |
@@ -292,6 +305,7 @@ Kinds: `ingest`, `transcribe`, `face_track` (SDD-024 §6: the faces of an asset 
 | `project_items` | the items of a project: brief, text, timeline, output; their order and trash state | SDD-005 §5.12 |
 | `text_revisions` | one row per save of a text item: body, actor, source (`created`, `write`, `generated`, `revert`), and for a generated one the provider, model, cost and job | SDD-019 §3 |
 | `checkpoints` | the names and notes a person or an agent put on a revision of a timeline, and the automatic ones before an agent's first edit of the day | SDD-005 §5.14 |
+| `audio_documents`, `audio_operations`, `audio_checkpoints` | audio documents, their append-only log of batches, and the names and notes put on a revision (sealed with the document when account encryption is on) | SDD-026 §8, SDD-005 §5.13.1 |
 | `image_checkpoints` | the names and notes a person or an agent put on a revision of an image document, and the automatic ones before an agent's first edit of the day | SDD-005 §5.14.1 |
 | `timelines` | one row per timeline document: current document, revision, schema version, trash state (the former `projects` table, renamed) | SDD-005 §5.2 |
 | `operations` | the append-only log, one row per committed batch of a timeline (its `project_id` column holds the timeline id) | SDD-005 |
@@ -395,7 +409,8 @@ CLI exit codes: `0` success; `2` for every code marked retryable; `1` for the re
 ├── store/                   content-addressed originals: store/<first 2 hex>/<sha256>; store/.incoming/ holds copies in progress
 ├── artifacts/               derived files: artifacts/<asset sha256>/<kind>-<profile version>[-<variant>].<ext> (SDD-011 §6.1)
 ├── exports/                 exported files: exports/<project id>/<job id>.mp4 (`.gif`, `.wav` or `.m4a` for the other formats of SDD-004 §8.1)
-│   └── images/              exported images: exports/images/<image id>/<revision>-<digest>.<ext> (SDD-021 §6)
+│   ├── images/              exported images: exports/images/<image id>/<revision>-<digest>.<ext> (SDD-021 §6)
+│   └── sound/               exported audio: exports/sound/<aud id>/<revision>-<digest>.<ext> (SDD-026 §7)
 ├── frames/                  cache of rendered frames: frames/<project id>/<revision>/<frame>-<width>.jpg
 ├── bitmaps/                 cache of rasterized text and shapes, by content hash
 ├── audio-previews/          cache of the processed sound of clips and audio items, by content hash: audio-previews/<key>.wav (SDD-004 §7.1)
@@ -726,3 +741,27 @@ Members added to results that already existed, so that a page draws a fact the s
 | `actor_name`, `project_name` | field | on a library entry: how a screen names the agent that wrote it (`core/library.AgentName`, empty for a person) and the name of the project a memory note is scoped to, beside `actor` and `scope` (SDD-018 §18, epic 99) |
 | `skill`, `spent` (on a workflow step) | field | the skill of the library that leads the step (kept only when the library offers it, reviewed) and the settled cost of the jobs that belong to the step, by currency (SDD-005 §5.12.4, epic 99) |
 | `next_post_at`, `current_step` | field | on a project of `ProjectList`, and `next_post_at` also on `ProjectGet` and `ProjectDescribe`: the instant of the next post that still goes out (`null` when none), and the step the project stands at (SDD-005 §5.12.4, epic 99) |
+
+## 21. Audio documents (SDD-026, epic 118)
+
+The operations of the registry of domain `audio` (`core/audio`, schemas in `core/schema/audio/`), applied by `SoundEdit`. They are not in the video or the image registry.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `audio.create`, `audio.set` | operation | make a document (the service does it for a new one), rename it |
+| `track.add`, `track.update`, `track.move`, `track.remove`, `track.solo`, `track.mute` | operation | the tracks of a mix |
+| `clip.add`, `clip.move`, `clip.trim`, `clip.slip`, `clip.split`, `clip.delete`, `clip.duplicate`, `clip.set_gain`, `clip.set_fade`, `clip.crossfade`, `clip.reverse`, `clip.set_speed`, `clip.remove_silences` | operation | the clips on a track |
+| `envelope.set_point`, `envelope.remove_point` | operation | a point of the volume or pan envelope of a track |
+| `fx.add`, `fx.set`, `fx.move`, `fx.remove`, `fx.apply_preset` | operation | the effect chain of a track or of the master |
+| `master.set_target_lufs`, `loudness.normalize` | operation | the loudness target and ceiling of the mix |
+| `marker.add`, `marker.set`, `marker.remove` | operation | markers and chapters |
+| `voice`, `music`, `sfx`, `bus` | audio track kind | the `kind` of a track of an audio document |
+| `eq`, `compressor`, `deesser`, `gate`, `noise_reduction`, `limiter`, `reverb`, `delay` | audio effect kind | the `kind` of an effect of an audio document |
+| `volume`, `pan` | envelope lane | the `lane` of an envelope operation |
+| `youtube`, `podcast_stereo`, `podcast_mono`, `broadcast` | loudness preset | -14, -16, -19 and -23 LUFS of `loudness.normalize` |
+| `wav`, `flac`, `mp3`, `aac`, `opus` | sound export format | the formats of `SoundExport` |
+| `L_AUDIO_CLIPPING`, `L_AUDIO_LUFS_TARGET`, `L_AUDIO_DEAD_AIR`, `L_AUDIO_MONO_COMPAT`, `L_AUDIO_EMPTY` | lint code | the rules of SDD-026 section 6 |
+| `warm_room`, `smooth_deesser` | effect preset | the two presets of `fx.apply_preset` that are new in this epic |
+| `project_id` (on `SoundCreate`, `SoundList`, `SoundDescribe`) | field | the optional project an audio document is linked to (SDD-026 section 10); null for a standalone one |
+| `sound.export` | activity action | the audit record of a `SoundExport` |
+| `response`, `measured`, `final`, `lra`, `passes` | result member | what `SoundAnalyze` and `SoundExport` report (SDD-026 sections 5 and 6) |
