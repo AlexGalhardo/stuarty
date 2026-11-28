@@ -341,6 +341,33 @@ func TestImageImportFileKeepsACopyInTheLibraryWhenAsked(t *testing.T) {
 		got.Allocations[0].ProjectID != "" {
 		t.Fatalf("detail = %+v, %v", got, err)
 	}
+
+	// A key limited to one project reaches no image, so the detail it reads names none (epic 106 review).
+	project := m.newProject("Holds the cover")
+	if _, ierr := m.svc.MediaImport(ctx, service.MediaImportRequest{
+		ProjectID: project, Files: []service.ImportFile{{Hash: kept.Hash}},
+	}); ierr != nil {
+		t.Fatal(ierr)
+	}
+
+	key := service.WithCaller(context.Background(), service.Caller{
+		Actor: "key:limited", Scopes: service.AllScopes, ProjectID: project,
+	})
+
+	limited, err := m.svc.AssetGet(key, service.AssetRef{Hash: kept.Hash})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, a := range limited.Allocations {
+		if a.TargetKind == asset.TargetImage {
+			t.Errorf("a key limited to one project is told of the image %s %q", a.TargetID, a.TargetTitle)
+		}
+	}
+
+	if strings.Contains(limited.Text, kept.ImageID) {
+		t.Errorf("the text names the image to a project key: %s", limited.Text)
+	}
 }
 
 // A file that went into the document of a project (its ingest ended) leaves the project, and the library, when it
