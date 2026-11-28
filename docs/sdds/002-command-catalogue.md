@@ -1,10 +1,11 @@
 # SDD-002: Command catalogue of the core
 
 - Amended (2026-11-18) for Stuarty: this is the catalogue of the video domain. Other domains get their own catalogue (ADR-0031, ADR-0038).
+- Amended (2026-11-28, epic 115): seven commands, `clip.set_speed_ramp`, `clip.set_stabilization`, `item.attach_track`, `item.set_audio_offset`, `clip.set_color_wheels`, `clip.auto_color` and `timeline.snap_to_beats` (C.98 to C.104), and six transition kinds in C.18; names in SDD-000 section 21, the design in SDD-004 sections 3.17 to 3.21.
 - Amended (2026-11-25, epic 66): two commands, `recording.apply_layout` and `recording.set_background` (C.96, C.97); names in SDD-000 section 19, the design in SDD-025 section 20.
 - Amended (2026-11-24, epic 65): three commands, `recording.auto_zoom`, `recording.set_cursor` and `recording.set_click_highlight` (C.93 to C.95); names in SDD-000 section 18, the design in SDD-025 section 17.
 - Amended (2026-11-24, epic 71): four commands, `caption.apply_style` and `caption.list_styles` (C.88, C.89), `clip.blur_region` (C.90) and `audio.apply_voice_preset` (C.91); names in SDD-000 section 17.
-- Status: Draft for freeze (2026-11-14). Parts A and B are the contract; Part C details each command. Part C is frozen: all 97 commands have golden cases and pass the registry-wide gates. The binary exposes all 97 commands, 96 of them public (epic 32 added three, C.84 to C.86, epic 69 one, C.87, epic 71 four, C.88 to C.91, epic 70 one, C.92, epic 65 three, C.93 to C.95, and epic 66 two, C.96 and C.97); `font.add` and `font.remove` have scope `media` like `asset.add` and `asset.remove`.
+- Status: Draft for freeze (2026-11-14). Parts A and B are the contract; Part C details each command. Part C is frozen: all 104 commands have golden cases and pass the registry-wide gates. The binary exposes all 104 commands, 103 of them public (epic 32 added three, C.84 to C.86, epic 69 one, C.87, epic 71 four, C.88 to C.91, epic 70 one, C.92, epic 65 three, C.93 to C.95, epic 66 two, C.96 and C.97, and epic 115 seven, C.98 to C.104); `font.add` and `font.remove` have scope `media` like `asset.add` and `asset.remove`.
 - Depends on: SDD-001 (document), ADR-0002 (command core), ADR-0004 (time), ADR-0006 (log, concurrency, undo), ADR-0014 (JSON Schema)
 - Implements: RF-010 to RF-016, RF-020 to RF-026, RF-030 to RF-036, RF-040, RF-041, RF-050, RF-051, RF-100, RF-105, RF-107, RF-112 to RF-115, RF-119, NFR-001, NFR-025
 - Owner area: senior-a (command core and schema)
@@ -322,7 +323,7 @@ Scope is `edit` unless stated. "Time" marks arguments parsed by A.4. Optional ar
 | `clip.set_stabilization` | `item_id`, `smoothness?` (50), `max_crop_pct?` (8), `enabled?`, `resolved` | Steadies a shaky clip with keyframes against the smoothed motion of the camera of a `video_analysis` job (epic 115). See C.99 |
 | `item.attach_track` | `item_id`, `source_item_id`, `offset_x?`, `offset_y?`, `enabled?`, `resolved` | Pins an item to a moving object of another clip with keyframes of `x` and `y` from a tracked path (epic 115). See C.100 |
 | `item.set_audio_offset` | `item_id`, `lead?`, `tail?` (times) | Starts the audio of a clip before its picture (J cut) or ends it after (L cut) (epic 115). See C.101 |
-| `clip.set_color_wheels` | `item_id`, `lift?`, `gamma?`, `gain?` (`{r?, g?, b?}` -100 to 100, or null) | Sets the lift, gamma and gain wheels of a clip (epic 115). See C.102 |
+| `clip.set_color_wheels` | `item_id`, `lift?`, `gamma?`, `gain?` (`{r?, g?, b?}` -100 to 100; `{}` clears a group) | Sets the lift, gamma and gain wheels of a clip (epic 115). See C.102 |
 | `clip.auto_color` | `item_id`, `strength?` (100), `resolved` | Balances the colour of a clip from the levels of a `video_analysis` job (epic 115). See C.103 |
 | `clip.set_filter` | `item_id`, `filter?`, `amount?` | Sets the colour filter of a clip and how much of it is mixed in |
 | `clip.set_blur` | `item_id`, `radius` | Sets the blur radius of a clip in pixels; 0 removes it |
@@ -7405,7 +7406,7 @@ Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 1
 
 **Preconditions and postconditions.** Those of `clip.set_speed` (C.25) with `curve` the points of the preset: the new duration, `speed`, `speed_curve`, the keyframes, the transitions, the fades and the shift of a ripple. `effective` is that of `clip.set_speed` and has `preset`.
 
-**Errors.** `E_VALIDATION` (a preset that is not one of the six, a composition item), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_OUT_OF_SOURCE`, `E_INVALID_TIME`, `E_OVERLAP`.
+**Errors.** `E_VALIDATION` (a preset that is not one of the six, a composition item), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_OVERLAP`.
 
 **Inverse.** That of `clip.set_speed`. **Idempotency.** The same preset on an item that has it gives the same document.
 
@@ -7426,6 +7427,7 @@ Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 1
 - `ok_replaces_constant_speed`
 - `err_validation_unknown_preset`
 - `err_validation_composition_item`
+- `err_overlap`
 - `err_not_found`
 - `err_type_mismatch_text_item`
 
@@ -7569,7 +7571,7 @@ Sets the lift, gamma and gain wheels of a clip (epic 115, SDD-004 section 3.18).
 | Name | Type | Required | Default | Rule |
 | --- | --- | --- | --- | --- |
 | `item_id` | item id | yes | none | a `clip` |
-| `lift`, `gamma`, `gain` | `{r?, g?, b?}` or `null` | at least one | none | integers -100 to 100; a channel not given is 0; `null` clears that group; a group not given keeps its value |
+| `lift`, `gamma`, `gain` | `{r?, g?, b?}` | at least one | none | integers -100 to 100; a channel not given is 0; a group of zeros (`{}`) clears that group; a group not given keeps its value |
 
 **Postconditions.** The item has `lgg` with the groups given (a group that is all zeros is dropped, and `lgg` is removed when no group is left). `effective` has `lift`, `gamma` and `gain` (each `{r, g, b}`).
 
@@ -7588,7 +7590,7 @@ Sets the lift, gamma and gain wheels of a clip (epic 115, SDD-004 section 3.18).
 - `ok_lift`
 - `ok_all_three_groups`
 - `ok_partial_channels`
-- `ok_null_clears_one_group`
+- `ok_zero_group_clears_one_group`
 - `ok_all_zero_removes_lgg`
 - `ok_keeps_the_other_groups`
 - `err_validation_out_of_range`
@@ -7649,7 +7651,7 @@ Lays the chosen clips on the beats of a piece of music: each clip starts on a be
 
 **Preconditions.** The reference exists (`E_NOT_FOUND`) and is an audio item (`E_TYPE_MISMATCH`); it has at least 2 markers (`E_INVALID_STATE`, the hint says to run `audio.mark_beats`); `every` is 1, 2 or 4 and the lists are of the sizes above (`E_VALIDATION`); the items exist and are clips (`E_NOT_FOUND`, `E_TYPE_MISMATCH`); an item that is linked, reversed, a freeze or has a speed curve is `E_INVALID_STATE`; after the change no clip overlaps another item of its track (`E_OVERLAP`).
 
-**Errors.** `E_VALIDATION`, `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_OVERLAP`.
+**Errors.** `E_VALIDATION`, `E_INVALID_TIME` (the duration of the transition), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_OVERLAP`.
 
 **Inverse.** `patch` of the items. **Idempotency.** The same arguments on the result give the same document.
 
@@ -7668,6 +7670,7 @@ Lays the chosen clips on the beats of a piece of music: each clip starts on a be
 - `ok_trims_long_clips`
 - `ok_short_clip_leaves_a_gap`
 - `ok_more_clips_than_beats`
+- `err_invalid_time_transition_duration`
 - `err_validation_every_not_allowed`
 - `err_validation_no_items`
 - `err_invalid_state_no_beat_markers`

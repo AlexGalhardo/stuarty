@@ -157,9 +157,10 @@ type LutSpec struct {
 
 // GradeSpec is the advanced colour of a layer: the bands, wheels and curves of the item, as stored.
 type GradeSpec struct {
-	Hsl    []timeline.HslBand `json:"hsl,omitempty"`
-	Wheels *timeline.Wheels   `json:"wheels,omitempty"`
-	Curves *timeline.Curves   `json:"curves,omitempty"`
+	Hsl    []timeline.HslBand      `json:"hsl,omitempty"`
+	Wheels *timeline.Wheels        `json:"wheels,omitempty"`
+	LGG    *timeline.LiftGammaGain `json:"lgg,omitempty"`
+	Curves *timeline.Curves        `json:"curves,omitempty"`
 }
 
 // ChromaKeySpec is the key of a layer with the colour already resolved to #RRGGBB or #RRGGBBAA.

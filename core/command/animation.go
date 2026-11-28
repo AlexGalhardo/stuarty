@@ -11,7 +11,7 @@ import (
 func init() {
 	Register(Define(Spec{
 		Name:    "animation.apply_preset",
-		Summary: "Animates the start or end of a visual item with a motion preset.",
+		Summary: "Animates an item edge with a motion preset.",
 		Description: "Writes ordinary keyframes (with a Bezier easing where the preset needs a curve) on the first " +
 			"duration frames (edge in) or the last ones (edge out) of a clip, text, caption or shape item; edit them " +
 			"afterwards with keyframe.set and keyframe.set_easing. Keyframes of the same properties inside that window " +
@@ -27,7 +27,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "animation.list_presets",
-		Summary: "Describes the animation presets and the named Bezier curves.",
+		Summary: "Lists the animation presets and Bezier curves.",
 		Description: "Changes nothing. The result lists, for each preset of animation.apply_preset, what it " +
 			"animates and the range and default of its parameters, and the four numbers of each named curve of " +
 			"keyframe.set_easing.",

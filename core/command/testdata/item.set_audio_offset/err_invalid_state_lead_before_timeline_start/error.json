@@ -1,0 +1,7 @@
+{
+  "code": "E_INVALID_STATE",
+  "message": "The audio would start 30 frames before the picture, before the start of the timeline.",
+  "hint": "Use a lead of at most \"10f\" (0.333s), the start of the item.",
+  "retryable": false,
+  "path": "args.lead"
+}

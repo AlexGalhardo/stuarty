@@ -32,12 +32,14 @@ func processedOf(doc *timeline.Document, it *timeline.Item) *ProcessedAudio {
 		return nil
 	}
 
-	src, ok := PreviewSource(doc, it.ID, it.Start, it.Start+it.Duration)
+	s, e := audioSpan(it)
+
+	src, ok := PreviewSource(doc, it.ID, s, e)
 	if !ok {
 		return nil
 	}
 
-	return &ProcessedAudio{Key: PreviewKey(doc, &src), Start: it.Start, Frames: it.Duration}
+	return &ProcessedAudio{Key: PreviewKey(doc, &src), Start: s, Frames: e - s}
 }
 
 // PreviewSource is the source that the file of an item holds over the timeline frames [from, to) clipped to the item:
@@ -49,7 +51,9 @@ func PreviewSource(doc *timeline.Document, itemID string, from, to int) (AudioSo
 		return AudioSource{}, false
 	}
 
-	cs, ce := max(from, it.Start), min(to, it.Start+it.Duration)
+	s, e := audioSpan(&it)
+
+	cs, ce := max(from, s), min(to, e)
 	if cs >= ce {
 		return AudioSource{}, false
 	}

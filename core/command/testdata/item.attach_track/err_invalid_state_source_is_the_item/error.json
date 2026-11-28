@@ -1,0 +1,7 @@
+{
+  "code": "E_INVALID_STATE",
+  "message": "Item itm_m1n2p3q4r5 cannot follow itself.",
+  "hint": "Name another clip as source_item_id.",
+  "retryable": false,
+  "path": "args.source_item_id"
+}

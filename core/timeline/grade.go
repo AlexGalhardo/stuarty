@@ -178,3 +178,48 @@ func (it *Item) ColourValue(prop string) float64 {
 	}
 	return it.Hue
 }
+
+// LGGProblem says why the lift, gamma and gain are not valid (every channel is an integer -100 to 100,
+// and a group that is all zeros is not stored), or "".
+func LGGProblem(l *LiftGammaGain) string {
+	if l == nil {
+		return ""
+	}
+	if l.Lift == nil && l.Gamma == nil && l.Gain == nil {
+		return "lgg has no group"
+	}
+	for _, g := range []struct {
+		name string
+		c    *RGB
+	}{{"lift", l.Lift}, {"gamma", l.Gamma}, {"gain", l.Gain}} {
+		if g.c == nil {
+			continue
+		}
+		if g.c.IsZero() {
+			return g.name + " is all zeros and is not stored"
+		}
+		for _, v := range []int{g.c.R, g.c.G, g.c.B} {
+			if v < -100 || v > 100 {
+				return g.name + " channels are -100 to 100"
+			}
+		}
+	}
+	return ""
+}
+
+// LGGTable is the table of one channel for a lift L, a gamma G and a gain N, each -100 to 100 (SDD-004 §3.18),
+// in integer arithmetic: the renderers build the same one (renderer/stuarty-renderer/src/grade.rs).
+func LGGTable(l, g, n int) [256]uint8 {
+	var t [256]uint8
+
+	for x := range t {
+		x16 := int64(x) * 257
+		t1 := min((x16*int64(65536+n*327))>>16, 65535)
+		t2 := min(max(t1+((int64(l)*164*(65535-t1))>>16), 0), 65535)
+		m := (t2 * (65535 - t2)) >> 14
+		t3 := min(max(t2+int64(g)*m/400, 0), 65535)
+		t[x] = uint8((t3*255 + 32767) / 65535)
+	}
+
+	return t
+}

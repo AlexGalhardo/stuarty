@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "The value of args.lift.r is 101, outside the accepted range.",
+  "hint": "Use a value between -100 and 100.",
+  "retryable": false,
+  "path": "args.lift.r"
+}

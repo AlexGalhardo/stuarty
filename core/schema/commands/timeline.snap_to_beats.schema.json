@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "every": {
+      "description": "Beats per clip: 1, 2 or 4; default 1.",
+      "maximum": 4,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "item_ids": {
+      "description": "The clips, in the order they play.",
+      "items": {
+        "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "reference_id": {
+      "description": "The music item whose markers are the beats.",
+      "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "transition": {
+      "additionalProperties": false,
+      "description": "A transition for the start of every clip but the first.",
+      "properties": {
+        "duration": {
+          "description": "Length of the transition; default 0.25s, shortened to fit the clip.",
+          "type": "string",
+          "x-vv-kind": "time"
+        },
+        "kind": {
+          "description": "A transition kind of item.set_transition.",
+          "enum": [
+            "fade",
+            "slide_left",
+            "slide_right",
+            "slide_up",
+            "slide_down",
+            "zoom",
+            "whip",
+            "dip",
+            "wipe",
+            "spin",
+            "shrink",
+            "grow",
+            "whip_pan",
+            "zoom_in",
+            "zoom_out",
+            "slide_push",
+            "glitch",
+            "light_leak"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "reference_id",
+    "item_ids"
+  ],
+  "type": "object"
+}

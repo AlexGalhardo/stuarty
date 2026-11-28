@@ -1,0 +1,7 @@
+{
+  "code": "E_OUT_OF_SOURCE",
+  "message": "The tail reads 30 source frames past the end of asset ast_3c5v8n2w6d.",
+  "hint": "Use a tail of at most \"10f\" (0.333s), what the source has after the last picture.",
+  "retryable": false,
+  "path": "args.tail"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "description": "false removes the stabilization; default true.",
+      "type": "boolean"
+    },
+    "item_id": {
+      "description": "A clip of a video asset.",
+      "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "max_crop_pct": {
+      "description": "The most the clip is enlarged to hide its borders, in percent, 0 to 25; default 8.",
+      "maximum": 25,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "smoothness": {
+      "description": "How smooth the camera becomes, 0 to 100; default 50.",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "item_id"
+  ],
+  "type": "object"
+}

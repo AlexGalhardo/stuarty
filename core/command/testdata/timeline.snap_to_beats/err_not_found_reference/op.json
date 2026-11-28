@@ -1,0 +1,9 @@
+{
+  "op": "timeline.snap_to_beats",
+  "args": {
+    "reference_id": "itm_zzzzzzzzzz",
+    "item_ids": [
+      "itm_m1n2p3q4r5"
+    ]
+  }
+}

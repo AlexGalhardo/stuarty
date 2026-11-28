@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/AlexGalhardo/stuarty/core/timeline"
+	"github.com/AlexGalhardo/stuarty/core/videoanalysis"
 )
 
 // randomOp returns a random operation of the test catalogue that makes sense for doc.
@@ -289,6 +290,46 @@ func (p *docPick) silences() string {
 // A command listed here gets its own seeded stream, which is enough to check that it keeps the document
 // valid and that its inverse restores it.
 var lateOps = map[string]func(p *docPick) string{
+	"clip.set_speed_ramp": func(p *docPick) string {
+		return fmt.Sprintf(`{"item_id":%q,"preset":%q,"ripple":%q}`, p.clip(),
+			p.oneOf("montage", "hero", "bullet", "jump_cut", "flash_in", "flash_out"), p.oneOf("none", "track"))
+	},
+	"clip.set_stabilization": func(p *docPick) string {
+		return fmt.Sprintf(`{"item_id":%q,"smoothness":%d,"max_crop_pct":%d,%s}`, p.clip(), p.n(101), p.n(26),
+			resolvedOf(shakyCamera(20+p.n(300))))
+	},
+	"item.attach_track": func(p *docPick) string {
+		return fmt.Sprintf(`{"item_id":%q,"source_item_id":%q,"offset_x":%d,"offset_y":%d,%s}`, p.item(), p.clip(),
+			p.n(200)-100, p.n(200)-100, resolvedOf(movingBox()))
+	},
+	"item.set_audio_offset": func(p *docPick) string {
+		return fmt.Sprintf(`{"item_id":%q,"tail":%q}`, p.clip(), p.frames(30))
+	},
+	"clip.set_color_wheels": func(p *docPick) string {
+		return fmt.Sprintf(
+			`{"item_id":%q,"lift":{"r":%d,"b":%d},"gamma":{"g":%d},"gain":{"r":%d,"g":%d,"b":%d}}`,
+			p.clip(),
+			p.n(201)-100,
+			p.n(201)-100,
+			p.n(201)-100,
+			p.n(201)-100,
+			p.n(201)-100,
+			p.n(201)-100,
+		)
+	},
+	"clip.auto_color": func(p *docPick) string {
+		lv := videoanalysis.Levels{P1: p.n(60), P50: 80 + p.n(100), P99: 180 + p.n(76)}
+
+		return fmt.Sprintf(`{"item_id":%q,"strength":%d,%s}`, p.clip(), p.n(101), resolvedOf(levelsOf(lv, lv, lv)))
+	},
+	"timeline.snap_to_beats": func(p *docPick) string {
+		return fmt.Sprintf(
+			`{"reference_id":%q,"item_ids":[%q],"every":%s}`,
+			p.audioItem(),
+			p.clip(),
+			p.oneOf("1", "2", "4"),
+		)
+	},
 	"caption.apply_style": func(p *docPick) string {
 		return fmt.Sprintf(`{"track_id":%q,"style":%q,"reset_overrides":%t}`,
 			p.vtrack(), p.oneOf(CaptionStyleIDs()...), p.n(2) == 0)
@@ -766,7 +807,9 @@ func randomStart(rng *rand.Rand) *timeline.Document {
 		shape("itm_x000000005", vidTr, 400, 60).
 		caption("itm_x000000003", 10, 4, func(it *timeline.Item) { it.LinkedItem = itemA }).
 		caption("itm_x000000006", 100, 3).
-		audio("itm_x000000004", 0, 300, 0).
+		audio("itm_x000000004", 0, 300, 0, func(it *timeline.Item) {
+			it.Markers = []timeline.Marker{{Frame: 0}, {Frame: 20}, {Frame: 40}, {Frame: 60}, {Frame: 80}, {Frame: 100}}
+		}).
 		clip("itm_x000000007", vidTr, 150, 50, 0)
 
 	if rng.Intn(2) == 0 {

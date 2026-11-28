@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.every is 3; it must be 1, 2 or 4.",
+  "hint": "Use 1 for a cut on every beat, 2 or 4 for a slower montage.",
+  "retryable": false,
+  "path": "args.every"
+}

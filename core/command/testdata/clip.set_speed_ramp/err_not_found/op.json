@@ -1,0 +1,7 @@
+{
+  "op": "clip.set_speed_ramp",
+  "args": {
+    "item_id": "itm_zzzzzzzzzz",
+    "preset": "montage"
+  }
+}

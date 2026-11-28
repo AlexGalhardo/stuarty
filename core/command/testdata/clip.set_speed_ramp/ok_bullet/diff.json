@@ -1,0 +1,55 @@
+[
+  {
+    "kind": "item.updated",
+    "id": "itm_m1n2p3q4r5",
+    "changes": {
+      "duration": [
+        150,
+        158
+      ],
+      "speed": [
+        {
+          "den": 1,
+          "num": 1
+        },
+        {
+          "den": 20,
+          "num": 19
+        }
+      ],
+      "speed_curve": [
+        null,
+        [
+          {
+            "speed": {
+              "den": 1,
+              "num": 2
+            },
+            "t": 0
+          },
+          {
+            "speed": {
+              "den": 4,
+              "num": 1
+            },
+            "t": 0.4
+          },
+          {
+            "speed": {
+              "den": 4,
+              "num": 1
+            },
+            "t": 0.6
+          },
+          {
+            "speed": {
+              "den": 1,
+              "num": 2
+            },
+            "t": 1
+          }
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.resolved.track is a stabilize analysis, not color.",
+  "hint": "Run job_start with kind video_analysis and analysis color.",
+  "retryable": false,
+  "path": "args.resolved"
+}

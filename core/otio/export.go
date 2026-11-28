@@ -653,7 +653,7 @@ func lostProperties(it *timeline.Item) []Lost {
 		{it.Shadow != nil, "drop shadow"},
 		{it.Outline != nil, "outline"},
 		{it.Lut != nil, "lookup table"},
-		{len(it.Hsl) > 0 || it.Wheels != nil || it.Curves != nil, "advanced colour"},
+		{len(it.Hsl) > 0 || it.Wheels != nil || it.Curves != nil || it.LGG != nil, "advanced colour"},
 		{it.Freeze, "freeze frame"},
 		{it.Crop != nil || it.Fit != "cover", "framing"},
 		{it.X != nil || it.Y != nil || it.Scale != 1 || it.Rotation != 0 || it.Opacity != 1, "transform and opacity"},

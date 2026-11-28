@@ -54,8 +54,8 @@ func TestRegistrySnapshotShape(t *testing.T) {
 		}
 	}
 
-	if len(cmds) != 97 {
-		t.Errorf("%d commands, want 97", len(cmds))
+	if len(cmds) != 104 {
+		t.Errorf("%d commands, want 104", len(cmds))
 	}
 }
 
@@ -111,8 +111,8 @@ func TestPartCSectionsMatchTheRegistry(t *testing.T) {
 		got[c.Name] = true
 	}
 
-	if len(want) != 97 {
-		t.Fatalf("Part C has %d sections, want 97", len(want))
+	if len(want) != 104 {
+		t.Fatalf("Part C has %d sections, want 104", len(want))
 	}
 
 	if len(sections) != len(want) {

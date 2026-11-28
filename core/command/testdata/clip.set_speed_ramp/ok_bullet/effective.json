@@ -1,0 +1,17 @@
+{
+  "adjusted": [],
+  "clamped": null,
+  "curve_points": 4,
+  "duration": {
+    "after": 158,
+    "before": 150
+  },
+  "linked_captions": [],
+  "preset": "bullet",
+  "result_duration": 158,
+  "shift": 0,
+  "speed": {
+    "den": 20,
+    "num": 19
+  }
+}

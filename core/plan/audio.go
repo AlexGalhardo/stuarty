@@ -131,15 +131,35 @@ func sources(doc *timeline.Document) []*timeline.Item {
 	return out
 }
 
-// fadeFactor is the combined linear fade-in / fade-out multiplier at frame r inside it.
+// audioSpan is the frames of the timeline over which an item sounds: its own, widened by the J cut before it and
+// the L cut after it (SDD-004 §3.20).
+func audioSpan(it *timeline.Item) (start, end int) {
+	return it.Start - it.AudioLead, it.Start + it.Duration + it.AudioTail
+}
+
+// audioOffset is the source frame, counted from source_in, that the audio of an item plays at its local frame k,
+// which is negative inside a J cut and past the duration inside an L cut (a floor division, constant speed).
+func audioOffset(it *timeline.Item, k int) int {
+	if k >= 0 || it.Speed.Den < 1 {
+		return it.SourceOffset(k)
+	}
+
+	n, d := k*it.Speed.Num, it.Speed.Den
+
+	return -((-n + d - 1) / d)
+}
+
+// fadeFactor is the combined linear fade-in / fade-out multiplier at frame r inside it. The fades are counted
+// from the ends of the longer window of a J or an L cut.
 func fadeFactor(it *timeline.Item, r float64) float64 {
 	f := 1.0
+	r += float64(it.AudioLead)
 
 	if it.FadeIn > 0 && r < float64(it.FadeIn) {
 		f *= r / float64(it.FadeIn)
 	}
 
-	if end := float64(it.Duration); it.FadeOut > 0 && r > end-float64(it.FadeOut) {
+	if end := float64(it.Duration + it.AudioLead + it.AudioTail); it.FadeOut > 0 && r > end-float64(it.FadeOut) {
 		f *= (end - r) / float64(it.FadeOut)
 	}
 
@@ -158,7 +178,9 @@ func Audio(doc *timeline.Document, from, to int) []AudioSource {
 	var out []AudioSource
 
 	for _, it := range sources(doc) {
-		cs, ce := max(from, it.Start), min(to, it.Start+it.Duration)
+		s, e := audioSpan(it)
+
+		cs, ce := max(from, s), min(to, e)
 		if cs >= ce {
 			continue
 		}
@@ -175,7 +197,7 @@ func audioSource(doc *timeline.Document, it *timeline.Item, cs, ce int) AudioSou
 
 	pos := int64(it.SourceIn)
 	if it.Speed.Den > 0 {
-		pos += int64(it.SourceOffset(cs - it.Start))
+		pos += int64(audioOffset(it, cs-it.Start))
 	}
 
 	gain := envelope(it, fps, cs-it.Start, ce-it.Start)
@@ -220,11 +242,11 @@ func envelope(it *timeline.Item, fps timeline.Rational, rs, re int) []GainPoint 
 	}
 
 	if it.FadeIn > 0 {
-		marks[it.FadeIn] = true
+		marks[it.FadeIn-it.AudioLead] = true
 	}
 
 	if it.FadeOut > 0 {
-		marks[it.Duration-it.FadeOut] = true
+		marks[it.Duration+it.AudioTail-it.FadeOut] = true
 	}
 
 	frames := []int{}

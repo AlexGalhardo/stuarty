@@ -1,0 +1,17 @@
+[
+  {
+    "type": "patch",
+    "collection": "items",
+    "id": "itm_m1n2p3q4r5",
+    "set": {
+      "duration": 75,
+      "speed": {
+        "den": 1,
+        "num": 2
+      }
+    },
+    "unset": [
+      "speed_curve"
+    ]
+  }
+]

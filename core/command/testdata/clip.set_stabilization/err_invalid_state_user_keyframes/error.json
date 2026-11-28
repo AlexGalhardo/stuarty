@@ -1,0 +1,7 @@
+{
+  "code": "E_INVALID_STATE",
+  "message": "Item itm_m1n2p3q4r5 already has keyframes of x, y, rotation or scale.",
+  "hint": "Remove them first with keyframe.clear, or animate the clip after the stabilization is set.",
+  "retryable": false,
+  "path": "args.item_id"
+}
