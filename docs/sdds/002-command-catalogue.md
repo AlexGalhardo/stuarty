@@ -321,7 +321,7 @@ Scope is `edit` unless stated. "Time" marks arguments parsed by A.4. Optional ar
 | `clip.set_color` | `item_id`, `brightness?`, `contrast?`, `saturation?`, `temperature?`, `tint?`, `hue?` | Sets colour adjustment; also white balance and hue rotation (TASK-0233). See C.26 |
 | `clip.set_speed_ramp` | `item_id`, `preset` (`montage`, `hero`, `bullet`, `jump_cut`, `flash_in`, `flash_out`), `ripple?` | Gives a clip or audio item a speed ramp of a named preset: `clip.set_speed` with its curve (epic 115). See C.98 |
 | `clip.set_stabilization` | `item_id`, `smoothness?` (50), `max_crop_pct?` (8), `enabled?`, `resolved` | Steadies a shaky clip with keyframes against the smoothed motion of the camera of a `video_analysis` job (epic 115). See C.99 |
-| `item.attach_track` | `item_id`, `source_item_id`, `offset_x?`, `offset_y?`, `enabled?`, `resolved` | Pins an item to a moving object of another clip with keyframes of `x` and `y` from a tracked path (epic 115). See C.100 |
+| `item.attach_track` | `item_id`, `source_item_id`, `offset_x?`, `offset_y?`, `track?`, `enabled?`, `resolved` | Pins an item to a moving object of another clip with keyframes of `x` and `y` from a tracked path (epic 115). See C.100 |
 | `item.set_audio_offset` | `item_id`, `lead?`, `tail?` (times) | Starts the audio of a clip before its picture (J cut) or ends it after (L cut) (epic 115). See C.101 |
 | `clip.set_color_wheels` | `item_id`, `lift?`, `gamma?`, `gain?` (`{r?, g?, b?}` -100 to 100; `{}` clears a group) | Sets the lift, gamma and gain wheels of a clip (epic 115). See C.102 |
 | `clip.auto_color` | `item_id`, `strength?` (100), `resolved` | Balances the colour of a clip from the levels of a `video_analysis` job (epic 115). See C.103 |
@@ -7486,6 +7486,7 @@ Pins a text, shape, clip or blur region to a moving object of another clip (epic
 | `source_item_id` | item id | yes | none | the `clip` whose picture holds the object; it plays forward at a constant speed |
 | `offset_x`, `offset_y` | number | no | 0 | project pixels from the object to the centre of the item, -4096 to 4096 |
 | `enabled` | boolean | no | true | false removes the keyframes and the mark (`source_item_id` is then not needed) |
+| `track` | string | no | the newest | the `track` a `video_analysis` job answered with, to follow one of several tracked objects of the asset |
 | `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `track` analysis of the asset of the source clip, validated; required unless `enabled` is false |
 
 **Preconditions.** The arguments agree; both items exist; the item is not the source; the item has no keyframes of `x` or `y` that the command did not write (`E_INVALID_STATE`); the path covers the source range of the clip. An item that does not overlap the source clip in time holds the first or last position of the path.

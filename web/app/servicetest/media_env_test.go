@@ -67,6 +67,8 @@ type mediaCfg struct {
 	transcriber transcribe.Provider
 	// faces is the detector of the face_track job.
 	faces service.FaceDetector
+	// analyzer is the video analysis of the video_analysis job.
+	analyzer service.VideoAnalyzer
 	// wrapStore puts a decorator between the service and its store.
 	wrapStore func(service.Store) service.Store
 	// log receives the job lines of the service.
@@ -125,6 +127,7 @@ func newMediaEnv(tb testing.TB, cfg mediaCfg) *mediaEnv {
 
 		o.Transcriber = cfg.transcriber
 		o.FaceDetector = cfg.faces
+		o.VideoAnalyzer = cfg.analyzer
 		o.Log = cfg.log
 		o.JobWait = cfg.jobWait
 		o.Tools = cfg.tools

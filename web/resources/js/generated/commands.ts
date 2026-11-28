@@ -1912,6 +1912,10 @@ export interface ItemAttachTrackArgs {
    * The clip that holds the moving object; not needed with enabled false.
    */
   source_item_id?: string;
+  /**
+   * The track of the job result to follow, when the asset has several; default the newest.
+   */
+  track?: string;
 }
 
 export interface ItemCrossfadeArgs {

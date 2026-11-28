@@ -28,12 +28,13 @@ func init() {
 }
 
 type itemAttachTrackArgs struct {
-	ItemID       string            `json:"item_id"                  desc:"The item that follows: a clip, text, caption, shape or composition."                 pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	SourceItemID string            `json:"source_item_id,omitempty" desc:"The clip that holds the moving object; not needed with enabled false."               pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	OffsetX      *float64          `json:"offset_x,omitempty"       desc:"Project pixels from the object to the centre of the item, -4096 to 4096; default 0."                                                        min:"-4096" max:"4096"`
-	OffsetY      *float64          `json:"offset_y,omitempty"       desc:"As offset_x, downwards; default 0."                                                                                                         min:"-4096" max:"4096"`
+	ItemID       string            `json:"item_id"                  desc:"The item that follows: a clip, text, caption, shape or composition."                    pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	SourceItemID string            `json:"source_item_id,omitempty" desc:"The clip that holds the moving object; not needed with enabled false."                  pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	OffsetX      *float64          `json:"offset_x,omitempty"       desc:"Project pixels from the object to the centre of the item, -4096 to 4096; default 0."                                                           min:"-4096" max:"4096"`
+	OffsetY      *float64          `json:"offset_y,omitempty"       desc:"As offset_x, downwards; default 0."                                                                                                            min:"-4096" max:"4096"`
 	Enabled      *bool             `json:"enabled,omitempty"        desc:"false removes the attachment; default true."`
-	Resolved     *ResolvedAnalysis `json:"resolved,omitempty"       desc:"Filled by the service from the track analysis of the asset; never sent by a caller."                                                                               internal:"true"`
+	Track        string            `json:"track,omitempty"          desc:"The track of the job result to follow, when the asset has several; default the newest."`
+	Resolved     *ResolvedAnalysis `json:"resolved,omitempty"       desc:"Filled by the service from the track analysis of the asset; never sent by a caller."                                                                                  internal:"true"`
 }
 
 func applyItemAttachTrack(c *Context, a *itemAttachTrackArgs) error {
