@@ -297,6 +297,7 @@ Scope is `edit` unless stated. "Time" marks arguments parsed by A.4. Optional ar
 | `item.set_transition` | `item_id`, `edge` (`"in"`, `"out"`), `kind` (a transition kind or `null` to remove), `duration?` (time, as a length; default `"0.5s"`) | Sets or removes the transition on a visual item |
 | `item.set_audio` | `item_id`, `volume?`, `fade_in?` (time, as a length), `fade_out?`, `audio_muted?`, `denoise?`, `voice?` | Sets audio properties on a `clip` or `audio` item; also the noise reduction strength (TASK-0233) and the voice preset (TASK-0254) |
 | `item.crossfade` | `from_item_id`, `to_item_id`, `duration` (time, as a length), `track_id?` | Helper for RF-023. Requires two visual items on different tracks where `from` starts before `to` and the two overlap in time by at least `duration`. Sets `transition_out: fade` on `from` and `transition_in: fade` on `to`, both of that duration, and the matching audio fades. For two neighbours that touch on one track, `track_id` (another visual track) moves `to` there and makes it start `duration` earlier, from the source it has before the cut (C.20, VV-042) |
+| `timeline.snap_to_beats` | `reference_id`, `item_ids`, `every?` (1, 2 or 4), `transition?` | Lays clips on the beat markers of a music item, each ending on the next cut (epic 115). See C.104 |
 | `timeline.close_gap` | `track_id`, `at` (time), `ripple?` (`"track"` default, `"all"`) | Finds the empty range on the track that contains frame `at` and moves later items earlier by its length. Fails with `E_INVALID_STATE` when `at` is inside an item or after the last item |
 
 ### B.5 Clips and audio
@@ -317,6 +318,12 @@ Scope is `edit` unless stated. "Time" marks arguments parsed by A.4. Optional ar
 | `recording.set_background` | `item_id`, `kind`, `color?`, `asset_id?`, `shadow?` | Puts a colour or an image behind a screen clip and a shadow on it, or removes them (SDD-025 §20.2). See C.97 |
 | `clip.set_speed` | `item_id`, `speed` (`"1.5x"`, `"0.5x"` or a rational object) or `curve` (2 to 8 `{t, speed}` points), `ripple?` (`"none"` default, `"track"`) | Changes speed keeping the same source range: the new duration is `ceil(duration × old / new)`, reduced by the rounding excess if that would read past the end of the asset. Keyframe times and transition and fade lengths are scaled by the same ratio and rounded. With `ripple: "track"`, later items on the track shift by the change in length; otherwise a resulting overlap is `E_OVERLAP`. Captions linked to the clip are not changed; the lint reports them as out of sync until `caption.retime_from_clip` runs. A `composition` item takes a constant `speed` by the same rule (epic 53, C.25); a `curve` or a `reverse` on it is `E_VALIDATION` |
 | `clip.set_color` | `item_id`, `brightness?`, `contrast?`, `saturation?`, `temperature?`, `tint?`, `hue?` | Sets colour adjustment; also white balance and hue rotation (TASK-0233). See C.26 |
+| `clip.set_speed_ramp` | `item_id`, `preset` (`montage`, `hero`, `bullet`, `jump_cut`, `flash_in`, `flash_out`), `ripple?` | Gives a clip or audio item a speed ramp of a named preset: `clip.set_speed` with its curve (epic 115). See C.98 |
+| `clip.set_stabilization` | `item_id`, `smoothness?` (50), `max_crop_pct?` (8), `enabled?`, `resolved` | Steadies a shaky clip with keyframes against the smoothed motion of the camera of a `video_analysis` job (epic 115). See C.99 |
+| `item.attach_track` | `item_id`, `source_item_id`, `offset_x?`, `offset_y?`, `enabled?`, `resolved` | Pins an item to a moving object of another clip with keyframes of `x` and `y` from a tracked path (epic 115). See C.100 |
+| `item.set_audio_offset` | `item_id`, `lead?`, `tail?` (times) | Starts the audio of a clip before its picture (J cut) or ends it after (L cut) (epic 115). See C.101 |
+| `clip.set_color_wheels` | `item_id`, `lift?`, `gamma?`, `gain?` (`{r?, g?, b?}` -100 to 100, or null) | Sets the lift, gamma and gain wheels of a clip (epic 115). See C.102 |
+| `clip.auto_color` | `item_id`, `strength?` (100), `resolved` | Balances the colour of a clip from the levels of a `video_analysis` job (epic 115). See C.103 |
 | `clip.set_filter` | `item_id`, `filter?`, `amount?` | Sets the colour filter of a clip and how much of it is mixed in |
 | `clip.set_blur` | `item_id`, `radius` | Sets the blur radius of a clip in pixels; 0 removes it |
 | `clip.blur_region` | `item_id`, `x`, `y`, `width`, `height`, `start?`, `duration?`, `radius?`, `feather?`, `track_id?`, `new_id?`, `new_track_id?` | Blurs a rectangle of a clip for a time range, with a strong minimum, over a copy of the clip on a `Blur` track. See C.90 |
@@ -1814,9 +1821,9 @@ Sets or removes the transition on one edge of a visual item.
 | --- | --- | --- | --- | --- |
 | `item_id` | item id | yes | none | a visual item |
 | `edge` | `"in"` or `"out"` | yes | none | |
-| `kind` | `"fade"`, `"slide_left"`, `"slide_right"`, `"slide_up"`, `"slide_down"`, `"zoom"`, `"whip"`, `"dip"`, `"wipe"`, `"spin"`, `"shrink"`, `"grow"` or `null` | yes | none | `null` removes the transition. The last four were added by TASK-0278 (formulas in SDD-004 section 3.2) |
+| `kind` | `"fade"`, `"slide_left"`, `"slide_right"`, `"slide_up"`, `"slide_down"`, `"zoom"`, `"whip"`, `"dip"`, `"wipe"`, `"spin"`, `"shrink"`, `"grow"`, `"whip_pan"`, `"zoom_in"`, `"zoom_out"`, `"slide_push"`, `"glitch"`, `"light_leak"` or `null` | yes | none | `null` removes the transition. `zoom`, `whip`, `dip` and `wipe` were added by TASK-0278 (formulas in SDD-004 section 3.2); the last six by epic 115 (SDD-004 section 3.17) |
 | `color` | `#RRGGBB` | no | `"#000000"` | `dip` only; on another kind `E_VALIDATION`. Black is stored as absent |
-| `direction` | `"left"`, `"right"`, `"up"`, `"down"` | no | `"left"` | `whip` and `wipe` only; on another kind `E_VALIDATION`. `left` is stored as absent |
+| `direction` | `"left"`, `"right"`, `"up"`, `"down"` | no | `"left"` | `whip`, `wipe`, `whip_pan` and `slide_push` only; on another kind `E_VALIDATION`. `left` is stored as absent |
 | `duration` | time, as a length | no | `"0.5s"` | at least 1 frame; rejected with `kind: null` (`E_VALIDATION`). The default applies whenever it is omitted, even when a transition already exists |
 
 A transition needs something visible beneath it (VV-154): the previous clip must run under the edge, on another track below, so that the transition crosses it; otherwise the linter reports `L_TRANSITION_EMPTY` (a `transition_in` at frame 0 and a `transition_out` at the end of the picture, even when a bar, title or caption runs on after it, are not reported). The command itself does not check this. Example: clip A on the lower track ends at 4.5 s and clip B on the upper track starts at 4 s; B gets `{"item_id": B, "edge": "in", "kind": "fade", "duration": "0.5s"}`.
@@ -1878,6 +1885,9 @@ A transition needs something visible beneath it (VV-154): the previous clip must
 - `err_invalid_state_sum_exceeds_duration`
 - `ok_zoom`
 - `ok_spin`
+- `ok_creator_kinds`
+- `ok_slide_push_direction`
+- `err_validation_direction_on_zoom_in`
 - `ok_shrink`
 - `ok_grow`
 - `ok_whip_with_direction`
@@ -7380,3 +7390,290 @@ Puts a colour or an image behind a screen clip and a shadow on the clip, or remo
 - `err_type_mismatch_not_a_clip`
 - `err_type_mismatch_asset_not_an_image`
 - `err_limit_items`
+
+### C.98 `clip.set_speed_ramp`
+
+Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 115, SDD-004 section 3.21). It is `clip.set_speed` with the `curve` of the preset: the same rescale, the same limits and the same exact frame mapping, so the picture and the audio of the preview and of the export agree.
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | a `clip` of a video asset or an `audio` item that is not a freeze frame |
+| `preset` | `"montage"`, `"hero"`, `"bullet"`, `"jump_cut"`, `"flash_in"`, `"flash_out"` | yes | none | the points are in SDD-004 section 3.21 |
+| `ripple` | `"none"`, `"track"` | no | `"none"` | as `clip.set_speed` |
+
+**Preconditions and postconditions.** Those of `clip.set_speed` (C.25) with `curve` the points of the preset: the new duration, `speed`, `speed_curve`, the keyframes, the transitions, the fades and the shift of a ripple. `effective` is that of `clip.set_speed` and has `preset`.
+
+**Errors.** `E_VALIDATION` (a preset that is not one of the six, a composition item), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_OUT_OF_SOURCE`, `E_INVALID_TIME`, `E_OVERLAP`.
+
+**Inverse.** That of `clip.set_speed`. **Idempotency.** The same preset on an item that has it gives the same document.
+
+**Example.**
+
+```json
+{"op": "clip.set_speed_ramp", "args": {"item_id": "itm_m1n2p3q4r5", "preset": "montage"}}
+```
+
+**Golden cases.**
+
+- `ok_montage`
+- `ok_hero`
+- `ok_bullet`
+- `ok_jump_cut`
+- `ok_flash_in`
+- `ok_flash_out_ripple_track`
+- `ok_replaces_constant_speed`
+- `err_validation_unknown_preset`
+- `err_validation_composition_item`
+- `err_not_found`
+- `err_type_mismatch_text_item`
+
+### C.99 `clip.set_stabilization`
+
+Steadies a shaky clip by keyframing its position, rotation and scale against the smoothed motion of the camera (epic 115, SDD-004 section 3.19). The motion comes from a `video_analysis` job of kind `stabilize`, supplied by the service in `resolved`; the command never starts a job and the same track and options always give the same keyframes.
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | a `clip` of a video asset that plays forward at a constant speed and is not a freeze frame |
+| `smoothness` | integer | no | 50 | 0 to 100; 0 changes nothing but still writes the mark |
+| `max_crop_pct` | integer | no | 8 | 0 to 25: the most the clip may be enlarged to hide its borders, in percent |
+| `enabled` | boolean | no | true | false removes the keyframes of the stabilization and its mark (no `resolved` is needed) |
+| `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `stabilize` analysis of the clip's asset, validated; required unless `enabled` is false (`E_VALIDATION`) |
+
+**Preconditions.** The arguments agree; the item exists and is a clip of a video asset; it plays forward at a constant speed (`E_INVALID_STATE`); it has no keyframes of `x`, `y`, `rotation` or `scale` that the command did not write (`E_INVALID_STATE`, the hint says to remove them first with `keyframe.remove`); the camera path covers the source range the clip plays (a path that ends before the range holds its last value).
+
+**Postconditions.** As SDD-004 section 3.19: the clip has keyframes of `x`, `y`, `rotation` and `scale` (replacing the ones of an earlier stabilization), the first at frame 0, each property with at most 100, and `stabilization` `{smoothness, max_crop_pct, zoom}`. With `enabled` false the four keyframe lists and the mark are removed. `effective` has `zoom`, `keyframes` (the largest number on a property), `max_error` (pixels) and `track_samples`.
+
+**Errors.** `E_VALIDATION` (`resolved` missing or invalid, an option out of its range), `E_NOT_FOUND`, `E_TYPE_MISMATCH` (not a clip, or the asset is an image), `E_INVALID_STATE`.
+
+**Inverse.** `patch` of `keyframes`, `stabilization`. **Idempotency.** The same result with the same `resolved` and options.
+
+**Example.**
+
+```json
+{"op": "clip.set_stabilization", "args": {"item_id": "itm_m1n2p3q4r5", "smoothness": 70, "max_crop_pct": 10}}
+```
+
+**Golden cases.**
+
+- `ok_smooths_a_shaky_pan`
+- `ok_zoom_capped_by_max_crop`
+- `ok_zero_smoothness_writes_the_mark`
+- `ok_replaces_a_previous_stabilization`
+- `ok_disable_removes_keyframes`
+- `err_validation_resolved_missing`
+- `err_validation_resolved_invalid`
+- `err_validation_option_out_of_range`
+- `err_invalid_state_user_keyframes`
+- `err_invalid_state_speed_curve`
+- `err_not_found`
+- `err_type_mismatch_not_a_clip`
+
+### C.100 `item.attach_track`
+
+Pins a text, shape, clip or blur region to a moving object of another clip (epic 115, SDD-004 section 3.19): its `x` and `y` follow the path that a `video_analysis` job of kind `track` found. `resolved` carries the path, as for `clip.face_frame`.
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | the visual item that follows: a `clip`, `text`, `shape` or `caption` item |
+| `source_item_id` | item id | yes | none | the `clip` whose picture holds the object; it plays forward at a constant speed |
+| `offset_x`, `offset_y` | number | no | 0 | project pixels from the object to the centre of the item, -4096 to 4096 |
+| `enabled` | boolean | no | true | false removes the keyframes and the mark (`source_item_id` is then not needed) |
+| `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `track` analysis of the asset of the source clip, validated; required unless `enabled` is false |
+
+**Preconditions.** The arguments agree; both items exist; the item is not the source; the item has no keyframes of `x` or `y` that the command did not write (`E_INVALID_STATE`); the path covers the source range of the clip. An item that does not overlap the source clip in time holds the first or last position of the path.
+
+**Postconditions.** The item gets keyframes of `x` and `y`, at most 100 each, the first at frame 0, and `track_attach` `{source}`; the keyframes of an earlier attachment are replaced. With `enabled` false they and the mark are removed and the static `x` and `y` are kept. `effective` has `keyframes`, `max_error` and `track_samples`.
+
+**Errors.** `E_VALIDATION`, `E_NOT_FOUND` (the item, the source), `E_TYPE_MISMATCH` (an audio item; a source that is not a clip), `E_INVALID_STATE`.
+
+**Inverse.** `patch` of `keyframes` and `track_attach`. **Idempotency.** The same result with the same `resolved` and options.
+
+**Example.**
+
+```json
+{"op": "item.attach_track", "args": {"item_id": "itm_t1t1t1t1t1", "source_item_id": "itm_m1n2p3q4r5", "offset_y": -120}}
+```
+
+**Golden cases.**
+
+- `ok_follows_the_object`
+- `ok_offset`
+- `ok_holds_outside_the_source_clip`
+- `ok_replaces_a_previous_attachment`
+- `ok_detach_removes_keyframes`
+- `err_validation_resolved_missing`
+- `err_validation_resolved_invalid`
+- `err_validation_offset_out_of_range`
+- `err_invalid_state_user_keyframes`
+- `err_invalid_state_source_is_the_item`
+- `err_not_found`
+- `err_not_found_source`
+- `err_type_mismatch_audio_item`
+- `err_type_mismatch_source_not_a_clip`
+
+### C.101 `item.set_audio_offset`
+
+Splits the sound of a clip from its picture: a J cut (the audio starts before the picture) and an L cut (it goes on after the picture) (epic 115, SDD-004 section 3.20).
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | a `clip` of an asset that has audio, playing forward at a constant speed |
+| `lead` | time, as a length | one of the two | none | how long before the picture the audio starts; `"0s"` removes it |
+| `tail` | time, as a length | one of the two | none | how long after the picture the audio ends; `"0s"` removes it |
+
+**Preconditions.** At least one of `lead` and `tail` (`E_VALIDATION`); the times parse (`E_INVALID_TIME`); the item exists (`E_NOT_FOUND`), is a clip of an asset with audio (`E_TYPE_MISMATCH`) that is not a freeze, a reverse or a curve (`E_INVALID_STATE`); `lead` is at most the `start` of the item (`E_INVALID_STATE`), and at most the frames of the source before `source_in` at the speed of the item, and `tail` at most the frames of the source after the last one played (`E_OUT_OF_SOURCE`, the hint says the most).
+
+**Postconditions.** `audio_lead` and `audio_tail` are the given frames (a field not given keeps its value; 0 is stored as absent). The picture, `start`, `duration` and the transitions do not change. `effective` has `lead` and `tail` as the A.4 triple.
+
+**Errors.** `E_VALIDATION`, `E_INVALID_TIME`, `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_OUT_OF_SOURCE`.
+
+**Inverse.** `patch` of `audio_lead` and `audio_tail`. **Idempotency.** The same arguments give the same document.
+
+**Example.**
+
+```json
+{"op": "item.set_audio_offset", "args": {"item_id": "itm_m1n2p3q4r5", "lead": "0.5s"}}
+```
+
+**Golden cases.**
+
+- `ok_j_cut`
+- `ok_l_cut`
+- `ok_both`
+- `ok_zero_removes`
+- `ok_keeps_the_other_one`
+- `err_validation_neither_given`
+- `err_invalid_time_malformed`
+- `err_out_of_source_lead`
+- `err_out_of_source_tail`
+- `err_invalid_state_lead_before_timeline_start`
+- `err_invalid_state_speed_curve`
+- `err_not_found`
+- `err_type_mismatch_clip_without_audio`
+- `err_type_mismatch_text_item`
+
+### C.102 `clip.set_color_wheels`
+
+Sets the lift, gamma and gain wheels of a clip (epic 115, SDD-004 section 3.18).
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | a `clip` |
+| `lift`, `gamma`, `gain` | `{r?, g?, b?}` or `null` | at least one | none | integers -100 to 100; a channel not given is 0; `null` clears that group; a group not given keeps its value |
+
+**Postconditions.** The item has `lgg` with the groups given (a group that is all zeros is dropped, and `lgg` is removed when no group is left). `effective` has `lift`, `gamma` and `gain` (each `{r, g, b}`).
+
+**Errors.** `E_VALIDATION` (nothing given, a value out of range or not an integer, an unknown member), `E_NOT_FOUND`, `E_TYPE_MISMATCH` (not a clip).
+
+**Inverse.** `patch` of `lgg`. **Idempotency.** The same arguments give the same document.
+
+**Example.**
+
+```json
+{"op": "clip.set_color_wheels", "args": {"item_id": "itm_m1n2p3q4r5", "lift": {"b": 8}, "gain": {"r": 10, "g": 4}}}
+```
+
+**Golden cases.**
+
+- `ok_lift`
+- `ok_all_three_groups`
+- `ok_partial_channels`
+- `ok_null_clears_one_group`
+- `ok_all_zero_removes_lgg`
+- `ok_keeps_the_other_groups`
+- `err_validation_out_of_range`
+- `err_validation_none_given`
+- `err_validation_unknown_member`
+- `err_not_found`
+- `err_type_mismatch_audio_item`
+
+### C.103 `clip.auto_color`
+
+Balances the colour of a clip in one step: the blacks, the middle and the whites of each channel are moved to neutral targets by the lift, gamma and gain wheels (epic 115, SDD-004 section 3.18). The levels come from a `video_analysis` job of kind `color`, supplied by the service in `resolved`.
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `item_id` | item id | yes | none | a `clip` of a video or image asset |
+| `strength` | integer | no | 100 | 0 to 100 |
+| `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `color` analysis of the clip's asset, validated; required |
+
+**Postconditions.** `lgg` is the solution of SDD-004 section 3.18 scaled by `strength` (replacing the wheels set before; `lgg` is removed when the result is all zeros). `effective` has `lift`, `gamma`, `gain` and `levels` (the three levels of each channel the solution used).
+
+**Errors.** `E_VALIDATION` (`resolved` missing or of another analysis, `strength` out of range), `E_NOT_FOUND`, `E_TYPE_MISMATCH`.
+
+**Inverse.** `patch` of `lgg`. **Idempotency.** The same result with the same `resolved` and `strength`.
+
+**Example.**
+
+```json
+{"op": "clip.auto_color", "args": {"item_id": "itm_m1n2p3q4r5", "strength": 80}}
+```
+
+**Golden cases.**
+
+- `ok_cool_cast`
+- `ok_strength_half`
+- `ok_neutral_picture_changes_nothing`
+- `err_validation_resolved_missing`
+- `err_validation_resolved_wrong_analysis`
+- `err_validation_strength_out_of_range`
+- `err_not_found`
+- `err_type_mismatch_not_a_clip`
+
+### C.104 `timeline.snap_to_beats`
+
+Lays the chosen clips on the beats of a piece of music: each clip starts on a beat and ends on the next one that is `every` beats later (epic 115). The beats are the markers that `audio.mark_beats` wrote on the music item.
+
+**Arguments**
+
+| Name | Type | Required | Default | Rule |
+| --- | --- | --- | --- | --- |
+| `reference_id` | item id | yes | none | an `audio` item that has at least 2 markers |
+| `item_ids` | list of item ids | yes | none | 1 to 100 `clip` items, in the order they play; none is linked, none plays backwards and none is a freeze frame |
+| `every` | integer | no | 1 | 1, 2 or 4 |
+| `transition` | `{kind, duration?}` | no | none | a transition of `item.set_transition` put on the `in` edge of every clip but the first; `kind` any of its kinds, `duration` default `"0.25s"` and at most the shortest clip |
+
+**Postconditions.** The cut points are the markers of the reference, in timeline frames (`start` of the item plus the frame of the marker), every `every`-th from the first. The nth clip gets `start` the nth cut point and `duration` the distance to the next one, shortened (never lengthened) to what its source allows at its speed; a clip that is shorter than its slot ends early and leaves a gap that `effective.gaps` lists. Clips past the last cut point are not placed (`effective.placed` is the number that were). The clip keeps its track. Keyframes, markers and transitions that fall after a shortened end are dropped as `item.trim` does. `effective` has `cuts`, `placed`, `gaps` (`[{item_id, start, frames}]`) and `every`.
+
+**Preconditions.** The reference exists (`E_NOT_FOUND`) and is an audio item (`E_TYPE_MISMATCH`); it has at least 2 markers (`E_INVALID_STATE`, the hint says to run `audio.mark_beats`); `every` is 1, 2 or 4 and the lists are of the sizes above (`E_VALIDATION`); the items exist and are clips (`E_NOT_FOUND`, `E_TYPE_MISMATCH`); an item that is linked, reversed, a freeze or has a speed curve is `E_INVALID_STATE`; after the change no clip overlaps another item of its track (`E_OVERLAP`).
+
+**Errors.** `E_VALIDATION`, `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_OVERLAP`.
+
+**Inverse.** `patch` of the items. **Idempotency.** The same arguments on the result give the same document.
+
+**Example.**
+
+```json
+{"op": "timeline.snap_to_beats", "args": {"reference_id": "itm_a1a1a1a1a1", "item_ids": ["itm_c1c1c1c1c1", "itm_c2c2c2c2c2"], "every": 2}}
+```
+
+**Golden cases.**
+
+- `ok_every_beat`
+- `ok_every_second_beat`
+- `ok_every_fourth_beat`
+- `ok_with_transition`
+- `ok_trims_long_clips`
+- `ok_short_clip_leaves_a_gap`
+- `ok_more_clips_than_beats`
+- `err_validation_every_not_allowed`
+- `err_validation_no_items`
+- `err_invalid_state_no_beat_markers`
+- `err_invalid_state_linked_item`
+- `err_not_found_reference`
+- `err_not_found_item`
+- `err_type_mismatch_reference_not_audio`
+- `err_type_mismatch_item_not_a_clip`
+- `err_overlap`

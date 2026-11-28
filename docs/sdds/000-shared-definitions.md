@@ -295,7 +295,7 @@ An image document has a stream of its own, `GET /images/{id}/events` (SDD-006 §
 
 ## 6. Jobs
 
-Kinds: `ingest`, `transcribe`, `face_track` (SDD-024 §6: the faces of an asset by the local helper; scope `media`, started like `transcribe`), `export`, `export_batch`, `frame`, `text.generate` (SDD-016 §6), `image.generate` and `voice.generate` (SDD-016 §6.1), `text.draft` (SDD-019 §6), `video.generate` (SDD-016 §6.4; the job stores the task id of the provider and resumes it after a restart), `image.edit` (SDD-016 §6.5), `image.export` (SDD-021 §6: the record of an `ImageExport`, always `succeeded`, with no project; a publication takes it as its thumbnail), and the kinds a feature epic registers as needing approval (SDD-015 §5). States: `queued`, `running`, `succeeded`, `failed`, `cancelled`, and `waiting_approval` (a job of a kind that needs approval, until a person or a rule approves it; it is not running and counts as active; at most 50 per submitter and 1000 in the workspace, `E_LIMIT_EXCEEDED` past either, SDD-015 §5). Asset ingest states: `pending`, `ingesting`, `ready`, `failed`.
+Kinds: `ingest`, `transcribe`, `face_track` (SDD-024 §6: the faces of an asset by the local helper; scope `media`, started like `transcribe`), `video_analysis` (SDD-004 §3.19: the motion of the camera, the path of a box or the levels of the picture, by Stuarty's own code; scope `media`), `export`, `export_batch`, `frame`, `text.generate` (SDD-016 §6), `image.generate` and `voice.generate` (SDD-016 §6.1), `text.draft` (SDD-019 §6), `video.generate` (SDD-016 §6.4; the job stores the task id of the provider and resumes it after a restart), `image.edit` (SDD-016 §6.5), `image.export` (SDD-021 §6: the record of an `ImageExport`, always `succeeded`, with no project; a publication takes it as its thumbnail), and the kinds a feature epic registers as needing approval (SDD-015 §5). States: `queued`, `running`, `succeeded`, `failed`, `cancelled`, and `waiting_approval` (a job of a kind that needs approval, until a person or a rule approves it; it is not running and counts as active; at most 50 per submitter and 1000 in the workspace, `E_LIMIT_EXCEEDED` past either, SDD-015 §5). Asset ingest states: `pending`, `ingesting`, `ready`, `failed`.
 
 ## 7. Database tables
 
@@ -311,7 +311,7 @@ Kinds: `ingest`, `transcribe`, `face_track` (SDD-024 §6: the faces of an asset 
 | `operations` | the append-only log, one row per committed batch of a timeline (its `project_id` column holds the timeline id) | SDD-005 |
 | `idempotency_keys` | stored batch results by key | SDD-005 |
 | `assets` | one row per file in the content store, by hash | SDD-005 |
-| `artifacts` | derived files of an asset (probe, normalized, proxy, chunks, thumbnails, peaks, silence, loudness, speech, beats, frames, transcript), keyed by asset hash, kind, profile version, variant and extension | SDD-005, SDD-011 §6 |
+| `artifacts` | derived files of an asset (probe, normalized, proxy, chunks, thumbnails, peaks, silence, loudness, speech, beats, frames, transcript, facetrack, videoanalysis), keyed by asset hash, kind, profile version, variant and extension | SDD-005, SDD-011 §6 |
 | `project_assets` | which project uses which asset, and trash state of that use | SDD-005 |
 | `jobs` | job state (ADR-0018) | SDD-005 |
 | `templates` | template documents | SDD-005 |
@@ -765,3 +765,20 @@ The operations of the registry of domain `audio` (`core/audio`, schemas in `core
 | `warm_room`, `smooth_deesser` | effect preset | the two presets of `fx.apply_preset` that are new in this epic |
 | `project_id` (on `SoundCreate`, `SoundList`, `SoundDescribe`) | field | the optional project an audio document is linked to (SDD-026 section 10); null for a standalone one |
 | `response`, `measured`, `final`, `lra`, `passes` | result member | what `SoundAnalyze` and `SoundExport` report (SDD-026 sections 5 and 6) |
+
+## 22. Video editor parity (epic 115, SDD-002 C.98 to C.104, SDD-004 §3.17 to §3.21)
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `clip.set_speed_ramp`, `clip.set_stabilization`, `item.attach_track`, `item.set_audio_offset`, `clip.set_color_wheels`, `clip.auto_color`, `timeline.snap_to_beats` | command | the seven commands of the epic, all scope `edit`, in the `video` domain; no service operation, tool or route is added (they run through `Edit`, NFR-020) |
+| `video_analysis` | job kind | the analysis of the pixels of an asset by Stuarty's own code, no model and no download: `analysis` is `stabilize` (the motion of the camera), `track` (the path of a box) or `color` (the levels of the picture); scope `media`, started like `transcribe`; it stores one `videoanalysis` artifact and writes no document |
+| `videoanalysis` | artifact kind | the result of a `video_analysis` job, `videoanalysis-1-<variant>.json` (SDD-004 §3.19); the variant is the analysis, the range and the box |
+| `montage`, `hero`, `bullet`, `jump_cut`, `flash_in`, `flash_out` | speed ramp preset id | the six presets of `clip.set_speed_ramp`, in this order (`timeline.SpeedRampPresets`, SDD-004 §3.21) |
+| `whip_pan`, `zoom_in`, `zoom_out`, `slide_push`, `glitch`, `light_leak` | transition kind | the six kinds added to `item.set_transition` (`spin`, the seventh creator transition, already existed; SDD-004 §3.17) |
+| `lgg` | item field | the lift, gamma and gain of a clip, `{lift, gamma, gain}` each `{r, g, b}` integers -100 to 100 (SDD-001 §3.5, SDD-004 §3.18); in the plan `grade.lgg` |
+| `audio_lead`, `audio_tail` | item field | the frames by which the audio of a clip starts before the picture (a J cut) and ends after it (an L cut) (SDD-001 §3.5, SDD-004 §3.20) |
+| `stabilization` | item field | `{smoothness, max_crop_pct, zoom}` on a clip: the mark that its `x`, `y`, `rotation` and `scale` keyframes were written by `clip.set_stabilization` (SDD-001 §3.5) |
+| `track_attach` | item field | `{source, smoothness?}` on a visual item: the mark that its `x` and `y` keyframes follow the clip `source`, written by `item.attach_track` (SDD-001 §3.4) |
+| `resolved` of `clip.set_stabilization`, `item.attach_track` and `clip.auto_color` | argument filled by the service | `{"track": <videoanalysis>}`: the `videoanalysis` artifact of the clip's asset, of the analysis the command needs, validated by `core/videoanalysis` |
+| `track_samples`, `max_error`, `zoom`, `keyframes`, `placed`, `gaps`, `cuts` | effective member | what the commands report in `effective` (SDD-002 C.98 to C.104) |
+| `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_VALIDATION` with `details.reason` `analysis_missing` | error | the service answers a command that needs a `videoanalysis` artifact with the hint to run `job_start` kind `video_analysis` first |
