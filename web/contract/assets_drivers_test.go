@@ -54,6 +54,26 @@ func assetToolCall(call string, args map[string]any) (string, map[string]any, er
 		return "media_import", map[string]any{"hash": args["hash"], "info": info}, nil
 	case "AssetRename":
 		return "media_import", map[string]any{"hash": args["hash"], "info": map[string]any{"name": args["name"]}}, nil
+	case "AssetImport":
+		// Hashes travel in paths, as for a project; with no project_id the call is for the library.
+		paths, _ := args["paths"].([]any)
+		hashes, _ := args["hashes"].([]any)
+		out := map[string]any{"paths": append(append([]any{}, paths...), hashes...)}
+
+		for _, k := range []string{"project_id", "timeline_id", "wait_ms"} {
+			if v, ok := args[k]; ok {
+				out[k] = v
+			}
+		}
+
+		return "media_import", out, nil
+	case "AssetUnlink":
+		out := map[string]any{"hash": args["hash"], "info": map[string]any{"unlink": true}}
+		if v, ok := args["project_id"]; ok {
+			out["project_id"] = v
+		}
+
+		return "media_import", out, nil
 	}
 
 	return "", nil, errors.New("the library has no tool for " + call)
@@ -144,6 +164,39 @@ func assetArgv(call string, raw json.RawMessage) (string, []string, error) {
 		return "asset:rename", []string{str("hash"), "--name", str("name")}, nil
 	case "AssetReveal":
 		return "asset:path", []string{str("hash")}, nil
+	case "AssetImport":
+		if paths, ok := a["paths"].([]any); ok {
+			for _, p := range paths {
+				argv = append(argv, p.(string))
+			}
+		}
+
+		if hashes, ok := a["hashes"].([]any); ok {
+			for _, h := range hashes {
+				argv = append(argv, "--hash", h.(string))
+			}
+		}
+
+		add("project_id")
+		add("timeline_id")
+
+		for i, v := range argv {
+			switch v {
+			case "--project_id":
+				argv[i] = "--project"
+			case "--timeline_id":
+				argv[i] = "--timeline"
+			}
+		}
+
+		return "asset:import", argv, nil
+	case "AssetUnlink":
+		argv = []string{str("hash")}
+		if v := str("project_id"); v != "" {
+			argv = append(argv, "--project", v)
+		}
+
+		return "asset:unlink", argv, nil
 	}
 
 	return "", nil, errors.New("the library has no command for " + call)

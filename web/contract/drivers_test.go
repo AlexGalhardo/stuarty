@@ -135,6 +135,10 @@ func callService(ctx context.Context, svc service.Service, s step) (any, error) 
 		return invoke(ctx, s, svc.AssetTag)
 	case "AssetRename":
 		return invoke(ctx, s, svc.AssetRename)
+	case "AssetImport":
+		return invoke(ctx, s, svc.AssetImport)
+	case "AssetUnlink":
+		return invoke(ctx, s, svc.AssetUnlink)
 	case "AssetReveal":
 		return invoke(ctx, s, svc.AssetReveal)
 	case "MediaInspect":
@@ -607,7 +611,7 @@ func toolCall(s step) (tool string, args map[string]any, err error) {
 		return "job_get", args, nil
 	case "RecordingStop":
 		return "job_cancel", map[string]any{"job_id": args["recording_id"]}, nil
-	case "AssetList", "AssetGet", "AssetUses", "AssetSetInfo", "AssetTag", "AssetRename":
+	case "AssetList", "AssetGet", "AssetUses", "AssetSetInfo", "AssetTag", "AssetRename", "AssetImport", "AssetUnlink":
 		return assetToolCall(s.Call, args)
 	case "ImageCreate", "ImageList", "ImageDescribe", "ImageEdit", "ImageUndo", "ImageRedo", "ImageExport",
 		"ImageImport":
@@ -1218,7 +1222,8 @@ func commandOf(s step) (name string, argv []string, stdin string, err error) {
 	}
 
 	switch s.Call {
-	case "AssetList", "AssetGet", "AssetUses", "AssetSetInfo", "AssetTag", "AssetRename", "AssetReveal":
+	case "AssetList", "AssetGet", "AssetUses", "AssetSetInfo", "AssetTag", "AssetRename", "AssetReveal", "AssetImport",
+		"AssetUnlink":
 		name, argv, err = assetArgv(s.Call, s.Args)
 
 		return name, argv, "", err
