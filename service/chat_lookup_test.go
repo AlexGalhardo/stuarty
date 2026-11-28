@@ -11,25 +11,27 @@ import (
 func TestExtraSearchDirsNameTheFoldersOfTheInstallers(t *testing.T) {
 	t.Parallel()
 
-	env := func(k string) string {
-		return map[string]string{"APPDATA": `C:\U\AppData\Roaming`, "LOCALAPPDATA": `C:\U\AppData\Local`}[k]
-	}
+	roaming, local, userHome := filepath.FromSlash("C:/U/AppData/Roaming"), filepath.FromSlash("C:/U/AppData/Local"),
+		filepath.FromSlash("C:/U")
+	env := func(k string) string { return map[string]string{"APPDATA": roaming, "LOCALAPPDATA": local}[k] }
 
-	win := extraSearchDirs("windows", `C:\U`, env)
+	win := extraSearchDirs("windows", userHome, env)
 	for _, want := range []string{
-		filepath.Join(`C:\U\AppData\Roaming`, "npm"), filepath.Join(`C:\U`, "scoop", "shims"), filepath.Join(`C:\U`, ".bun", "bin"),
+		filepath.Join(roaming, "npm"), filepath.Join(userHome, "scoop", "shims"), filepath.Join(userHome, ".bun", "bin"),
 	} {
 		if !slices.Contains(win, want) {
 			t.Errorf("windows folders %v lack %s", win, want)
 		}
 	}
 
-	if slices.Contains(win, "/usr/local/bin") {
+	if slices.Contains(win, filepath.FromSlash("/usr/local/bin")) {
 		t.Error("a Windows search must not name Unix folders")
 	}
 
-	unix := extraSearchDirs("linux", "/home/u", func(string) string { return "" })
-	if !slices.Contains(unix, filepath.Join("/home/u", ".local", "bin")) || !slices.Contains(unix, "/usr/local/bin") {
+	home := filepath.FromSlash("/home/u")
+	unix := extraSearchDirs("linux", home, func(string) string { return "" })
+
+	if !slices.Contains(unix, filepath.Join(home, ".local", "bin")) || !slices.Contains(unix, "/usr/local/bin") {
 		t.Errorf("unix folders: %v", unix)
 	}
 
