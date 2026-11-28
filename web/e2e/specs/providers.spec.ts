@@ -211,9 +211,18 @@ test.describe("AI providers", () => {
 		};
 		expect(list.providers.map((p) => p.id)).toEqual([
 			"anthropic",
+			"bfl",
+			"elevenlabs",
+			"fal",
 			"google",
+			"higgsfield",
+			"ideogram",
+			"luma",
 			"openai",
 			"openrouter",
+			"recraft",
+			"replicate",
+			"runway",
 		]);
 
 		let status = 0;

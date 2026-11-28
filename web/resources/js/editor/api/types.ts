@@ -1564,6 +1564,8 @@ export interface ProviderView {
 	credential_kinds: string[];
 	default_endpoint: string;
 	docs_url: string;
+	// The hosts the documentation names for the files the provider makes (SDD-016 section 2.5).
+	media_hosts?: string[];
 	connections: string[];
 }
 

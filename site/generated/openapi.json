@@ -8028,6 +8028,12 @@
           "id": {
             "type": "string"
           },
+          "media_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           }
