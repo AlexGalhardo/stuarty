@@ -27,7 +27,11 @@ func TestSecurity_T184_ALibraryUploadIsBoundedNamedSafelyAndOwned(t *testing.T) 
 		t.Errorf("the name keeps a path or a hidden character: %q", name)
 	}
 
-	if files := storeFiles(t, m.ws); len(files) != 1 || !strings.Contains(files[0], strings.TrimPrefix(hash, "sha256:")) {
+	if files := storeFiles(
+		t,
+		m.ws,
+	); len(files) != 1 ||
+		!strings.Contains(files[0], strings.TrimPrefix(hash, "sha256:")) {
 		t.Errorf("the file is not in the store by its hash: %v", files)
 	}
 
@@ -36,7 +40,11 @@ func TestSecurity_T184_ALibraryUploadIsBoundedNamedSafelyAndOwned(t *testing.T) 
 		{FileName: "a.mp4", Body: strings.NewReader(strings.Repeat("x", 500)), Size: 500},
 		{FileName: "a.mp4", Body: strings.NewReader(strings.Repeat("x", 500)), Size: -1},
 	} {
-		if _, uerr := m.svc.AssetUpload(alice, req); serviceErr(uerr) == nil || serviceErr(uerr).Code != "E_LIMIT_EXCEEDED" {
+		if _, uerr := m.svc.AssetUpload(
+			alice,
+			req,
+		); serviceErr(uerr) == nil ||
+			serviceErr(uerr).Code != "E_LIMIT_EXCEEDED" {
 			t.Errorf("a body over the cap = %v", uerr)
 		}
 	}
@@ -69,7 +77,10 @@ func TestSecurity_T184_ALibraryUploadIsBoundedNamedSafelyAndOwned(t *testing.T) 
 	limited := service.WithCaller(context.Background(), service.Caller{
 		Actor: "key:limited", Scopes: service.AllScopes, ProjectID: project,
 	})
-	readOnly := service.WithCaller(context.Background(), service.Caller{Actor: "key:r", Scopes: []string{service.ScopeRead}})
+	readOnly := service.WithCaller(
+		context.Background(),
+		service.Caller{Actor: "key:r", Scopes: []string{service.ScopeRead}},
+	)
 
 	for name, ctx := range map[string]context.Context{"project key": limited, "read key": readOnly} {
 		if _, uerr := m.svc.AssetUpload(ctx, upload("k.mp4", clipBytes)); uerr == nil {

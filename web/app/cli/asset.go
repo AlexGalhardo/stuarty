@@ -410,7 +410,11 @@ var assetUnlinkCmd = &spec{
 	positional: true,
 	write:      true,
 	flags: []flagDef{
-		{Name: "project", Kind: kindString, Usage: "the project to take the file out of; without it the library lets go of the file"},
+		{
+			Name:  "project",
+			Kind:  kindString,
+			Usage: "the project to take the file out of; without it the library lets go of the file",
+		},
 	},
 	run: func(ctx context.Context, c *call) (*output, error) {
 		hash, err := assetHash(c, "asset:unlink")

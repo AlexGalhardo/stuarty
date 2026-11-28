@@ -126,7 +126,11 @@ func (s *svc) libraryScan(ctx context.Context, c Caller) (map[string]*libraryEnt
 
 // libraryScanKept adds the files the caller keeps in the library with no project (SDD-005 section 5.5.2). A key
 // limited to one project sees that project's files only, so it sees none of these.
-func (s *svc) libraryScanKept(ctx context.Context, c Caller, byHash map[string]*libraryEntry) (map[string]*libraryEntry, error) {
+func (s *svc) libraryScanKept(
+	ctx context.Context,
+	c Caller,
+	byHash map[string]*libraryEntry,
+) (map[string]*libraryEntry, error) {
 	if c.ProjectID != "" {
 		return byHash, nil
 	}

@@ -256,7 +256,10 @@ func TestAssetImportIsOwnedPerUserAndRefusedForAProjectKey(t *testing.T) {
 		Actor: "key:limited", Scopes: service.AllScopes, ProjectID: project,
 	})
 
-	if _, err := m.svc.AssetImport(key, service.AssetImportRequest{Paths: []string{m.write("k.mp4", clipBytes)}}); err == nil {
+	if _, err := m.svc.AssetImport(
+		key,
+		service.AssetImportRequest{Paths: []string{m.write("k.mp4", clipBytes)}},
+	); err == nil {
 		t.Error("a key limited to one project imported into the library")
 	}
 
@@ -264,7 +267,10 @@ func TestAssetImportIsOwnedPerUserAndRefusedForAProjectKey(t *testing.T) {
 		t.Error("a key limited to one project uploaded into the library")
 	}
 
-	readOnly := service.WithCaller(context.Background(), service.Caller{Actor: "key:r", Scopes: []string{service.ScopeRead}})
+	readOnly := service.WithCaller(
+		context.Background(),
+		service.Caller{Actor: "key:r", Scopes: []string{service.ScopeRead}},
+	)
 	if _, err := m.svc.AssetUpload(readOnly, upload("r.mp4", clipBytes)); err == nil {
 		t.Error("a read key uploaded")
 	}
@@ -303,8 +309,8 @@ func TestImageImportFileKeepsACopyInTheLibraryWhenAsked(t *testing.T) {
 	only1 := pngBytes(t, 64, 48)
 
 	here, err := m.svc.ImageImportFile(ctx, service.ImageImportFileRequest{
-		ImageImportRequest: service.ImageImportRequest{SaveToLibrary: &only},
-		FileName:           "here.png", Body: strings.NewReader(string(only1)), Size: -1,
+		SaveToLibrary: &only,
+		FileName:      "here.png", Body: strings.NewReader(string(only1)), Size: -1,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -317,8 +323,8 @@ func TestImageImportFileKeepsACopyInTheLibraryWhenAsked(t *testing.T) {
 	other := pngBytes(t, 64, 49)
 
 	kept, err := m.svc.ImageImportFile(ctx, service.ImageImportFileRequest{
-		ImageImportRequest: service.ImageImportRequest{SaveToLibrary: &keep, Name: "Cover"},
-		FileName:           "kept.png", Body: strings.NewReader(string(other)), Size: -1,
+		SaveToLibrary: &keep, Name: "Cover",
+		FileName: "kept.png", Body: strings.NewReader(string(other)), Size: -1,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -334,5 +340,33 @@ func TestImageImportFileKeepsACopyInTheLibraryWhenAsked(t *testing.T) {
 		got.Allocations[0].TargetKind != asset.TargetImage || got.Allocations[0].TargetID != kept.ImageID ||
 		got.Allocations[0].ProjectID != "" {
 		t.Fatalf("detail = %+v, %v", got, err)
+	}
+}
+
+// A file that went into the document of a project (its ingest ended) leaves the project, and the library, when it
+// is unlinked: the file used only here is not kept anywhere else.
+func TestAssetUnlinkTakesAnAddedFileOutOfTheProject(t *testing.T) {
+	m := newMediaEnv(t, mediaCfg{})
+	ctx := m.as(ui)
+	project := m.newProject("Added")
+	no := false
+
+	req := upload("added.mp4", clipBytes)
+	req.SaveToLibrary, req.ProjectID, req.WaitMS = &no, project, 10000
+
+	res, err := m.svc.AssetUpload(ctx, req)
+	hash := importedHash(t, res, err)
+
+	if res.Assets[0].State != "ready" {
+		t.Fatalf("the file is %s, want ready and in the document", res.Assets[0].State)
+	}
+
+	unlinked, uerr := m.svc.AssetUnlink(ctx, service.AssetUnlinkRequest{Hash: hash, ProjectID: project})
+	if uerr != nil || unlinked.InLibrary || unlinked.Allocations != 0 {
+		t.Fatalf("unlink = %+v, %v", unlinked, uerr)
+	}
+
+	if list, lerr := m.svc.AssetList(ctx, service.AssetListRequest{}); lerr != nil || len(list.Assets) != 0 {
+		t.Errorf("the library still lists it: %+v, %v", list, lerr)
 	}
 }
