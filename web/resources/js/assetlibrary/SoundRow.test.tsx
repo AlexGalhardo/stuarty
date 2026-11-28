@@ -60,6 +60,14 @@ describe("a row of Sound Assets", () => {
 		expect(html).toContain("music");
 	});
 
+	test("a sound no project holds plays and draws from the library by its hash", () => {
+		const html = markup(sound({ projects: 0, poster: undefined }));
+		expect(html).toContain(
+			`src="/api/v1/assets/sha256%3A${"b".repeat(64)}/proxy"`,
+		);
+		expect(html).toContain('data-testid="waveform"');
+	});
+
 	test("shows the duration the service reported, as a timecode, and the size the service wrote", () => {
 		const html = markup(sound());
 		expect(html).toContain("01:05.250");

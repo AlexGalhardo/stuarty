@@ -61,6 +61,13 @@ describe("a card of the asset library", () => {
 		expect(html).toContain("b-roll");
 	});
 
+	test("a file no project holds draws its picture from the library by its hash", () => {
+		const html = markup(asset({ projects: 0 }));
+		expect(html).toContain(
+			`/api/v1/assets/sha256%3A${"a".repeat(64)}/thumbnail?width=320`,
+		);
+	});
+
 	test("an audio file has no picture and says its kind", () => {
 		const html = markup(
 			asset({

@@ -10,7 +10,7 @@ import { useLocale, useT } from "@/lib/i18n";
 import { createClient } from "../editor/api/client";
 import { HttpTransport } from "../editor/api/http";
 import type { LibraryAsset } from "../editor/api/types";
-import { thumbnailUrl } from "../editor/api/urls";
+import { libraryThumbnailUrl, thumbnailUrl } from "../editor/api/urls";
 import { formatSeconds } from "../editor/ui/timeFormat";
 import { AssetSize } from "./AssetSize";
 import { OriginBadge, ReusableBadge, TagChip } from "./badges";
@@ -25,10 +25,19 @@ const KIND_ICON: Record<string, ComponentType<{ className?: string }>> = {
 };
 
 function hasPicture(asset: LibraryAsset): boolean {
-	return (
-		asset.poster !== undefined &&
-		(asset.kind === "image" || asset.kind === "video")
-	);
+	return asset.kind === "image" || asset.kind === "video";
+}
+
+// The picture of a card: from the timeline that holds the file, or, for a file no project holds, from the library
+// by its hash (SDD-011 section 14.13).
+function pictureUrl(asset: LibraryAsset): string {
+	return asset.poster === undefined
+		? libraryThumbnailUrl(asset.hash, POSTER_WIDTH)
+		: thumbnailUrl(
+				asset.poster.timeline_id,
+				asset.poster.asset_id,
+				POSTER_WIDTH,
+			);
 }
 
 // Destination route when double-clicking or choosing "Open in editor" on an asset card.
@@ -127,13 +136,9 @@ export function MediaCard({
 					)}
 				>
 					<span className="relative flex aspect-video items-center justify-center overflow-hidden rounded-md bg-surface-hover text-sm text-text-muted">
-						{hasPicture(asset) && asset.poster !== undefined ? (
+						{hasPicture(asset) ? (
 							<img
-								src={thumbnailUrl(
-									asset.poster.timeline_id,
-									asset.poster.asset_id,
-									POSTER_WIDTH,
-								)}
+								src={pictureUrl(asset)}
 								alt=""
 								loading="lazy"
 								className="size-full object-cover"

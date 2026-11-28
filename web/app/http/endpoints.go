@@ -500,6 +500,21 @@ var Endpoints = []Endpoint{
 		Summary: "Take a file out of one project, or out of the library when no project is named",
 	},
 	{
+		ID: "assets.thumbnail", Method: http.MethodGet, Path: "/assets/{hash}/thumbnail", Service: "OpenFile",
+		Scope: service.ScopeRead, Uncounted: true, Status: 200,
+		Summary: "Download the thumbnail of a file of the library, by its hash",
+	},
+	{
+		ID: "assets.proxy", Method: http.MethodGet, Path: "/assets/{hash}/proxy", Service: "OpenFile",
+		Scope: service.ScopeRead, Uncounted: true, Status: 200,
+		Summary: "Download the proxy of a file of the library, by its hash",
+	},
+	{
+		ID: "assets.peaks", Method: http.MethodGet, Path: "/assets/{hash}/peaks", Service: "OpenFile",
+		Scope: service.ScopeRead, Uncounted: true, Status: 200,
+		Summary: "Download the audio peaks of a file of the library, by its hash",
+	},
+	{
 		ID:      "assets.reveal",
 		Method:  http.MethodPost,
 		Path:    "/assets/{hash}/reveal",

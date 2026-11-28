@@ -30,10 +30,25 @@ type assetUnlinkIn struct {
 	ProjectID string `json:"project_id,omitempty" doc:"The project to take the file out of; leave it out to remove the file from the library."`
 }
 
+type libraryFileIn struct {
+	assetRefIn
+	Width string `json:"width,omitempty" doc:"160, 320 (default) or 640."`
+}
+
 func (h *apiHandler) registerAssetImport() {
 	register(h, "assets.import", h.assetImport)
 	register(h, "assets.upload", h.assetUpload)
 	register(h, "assets.unlink", h.assetUnlink)
+	// The picture, the proxy and the peaks of a file of the library by its hash, for a file no project holds.
+	register(h, "assets.thumbnail", func(c *web.Ctx, in libraryFileIn) (noIn, error) {
+		return h.serveAsset(c, "thumbnail", "", in.Hash, in.Width)
+	})
+	register(h, "assets.proxy", func(c *web.Ctx, in assetRefIn) (noIn, error) {
+		return h.serveAsset(c, "proxy", "", in.Hash, "")
+	})
+	register(h, "assets.peaks", func(c *web.Ctx, in assetRefIn) (noIn, error) {
+		return h.serveAsset(c, "peaks", "", in.Hash, "")
+	})
 }
 
 func (h *apiHandler) assetImport(c *web.Ctx, in assetImportIn) (service.AssetImportResult, error) {

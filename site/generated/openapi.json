@@ -18558,6 +18558,92 @@
         "summary": "Set the description, the rights note and the reuse mark of a file"
       }
     },
+    "/api/v1/assets/{hash}/peaks": {
+      "get": {
+        "operationId": "assets.peaks",
+        "parameters": [
+          {
+            "description": "sha256: and 64 hex digits, as the library lists it.",
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the audio peaks of a file of the library, by its hash"
+      }
+    },
+    "/api/v1/assets/{hash}/proxy": {
+      "get": {
+        "operationId": "assets.proxy",
+        "parameters": [
+          {
+            "description": "sha256: and 64 hex digits, as the library lists it.",
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the proxy of a file of the library, by its hash"
+      }
+    },
     "/api/v1/assets/{hash}/rename": {
       "post": {
         "operationId": "assets.rename",
@@ -18790,6 +18876,57 @@
           }
         ],
         "summary": "Add and remove the tags of a file"
+      }
+    },
+    "/api/v1/assets/{hash}/thumbnail": {
+      "get": {
+        "operationId": "assets.thumbnail",
+        "parameters": [
+          {
+            "description": "160, 320 (default) or 640.",
+            "in": "query",
+            "name": "width",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "sha256: and 64 hex digits, as the library lists it.",
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download the thumbnail of a file of the library, by its hash"
       }
     },
     "/api/v1/assets/{hash}/unlink": {

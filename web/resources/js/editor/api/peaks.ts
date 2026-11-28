@@ -1,5 +1,9 @@
 import { fromResponse } from "./errors";
-import { peaksUrl } from "./urls";
+import { libraryPeaksUrl, peaksUrl } from "./urls";
+
+// The project of a file of the library that no project holds: the peaks are read by the hash of the file, given as
+// the asset id (SDD-011 section 14.13).
+export const LIBRARY_SOURCE = "";
 
 // The server says a long sound's peaks are being computed by a job (SDD-011 section 6.3.1). Only that answer is
 // worth asking again: the same 409 also means an asset whose ingest failed, which no wait will fix.
@@ -13,7 +17,11 @@ export async function fetchPeaks(
 	assetId: string,
 	signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
-	const response = await fetch(peaksUrl(projectId, assetId), {
+	const url =
+		projectId === LIBRARY_SOURCE
+			? libraryPeaksUrl(assetId)
+			: peaksUrl(projectId, assetId);
+	const response = await fetch(url, {
 		credentials: "same-origin",
 		signal,
 	});
