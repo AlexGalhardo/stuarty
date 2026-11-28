@@ -30,9 +30,9 @@ func init() {
 	Register(Define(Spec{
 		Name:    "item.set_transition",
 		Summary: "Sets or removes the transition on one edge of a visual item.",
-		Description: "Sets a fade, a slide, a zoom, a whip, a dip, a wipe, a spin, a shrink or a grow on the in or out edge, 0.5 seconds long unless " +
+		Description: "Sets a fade, a slide, a zoom, a whip, a dip, a wipe, a spin, a shrink, a grow, a whip_pan, a zoom_in, a zoom_out, a slide_push, a glitch or a light_leak on the in or out edge, 0.5 seconds long unless " +
 			"duration is given; kind null removes the transition. color (#RRGGBB, default black) is for dip; " +
-			"direction (left, right, up or down, default left) is for whip and wipe. The two transitions together " +
+			"direction (left, right, up or down, default left) is for whip, wipe, whip_pan and slide_push. The two transitions together " +
 			"cannot be longer than the item. A transition needs something visible beneath it: to crossfade, let the previous clip " +
 			"run under it, on another track below, so that it is still playing during the duration of the in edge " +
 			"(or already playing during the out edge); otherwise lint reports L_TRANSITION_EMPTY. For example, " +
@@ -45,7 +45,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "item.set_audio",
-		Summary: "Sets volume, fades, mute, noise reduction or voice of a clip or audio item.",
+		Summary: "Sets volume, fades, mute, denoise or voice.",
 		Description: "Sets the given values. Volume 1, fades of 0, audio_muted false, denoise 0 and voice none clear " +
 			"the stored value. audio_muted applies to clip items only. denoise is the noise reduction strength, 0 to " +
 			"1. voice is a preset for speech: clear, warm, deep, bright or radio. The two fades together cannot be " +
@@ -204,15 +204,21 @@ var transitionKinds = []string{
 	"spin",
 	"shrink",
 	"grow",
+	"whip_pan",
+	"zoom_in",
+	"zoom_out",
+	"slide_push",
+	"glitch",
+	"light_leak",
 }
 
 type itemTransitionArgs struct {
-	ItemID    string `json:"item_id"             desc:"A clip, text, caption or shape item."                                                                               pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Edge      string `json:"edge"                desc:"The edge: in or out."                                                                                                                                                      enum:"in,out"`
-	Kind      any    `json:"kind"                desc:"fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, or null to remove."                                                                                  schema:"transition_kind"`
+	ItemID    string `json:"item_id"             desc:"A clip, text, caption or shape item."                                                                                                                                            pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Edge      string `json:"edge"                desc:"The edge: in or out."                                                                                                                                                                                                                   enum:"in,out"`
+	Kind      any    `json:"kind"                desc:"fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak, or null to remove."                                                                                  schema:"transition_kind"`
 	Duration  *Time  `json:"duration,omitempty"  desc:"Length of the transition, at least 1 frame; default 0.5s."`
-	Color     string `json:"color,omitempty"     desc:"dip only: #RRGGBB, default #000000."                                                                                pattern:"^#[0-9A-Fa-f]{6}$"`
-	Direction string `json:"direction,omitempty" desc:"whip and wipe only: left (default), right, up or down."                                                                                                                    enum:"left,right,up,down"`
+	Color     string `json:"color,omitempty"     desc:"dip only: #RRGGBB, default #000000."                                                                                                                                             pattern:"^#[0-9A-Fa-f]{6}$"`
+	Direction string `json:"direction,omitempty" desc:"whip, wipe, whip_pan and slide_push only: left (default), right, up or down."                                                                                                                                                           enum:"left,right,up,down"`
 }
 
 // checkTransitionParams refuses a colour on anything but a dip, and a direction on anything but a
@@ -228,9 +234,13 @@ func checkTransitionParams(a *itemTransitionArgs, kind string) *Error {
 			"args.color %q is not #RRGGBB.",
 			a.Color,
 		).WithHint("Use a colour like \"#FF8800\".")
-	case a.Direction != "" && kind != "whip" && kind != "wipe":
-		return invalidArg("args.direction", "args.direction applies to whip and wipe transitions, not to %v.", a.Kind).
-			WithHint("Send direction with kind \"whip\" or \"wipe\".")
+	case a.Direction != "" && !timeline.DirectionTransition(kind):
+		return invalidArg(
+			"args.direction",
+			"args.direction applies to whip, wipe, whip_pan and slide_push transitions, not to %v.",
+			a.Kind,
+		).
+			WithHint("Send direction with kind \"whip\", \"wipe\", \"whip_pan\" or \"slide_push\".")
 	case a.Direction != "" && !slices.Contains([]string{"left", "right", "up", "down"}, a.Direction):
 		return invalidArg("args.direction", "args.direction %q is not a direction.", a.Direction).
 			WithHint("Use left, right, up or down.")
@@ -248,7 +258,7 @@ func applyItemSetTransition(c *Context, a *itemTransitionArgs) error {
 		}
 	case !isString || !slices.Contains(transitionKinds, kind):
 		return invalidArg("args.kind", "args.kind %v is not a transition kind.", a.Kind).
-			WithHint("Use fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow or null.")
+			WithHint("Use fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak or null.")
 	}
 	if err := checkTransitionParams(a, kind); err != nil {
 		return err

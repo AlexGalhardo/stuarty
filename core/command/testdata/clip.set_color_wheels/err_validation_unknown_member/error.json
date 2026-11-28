@@ -1,0 +1,14 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.lift.x is not an argument of this command.",
+  "hint": "The arguments are: b, g, r.",
+  "retryable": false,
+  "path": "args.lift.x",
+  "details": {
+    "allowed": [
+      "b",
+      "g",
+      "r"
+    ]
+  }
+}

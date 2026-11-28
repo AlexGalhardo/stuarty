@@ -471,7 +471,9 @@ func windowAudio(doc *timeline.Document, from, to int) []WindowAudio {
 	fps := doc.Settings.FPS
 
 	for _, it := range sources(doc) {
-		cs, ce := max(from, it.Start), min(to, it.Start+it.Duration)
+		s, e := audioSpan(it)
+
+		cs, ce := max(from, s), min(to, e)
 		if cs >= ce {
 			continue
 		}
@@ -489,7 +491,7 @@ func windowAudio(doc *timeline.Document, from, to int) []WindowAudio {
 
 		pos := int64(it.SourceIn)
 		if it.Speed.Den > 0 {
-			pos += int64(it.SourceOffset(cs - it.Start))
+			pos += int64(audioOffset(it, cs-it.Start))
 			wa.Speed = round3(float64(it.Speed.Num) / float64(it.Speed.Den))
 			wa.Curve = curveOf(it, cs)
 			wa.Reverse = it.Reverse

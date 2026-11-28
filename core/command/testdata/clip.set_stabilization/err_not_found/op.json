@@ -1,0 +1,6 @@
+{
+  "op": "clip.set_stabilization",
+  "args": {
+    "item_id": "itm_zzzzzzzzzz"
+  }
+}

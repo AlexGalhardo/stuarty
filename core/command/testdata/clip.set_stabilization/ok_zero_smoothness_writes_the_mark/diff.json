@@ -1,0 +1,57 @@
+[
+  {
+    "kind": "item.updated",
+    "id": "itm_m1n2p3q4r5",
+    "changes": {
+      "keyframes": [
+        null,
+        {
+          "rotation": [
+            {
+              "easing": "linear",
+              "t": 0,
+              "value": 0
+            },
+            {
+              "easing": "linear",
+              "t": 89,
+              "value": 0
+            }
+          ],
+          "x": [
+            {
+              "easing": "linear",
+              "t": 0,
+              "value": 540
+            },
+            {
+              "easing": "linear",
+              "t": 89,
+              "value": 540
+            }
+          ],
+          "y": [
+            {
+              "easing": "linear",
+              "t": 0,
+              "value": 960
+            },
+            {
+              "easing": "linear",
+              "t": 89,
+              "value": 960
+            }
+          ]
+        }
+      ],
+      "stabilization": [
+        null,
+        {
+          "max_crop_pct": 8,
+          "smoothness": 0,
+          "zoom": 1
+        }
+      ]
+    }
+  }
+]

@@ -12,7 +12,7 @@ import (
 func init() {
 	Register(Define(Spec{
 		Name:    "caption.from_transcript",
-		Summary: "Creates captions for the speech of a clip from its transcript.",
+		Summary: "Creates captions from a clip's transcript.",
 		Description: "Groups the transcript words of the visible range of the clip into captions of at most max_words " +
 			"words and max_chars characters, split at pauses longer than max_gap, and links them to the clip. With " +
 			"replace (the default) the captions already linked to the clip on that track are removed first. The " +
@@ -27,7 +27,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "caption.retime_from_clip",
-		Summary: "Retimes captions linked to a clip after it is moved, trimmed or sped up.",
+		Summary: "Retimes the captions of a clip after it changes.",
 		Description: "Maps the transcript words of the visible range to the timeline again and gives them to the " +
 			"linked captions in order, each taking as many words as it has. Edited texts are kept when the word " +
 			"count is unchanged. The transcript is supplied by the service in resolved.",

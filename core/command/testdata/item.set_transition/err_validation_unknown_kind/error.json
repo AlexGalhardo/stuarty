@@ -1,7 +1,7 @@
 {
   "code": "E_VALIDATION",
   "message": "args.kind bounce is not a transition kind.",
-  "hint": "Use fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow or null.",
+  "hint": "Use fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak or null.",
   "retryable": false,
   "path": "args.kind"
 }

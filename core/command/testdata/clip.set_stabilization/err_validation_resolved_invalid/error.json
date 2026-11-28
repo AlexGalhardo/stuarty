@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.resolved.track is not valid: invalid video analysis: a camera track has 2 to 18000 samples.",
+  "hint": "Run the video_analysis job of the asset again; the stored analysis cannot be read.",
+  "retryable": false,
+  "path": "args.resolved"
+}

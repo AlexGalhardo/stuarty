@@ -1,0 +1,7 @@
+{
+  "op": "item.set_audio_offset",
+  "args": {
+    "item_id": "itm_zzzzzzzzzz",
+    "lead": "5f"
+  }
+}

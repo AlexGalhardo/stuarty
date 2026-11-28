@@ -1,0 +1,17 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.preset is \"rocket\", which is not one of the accepted values.",
+  "hint": "Use one of: montage, hero, bullet, jump_cut, flash_in, flash_out.",
+  "retryable": false,
+  "path": "args.preset",
+  "details": {
+    "allowed": [
+      "montage",
+      "hero",
+      "bullet",
+      "jump_cut",
+      "flash_in",
+      "flash_out"
+    ]
+  }
+}

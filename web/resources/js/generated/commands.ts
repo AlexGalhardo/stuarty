@@ -700,6 +700,17 @@ export interface ClipAddCompositionArgs {
   track_id: string;
 }
 
+export interface ClipAutoColorArgs {
+  /**
+   * A clip.
+   */
+  item_id: string;
+  /**
+   * How much of the correction is kept, 0 to 100; default 100.
+   */
+  strength?: number;
+}
+
 export interface ClipBlurRegionArgs {
   /**
    * A length. Default up to the end of the clip.
@@ -1038,6 +1049,64 @@ export interface ClipSetColorArgs {
   };
 }
 
+export interface ClipSetColorWheelsArgs {
+  /**
+   * The whites; {} removes the group.
+   */
+  gain?: {
+    /**
+     * Blue, -100 to 100; default 0.
+     */
+    b?: number;
+    /**
+     * Green, -100 to 100; default 0.
+     */
+    g?: number;
+    /**
+     * Red, -100 to 100; default 0.
+     */
+    r?: number;
+  };
+  /**
+   * The middle; {} removes the group.
+   */
+  gamma?: {
+    /**
+     * Blue, -100 to 100; default 0.
+     */
+    b?: number;
+    /**
+     * Green, -100 to 100; default 0.
+     */
+    g?: number;
+    /**
+     * Red, -100 to 100; default 0.
+     */
+    r?: number;
+  };
+  /**
+   * A clip.
+   */
+  item_id: string;
+  /**
+   * The blacks; {} removes the group.
+   */
+  lift?: {
+    /**
+     * Blue, -100 to 100; default 0.
+     */
+    b?: number;
+    /**
+     * Green, -100 to 100; default 0.
+     */
+    g?: number;
+    /**
+     * Red, -100 to 100; default 0.
+     */
+    r?: number;
+  };
+}
+
 export interface ClipSetEffectsArgs {
   /**
    * The effects in order, up to 6, each kind once; [] removes them all.
@@ -1268,6 +1337,40 @@ export interface ClipSetSpeedArgs {
         den: number;
         num: number;
       };
+}
+
+export interface ClipSetSpeedRampArgs {
+  /**
+   * A clip of a video asset, or an audio item.
+   */
+  item_id: string;
+  /**
+   * montage, hero, bullet, jump_cut, flash_in or flash_out.
+   */
+  preset: "montage" | "hero" | "bullet" | "jump_cut" | "flash_in" | "flash_out";
+  /**
+   * none (default) or track: shift the later items of the track.
+   */
+  ripple?: "none" | "track";
+}
+
+export interface ClipSetStabilizationArgs {
+  /**
+   * false removes the stabilization; default true.
+   */
+  enabled?: boolean;
+  /**
+   * A clip of a video asset.
+   */
+  item_id: string;
+  /**
+   * The most the clip is enlarged to hide its borders, in percent, 0 to 25; default 8.
+   */
+  max_crop_pct?: number;
+  /**
+   * How smooth the camera becomes, 0 to 100; default 50.
+   */
+  smoothness?: number;
 }
 
 export interface CompositionCreateFromSelectionArgs {
@@ -1788,6 +1891,29 @@ export interface FontRemoveArgs {
   family: string;
 }
 
+export interface ItemAttachTrackArgs {
+  /**
+   * false removes the attachment; default true.
+   */
+  enabled?: boolean;
+  /**
+   * The item that follows: a clip, text, caption, shape or composition.
+   */
+  item_id: string;
+  /**
+   * Project pixels from the object to the centre of the item, -4096 to 4096; default 0.
+   */
+  offset_x?: number;
+  /**
+   * As offset_x, downwards; default 0.
+   */
+  offset_y?: number;
+  /**
+   * The clip that holds the moving object; not needed with enabled false.
+   */
+  source_item_id?: string;
+}
+
 export interface ItemCrossfadeArgs {
   /**
    * Length of the crossfade, at least 1 frame.
@@ -1987,6 +2113,21 @@ export interface ItemSetAudioArgs {
   volume?: number;
 }
 
+export interface ItemSetAudioOffsetArgs {
+  /**
+   * A clip of a video asset with audio.
+   */
+  item_id: string;
+  /**
+   * How long before the picture the audio starts (J cut); 0s removes it.
+   */
+  lead?: string;
+  /**
+   * How long after the picture the audio ends (L cut); 0s removes it.
+   */
+  tail?: string;
+}
+
 export interface ItemSetEnabledArgs {
   /**
    * false turns the item off, true turns it on.
@@ -2031,7 +2172,7 @@ export interface ItemSetTransitionArgs {
    */
   color?: string;
   /**
-   * whip and wipe only: left (default), right, up or down.
+   * whip, wipe, whip_pan and slide_push only: left (default), right, up or down.
    */
   direction?: "left" | "right" | "up" | "down";
   /**
@@ -2047,7 +2188,7 @@ export interface ItemSetTransitionArgs {
    */
   item_id: string;
   /**
-   * fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, or null to remove.
+   * fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak, or null to remove.
    */
   kind:
     | "fade"
@@ -2062,6 +2203,12 @@ export interface ItemSetTransitionArgs {
     | "spin"
     | "shrink"
     | "grow"
+    | "whip_pan"
+    | "zoom_in"
+    | "zoom_out"
+    | "slide_push"
+    | "glitch"
+    | "light_leak"
     | null;
 }
 
@@ -2786,6 +2933,52 @@ export interface TimelineCloseGapArgs {
   track_id: string;
 }
 
+export interface TimelineSnapToBeatsArgs {
+  /**
+   * Beats per clip: 1, 2 or 4; default 1.
+   */
+  every?: number;
+  /**
+   * The clips, in the order they play.
+   */
+  item_ids: string[];
+  /**
+   * The music item whose markers are the beats.
+   */
+  reference_id: string;
+  /**
+   * A transition for the start of every clip but the first.
+   */
+  transition?: {
+    /**
+     * Length of the transition; default 0.25s, shortened to fit the clip.
+     */
+    duration?: string;
+    /**
+     * A transition kind of item.set_transition.
+     */
+    kind:
+      | "fade"
+      | "slide_left"
+      | "slide_right"
+      | "slide_up"
+      | "slide_down"
+      | "zoom"
+      | "whip"
+      | "dip"
+      | "wipe"
+      | "spin"
+      | "shrink"
+      | "grow"
+      | "whip_pan"
+      | "zoom_in"
+      | "zoom_out"
+      | "slide_push"
+      | "glitch"
+      | "light_leak";
+  };
+}
+
 export interface TrackAddArgs {
   /**
    * Place the track directly over this track.
@@ -2923,7 +3116,7 @@ export interface TranscriptDeleteRangeArgs {
   to_word: number;
 }
 
-export type CommandName = "animation.apply_preset" | "animation.list_presets" | "asset.add" | "asset.remove" | "audio.add" | "audio.apply_preset" | "audio.apply_voice_preset" | "audio.duck" | "audio.mark_beats" | "audio.processor_add" | "audio.processor_move" | "audio.processor_remove" | "audio.processor_set" | "caption.add" | "caption.apply_style" | "caption.edit_word" | "caption.from_transcript" | "caption.import_subtitles" | "caption.list_styles" | "caption.merge" | "caption.retime_from_clip" | "caption.set_breaks" | "caption.set_style" | "caption.set_words" | "caption.split" | "clip.add" | "clip.add_composition" | "clip.blur_region" | "clip.face_frame" | "clip.remove_silences" | "clip.replace_media" | "clip.set_blend" | "clip.set_blur" | "clip.set_chroma_key" | "clip.set_color" | "clip.set_effects" | "clip.set_filter" | "clip.set_flip" | "clip.set_framing" | "clip.set_mask" | "clip.set_outline" | "clip.set_shadow" | "clip.set_speed" | "composition.create_from_selection" | "composition.expand" | "font.add" | "font.remove" | "item.crossfade" | "item.delete" | "item.duplicate" | "item.extract_audio" | "item.freeze_frame" | "item.link" | "item.move" | "item.paste_attributes" | "item.rename" | "item.repeat" | "item.set_audio" | "item.set_enabled" | "item.set_transform" | "item.set_transition" | "item.slip" | "item.split" | "item.trim" | "item.unlink" | "keyframe.clear" | "keyframe.remove" | "keyframe.set" | "keyframe.set_easing" | "marker.add" | "marker.remove" | "marker.set" | "project.rename" | "recording.apply_layout" | "recording.auto_zoom" | "recording.set_background" | "recording.set_click_highlight" | "recording.set_cursor" | "settings.reframe" | "settings.set" | "settings.set_fps" | "shape.add" | "shape.set" | "slot.fill" | "slot.mark" | "slot.unmark" | "template.set_info" | "text.add" | "text.apply_preset" | "text.set" | "timeline.close_gap" | "track.add" | "track.move" | "track.remove" | "track.set_caption_style" | "track.update" | "transcript.delete_range";
+export type CommandName = "animation.apply_preset" | "animation.list_presets" | "asset.add" | "asset.remove" | "audio.add" | "audio.apply_preset" | "audio.apply_voice_preset" | "audio.duck" | "audio.mark_beats" | "audio.processor_add" | "audio.processor_move" | "audio.processor_remove" | "audio.processor_set" | "caption.add" | "caption.apply_style" | "caption.edit_word" | "caption.from_transcript" | "caption.import_subtitles" | "caption.list_styles" | "caption.merge" | "caption.retime_from_clip" | "caption.set_breaks" | "caption.set_style" | "caption.set_words" | "caption.split" | "clip.add" | "clip.add_composition" | "clip.auto_color" | "clip.blur_region" | "clip.face_frame" | "clip.remove_silences" | "clip.replace_media" | "clip.set_blend" | "clip.set_blur" | "clip.set_chroma_key" | "clip.set_color" | "clip.set_color_wheels" | "clip.set_effects" | "clip.set_filter" | "clip.set_flip" | "clip.set_framing" | "clip.set_mask" | "clip.set_outline" | "clip.set_shadow" | "clip.set_speed" | "clip.set_speed_ramp" | "clip.set_stabilization" | "composition.create_from_selection" | "composition.expand" | "font.add" | "font.remove" | "item.attach_track" | "item.crossfade" | "item.delete" | "item.duplicate" | "item.extract_audio" | "item.freeze_frame" | "item.link" | "item.move" | "item.paste_attributes" | "item.rename" | "item.repeat" | "item.set_audio" | "item.set_audio_offset" | "item.set_enabled" | "item.set_transform" | "item.set_transition" | "item.slip" | "item.split" | "item.trim" | "item.unlink" | "keyframe.clear" | "keyframe.remove" | "keyframe.set" | "keyframe.set_easing" | "marker.add" | "marker.remove" | "marker.set" | "project.rename" | "recording.apply_layout" | "recording.auto_zoom" | "recording.set_background" | "recording.set_click_highlight" | "recording.set_cursor" | "settings.reframe" | "settings.set" | "settings.set_fps" | "shape.add" | "shape.set" | "slot.fill" | "slot.mark" | "slot.unmark" | "template.set_info" | "text.add" | "text.apply_preset" | "text.set" | "timeline.close_gap" | "timeline.snap_to_beats" | "track.add" | "track.move" | "track.remove" | "track.set_caption_style" | "track.update" | "transcript.delete_range";
 
 export interface CommandArgsMap {
 	"animation.apply_preset": AnimationApplyPresetArgs;
@@ -2953,6 +3146,7 @@ export interface CommandArgsMap {
 	"caption.split": CaptionSplitArgs;
 	"clip.add": ClipAddArgs;
 	"clip.add_composition": ClipAddCompositionArgs;
+	"clip.auto_color": ClipAutoColorArgs;
 	"clip.blur_region": ClipBlurRegionArgs;
 	"clip.face_frame": ClipFaceFrameArgs;
 	"clip.remove_silences": ClipRemoveSilencesArgs;
@@ -2961,6 +3155,7 @@ export interface CommandArgsMap {
 	"clip.set_blur": ClipSetBlurArgs;
 	"clip.set_chroma_key": ClipSetChromaKeyArgs;
 	"clip.set_color": ClipSetColorArgs;
+	"clip.set_color_wheels": ClipSetColorWheelsArgs;
 	"clip.set_effects": ClipSetEffectsArgs;
 	"clip.set_filter": ClipSetFilterArgs;
 	"clip.set_flip": ClipSetFlipArgs;
@@ -2969,10 +3164,13 @@ export interface CommandArgsMap {
 	"clip.set_outline": ClipSetOutlineArgs;
 	"clip.set_shadow": ClipSetShadowArgs;
 	"clip.set_speed": ClipSetSpeedArgs;
+	"clip.set_speed_ramp": ClipSetSpeedRampArgs;
+	"clip.set_stabilization": ClipSetStabilizationArgs;
 	"composition.create_from_selection": CompositionCreateFromSelectionArgs;
 	"composition.expand": CompositionExpandArgs;
 	"font.add": FontAddArgs;
 	"font.remove": FontRemoveArgs;
+	"item.attach_track": ItemAttachTrackArgs;
 	"item.crossfade": ItemCrossfadeArgs;
 	"item.delete": ItemDeleteArgs;
 	"item.duplicate": ItemDuplicateArgs;
@@ -2984,6 +3182,7 @@ export interface CommandArgsMap {
 	"item.rename": ItemRenameArgs;
 	"item.repeat": ItemRepeatArgs;
 	"item.set_audio": ItemSetAudioArgs;
+	"item.set_audio_offset": ItemSetAudioOffsetArgs;
 	"item.set_enabled": ItemSetEnabledArgs;
 	"item.set_transform": ItemSetTransformArgs;
 	"item.set_transition": ItemSetTransitionArgs;
@@ -3017,6 +3216,7 @@ export interface CommandArgsMap {
 	"text.apply_preset": TextApplyPresetArgs;
 	"text.set": TextSetArgs;
 	"timeline.close_gap": TimelineCloseGapArgs;
+	"timeline.snap_to_beats": TimelineSnapToBeatsArgs;
 	"track.add": TrackAddArgs;
 	"track.move": TrackMoveArgs;
 	"track.remove": TrackRemoveArgs;
@@ -3028,8 +3228,8 @@ export interface CommandArgsMap {
 export type Operation = { [K in CommandName]: { op: K; args: CommandArgsMap[K] } }[CommandName];
 
 export const COMMANDS: Record<CommandName, { summary: string; scope: "edit" | "media"; internal: boolean; errors: ErrorCode[] }> = {
-	"animation.apply_preset": { summary: "Animates the start or end of a visual item with a motion preset.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_LIMIT"] },
-	"animation.list_presets": { summary: "Describes the animation presets and the named Bezier curves.", scope: "edit", internal: false, errors: ["E_VALIDATION"] },
+	"animation.apply_preset": { summary: "Animates an item edge with a motion preset.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_LIMIT"] },
+	"animation.list_presets": { summary: "Lists the animation presets and Bezier curves.", scope: "edit", internal: false, errors: ["E_VALIDATION"] },
 	"asset.add": { summary: "Adds an asset that the import flow has already ingested.", scope: "media", internal: true, errors: ["E_VALIDATION","E_ID_EXISTS","E_LIMIT"] },
 	"asset.remove": { summary: "Removes an asset that no item uses.", scope: "media", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_IN_USE"] },
 	"audio.add": { summary: "Places an audio asset, or the audio of a video, on an audio track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_LIMIT","E_OUT_OF_SOURCE","E_OVERLAP"] },
@@ -3044,52 +3244,58 @@ export const COMMANDS: Record<CommandName, { summary: string; scope: "edit" | "m
 	"caption.add": { summary: "Adds a caption item with timed words.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
 	"caption.apply_style": { summary: "Applies a named style to a caption track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_FONT_UNKNOWN"] },
 	"caption.edit_word": { summary: "Changes the text of one word of a caption, or removes the word.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
-	"caption.from_transcript": { summary: "Creates captions for the speech of a clip from its transcript.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
+	"caption.from_transcript": { summary: "Creates captions from a clip's transcript.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
 	"caption.import_subtitles": { summary: "Creates one caption per cue of an SRT or WebVTT text.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
 	"caption.list_styles": { summary: "Describes the named caption styles.", scope: "edit", internal: false, errors: ["E_VALIDATION"] },
 	"caption.merge": { summary: "Joins two captions of a track into one.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_LIMIT"] },
-	"caption.retime_from_clip": { summary: "Retimes captions linked to a clip after it is moved, trimmed or sped up.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OVERLAP"] },
+	"caption.retime_from_clip": { summary: "Retimes the captions of a clip after it changes.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OVERLAP"] },
 	"caption.set_breaks": { summary: "Sets the forced line breaks of a caption.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"caption.set_style": { summary: "Sets, changes or clears the style override of one caption.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_FONT_UNKNOWN"] },
 	"caption.set_words": { summary: "Replaces the words of a caption.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_LIMIT","E_OVERLAP"] },
 	"caption.split": { summary: "Splits a caption into two at a word boundary.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_LIMIT"] },
 	"clip.add": { summary: "Places a video or image asset on a visual track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_LIMIT","E_OUT_OF_SOURCE","E_OVERLAP"] },
 	"clip.add_composition": { summary: "Places another timeline of the project on a track as one clip.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_LIMIT","E_ID_EXISTS","E_OUT_OF_SOURCE","E_OVERLAP"] },
+	"clip.auto_color": { summary: "Balances a clip's colour.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.blur_region": { summary: "Blurs a rectangle of a clip for a time range.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
 	"clip.face_frame": { summary: "Pans the crop to follow the speaker's face.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
-	"clip.remove_silences": { summary: "Cuts the silences out of a clip or audio item, one item per speech stretch.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_INVALID_STATE","E_LIMIT"] },
-	"clip.replace_media": { summary: "Swaps the asset of a clip for another of the same kind, keeping the rest.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OUT_OF_SOURCE"] },
+	"clip.remove_silences": { summary: "Cuts the silences out of a clip or audio item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_INVALID_STATE","E_LIMIT"] },
+	"clip.replace_media": { summary: "Swaps the asset of a clip, keeping the rest.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OUT_OF_SOURCE"] },
 	"clip.set_blend": { summary: "Sets how a visual item is mixed with what is below it.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_blur": { summary: "Sets the blur radius of a visual item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_chroma_key": { summary: "Keys out one colour of a clip, such as a green screen.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_color": { summary: "Grades a clip: basic colour, LUT, HSL, wheels and curves.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
-	"clip.set_effects": { summary: "Sets a clip's effects: blur, glow, vignette, grain, RGB split, shake.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
+	"clip.set_color_wheels": { summary: "Sets lift, gamma and gain.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
+	"clip.set_effects": { summary: "Sets a clip's visual effects.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_filter": { summary: "Sets the colour filter of a visual item and its strength.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_flip": { summary: "Mirrors a visual item horizontally, vertically or both.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
-	"clip.set_framing": { summary: "Sets how a clip fits the frame and how much of each side is cropped.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
+	"clip.set_framing": { summary: "Sets how a clip fits the frame, and its crop.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
 	"clip.set_mask": { summary: "Limits where a visual item is drawn to a rectangle or an ellipse.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_outline": { summary: "Gives a clip an outline that follows its visible shape.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_shadow": { summary: "Gives a clip a drop shadow that follows its visible shape.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_speed": { summary: "Changes a clip or audio item's speed: constant, curved or reversed.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_OUT_OF_SOURCE","E_INVALID_TIME","E_OVERLAP"] },
-	"composition.create_from_selection": { summary: "Moves the selected items into a new timeline, as one composition clip.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE","E_ID_EXISTS","E_OVERLAP","E_LIMIT"] },
-	"composition.expand": { summary: "Puts a composition's items back on this timeline in its place.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
+	"clip.set_speed_ramp": { summary: "Applies a named speed ramp.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_OVERLAP"] },
+	"clip.set_stabilization": { summary: "Steadies shaky footage.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
+	"composition.create_from_selection": { summary: "Moves selected items into a new timeline as one clip.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE","E_ID_EXISTS","E_OVERLAP","E_LIMIT"] },
+	"composition.expand": { summary: "Puts a composition's items back on the timeline.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
 	"font.add": { summary: "Adds a font family to the project, or more weights to an existing one.", scope: "media", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND"] },
 	"font.remove": { summary: "Removes a user font family from the project.", scope: "media", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_IN_USE"] },
+	"item.attach_track": { summary: "Pins an item to a tracked object.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
 	"item.crossfade": { summary: "Sets a fade-out and a fade-in on two overlapping visual items.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OUT_OF_SOURCE","E_OVERLAP"] },
 	"item.delete": { summary: "Removes items, and optionally closes the freed space.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE","E_OVERLAP"] },
 	"item.duplicate": { summary: "Copies an item to another position, optionally on another track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
-	"item.extract_audio": { summary: "Makes a linked audio item from a clip's audio and mutes the clip.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OVERLAP","E_ID_EXISTS","E_LIMIT"] },
-	"item.freeze_frame": { summary: "Holds one frame of a clip: splits it there and inserts a still.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
+	"item.extract_audio": { summary: "Extracts a clip's audio to a linked audio item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OVERLAP","E_ID_EXISTS","E_LIMIT"] },
+	"item.freeze_frame": { summary: "Holds one frame: splits the clip and inserts a still.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
 	"item.link": { summary: "Links items so that they move, trim and split together.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS"] },
 	"item.move": { summary: "Moves an item in time, to another track of the same kind, or both.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OUT_OF_SOURCE","E_OVERLAP"] },
 	"item.paste_attributes": { summary: "Copies the look of one item to other items.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
 	"item.rename": { summary: "Sets the label of an item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND"] },
 	"item.repeat": { summary: "Repeats an item back to back, a number of times or until a time.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
-	"item.set_audio": { summary: "Sets volume, fades, mute, noise reduction or voice of a clip or audio item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
+	"item.set_audio": { summary: "Sets volume, fades, mute, denoise or voice.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
+	"item.set_audio_offset": { summary: "Makes a J or L cut.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OUT_OF_SOURCE"] },
 	"item.set_enabled": { summary: "Turns an item off or on without removing it from the timeline.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND"] },
 	"item.set_transform": { summary: "Sets the position, scale, rotation or opacity of a visual item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
 	"item.set_transition": { summary: "Sets or removes the transition on one edge of a visual item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
-	"item.slip": { summary: "Slides the source of a clip or audio item without moving or resizing it.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_OUT_OF_SOURCE"] },
+	"item.slip": { summary: "Slides the source of an item in place.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_OUT_OF_SOURCE"] },
 	"item.split": { summary: "Splits an item into two at a timeline frame.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
 	"item.trim": { summary: "Moves the start edge or the end edge of an item to a timeline position.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_INVALID_STATE","E_OUT_OF_SOURCE","E_OVERLAP"] },
 	"item.unlink": { summary: "Removes items from their link group.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE"] },
@@ -3108,7 +3314,7 @@ export const COMMANDS: Record<CommandName, { summary: string; scope: "edit" | "m
 	"recording.set_cursor": { summary: "Draws a smooth cursor on a screen take.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_LIMIT"] },
 	"settings.reframe": { summary: "Changes the project aspect ratio and refits the items.", scope: "edit", internal: false, errors: ["E_VALIDATION"] },
 	"settings.set": { summary: "Sets the frame size, the background colour or the loudness target.", scope: "edit", internal: false, errors: ["E_VALIDATION"] },
-	"settings.set_fps": { summary: "Changes the project frame rate and rescales every time quantity.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME"] },
+	"settings.set_fps": { summary: "Changes the project frame rate and rescales times.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME"] },
 	"shape.add": { summary: "Adds a rectangle, rounded rectangle or ellipse to a visual track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_ID_EXISTS","E_LIMIT","E_OVERLAP"] },
 	"shape.set": { summary: "Changes the shape, size, colours, stroke or radius of a shape item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"slot.fill": { summary: "Fills a template slot with media, text or caption words.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_SLOT","E_OUT_OF_SOURCE","E_LIMIT","E_OVERLAP","E_INVALID_STATE"] },
@@ -3119,10 +3325,11 @@ export const COMMANDS: Record<CommandName, { summary: string; scope: "edit" | "m
 	"text.apply_preset": { summary: "Animates one edge of a visual item with a named preset.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_LIMIT"] },
 	"text.set": { summary: "Changes the content or the style of a text item.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_FONT_UNKNOWN"] },
 	"timeline.close_gap": { summary: "Closes the empty range that contains a given frame on a track.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_INVALID_STATE","E_OVERLAP"] },
+	"timeline.snap_to_beats": { summary: "Cuts clips to the music beats.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_INVALID_TIME","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_OVERLAP"] },
 	"track.add": { summary: "Adds an empty track at a place in the track order.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_ID_EXISTS","E_LIMIT"] },
 	"track.move": { summary: "Changes the place of a track in the track order.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE"] },
 	"track.remove": { summary: "Removes a track, and its items when with_items is true.", scope: "edit", internal: false, errors: ["E_NOT_FOUND","E_NOT_EMPTY"] },
-	"track.set_caption_style": { summary: "Merges a partial caption style into a track, or replaces it.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_FONT_UNKNOWN"] },
-	"track.update": { summary: "Sets a track's name, flags (hidden, muted, locked, solo, magnet) or volume.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
+	"track.set_caption_style": { summary: "Merges or replaces a track's caption style.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_FONT_UNKNOWN"] },
+	"track.update": { summary: "Sets a track's name, flags or volume.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"transcript.delete_range": { summary: "Removes the media of transcript words and closes the gap.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },
 };

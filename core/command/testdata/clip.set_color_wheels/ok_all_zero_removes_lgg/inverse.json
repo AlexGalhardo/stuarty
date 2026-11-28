@@ -1,0 +1,18 @@
+[
+  {
+    "type": "patch",
+    "collection": "items",
+    "id": "itm_m1n2p3q4r5",
+    "set": {
+      "lgg": {
+        "gain": {
+          "g": 4,
+          "r": 10
+        },
+        "lift": {
+          "b": 6
+        }
+      }
+    }
+  }
+]

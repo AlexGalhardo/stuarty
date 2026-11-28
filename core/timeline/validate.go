@@ -434,7 +434,7 @@ func (v *validator) item(key string, it Item) {
 // clipGrading says the item carries a field of the framing and colour work that only a clip has.
 func clipGrading(it *Item) bool {
 	return it.Crop != nil || it.Lut != nil || it.Wheels != nil || it.Curves != nil || len(it.Hsl) > 0 ||
-		it.Brightness != 0 || it.Temperature != 0 || it.Tint != 0 || it.Hue != 0
+		it.Brightness != 0 || it.Temperature != 0 || it.Tint != 0 || it.Hue != 0 || it.LGG != nil
 }
 
 // compositionGrading says a composition carries a colour field its picture cannot have: contrast and
@@ -467,6 +467,12 @@ func mediaFieldsForType(bad func(string), it *Item) {
 	}
 	if it.Type != ItemClip && (clipGrading(it) || (comp && compositionGrading(it))) {
 		bad("crop")
+	}
+	if it.Type != ItemClip && (it.Stabilization != nil || it.AudioLead != 0 || it.AudioTail != 0) {
+		bad("stabilization")
+	}
+	if it.Type == ItemAudio && it.TrackAttach != nil {
+		bad("track_attach")
 	}
 	if it.Type != ItemClip && !comp && (it.Shadow != nil || it.Outline != nil || it.AudioMuted) {
 		bad("shadow")
@@ -533,6 +539,7 @@ func (v *validator) media(path, key string, it Item) {
 	}
 	v.voice(path, key, it)
 	v.processors(path, key, it.Processors, true)
+	v.audioOffsets(path, key, it)
 	if it.SourceIn < 0 {
 		v.add(VShape, path+".source_in", key, "source_in cannot be negative")
 	}
@@ -756,6 +763,96 @@ func (v *validator) clip(path, key string, it Item) {
 	if p, m := GradeProblem(it.Hsl, it.Wheels, it.Curves); m != "" {
 		v.add(VShape, path+"."+p, key, "%s", m)
 	}
+	if m := LGGProblem(it.LGG); m != "" {
+		v.add(VShape, path+".lgg", key, "%s", m)
+	}
+	if s := it.Stabilization; s != nil &&
+		(s.Smoothness < 0 || s.Smoothness > 100 || s.MaxCropPct < 0 || s.MaxCropPct > 25 ||
+			!inRange(s.Zoom, 1, 1.25)) {
+		v.add(
+			VShape,
+			path+".stabilization",
+			key,
+			"stabilization smoothness is 0 to 100, max_crop_pct 0 to 25 and zoom 1 to 1.25",
+		)
+	}
+}
+
+// audioOffsets checks the J and L cut of a clip (SDD-001 §3.5): it needs sound the clip plays forward at a
+// constant speed, and the longer window has to stay inside the timeline and the source.
+func (v *validator) audioOffsets(path, key string, it Item) {
+	if it.AudioLead == 0 && it.AudioTail == 0 {
+		return
+	}
+	if it.AudioLead < 0 || it.AudioTail < 0 {
+		v.add(VShape, path+".audio_lead", key, "audio_lead and audio_tail cannot be negative")
+		return
+	}
+	if it.Type != ItemClip || it.Freeze || it.Reverse || len(it.SpeedCurve) > 0 {
+		v.add(
+			VShape,
+			path+".audio_lead",
+			key,
+			"audio_lead and audio_tail need a clip that plays forward at a constant speed",
+		)
+		return
+	}
+	a, ok := v.doc.Assets[it.Asset]
+	if !ok || a.Kind != AssetVideo || !a.HasAudio || it.Speed.Num < 1 || it.Speed.Den < 1 {
+		if ok && (a.Kind != AssetVideo || !a.HasAudio) {
+			v.add(VShape, path+".audio_lead", key, "audio_lead and audio_tail need a clip of a video with audio")
+		}
+		return
+	}
+	if it.AudioLead > it.Start {
+		v.add(
+			VShape,
+			path+".audio_lead",
+			key,
+			"audio_lead %d is before the start of the timeline: the item starts at %d",
+			it.AudioLead,
+			it.Start,
+		)
+	}
+	if LeadSourceFrames(&it) > it.SourceIn {
+		v.add(
+			VSourceRange,
+			path+".audio_lead",
+			key,
+			"audio_lead %d needs source frames before source_in %d",
+			it.AudioLead,
+			it.SourceIn,
+		)
+	}
+	if total, ok := assetFrames(a, v.doc.Settings.FPS); ok {
+		end := big.NewInt(int64(it.SourceIn + it.SourceSpan() + TailSourceFrames(&it)))
+		if end.Cmp(total) > 0 {
+			v.add(
+				VSourceRange,
+				path+".audio_tail",
+				key,
+				"audio_tail %d reads past the end of asset %s",
+				it.AudioTail,
+				it.Asset,
+			)
+		}
+	}
+}
+
+// LeadSourceFrames is the source frames the audio lead of a clip reads before source_in, rounded up.
+func LeadSourceFrames(it *Item) int {
+	if it.Speed.Den < 1 {
+		return 0
+	}
+	return (it.AudioLead*it.Speed.Num + it.Speed.Den - 1) / it.Speed.Den
+}
+
+// TailSourceFrames is the source frames the audio tail of a clip reads past its last played frame, rounded up.
+func TailSourceFrames(it *Item) int {
+	if it.Speed.Den < 1 {
+		return 0
+	}
+	return (it.AudioTail*it.Speed.Num + it.Speed.Den - 1) / it.Speed.Den
 }
 
 // lut checks the lookup table reference of a clip: the asset is a lut asset of the project and the
@@ -874,7 +971,13 @@ func (v *validator) transitions(path, key string, it Item) {
 			"wipe",
 			"spin",
 			"shrink",
-			"grow":
+			"grow",
+			"whip_pan",
+			"zoom_in",
+			"zoom_out",
+			"slide_push",
+			"glitch",
+			"light_leak":
 		default:
 			v.add(VShape, path+"."+t.name+".kind", key, "unknown transition kind %q", t.val.Kind)
 		}
@@ -889,6 +992,15 @@ func (v *validator) transitions(path, key string, it Item) {
 	}
 }
 
+// DirectionTransition reports whether a transition kind takes a direction.
+func DirectionTransition(kind string) bool {
+	switch kind {
+	case "whip", "wipe", "whip_pan", "slide_push":
+		return true
+	}
+	return false
+}
+
 // transitionParams checks the colour of a dip and the direction of a whip or a wipe.
 func (v *validator) transitionParams(path, key string, t *Transition) {
 	if t.Color != "" {
@@ -899,8 +1011,13 @@ func (v *validator) transitionParams(path, key string, t *Transition) {
 		}
 	}
 	if t.Direction != "" {
-		if t.Kind != "whip" && t.Kind != "wipe" {
-			v.add(VShape, path+".direction", key, "direction applies to whip and wipe transitions only")
+		if !DirectionTransition(t.Kind) {
+			v.add(
+				VShape,
+				path+".direction",
+				key,
+				"direction applies to whip, wipe, whip_pan and slide_push transitions only",
+			)
 		} else if !slices.Contains([]string{"left", "right", "up", "down"}, t.Direction) {
 			v.add(VShape, path+".direction", key, "direction must be left, right, up or down")
 		}

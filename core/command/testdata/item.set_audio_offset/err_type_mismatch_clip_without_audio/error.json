@@ -1,0 +1,7 @@
+{
+  "code": "E_TYPE_MISMATCH",
+  "message": "Item itm_m1n2p3q4r5 has no sound: its asset is not a video with audio.",
+  "hint": "Only a clip of a video with audio has an audio to move.",
+  "retryable": false,
+  "path": "args.item_id"
+}

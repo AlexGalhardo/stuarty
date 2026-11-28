@@ -2,8 +2,8 @@ package plan
 
 import "github.com/AlexGalhardo/stuarty/core/timeline"
 
-// TransitionSpec is the state of a transition that the executors draw (SDD-004 §3.2): the kinds
-// whip, dip and wipe, which change pixels and not only the animated values. P is the progress as
+// TransitionSpec is the state of a transition that the executors draw (SDD-004 §3.2 and §3.17): the kinds
+// whip, dip, wipe, glitch and light_leak, which change pixels and not only the animated values. P is the progress as
 // 16.16 fixed point, strictly between 0 and 65536.
 type TransitionSpec struct {
 	Kind      string `json:"kind"`
@@ -30,11 +30,25 @@ func (p *planner) transitionAt(it *timeline.Item, r int) *TransitionSpec {
 		tr, edge, n = it.TransitionOut, "out", it.Duration-r
 	}
 
-	if tr == nil || tr.Kind != "whip" && tr.Kind != "dip" && tr.Kind != "wipe" {
+	if tr == nil {
 		return nil
 	}
 
-	spec := &TransitionSpec{Kind: tr.Kind, Edge: edge, P: transitionProgress(n, tr.Duration+1), Direction: tr.Direction}
+	kind := tr.Kind
+
+	switch kind {
+	case "whip", "dip", "wipe", "glitch", "light_leak":
+	case "whip_pan":
+		kind = "whip"
+	default:
+		return nil
+	}
+
+	spec := &TransitionSpec{Kind: kind, Edge: edge, P: transitionProgress(n, tr.Duration+1), Direction: tr.Direction}
+
+	if kind == "glitch" || kind == "light_leak" {
+		spec.Direction = ""
+	}
 
 	if tr.Kind == "dip" {
 		spec.Color = "#000000"
@@ -43,7 +57,7 @@ func (p *planner) transitionAt(it *timeline.Item, r int) *TransitionSpec {
 		}
 	}
 
-	if spec.Kind != "dip" && spec.Direction == "" {
+	if spec.Kind != "dip" && spec.Kind != "glitch" && spec.Kind != "light_leak" && spec.Direction == "" {
 		spec.Direction = "left"
 	}
 

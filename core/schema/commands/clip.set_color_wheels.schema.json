@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "gain": {
+      "additionalProperties": false,
+      "description": "The whites; {} removes the group.",
+      "properties": {
+        "b": {
+          "description": "Blue, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "g": {
+          "description": "Green, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "r": {
+          "description": "Red, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "gamma": {
+      "additionalProperties": false,
+      "description": "The middle; {} removes the group.",
+      "properties": {
+        "b": {
+          "description": "Blue, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "g": {
+          "description": "Green, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "r": {
+          "description": "Red, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "item_id": {
+      "description": "A clip.",
+      "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "lift": {
+      "additionalProperties": false,
+      "description": "The blacks; {} removes the group.",
+      "properties": {
+        "b": {
+          "description": "Blue, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "g": {
+          "description": "Green, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "r": {
+          "description": "Red, -100 to 100; default 0.",
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  "required": [
+    "item_id"
+  ],
+  "type": "object"
+}

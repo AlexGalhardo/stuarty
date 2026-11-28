@@ -1,0 +1,11 @@
+{
+  "code": "E_OVERLAP",
+  "message": "Item itm_m1n2p3q4r5 would occupy frames 0-173 on track trk_f6g7h8j9k0, where item itm_c3d4e5f6g7 already is (frames 100-159).",
+  "hint": "At this speed the item is 174 frames long (a curve counts at its mean speed); use ripple \"track\" to move the later items, or shorten the item first.",
+  "retryable": false,
+  "details": {
+    "conflicting_item": "itm_c3d4e5f6g7",
+    "next_free": 160,
+    "result_duration": 174
+  }
+}

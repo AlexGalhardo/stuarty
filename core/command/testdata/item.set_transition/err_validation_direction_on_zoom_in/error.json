@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.direction applies to whip, wipe, whip_pan and slide_push transitions, not to zoom_in.",
+  "hint": "Send direction with kind \"whip\", \"wipe\", \"whip_pan\" or \"slide_push\".",
+  "retryable": false,
+  "path": "args.direction"
+}

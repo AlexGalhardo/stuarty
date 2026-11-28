@@ -398,8 +398,16 @@
           "pattern": "^ast_([0-9a-hjkmnp-tv-z]{10}|placeholder)$",
           "type": "string"
         },
+        "audio_lead": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "audio_muted": {
           "type": "boolean"
+        },
+        "audio_tail": {
+          "minimum": 0,
+          "type": "integer"
         },
         "blend": {
           "enum": [
@@ -567,6 +575,9 @@
           },
           "type": "object"
         },
+        "lgg": {
+          "$ref": "#/$defs/LiftGammaGain"
+        },
         "link": {
           "pattern": "^lnk_[0-9a-hjkmnp-tv-z]{10}$",
           "type": "string"
@@ -662,6 +673,9 @@
           "minItems": 2,
           "type": "array"
         },
+        "stabilization": {
+          "$ref": "#/$defs/Stabilization"
+        },
         "start": {
           "minimum": 0,
           "type": "integer"
@@ -700,6 +714,9 @@
         "track": {
           "pattern": "^trk_[0-9a-hjkmnp-tv-z]{10}$",
           "type": "string"
+        },
+        "track_attach": {
+          "$ref": "#/$defs/TrackAttach"
         },
         "transition_in": {
           "$ref": "#/$defs/Transition"
@@ -797,6 +814,20 @@
         "t",
         "value"
       ],
+      "type": "object"
+    },
+    "LiftGammaGain": {
+      "properties": {
+        "gain": {
+          "$ref": "#/$defs/RGB"
+        },
+        "gamma": {
+          "$ref": "#/$defs/RGB"
+        },
+        "lift": {
+          "$ref": "#/$defs/RGB"
+        }
+      },
       "type": "object"
     },
     "Lut": {
@@ -940,6 +971,26 @@
       "required": [
         "files"
       ],
+      "type": "object"
+    },
+    "RGB": {
+      "properties": {
+        "b": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "g": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "r": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        }
+      },
       "type": "object"
     },
     "Rational": {
@@ -1107,6 +1158,31 @@
       ],
       "type": "object"
     },
+    "Stabilization": {
+      "properties": {
+        "max_crop_pct": {
+          "maximum": 25,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "smoothness": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "zoom": {
+          "maximum": 1.25,
+          "minimum": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_crop_pct",
+        "smoothness",
+        "zoom"
+      ],
+      "type": "object"
+    },
     "TemplateInfo": {
       "properties": {
         "colors": {
@@ -1187,6 +1263,18 @@
       ],
       "type": "object"
     },
+    "TrackAttach": {
+      "properties": {
+        "source": {
+          "pattern": "^itm_[0-9a-hjkmnp-tv-z]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
     "Transition": {
       "properties": {
         "color": {
@@ -1219,7 +1307,13 @@
             "wipe",
             "spin",
             "shrink",
-            "grow"
+            "grow",
+            "whip_pan",
+            "zoom_in",
+            "zoom_out",
+            "slide_push",
+            "glitch",
+            "light_leak"
           ],
           "type": "string"
         }

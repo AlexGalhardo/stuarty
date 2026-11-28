@@ -1,0 +1,39 @@
+{
+  "op": "clip.auto_color",
+  "args": {
+    "item_id": "itm_m1n2p3q4r5",
+    "strength": 101,
+    "resolved": {
+      "track": {
+        "version": 1,
+        "analysis": "color",
+        "provider": "stuarty-analysis-1",
+        "source": {
+          "width": 1080,
+          "height": 1920
+        },
+        "start_ms": 0,
+        "end_ms": 3000,
+        "fps": 10,
+        "levels": {
+          "samples": 1000,
+          "r": {
+            "p1": 10,
+            "p50": 100,
+            "p99": 200
+          },
+          "g": {
+            "p1": 16,
+            "p50": 128,
+            "p99": 235
+          },
+          "b": {
+            "p1": 30,
+            "p50": 160,
+            "p99": 250
+          }
+        }
+      }
+    }
+  }
+}
