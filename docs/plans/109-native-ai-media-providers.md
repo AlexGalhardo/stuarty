@@ -8,17 +8,7 @@ Creators can connect the most widely used AI image, video, and voice generation 
 
 - Author decision D-160 (2026-11-27 product feedback on v0.60.0):
   - **Feedback #15 (AI generation providers part)**: Add native connections for **Higgsfield** and other popular image and video generation providers on the internet so creators can generate visual assets, images, and videos directly inside Stuarty using those official APIs, with clean branded connection cards/buttons similar to Cursor, Antigravity, Claude, etc.
-- Research verified against official developer documentation (2026-11-27):
-  - **Higgsfield AI** (`https://api.higgsfield.ai`, docs `docs.higgsfield.ai`): official pay-as-you-go REST API (`Authorization: Bearer hf_api_...`) with async job submit/poll/cancel (`POST /{model_id}` + status URL) spanning 50+ models including **Higgsfield Soul v2** (image), **GPT Image 2**, **Flux 2**, **Seedance**, **Genjutsu**, **Kling**, **Wan**, **MiniMax Hailuo**, and **Veo**.
-  - **fal.ai** (`https://queue.fal.run` / `https://fal.run`): serverless async queue API (`Authorization: Key <key>`) hosting FLUX, Kling, Wan, Veo, Recraft, Ideogram, and audio/video models under one key.
-  - **Replicate** (`https://api.replicate.com/v1`): official predictions API (`Authorization: Bearer <token>`) with dynamic model discovery and async polling for image, video, and voice models.
-  - **Runway** (`https://api.dev.runwayml.com/v1`): official async task API (`Authorization: Bearer <key>`, `X-Runway-Version`) for Gen-4 / Gen-4.5 image-to-video, text-to-video, and image generation.
-  - **Kling AI** (`https://api.klingai.com/v1`): official video & image generation API with multi-shot and image-to-video support.
-  - **Luma Labs** (`https://api.lumalabs.ai/dream-machine/v1`): official Ray video & Photon image generation API with start/end keyframe support.
-  - **Black Forest Labs (FLUX)** (`https://api.bfl.ai/v1`): official FLUX Pro/Kontext image generation & editing API (`x-key`).
-  - **Ideogram** (`https://api.ideogram.ai`): official typography-accurate image generation & editing API (`Api-Key`).
-  - **Recraft** (`https://external.api.recraft.ai/v1`): official raster & native SVG vector image generation API (`Authorization: Bearer <key>`).
-  - **ElevenLabs** (`https://api.elevenlabs.io/v1`): official voice synthesis (`xi-api-key`) with live `GET /voices` catalogue.
+- Research of 2026-11-27 was checked again against the official documentation on 2026-11-28 (SDD-016 section 2.5 has the sources and the dates). **What differs from the first research:** Higgsfield authenticates with `Authorization: Key <key id>:<key secret>` (not a Bearer token) and documents no host for its files; fal.ai documents no synchronous `fal.run` endpoint on the pages read, and its status, result and cancel paths use the owner and the app only; Replicate bills a canceled prediction for the time it ran; Runway's text-to-image shapes and first frame were left out; **Luma's Dream Machine API is superseded by the Luma Agents API (`https://agents.lumalabs.ai/v1/generations`)**, which the adapter speaks; Ideogram's `/generate` is legacy, the current one is `POST /v2/image/generate/{model}` (multipart); Recraft has no confirmed SVG output, so raster only; ElevenLabs lists voices at `GET /v2/voices`; **Kling's documentation could not be read by any means that does not run a browser, so no Kling adapter is written** (question recorded for the author). `STUARTY_MAX_MEDIA_BYTES` does not exist: the bound is `STUARTY_MAX_IMPORT_BYTES`, through `maxBytes` of each call.
 - ADR-0036 (one provider layer `service/providers/<name>/`, one line in owner, official APIs only — **Midjourney remains excluded** per RF-365 because it has no official API), ADR-0032 (every request through `connections.Manager.With` outbound gate; every generation shows an estimate and waits for human approval or an explicit rule), ADR-0033 (keys sealed in vault), SDD-016 (no vendor SDKs; standard library `net/http` only; zero new Go dependencies!), NFR-063, NFR-064.
 
 ## Scope
@@ -26,7 +16,7 @@ Creators can connect the most widely used AI image, video, and voice generation 
 - Modules owned:
   - `docs/sdds/000-shared-definitions.md` and `docs/sdds/016-ai-providers.md` (document each provider's ID, default endpoint, allowed media download hosts, capabilities, limits, and auth header).
   - `core/provider/` (extend provider ID validation, SVG/vector output format support for Recraft where safe, and multi-aspect ratio / keyframe input metadata).
-  - `service/providers/higgsfield/`, `service/providers/fal/`, `service/providers/replicate/`, `service/providers/runway/`, `service/providers/kling/`, `service/providers/luma/`, `service/providers/bfl/`, `service/providers/ideogram/`, `service/providers/recraft/`, `service/providers/elevenlabs/` (standard-library HTTP adapters implementing `Provider` + `ImageGenerator`, `VideoGenerator`, `VoiceGenerator`, and/or `ImageEditor` with recorded contract fixtures).
+  - `service/providers/higgsfield/`, `service/providers/fal/`, `service/providers/replicate/`, `service/providers/runway/`, `service/providers/luma/`, `service/providers/bfl/`, `service/providers/ideogram/`, `service/providers/recraft/`, `service/providers/elevenlabs/` (standard-library HTTP adapters implementing `Provider` + `ImageGenerator`, `VideoGenerator`, `VoiceGenerator`, and/or `ImageEditor` with recorded contract fixtures).
   - `web/app/owner/` (register each new adapter with one line per SDD-016 §2).
   - `web/resources/js/pages/Connections/ProviderCards.tsx` (branded provider card grid with crisp iconography, category filters [All / Text / Image / Video / Voice], status pills, one-click Connect/Test/Models buttons matching the modern Cursor/Antigravity/Claude card aesthetic).
   - `web/resources/js/assetlibrary/GenerateDialog.tsx` (smooth provider + model picker showing capabilities, aspect ratio/duration limits per selected provider, and cost estimate).
@@ -57,7 +47,7 @@ Creators can connect the most widely used AI image, video, and voice generation 
    - Capabilities: `image`, `video`.
    - Default endpoint: `https://api.higgsfield.ai` (`Authorization: Bearer <key>`).
    - Supports `Idempotency-Key` header on `Submit` so retries never double-bill.
-   - Supports `higgsfield-ai/soul/v2`, `higgsfield-ai/soul/standard`, plus video models (`seedance`, `kling`, `wan`, `veo`, `genjutsu`) exposed dynamically or by user-selected model ID.
+   - Supports `higgsfield-ai/soul/v2/standard` (image) and `kling-video/v3.0/pro/text-to-video` (video), and any other model path the person types.
 
 3. **Branded Provider Connection Cards UI (`ProviderCards.tsx`)**:
    - Group providers cleanly with filter pills (**All**, **AI Chat / Text**, **Image Generation**, **Video Generation**, **Voice**) and sleek branded cards (icon/monogram badge, provider name, capability badges, connected/not-connected pill, one-click **"Connect"** button opening a focused modal with direct docs link to obtain the API key, **"Test"**, **"Models & Prices"**, and spend summary).
@@ -65,11 +55,11 @@ Creators can connect the most widely used AI image, video, and voice generation 
 
 ## Tasks
 
-- [ ] 1. Amend SDD-000 and SDD-016 with the 10 new provider descriptors (IDs, endpoints, allowed media download hosts, capabilities, auth headers, and terms/provenance notes). Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
+- [x] 1. Amend SDD-000 and SDD-016 with the 9 new provider descriptors (Kling was left out: see the context above) (IDs, endpoints, allowed media download hosts, capabilities, auth headers, and terms/provenance notes). Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
 - [ ] 2. Implement `service/providers/higgsfield/`, `service/providers/fal/`, and `service/providers/replicate/` (multi-model image & video adapters) with recorded contract tests (submit, poll pending/done/failed/refused, fetch, cancel, SSRF host rejection). Verify: `go test ./service/providers/higgsfield/... ./service/providers/fal/... ./service/providers/replicate/...` passes with no network.
-- [ ] 3. Implement `service/providers/runway/`, `service/providers/kling/`, and `service/providers/luma/` (dedicated video/image adapters) with recorded contract tests. Verify: `go test ./service/providers/runway/... ./service/providers/kling/... ./service/providers/luma/...` passes with no network.
+- [ ] 3. Implement `service/providers/runway/`, and `service/providers/luma/` (dedicated video/image adapters) with recorded contract tests. Verify: `go test ./service/providers/runway/... ./service/providers/luma/...` passes with no network.
 - [ ] 4. Implement `service/providers/bfl/`, `service/providers/ideogram/`, `service/providers/recraft/`, and `service/providers/elevenlabs/` (dedicated image, vector/typography, and voice adapters) with recorded contract tests. Verify: `go test ./service/providers/...` passes with no network.
-- [ ] 5. Register all 10 adapters in `web/app/owner/` and verify `TestAddingAProviderNeedsOnePackageAndOneLine`, parity, and `GenerateJob` restart-safety tests. Verify: `go test ./service/... ./web/app/... ./web/contract/...` passes.
+- [ ] 5. Register the 9 adapters in `web/app/owner/` and verify `TestAddingAProviderNeedsOnePackageAndOneLine`, parity, and `GenerateJob` restart-safety tests. Verify: `go test ./service/... ./web/app/... ./web/contract/...` passes.
 - [ ] 6. Upgrade `ProviderCards.tsx` with branded cards, capability filter tabs, and one-click connect dialogs, update `GenerateDialog.tsx`, add `en.json` + `pt-BR.json` strings, and add Playwright E2E tests against fake provider endpoints. Verify: `task lint`, `task test`, `task test:web`, `cd web && bun run typecheck && bun run check:thin-client && bun run check:i18n`, and the Playwright providers/generate specs pass.
 
 ## Test strategy
@@ -80,7 +70,7 @@ Creators can connect the most widely used AI image, video, and voice generation 
 
 ## Acceptance criteria
 
-1. All 10 providers (`higgsfield`, `fal`, `replicate`, `runway`, `kling`, `luma`, `bfl`, `ideogram`, `recraft`, `elevenlabs`) are registered in `providers.Registry`, appear as branded connection cards in `/connections`, and require zero new Go dependencies.
+1. The 9 providers (`higgsfield`, `fal`, `replicate`, `runway`, `luma`, `bfl`, `ideogram`, `recraft`, `elevenlabs`) are registered in `providers.Registry`, appear as branded connection cards in `/connections`, and require zero new Go dependencies.
 2. Every adapter routes 100% of API and media-download traffic through `connections.Manager.With`, enforces `STUARTY_MAX_MEDIA_BYTES`, sanitizes untrusted text, and requires human approval (or an explicit rule) before spending.
 3. A creator can generate an image or video via Higgsfield (or any of the other 9 providers) from `GenerateDialog` and find the resulting asset with full provenance in the Asset Library.
 4. `go test ./core/provider/... ./service/providers/... ./service/...`, `go test -run TestSecurity_ ./...`, `task lint`, `task test:web`, and `cd web && bun run typecheck && bun run check:thin-client && bun run check:i18n` pass with no network access.
