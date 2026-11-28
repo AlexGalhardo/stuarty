@@ -39,9 +39,10 @@ func run(
 	rec := providertest.Serve(t, "testdata", xs...)
 	a := &luma.Adapter{Interval: 1}
 
-	connectionstest.New(t, luma.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, a)
-	})
+	connectionstest.New(t, luma.ID, rec.Endpoint(""), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, a)
+		})
 
 	return rec
 }
@@ -51,33 +52,54 @@ func gen(state, code, output string) string {
 }
 
 func TestVideoSubmitPollFetchWithAFirstFrameAndNoCancel(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *luma.Adapter) {
-		id, err := a.Submit(ctx, c, vreq, &providers.VideoFrame{Data: []byte("frame"), Format: "png"})
-		if err != nil || id != gid {
-			t.Fatalf("submit = %q, %v", id, err)
-		}
-
-		for _, want := range []string{providers.VideoPending, providers.VideoDone} {
-			st, perr := a.Poll(ctx, c, id)
-			if perr != nil || st.State != want {
-				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *luma.Adapter) {
+			id, err := a.Submit(ctx, c, vreq, &providers.VideoFrame{Data: []byte("frame"), Format: "png"})
+			if err != nil || id != gid {
+				t.Fatalf("submit = %q, %v", id, err)
 			}
-		}
 
-		f, err := a.Fetch(ctx, c, id, 1<<20)
-		if err != nil || !bytes.Equal(f.Data, mp4) {
-			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
-		}
+			for _, want := range []string{providers.VideoPending, providers.VideoDone} {
+				st, perr := a.Poll(ctx, c, id)
+				if perr != nil || st.State != want {
+					t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+				}
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); ok || cerr != nil {
-			t.Fatalf("cancel = %v, %v; the API has none", ok, cerr)
-		}
-	},
+			f, err := a.Fetch(ctx, c, id, 1<<20)
+			if err != nil || !bytes.Equal(f.Data, mp4) {
+				t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+			}
+
+			if ok, cerr := a.Cancel(ctx, c, id); ok || cerr != nil {
+				t.Fatalf("cancel = %v, %v; the API has none", ok, cerr)
+			}
+		},
 		providertest.JSON("POST", "/v1/generations", auth, 201, gen("queued", "null", "[]")),
 		providertest.JSON("GET", "/v1/generations/"+gid, auth, 200, gen("processing", "null", "[]")),
-		providertest.JSON("GET", "/v1/generations/"+gid, auth, 200, gen("completed", "null", `[{"type":"video","url":"{{ENDPOINT}}/s/v.mp4"}]`)),
-		providertest.JSON("GET", "/v1/generations/"+gid, auth, 200, gen("completed", "null", `[{"type":"video","url":"{{ENDPOINT}}/s/v.mp4"}]`)),
-		providertest.Exchange{Method: "GET", Path: "/s/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.JSON(
+			"GET",
+			"/v1/generations/"+gid,
+			auth,
+			200,
+			gen("completed", "null", `[{"type":"video","url":"{{ENDPOINT}}/s/v.mp4"}]`),
+		),
+		providertest.JSON(
+			"GET",
+			"/v1/generations/"+gid,
+			auth,
+			200,
+			gen("completed", "null", `[{"type":"video","url":"{{ENDPOINT}}/s/v.mp4"}]`),
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/s/v.mp4",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        mp4,
+			ContentType: "video/mp4",
+		},
 	)
 
 	for _, want := range []string{
@@ -99,7 +121,8 @@ func TestFailuresAreRefusedOrChargedByTheirCode(t *testing.T) {
 			st, err := a.Poll(ctx, c, gid)
 			pe, _ := providers.AsError(st.Err)
 
-			if err != nil || st.State != providers.VideoFailed || st.Charged != want.charged || pe == nil || pe.Kind != want.kind {
+			if err != nil || st.State != providers.VideoFailed || st.Charged != want.charged || pe == nil ||
+				pe.Kind != want.kind {
 				t.Fatalf("poll = %+v, %v; want %+v", st, err, want)
 			}
 		}
@@ -111,17 +134,32 @@ func TestFailuresAreRefusedOrChargedByTheirCode(t *testing.T) {
 }
 
 func TestImageSubmitsPollsAndDownloads(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *luma.Adapter) {
-		res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
-			Model: luma.ImageModel, Prompt: "a fox", Size: "720x1280", Count: 1,
-		}, 1<<20)
-		if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *luma.Adapter) {
+			res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
+				Model: luma.ImageModel, Prompt: "a fox", Size: "720x1280", Count: 1,
+			}, 1<<20)
+			if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
 		providertest.JSON("POST", "/v1/generations", auth, 201, gen("queued", "null", "[]")),
-		providertest.JSON("GET", "/v1/generations/"+gid, auth, 200, gen("completed", "null", `[{"type":"image","url":"{{ENDPOINT}}/s/i.png"}]`)),
-		providertest.Exchange{Method: "GET", Path: "/s/i.png", Absent: []string{"Authorization"}, Status: 200, Body: png, ContentType: "image/png"},
+		providertest.JSON(
+			"GET",
+			"/v1/generations/"+gid,
+			auth,
+			200,
+			gen("completed", "null", `[{"type":"image","url":"{{ENDPOINT}}/s/i.png"}]`),
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/s/i.png",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
 	for _, want := range []string{`"type":"image"`, `"model":"uni-1"`, `"aspect_ratio":"9:16"`, `"output_format":"png"`} {
@@ -133,7 +171,12 @@ func TestImageSubmitsPollsAndDownloads(t *testing.T) {
 
 func TestAnImageRefusedForItsContentIsARefusal(t *testing.T) {
 	run(t, func(ctx context.Context, c connections.Credential, a *luma.Adapter) {
-		_, err := a.GenerateImages(ctx, c, provider.ImageRequest{Model: luma.ImageModel, Prompt: "x", Size: "1024x1024", Count: 1}, 1<<20)
+		_, err := a.GenerateImages(
+			ctx,
+			c,
+			provider.ImageRequest{Model: luma.ImageModel, Prompt: "x", Size: "1024x1024", Count: 1},
+			1<<20,
+		)
 
 		if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindRefused {
 			t.Fatalf("err = %v, want a refusal", err)
@@ -170,7 +213,12 @@ func TestARequestTheApiCannotTakeIsRefusedBeforeARequest(t *testing.T) {
 			t.Error("7 seconds was submitted")
 		}
 
-		if _, err := a.Submit(ctx, c, tenWithFrame, &providers.VideoFrame{Data: []byte("x"), Format: "png"}); err == nil {
+		if _, err := a.Submit(
+			ctx,
+			c,
+			tenWithFrame,
+			&providers.VideoFrame{Data: []byte("x"), Format: "png"},
+		); err == nil {
 			t.Error("a 10 second clip with a first frame was submitted")
 		}
 

@@ -27,15 +27,18 @@ var (
 )
 
 func run(
-	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *recraft.Adapter), xs ...providertest.Exchange,
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *recraft.Adapter),
+	xs ...providertest.Exchange,
 ) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 
-	connectionstest.New(t, recraft.ID, rec.Endpoint("/v1"), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, recraft.New())
-	})
+	connectionstest.New(t, recraft.ID, rec.Endpoint("/v1"), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, recraft.New())
+		})
 
 	return rec
 }

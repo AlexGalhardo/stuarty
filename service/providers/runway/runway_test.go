@@ -31,15 +31,18 @@ var (
 )
 
 func run(
-	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *runway.Adapter), xs ...providertest.Exchange,
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *runway.Adapter),
+	xs ...providertest.Exchange,
 ) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 
-	connectionstest.New(t, runway.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, runway.New())
-	})
+	connectionstest.New(t, runway.ID, rec.Endpoint(""), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, runway.New())
+		})
 
 	return rec
 }
@@ -49,34 +52,43 @@ func task(status, output string) string {
 }
 
 func TestSubmitPollFetchCancel(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
-		id, err := a.Submit(ctx, c, vreq, nil)
-		if err != nil || id != tid {
-			t.Fatalf("submit = %q, %v", id, err)
-		}
-
-		for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
-			st, perr := a.Poll(ctx, c, id)
-			if perr != nil || st.State != want {
-				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+			id, err := a.Submit(ctx, c, vreq, nil)
+			if err != nil || id != tid {
+				t.Fatalf("submit = %q, %v", id, err)
 			}
-		}
 
-		f, err := a.Fetch(ctx, c, id, 1<<20)
-		if err != nil || !bytes.Equal(f.Data, mp4) {
-			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
-		}
+			for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
+				st, perr := a.Poll(ctx, c, id)
+				if perr != nil || st.State != want {
+					t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+				}
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
-			t.Fatalf("cancel = %v, %v", ok, cerr)
-		}
-	},
+			f, err := a.Fetch(ctx, c, id, 1<<20)
+			if err != nil || !bytes.Equal(f.Data, mp4) {
+				t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+			}
+
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
+				t.Fatalf("cancel = %v, %v", ok, cerr)
+			}
+		},
 		providertest.JSON("POST", "/v1/text_to_video", auth, 200, `{"id":"`+tid+`"}`),
 		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("THROTTLED", "null")),
 		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("RUNNING", "null")),
 		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("SUCCEEDED", `["{{ENDPOINT}}/o/v.mp4"]`)),
 		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("SUCCEEDED", `["{{ENDPOINT}}/o/v.mp4"]`)),
-		providertest.Exchange{Method: "GET", Path: "/o/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/o/v.mp4",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        mp4,
+			ContentType: "video/mp4",
+		},
 		providertest.Exchange{Method: "DELETE", Path: "/v1/tasks/" + tid, Header: auth, Status: 204},
 	)
 

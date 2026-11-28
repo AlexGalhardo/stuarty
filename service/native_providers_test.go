@@ -36,18 +36,36 @@ type nativeCase struct {
 func nativeCases() []nativeCase {
 	return []nativeCase{
 		{higgsfield.New(), provider.CapabilityImage, higgsfield.ImageModel, `"size":"1024x1024"`, provider.UnitImage},
-		{higgsfield.New(), provider.CapabilityVideo, higgsfield.VideoModel, `"seconds":5,"aspect":"16:9"`, provider.UnitSecond},
+		{
+			higgsfield.New(),
+			provider.CapabilityVideo,
+			higgsfield.VideoModel,
+			`"seconds":5,"aspect":"16:9"`,
+			provider.UnitSecond,
+		},
 		{fal.New(), provider.CapabilityImage, fal.ImageModel, `"size":"1024x1024"`, provider.UnitImage},
 		{fal.New(), provider.CapabilityVideo, fal.VideoModel, `"seconds":5,"aspect":"16:9"`, provider.UnitSecond},
 		{replicate.New(), provider.CapabilityImage, replicate.ImageModel, `"size":"1024x1024"`, provider.UnitImage},
-		{replicate.New(), provider.CapabilityVideo, replicate.VideoModel, `"seconds":5,"aspect":"16:9"`, provider.UnitSecond},
+		{
+			replicate.New(),
+			provider.CapabilityVideo,
+			replicate.VideoModel,
+			`"seconds":5,"aspect":"16:9"`,
+			provider.UnitSecond,
+		},
 		{runway.New(), provider.CapabilityVideo, runway.Model, `"seconds":5,"aspect":"16:9"`, provider.UnitSecond},
 		{luma.New(), provider.CapabilityImage, luma.ImageModel, `"size":"1024x1024"`, provider.UnitImage},
 		{luma.New(), provider.CapabilityVideo, luma.VideoModel, `"seconds":5,"aspect":"16:9"`, provider.UnitSecond},
 		{bfl.New(), provider.CapabilityImage, "flux-2-pro", `"size":"1024x1024"`, provider.UnitImage},
 		{ideogram.New(), provider.CapabilityImage, ideogram.Model, `"size":"1024x1024"`, provider.UnitImage},
 		{recraft.New(), provider.CapabilityImage, recraft.ModelV4, `"size":"1024x1024"`, provider.UnitImage},
-		{elevenlabs.New(), provider.CapabilityVoice, "eleven_multilingual_v2", `"voice":"Rachel01","format":"mp3"`, provider.UnitMChar},
+		{
+			elevenlabs.New(),
+			provider.CapabilityVoice,
+			"eleven_multilingual_v2",
+			`"voice":"Rachel01","format":"mp3"`,
+			provider.UnitMChar,
+		},
 	}
 }
 
@@ -93,7 +111,11 @@ func TestNativeProviders_PrepareEstimatesFromThePersonsPriceAndOpensNothing(t *t
 			}
 
 			if _, err := book.Set(provider.PriceEntry{
-				Provider: id, Model: tc.model, Price: provider.Price{Currency: "USD", Unit: tc.unit, UnitMicros: 50_000},
+				Provider:   id,
+				Model:      tc.model,
+				Currency:   "USD",
+				Unit:       tc.unit,
+				UnitMicros: 50_000,
 			}); err != nil {
 				t.Fatal(err)
 			}

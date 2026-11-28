@@ -34,10 +34,7 @@ import (
 
 const nativeSecret = "native-SECRET-0123456789"
 
-var (
-	nativePNG = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{1}, 64)...)
-	nativeMP4 = append([]byte("\x00\x00\x00\x18ftypisom"), bytes.Repeat([]byte{1}, 64)...)
-)
+var nativePNG = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{1}, 64)...)
 
 type nativeFlow struct {
 	name string
@@ -185,12 +182,18 @@ func TestSecurity_T189_BflPollingAddressesAreCheckedBeforeTheKeyIsSent(t *testin
 
 		a := bfl.New()
 
-		connectionstest.New(t, bfl.ID, rec.Endpoint(""), nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-			_, err := a.GenerateImages(ctx, c, provider.ImageRequest{Model: "flux-2-pro", Prompt: "x", Size: "1024x1024"}, 1<<20)
-			if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindUnreadable {
-				t.Errorf("%s: err = %v, want unreadable", evilPoll, err)
-			}
-		})
+		connectionstest.New(t, bfl.ID, rec.Endpoint(""), nativeSecret).
+			Do(t, func(ctx context.Context, c connections.Credential) {
+				_, err := a.GenerateImages(
+					ctx,
+					c,
+					provider.ImageRequest{Model: "flux-2-pro", Prompt: "x", Size: "1024x1024"},
+					1<<20,
+				)
+				if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindUnreadable {
+					t.Errorf("%s: err = %v, want unreadable", evilPoll, err)
+				}
+			})
 
 		if len(rec.Requests) != 1 {
 			t.Errorf("%s: %d requests, want only the submission", evilPoll, len(rec.Requests))
@@ -242,43 +245,59 @@ func TestSecurity_T190_AGeneratedFileIsBoundedTypedAndNeverFollowedElsewhere(t *
 	html := mediaServer(t, "text/html", []byte("<html>"), watcher)
 	typed := mediaServer(t, "application/octet-stream", nativePNG, watcher)
 
-	connectionstest.New(t, "higgsfield", media.URL, nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-		if got, err := wire.Media(ctx, c, media.URL+"/f", 1<<20, "image/"); err != nil || !bytes.Equal(got, nativePNG) {
-			t.Fatalf("a good file: %d bytes, %v", len(got), err)
-		}
+	connectionstest.New(t, "higgsfield", media.URL, nativeSecret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			if got, err := wire.Media(
+				ctx,
+				c,
+				media.URL+"/f",
+				1<<20,
+				"image/",
+			); err != nil ||
+				!bytes.Equal(got, nativePNG) {
+				t.Fatalf("a good file: %d bytes, %v", len(got), err)
+			}
 
-		if _, err := wire.Media(ctx, c, media.URL+"/f", 8, "image/"); err == nil {
-			t.Error("a file over the limit was taken")
-		}
+			if _, err := wire.Media(ctx, c, media.URL+"/f", 8, "image/"); err == nil {
+				t.Error("a file over the limit was taken")
+			}
 
-		if _, err := wire.Media(ctx, c, media.URL+"/f", 1<<20, "video/"); err == nil {
-			t.Error("an image was taken as a video")
-		}
+			if _, err := wire.Media(ctx, c, media.URL+"/f", 1<<20, "video/"); err == nil {
+				t.Error("an image was taken as a video")
+			}
 
-		if _, err := wire.Media(ctx, c, media.URL+"/r", 1<<20, "image/"); err == nil {
-			t.Error("a redirect was followed")
-		}
+			if _, err := wire.Media(ctx, c, media.URL+"/r", 1<<20, "image/"); err == nil {
+				t.Error("a redirect was followed")
+			}
 
-		if _, err := wire.Media(ctx, c, "ftp://127.0.0.1/f", 1<<20, "image/"); err == nil {
-			t.Error("a scheme that is not http(s) was fetched")
-		}
+			if _, err := wire.Media(ctx, c, "ftp://127.0.0.1/f", 1<<20, "image/"); err == nil {
+				t.Error("a scheme that is not http(s) was fetched")
+			}
 
-		if _, err := wire.Media(ctx, c, "https://user:pw@"+strings.TrimPrefix(media.URL, "http://")+"/f", 1<<20, "image/"); err == nil {
-			t.Error("an address with a password was fetched")
-		}
-	})
+			if _, err := wire.Media(
+				ctx,
+				c,
+				"https://user:pw@"+strings.TrimPrefix(media.URL, "http://")+"/f",
+				1<<20,
+				"image/",
+			); err == nil {
+				t.Error("an address with a password was fetched")
+			}
+		})
 
-	connectionstest.New(t, "higgsfield", html.URL, nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-		if _, err := wire.Media(ctx, c, html.URL+"/f", 1<<20, "image/"); err == nil {
-			t.Error("an HTML page was taken as an image")
-		}
-	})
+	connectionstest.New(t, "higgsfield", html.URL, nativeSecret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			if _, err := wire.Media(ctx, c, html.URL+"/f", 1<<20, "image/"); err == nil {
+				t.Error("an HTML page was taken as an image")
+			}
+		})
 
-	connectionstest.New(t, "higgsfield", typed.URL, nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-		if _, err := wire.Media(ctx, c, typed.URL+"/f", 1<<20, "image/"); err != nil {
-			t.Errorf("an octet-stream body is for the signature check to judge: %v", err)
-		}
-	})
+	connectionstest.New(t, "higgsfield", typed.URL, nativeSecret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			if _, err := wire.Media(ctx, c, typed.URL+"/f", 1<<20, "image/"); err != nil {
+				t.Errorf("an octet-stream body is for the signature check to judge: %v", err)
+			}
+		})
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -313,47 +332,125 @@ func nativeCalls() []nativeCall {
 	}
 
 	return []nativeCall{
-		{"higgsfield video", higgsfield.ID, "", "/kling-video/v3.0/pro/text-to-video", sub(func(ctx context.Context, c connections.Credential) (string, error) {
-			return higgsfield.New().Submit(ctx, c, v1, nil)
-		})},
-		{"fal video", fal.ID, "", "/fal-ai/kling-video/v2.5-turbo/pro/text-to-video", sub(func(ctx context.Context, c connections.Credential) (string, error) {
-			return fal.New().Submit(ctx, c, v2, nil)
-		})},
-		{"replicate video", replicate.ID, "/v1", "/v1/models/kwaivgi/kling-v2.5-turbo-pro/predictions", sub(func(ctx context.Context, c connections.Credential) (string, error) {
-			return replicate.New().Submit(ctx, c, v3, nil)
-		})},
-		{"runway video", runway.ID, "", "/v1/text_to_video", sub(func(ctx context.Context, c connections.Credential) (string, error) {
-			return runway.New().Submit(ctx, c, v4, nil)
-		})},
-		{"luma video", luma.ID, "", "/v1/generations", sub(func(ctx context.Context, c connections.Credential) (string, error) {
-			return luma.New().Submit(ctx, c, v5, nil)
-		})},
-		{"higgsfield image", higgsfield.ID, "", "/higgsfield-ai/soul/v2/standard", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return higgsfield.New().GenerateImages(ctx, c, i1, 1<<20)
-		})},
-		{"fal image", fal.ID, "", "/fal-ai/flux/schnell", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return fal.New().GenerateImages(ctx, c, i2, 1<<20)
-		})},
-		{"replicate image", replicate.ID, "/v1", "/v1/models/black-forest-labs/flux-schnell/predictions", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return replicate.New().GenerateImages(ctx, c, i3, 1<<20)
-		})},
-		{"luma image", luma.ID, "", "/v1/generations", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return luma.New().GenerateImages(ctx, c, i4, 1<<20)
-		})},
-		{"bfl image", bfl.ID, "", "/v1/flux-2-pro", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return bfl.New().GenerateImages(ctx, c, i5, 1<<20)
-		})},
-		{"ideogram image", ideogram.ID, "", "/v2/image/generate/ideogram-4-5", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return ideogram.New().GenerateImages(ctx, c, i6, 1<<20)
-		})},
-		{"recraft image", recraft.ID, "/v1", "/v1/images/generations", gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
-			return recraft.New().GenerateImages(ctx, c, i7, 1<<20)
-		})},
-		{"elevenlabs voice", elevenlabs.ID, "", "/v1/text-to-speech/voice1?output_format=mp3_44100_128", func(ctx context.Context, c connections.Credential) error {
-			_, err := elevenlabs.New().GenerateVoice(ctx, c, vr, 1<<20)
+		{
+			"higgsfield video",
+			higgsfield.ID,
+			"",
+			"/kling-video/v3.0/pro/text-to-video",
+			sub(func(ctx context.Context, c connections.Credential) (string, error) {
+				return higgsfield.New().Submit(ctx, c, v1, nil)
+			}),
+		},
+		{
+			"fal video",
+			fal.ID,
+			"",
+			"/fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
+			sub(func(ctx context.Context, c connections.Credential) (string, error) {
+				return fal.New().Submit(ctx, c, v2, nil)
+			}),
+		},
+		{
+			"replicate video",
+			replicate.ID,
+			"/v1",
+			"/v1/models/kwaivgi/kling-v2.5-turbo-pro/predictions",
+			sub(func(ctx context.Context, c connections.Credential) (string, error) {
+				return replicate.New().Submit(ctx, c, v3, nil)
+			}),
+		},
+		{
+			"runway video",
+			runway.ID,
+			"",
+			"/v1/text_to_video",
+			sub(func(ctx context.Context, c connections.Credential) (string, error) {
+				return runway.New().Submit(ctx, c, v4, nil)
+			}),
+		},
+		{
+			"luma video",
+			luma.ID,
+			"",
+			"/v1/generations",
+			sub(func(ctx context.Context, c connections.Credential) (string, error) {
+				return luma.New().Submit(ctx, c, v5, nil)
+			}),
+		},
+		{
+			"higgsfield image",
+			higgsfield.ID,
+			"",
+			"/higgsfield-ai/soul/v2/standard",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return higgsfield.New().GenerateImages(ctx, c, i1, 1<<20)
+			}),
+		},
+		{
+			"fal image",
+			fal.ID,
+			"",
+			"/fal-ai/flux/schnell",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return fal.New().GenerateImages(ctx, c, i2, 1<<20)
+			}),
+		},
+		{
+			"replicate image",
+			replicate.ID,
+			"/v1",
+			"/v1/models/black-forest-labs/flux-schnell/predictions",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return replicate.New().GenerateImages(ctx, c, i3, 1<<20)
+			}),
+		},
+		{
+			"luma image",
+			luma.ID,
+			"",
+			"/v1/generations",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return luma.New().GenerateImages(ctx, c, i4, 1<<20)
+			}),
+		},
+		{
+			"bfl image",
+			bfl.ID,
+			"",
+			"/v1/flux-2-pro",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return bfl.New().GenerateImages(ctx, c, i5, 1<<20)
+			}),
+		},
+		{
+			"ideogram image",
+			ideogram.ID,
+			"",
+			"/v2/image/generate/ideogram-4-5",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return ideogram.New().GenerateImages(ctx, c, i6, 1<<20)
+			}),
+		},
+		{
+			"recraft image",
+			recraft.ID,
+			"/v1",
+			"/v1/images/generations",
+			gen(func(ctx context.Context, c connections.Credential) (providers.ImageResult, error) {
+				return recraft.New().GenerateImages(ctx, c, i7, 1<<20)
+			}),
+		},
+		{
+			"elevenlabs voice",
+			elevenlabs.ID,
+			"",
+			"/v1/text-to-speech/voice1?output_format=mp3_44100_128",
+			func(ctx context.Context, c connections.Credential) error {
+				_, err := elevenlabs.New().GenerateVoice(ctx, c, vr, 1<<20)
 
-			return err
-		}},
+				return err
+			},
+		},
 	}
 }
 
@@ -365,22 +462,28 @@ func TestSecurity_T191_TheKeyAndTheErrorBodyOfAnyNativeProviderNeverLeave(t *tes
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusInternalServerError)
-				_, _ = w.Write([]byte(`{"error":{"code":"` + nativeSecret + `","type":"` + nativeSecret + `"},"detail":"ECHO ` + nativeSecret + `"}`))
+				_, _ = w.Write(
+					[]byte(
+						`{"error":{"code":"` + nativeSecret + `","type":"` + nativeSecret + `"},"detail":"ECHO ` + nativeSecret + `"}`,
+					),
+				)
 			}))
 			defer srv.Close()
 
-			connectionstest.New(t, tc.kind, srv.URL+tc.endpoint, nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-				err := tc.call(ctx, c)
+			connectionstest.New(t, tc.kind, srv.URL+tc.endpoint, nativeSecret).
+				Do(t, func(ctx context.Context, c connections.Credential) {
+					err := tc.call(ctx, c)
 
-				pe, ok := providers.AsError(err)
-				if !ok || pe.Kind != providers.KindUnavailable {
-					t.Fatalf("err = %v, want unavailable", err)
-				}
+					pe, ok := providers.AsError(err)
+					if !ok || pe.Kind != providers.KindUnavailable {
+						t.Fatalf("err = %v, want unavailable", err)
+					}
 
-				if strings.Contains(err.Error(), nativeSecret) || strings.Contains(err.Error(), "ECHO") || strings.Contains(pe.Code, nativeSecret) {
-					t.Fatalf("the error carries the key or the body: %+v", pe)
-				}
-			})
+					if strings.Contains(err.Error(), nativeSecret) || strings.Contains(err.Error(), "ECHO") ||
+						strings.Contains(pe.Code, nativeSecret) {
+						t.Fatalf("the error carries the key or the body: %+v", pe)
+					}
+				})
 		})
 	}
 }
@@ -418,11 +521,12 @@ func TestSecurity_T192_AVideoTaskIsNeverSubmittedAgainByAReadACancelOrAResume(t 
 			}))
 			defer srv.Close()
 
-			connectionstest.New(t, tc.kind, srv.URL+tc.endpoint, nativeSecret).Do(t, func(ctx context.Context, c connections.Credential) {
-				_, _ = tc.a.Poll(ctx, c, tc.task)
-				_, _ = tc.a.Fetch(ctx, c, tc.task, 1<<20)
-				_, _ = tc.a.Cancel(ctx, c, tc.task)
-			})
+			connectionstest.New(t, tc.kind, srv.URL+tc.endpoint, nativeSecret).
+				Do(t, func(ctx context.Context, c connections.Credential) {
+					_, _ = tc.a.Poll(ctx, c, tc.task)
+					_, _ = tc.a.Fetch(ctx, c, tc.task, 1<<20)
+					_, _ = tc.a.Cancel(ctx, c, tc.task)
+				})
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -441,7 +545,10 @@ func TestSecurity_T192_AVideoTaskIsNeverSubmittedAgainByAReadACancelOrAResume(t 
 // before any request.
 func TestSecurity_T193_AModelOrATaskIdTypedByAPersonNeverBecomesAnotherPath(t *testing.T) {
 	for _, id := range []string{"", "..", "../x", "a/../b", "a//b", "/a", "a/", "a/./b", "a?b", "a#b", "a b", "a%2e%2e/b"} {
-		if p, ok := wire.ModelPath(id); ok && (strings.Contains(p, "..") || strings.Contains(p, "//") || strings.ContainsAny(p, "?# %")) {
+		if p, ok := wire.ModelPath(
+			id,
+		); ok &&
+			(strings.Contains(p, "..") || strings.Contains(p, "//") || strings.ContainsAny(p, "?# %")) {
 			t.Errorf("%q became the path %q", id, p)
 		}
 	}

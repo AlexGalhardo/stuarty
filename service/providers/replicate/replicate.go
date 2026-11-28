@@ -144,7 +144,9 @@ func read(ctx context.Context, c connections.Credential, id string) (prediction,
 
 	call := wire.Call{Method: http.MethodGet, Path: "/predictions/" + url.PathEscape(id), Header: headers(c)}
 
-	return ans, wire.JSON(ctx, c, call, &ans)
+	err := wire.JSON(ctx, c, call, &ans)
+
+	return ans, err
 }
 
 // outputURL is the address of the first file of the output, which is a URI or a list of them.
@@ -236,7 +238,11 @@ func (*Adapter) Cancel(ctx context.Context, c connections.Credential, id string)
 
 	var ans prediction
 
-	call := wire.Call{Method: http.MethodPost, Path: "/predictions/" + url.PathEscape(id) + "/cancel", Header: headers(c)}
+	call := wire.Call{
+		Method: http.MethodPost,
+		Path:   "/predictions/" + url.PathEscape(id) + "/cancel",
+		Header: headers(c),
+	}
 
 	return false, wire.JSON(ctx, c, call, &ans)
 }

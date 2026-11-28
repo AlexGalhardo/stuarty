@@ -83,7 +83,10 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 // ImageLimits implements providers.ImageGenerator: one image of one of five sizes (every FLUX.2 model takes a width
 // and a height of at least 64, and FLUX1.1 [pro] from 256 to 1440).
 func (*Adapter) ImageLimits(string) provider.ImageLimits {
-	return provider.ImageLimits{Sizes: []string{"1024x1024", "1280x720", "720x1280", "1024x768", "768x1024"}, MaxCount: 1}
+	return provider.ImageLimits{
+		Sizes:    []string{"1024x1024", "1280x720", "720x1280", "1024x768", "768x1024"},
+		MaxCount: 1,
+	}
 }
 
 type submitAnswer struct {
@@ -160,7 +163,12 @@ func (a *Adapter) GenerateImages(
 	err := wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
 		ans = resultAnswer{}
 
-		if err := wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, URL: target, Header: headers(c)}, &ans); err != nil {
+		if err := wire.JSON(
+			ctx,
+			c,
+			wire.Call{Method: http.MethodGet, URL: target, Header: headers(c)},
+			&ans,
+		); err != nil {
 			return false, err
 		}
 
