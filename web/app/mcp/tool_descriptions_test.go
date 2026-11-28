@@ -152,7 +152,12 @@ func TestEveryToolAndActionIsClassifiedAsAReadOrAChange(t *testing.T) {
 		if len(actions) == 0 {
 			r, c := listed(reads, name, ""), listed(changes, name, "")
 			if r == c {
-				t.Errorf("the tool %s must be classified exactly once as a read or a change (read %v, change %v)", name, r, c)
+				t.Errorf(
+					"the tool %s must be classified exactly once as a read or a change (read %v, change %v)",
+					name,
+					r,
+					c,
+				)
 			}
 
 			continue

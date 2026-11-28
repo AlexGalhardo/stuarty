@@ -115,8 +115,12 @@ func TestCheckProviderProfile(t *testing.T) {
 	}
 
 	for _, tc := range [][3]string{
-		{"", "con_abc", "m"}, {"Bad Name", "con_abc", "m"}, {"ok", "", "m"}, {"ok", "con_abc", ""},
-		{"ok", "con\n", "m"}, {"ok", "c", strings.Repeat("m", MaxModelLength+1)},
+		{"", "con_abc", "m"},
+		{"Bad Name", "con_abc", "m"},
+		{"ok", "", "m"},
+		{"ok", "con_abc", ""},
+		{"ok", "con\n", "m"},
+		{"ok", "c", strings.Repeat("m", MaxModelLength+1)},
 	} {
 		if err := CheckProviderProfile(tc[0], tc[1], tc[2]); err == nil {
 			t.Errorf("%q was accepted", tc)
