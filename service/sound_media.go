@@ -449,9 +449,50 @@ func soundKey(doc *coreaudio.Document) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// dropSoundRenders removes the renders of a document that is no longer at that revision.
+// renderGrace is how long a render outlives the revision it was made for: a request that rendered it a moment before
+// an edit committed still reads its files (the waveform, the meters or the preview of the revision it was asked
+// for), and a take or an export does not lose its mix under it.
+const renderGrace = 10 * time.Second
+
+// dropSoundRenders removes the renders of a document that is no longer at that revision, once they are older than
+// the grace, and again when the grace has passed, so the last renders of an edit do not stay on the disk.
 func (s *svc) dropSoundRenders(id string) {
-	_ = os.RemoveAll(s.soundDir(id))
+	dir := s.soundDir(id)
+	pruneSoundRenders(dir, "", renderGrace)
+	time.AfterFunc(renderGrace+time.Second, func() { pruneSoundRenders(dir, "", renderGrace) })
+}
+
+// removeSoundRender removes the files of one render, a half-written one.
+func removeSoundRender(dir, key string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), key) {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// pruneSoundRenders removes the files of the renders in dir whose name does not start with keep and that nobody
+// wrote to for longer than the grace. A file that cannot be removed now (open elsewhere) goes with the next call.
+func pruneSoundRenders(dir, keep string, grace time.Duration) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+
+	for _, e := range entries {
+		if keep != "" && strings.HasPrefix(e.Name(), keep) {
+			continue
+		}
+
+		if info, ierr := e.Info(); ierr == nil && time.Since(info.ModTime()) > grace {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // cachedLevels reads the levels of the render of a document when the cache has it, and says nothing otherwise:
@@ -533,15 +574,15 @@ func (s *svc) renderSound(
 
 	defer src.Close()
 
-	_ = os.RemoveAll(dir)
-
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, internalError()
 	}
 
+	pruneSoundRenders(dir, key, renderGrace)
+
 	r, err := s.writeRender(ctx, doc, src, dir, key)
 	if err != nil {
-		_ = os.RemoveAll(dir)
+		removeSoundRender(dir, key)
 
 		return nil, err
 	}
