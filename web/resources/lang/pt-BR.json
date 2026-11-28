@@ -3789,6 +3789,7 @@
         "curve_chart": "Gráfico da curva de velocidade",
         "curve_time": "Instante do ponto {n}",
         "curve_speed": "Velocidade do ponto {n}",
+        "curve_easing": "Do ponto {n} ao próximo",
         "curve_remove": "Remover o ponto {n}",
         "curve_add": "Adicionar ponto",
         "curve_apply": "Aplicar curva",

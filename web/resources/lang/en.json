@@ -3789,6 +3789,7 @@
         "curve_chart": "Speed curve chart",
         "curve_time": "Point {n} time",
         "curve_speed": "Point {n} speed",
+        "curve_easing": "From point {n} to the next",
         "curve_remove": "Remove point {n}",
         "curve_add": "Add point",
         "curve_apply": "Apply curve",

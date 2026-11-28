@@ -5,6 +5,8 @@
 
 import type { Word as CaptionWord } from "@/generated/timeline";
 
+import type { SpeedEasing } from "../api/types";
+
 export type TimeUnit = "s" | "f";
 
 import { formatTime, type TimeDisplay } from "../ui/timeFormat";
@@ -201,6 +203,41 @@ export function sourceRangeMs(
 		end_ms: ms(from + Math.ceil(item.duration * speed)) + 500,
 		at_ms: ms(from),
 	};
+}
+
+// The easing of a segment of a speed ramp at `x`, 0 to 1 (SDD-004 section 3.11).
+export function speedEase(easing: SpeedEasing | undefined, x: number): number {
+	switch (easing) {
+		case "ease_in":
+			return x ** 3;
+		case "ease_out":
+			return 1 - (1 - x) ** 3;
+		case "ease_in_out":
+			return x <= 0.5 ? 4 * x ** 3 : 1 - 4 * (1 - x) ** 3;
+		default:
+			return x;
+	}
+}
+
+// The speed a ramp draft shows at `x` (0 to 1) of the way from one point to the
+// next, for the chart of the curve editor.
+export function rampSpeed(
+	from: { speed: number; easing?: SpeedEasing },
+	to: { speed: number },
+	x: number,
+): number {
+	return from.speed + (to.speed - from.speed) * speedEase(from.easing, x);
+}
+
+// Where a speed is on the chart of a ramp, 0 at `lowest` and 1 at `highest`: a
+// logarithmic scale, so half and double are as far from 1x.
+export function rampLevel(
+	speed: number,
+	lowest: number,
+	highest: number,
+): number {
+	const kept = Math.min(Math.max(speed, lowest), highest);
+	return Math.log2(kept / lowest) / Math.log2(highest / lowest);
 }
 
 // The speed as the number the field shows: "1.5", "1" at normal speed.

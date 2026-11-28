@@ -319,7 +319,7 @@ Scope is `edit` unless stated. "Time" marks arguments parsed by A.4. Optional ar
 | `recording.set_background` | `item_id`, `kind`, `color?`, `asset_id?`, `shadow?` | Puts a colour or an image behind a screen clip and a shadow on it, or removes them (SDD-025 §20.2). See C.97 |
 | `clip.set_speed` | `item_id`, `speed` (`"1.5x"`, `"0.5x"` or a rational object) or `curve` (2 to 8 `{t, speed}` points), `ripple?` (`"none"` default, `"track"`) | Changes speed keeping the same source range: the new duration is `ceil(duration × old / new)`, reduced by the rounding excess if that would read past the end of the asset. Keyframe times and transition and fade lengths are scaled by the same ratio and rounded. With `ripple: "track"`, later items on the track shift by the change in length; otherwise a resulting overlap is `E_OVERLAP`. Captions linked to the clip are not changed; the lint reports them as out of sync until `caption.retime_from_clip` runs. A `composition` item takes a constant `speed` by the same rule (epic 53, C.25); a `curve` or a `reverse` on it is `E_VALIDATION` |
 | `clip.set_color` | `item_id`, `brightness?`, `contrast?`, `saturation?`, `temperature?`, `tint?`, `hue?` | Sets colour adjustment; also white balance and hue rotation (TASK-0233). See C.26 |
-| `clip.set_speed_ramp` | `item_id`, `preset` (`montage`, `hero`, `bullet`, `jump_cut`, `flash_in`, `flash_out`), `ripple?` | Gives a clip or audio item a speed ramp of a named preset: `clip.set_speed` with its curve (epic 115). See C.98 |
+| `clip.set_speed_ramp` | `item_id`, `preset` (`montage`, `hero`, `bullet`, `jump_cut`, `flash_in`, `flash_out`) or `points` (2 to 8 `{pos_permille, speed_pct, easing?}`), `ripple?` | Gives a clip or audio item a speed ramp, a named preset or its own points: `clip.set_speed` with that curve (epic 115). See C.98 |
 | `clip.set_stabilization` | `item_id`, `smoothness?` (50), `max_crop_pct?` (8), `enabled?`, `resolved` | Steadies a shaky clip with keyframes against the smoothed motion of the camera of a `video_analysis` job (epic 115). See C.99 |
 | `item.attach_track` | `item_id`, `source_item_id`, `offset_x?`, `offset_y?`, `track?`, `enabled?`, `resolved` | Pins an item to a moving object of another clip with keyframes of `x` and `y` from a tracked path (epic 115). See C.100 |
 | `item.set_audio_offset` | `item_id`, `lead?`, `tail?` (times) | Starts the audio of a clip before its picture (J cut) or ends it after (L cut) (epic 115). See C.101 |
@@ -2411,7 +2411,7 @@ Changes the speed of a clip or audio item, constant or along a curve (TASK-0275)
 | `item_id` | item id | yes | none | a `clip` of a video asset, an `audio` item, or a `composition` item |
 | `speed` | string or rational object | one of `speed`, `curve`, `reverse` | none | `"<decimal>x"` with at most 3 decimals (`"1.5x"` is 3/2, `"0.5x"` is 1/2, `"0.333x"` is 333/1000), or `{"num","den"}`; stored reduced to lowest terms; from 1/4 to 4 inclusive. Clears the curve |
 | `reverse` | boolean | one of `speed`, `curve`, `reverse` | none | `true` plays the same source range backwards, `false` plays it forwards (the field is then absent). Alone it changes nothing else: the duration, the speed and the curve stay |
-| `curve` | array of `{"t", "speed"}` | one of `speed`, `curve` | none | 2 to 8 points; `t` is the position inside the item as a fraction of its duration, a multiple of 0.001, strictly increasing, the first 0 and the last 1; `speed` is a string `"<decimal>x"` of at most 3 decimals (or a `{"num","den"}` whose `den` divides 1000), from 1/4 to 4 inclusive. The speed ramps linearly between points |
+| `curve` | array of `{"t", "speed", "easing"?}` | one of `speed`, `curve` | none | 2 to 8 points; `t` is the position inside the item as a fraction of its duration, a multiple of 0.001, strictly increasing, the first 0 and the last 1; `speed` is a string `"<decimal>x"` of at most 3 decimals (or a `{"num","den"}` whose `den` divides 1000), from 1/4 to 16 inclusive (4 before epic 115). `easing` (epic 115) is how the speed goes to the next point: `linear` (default, stored as absent), `ease_in`, `ease_out` or `ease_in_out`; only `linear` on the last point |
 | `ripple` | `"none"` or `"track"` | no | `"none"` | `"track"` shifts later items of the track |
 
 **Preconditions.**
@@ -2520,7 +2520,7 @@ Changes the speed of a clip or audio item, constant or along a curve (TASK-0275)
 - `err_validation_curve_last_t_not_1`
 - `err_validation_curve_t_not_increasing`
 - `err_validation_curve_t_4_decimals`
-- `err_validation_curve_speed_above_4`
+- `err_validation_curve_speed_above_16`
 - `err_validation_curve_speed_rational_not_thousandths`
 - `err_validation_speed_and_curve`
 - `err_validation_no_speed_no_curve`
@@ -7394,21 +7394,22 @@ Puts a colour or an image behind a screen clip and a shadow on the clip, or remo
 
 ### C.98 `clip.set_speed_ramp`
 
-Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 115, SDD-004 section 3.21). It is `clip.set_speed` with the `curve` of the preset: the same rescale, the same limits and the same exact frame mapping, so the picture and the audio of the preview and of the export agree.
+Gives a clip or audio item one of six speed ramps, or a ramp of its own points (epic 115, SDD-004 section 3.21). It is `clip.set_speed` with the `curve` of the preset or of the points: the same rescale, the same limits and the same exact frame mapping, so the picture and the audio of the preview and of the export agree.
 
 **Arguments**
 
 | Name | Type | Required | Default | Rule |
 | --- | --- | --- | --- | --- |
 | `item_id` | item id | yes | none | a `clip` of a video asset or an `audio` item that is not a freeze frame |
-| `preset` | `"montage"`, `"hero"`, `"bullet"`, `"jump_cut"`, `"flash_in"`, `"flash_out"` | yes | none | the points are in SDD-004 section 3.21 |
+| `preset` | `"montage"`, `"hero"`, `"bullet"`, `"jump_cut"`, `"flash_in"`, `"flash_out"` | one of `preset`, `points` | none | the points are in SDD-004 section 3.21 |
+| `points` | array of `{"pos_permille", "speed_pct", "easing"?}` | one of `preset`, `points` | none | 2 to 8 points: `pos_permille` an integer 0 to 1000, strictly increasing, the first 0 and the last 1000; `speed_pct` an integer 25 to 1600; `easing` `"linear"` (default), `"ease_in"`, `"ease_out"` or `"ease_in_out"`, how the speed goes to the next point (only `linear` on the last one) |
 | `ripple` | `"none"`, `"track"` | no | `"none"` | as `clip.set_speed` |
 
-**Preconditions and postconditions.** Those of `clip.set_speed` (C.25) with `curve` the points of the preset: the new duration, `speed`, `speed_curve`, the keyframes, the transitions, the fades and the shift of a ripple. `effective` is that of `clip.set_speed` and has `preset`.
+**Preconditions and postconditions.** Exactly one of `preset` and `points`. Those of `clip.set_speed` (C.25) with `curve` the points of the preset or the given ones (`t` the place over 1000, `speed` the percent over 100, `linear` stored as absent): the new duration, `speed`, `speed_curve`, the keyframes, the transitions, the fades and the shift of a ripple. `effective` is that of `clip.set_speed` and has `preset` when one was given.
 
-**Errors.** `E_VALIDATION` (a preset that is not one of the six, a composition item), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_OVERLAP`.
+**Errors.** `E_VALIDATION` (neither or both of `preset` and `points`, a preset that is not one of the six, a point outside its limits or order, a composition item), `E_NOT_FOUND`, `E_TYPE_MISMATCH`, `E_OUT_OF_SOURCE`, `E_INVALID_TIME`, `E_OVERLAP`.
 
-**Inverse.** That of `clip.set_speed`. **Idempotency.** The same preset on an item that has it gives the same document.
+**Inverse.** That of `clip.set_speed`. **Idempotency.** The same ramp on an item that has it gives the same document.
 
 **Example.**
 
@@ -7425,6 +7426,14 @@ Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 1
 - `ok_flash_in`
 - `ok_flash_out_ripple_track`
 - `ok_replaces_constant_speed`
+- `ok_custom_points_with_easing`
+- `ok_custom_points_linear_16x`
+- `err_validation_preset_and_points`
+- `err_validation_neither`
+- `err_validation_point_out_of_range`
+- `err_validation_points_not_increasing`
+- `err_out_of_source_no_frame_fits`
+- `err_invalid_time_ripple_pushes_item_past_108000`
 - `err_validation_unknown_preset`
 - `err_validation_composition_item`
 - `err_overlap`

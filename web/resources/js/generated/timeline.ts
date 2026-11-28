@@ -324,6 +324,7 @@ export interface Rational1 {
   num: number;
 }
 export interface SpeedPoint {
+  easing?: "ease_in" | "ease_out" | "ease_in_out";
   speed: Rational;
   t: number;
 }

@@ -1,0 +1,16 @@
+{
+  "adjusted": [],
+  "clamped": null,
+  "curve_points": 2,
+  "duration": {
+    "after": 10,
+    "before": 150
+  },
+  "linked_captions": [],
+  "result_duration": 10,
+  "shift": 0,
+  "speed": {
+    "den": 1,
+    "num": 16
+  }
+}

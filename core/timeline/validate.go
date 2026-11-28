@@ -553,6 +553,7 @@ func (v *validator) media(path, key string, it Item) {
 	switch {
 	case sp.Num < 1 || sp.Den < 1:
 		v.add(VShape, path+".speed", key, "speed num and den must be positive")
+	case len(it.SpeedCurve) > 0: // the mean of the curve, checked below
 	case sp.Num*4 < sp.Den || sp.Num > 4*sp.Den:
 		v.add(VSpeed, path+".speed", key, "speed %d/%d is outside 1/4 to 4", sp.Num, sp.Den)
 	}

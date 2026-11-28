@@ -13,8 +13,9 @@ func init() {
 	Register(Define(Spec{
 		Name:    "clip.set_speed",
 		Summary: "Changes a clip or audio item's speed: constant, curved or reversed.",
-		Description: "Sets either speed, from 0.25x to 4x, or curve, 2 to 8 points {t, speed} (speed is text like \"0.5x\") with t the fraction of the " +
-			"item from 0 to 1 (first 0, last 1) and a linear ramp between points; a speed clears the curve. Rescales the " +
+		Description: "Sets either speed, from 0.25x to 4x, or curve, 2 to 8 points {t, speed, easing} (speed is text like \"0.5x\", to 16x) with t the " +
+			"fraction of the item from 0 to 1 (first 0, last 1) and easing the way to the next point (linear by default); a speed " +
+			"clears the curve. The sound keeps its pitch. Rescales the " +
 			"duration, the fades, the transitions and the keyframes by the ratio of the old to the new mean speed. With " +
 			"ripple track the later items of the track follow the change in length. Captions linked to the clip are " +
 			"listed, not changed. reverse true plays the same source range backwards (false restores it), alone or " +
@@ -30,23 +31,25 @@ func init() {
 type clipSpeedArgs struct {
 	ItemID  string           `json:"item_id"           desc:"A clip of a video asset, an audio item, or a composition item."                          pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
 	Speed   any              `json:"speed,omitempty"   desc:"\"1.5x\" (up to 3 decimals) or {\"num\": 3, \"den\": 2}; 1/4 to 4. Not with curve."                                                             schema:"speed"`
-	Curve   []speedPointArgs `json:"curve,omitempty"   desc:"Speed ramp: 2 to 8 points, linear between them, first t 0 and last t 1. Not with speed."                                                                       minitems:"2" maxitems:"8"`
+	Curve   []speedPointArgs `json:"curve,omitempty"   desc:"Speed ramp: 2 to 8 points, first t 0 and last t 1. Not with speed."                                                                      minitems:"2" maxitems:"8"`
 	Reverse *bool            `json:"reverse,omitempty" desc:"true plays the source range backwards; false plays it forwards."`
 	Ripple  string           `json:"ripple,omitempty"  desc:"none (default) or track: shift the later items of the track."                                                                                                                            enum:"none,track"`
 }
 
 type speedPointArgs struct {
-	T     float64 `json:"t"     desc:"Position in the item, 0 to 1, up to 3 decimals."                       min:"0" max:"1"`
-	Speed any     `json:"speed" desc:"Text like \"0.5x\" (up to 3 decimals, 1/4 to 4), never a bare number."                 schema:"speed"`
+	T      float64 `json:"t"                desc:"Position in the item, 0 to 1, up to 3 decimals."                        min:"0" max:"1"`
+	Speed  any     `json:"speed"            desc:"Text like \"0.5x\" (up to 3 decimals, 1/4 to 16), never a bare number."                 schema:"speed"`
+	Easing string  `json:"easing,omitempty" desc:"How the speed goes to the next point; default linear."                                                  enum:"linear,ease_in,ease_out,ease_in_out"`
 }
 
 // parseSpeed reads a speed argument and returns it in lowest terms.
-func parseSpeed(v any) (timeline.Rational, *Error) { return parseSpeedAt(v, "args.speed") }
+func parseSpeed(v any) (timeline.Rational, *Error) { return parseSpeedAt(v, "args.speed", 4) }
 
-func parseSpeedAt(v any, path string) (timeline.Rational, *Error) {
+// parseSpeedAt reads a speed of at most limit: 4 for a constant one, timeline.MaxCurveSpeed for a point of a curve.
+func parseSpeedAt(v any, path string, limit int) (timeline.Rational, *Error) {
 	bad := func(format string, a ...any) *Error {
 		return Errorf(CodeValidation, format, a...).
-			WithHint(`Use a speed from "0.25x" to "4x".`).WithPath(path)
+			WithHint("Use a speed from \"0.25x\" to \"%dx\".", limit).WithPath(path)
 	}
 	var num, den int
 	switch x := v.(type) {
@@ -82,8 +85,8 @@ func parseSpeedAt(v any, path string) (timeline.Rational, *Error) {
 	}
 	num, den = num/g, den/g
 	switch {
-	case num*4 > den*16:
-		return timeline.Rational{}, bad("%s %s is above the maximum 4x.", path, speedWord(num, den))
+	case num > den*limit:
+		return timeline.Rational{}, bad("%s %s is above the maximum %dx.", path, speedWord(num, den), limit)
 	case num*4 < den:
 		return timeline.Rational{}, bad("%s %s is below the minimum 0.25x.", path, speedWord(num, den))
 	}
@@ -100,11 +103,14 @@ func parseCurve(in []speedPointArgs) ([]timeline.SpeedPoint, *Error) {
 	pts := make([]timeline.SpeedPoint, len(in))
 	for i, p := range in {
 		path := fmt.Sprintf("args.curve[%d]", i)
-		sp, err := parseSpeedAt(p.Speed, path+".speed")
+		sp, err := parseSpeedAt(p.Speed, path+".speed", timeline.MaxCurveSpeed)
 		if err != nil {
 			return nil, err
 		}
-		pts[i] = timeline.SpeedPoint{T: p.T, Speed: sp}
+		pts[i] = timeline.SpeedPoint{T: p.T, Speed: sp, Easing: p.Easing}
+		if p.Easing == "linear" {
+			pts[i].Easing = ""
+		}
 	}
 	if msg := timeline.CurveError(pts); msg != "" {
 		return nil, Errorf(CodeValidation, "args.curve is not a speed curve: %s.", msg).

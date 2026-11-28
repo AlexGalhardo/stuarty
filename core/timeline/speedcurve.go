@@ -3,19 +3,60 @@ package timeline
 import (
 	"math"
 	"math/big"
+	"slices"
 )
 
-// Speed curve limits (SDD-001 §3.5, SDD-004 §3.11).
+// Speed curve limits (SDD-001 §3.5, SDD-004 §3.11). A constant speed stops at 4x; a ramp may reach 16x.
 const (
 	MinCurvePoints = 2
 	MaxCurvePoints = 8
+	MaxCurveSpeed  = 16
 )
 
+// SpeedEasings are the easings between two points of a curve, the ones of a keyframe that move all the way
+// (Ease); linear is stored as absent.
+var SpeedEasings = []string{"linear", "ease_in", "ease_out", "ease_in_out"}
+
 // SpeedPoint is one point of a speed curve: T is the position inside the item as a
-// fraction of its duration, with at most 3 decimals, and Speed is the speed there.
+// fraction of its duration, with at most 3 decimals, Speed is the speed there and Easing how
+// the speed goes from this point to the next.
 type SpeedPoint struct {
-	T     float64  `json:"t"     min:"0" max:"1"`
-	Speed Rational `json:"speed"`
+	T      float64  `json:"t"                min:"0" max:"1"`
+	Speed  Rational `json:"speed"`
+	Easing string   `json:"easing,omitempty"                 enum:"ease_in,ease_out,ease_in_out"`
+}
+
+// easingArea is four times the integral from 0 to num/den of the easing, an exact rational (SDD-004 §3.11):
+// u^2/2 for linear, u^4/4 for ease_in, u - (1 - (1-u)^4)/4 for ease_out, and for ease_in_out u^4 up to a half
+// and u - 1/2 + (1-u)^4 after it.
+func easingArea(easing string, num, den int64) *big.Rat {
+	u := big.NewRat(num, den)
+	pow4 := func(x *big.Rat) *big.Rat {
+		sq := new(big.Rat).Mul(x, x)
+
+		return sq.Mul(sq, sq)
+	}
+	times := func(x *big.Rat, k int64) *big.Rat { return x.Mul(x, big.NewRat(k, 1)) }
+	rest := new(big.Rat).Sub(big.NewRat(1, 1), u)
+
+	switch easing {
+	case "ease_in":
+		return pow4(u)
+	case "ease_out": // 4u - 1 + (1-u)^4
+		out := new(big.Rat).Sub(times(new(big.Rat).Set(u), 4), big.NewRat(1, 1))
+
+		return out.Add(out, pow4(rest))
+	case "ease_in_out":
+		if 2*num <= den {
+			return times(pow4(u), 4)
+		}
+
+		out := new(big.Rat).Sub(times(new(big.Rat).Set(u), 4), big.NewRat(2, 1))
+
+		return out.Add(out, times(pow4(rest), 4))
+	}
+
+	return times(new(big.Rat).Mul(u, u), 2)
 }
 
 // CurvePermille returns the points as integers: t in thousandths of the duration and the
@@ -48,27 +89,39 @@ func CurveError(pts []SpeedPoint) string {
 		if i > 0 && t[i] <= t[i-1] {
 			return "t must increase from one point to the next"
 		}
-		if s[i] < 250 || s[i] > 4000 {
-			return "each speed is from 0.25x to 4x"
+		if s[i] < 250 || s[i] > MaxCurveSpeed*1000 {
+			return "each speed is from 0.25x to 16x"
+		}
+		if pts[i].Easing != "" && (!slices.Contains(SpeedEasings[1:], pts[i].Easing) || i == len(pts)-1) {
+			return "easing is ease_in, ease_out or ease_in_out, and absent for linear and on the last point"
 		}
 	}
 	return ""
 }
 
 // CurveMean is the mean speed of the curve over the item, in lowest terms: the sum over
-// the segments of dt x (s_a + s_b) / 2 with every value in thousandths (SDD-004 §3.11).
+// the segments of dt x (s_a + (s_b - s_a) x area) with every value in thousandths, the area of
+// the easing being 1/2, 1/4 for ease_in and 3/4 for ease_out (SDD-004 §3.11).
 // The curve must be valid.
 func CurveMean(pts []SpeedPoint) Rational {
 	t, s, _ := CurvePermille(pts)
 	var sum int64
 	for i := 1; i < len(t); i++ {
-		sum += int64(t[i]-t[i-1]) * int64(s[i-1]+s[i])
+		quarters := int64(2)
+		switch pts[i-1].Easing {
+		case "ease_in":
+			quarters = 1
+		case "ease_out":
+			quarters = 3
+		}
+		sum += int64(t[i]-t[i-1]) * (4*int64(s[i-1]) + quarters*int64(s[i]-s[i-1]))
 	}
-	g, rest := sum, int64(2_000_000)
+	const unit = int64(4_000_000)
+	g, rest := sum, unit
 	for rest != 0 {
 		g, rest = rest, g%rest
 	}
-	return Rational{Num: int(sum / g), Den: int(2_000_000 / g)}
+	return Rational{Num: int(sum / g), Den: int(unit / g)}
 }
 
 // CurveOffset is the number of source frames that precede output frame k of an item of d
@@ -85,6 +138,15 @@ func CurveOffset(pts []SpeedPoint, d, k int) int {
 		}
 		v := min(x, hi) - lo
 		dt, sa, ds := int64(t[i]-t[i-1]), int64(s[i-1]), int64(s[i]-s[i-1])
+		if e := pts[i-1].Easing; e != "" {
+			// v x sa / 1e6 + dt x d x ds x area / 1e6, with area at v / (dt x d) in quarters.
+			part := easingArea(e, v, dt*int64(d))
+			part.Mul(part, big.NewRat(dt*int64(d), 4))
+			part.Mul(part, big.NewRat(ds, 1))
+			part.Add(part, new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(v), big.NewInt(sa)), big.NewInt(1)))
+			acc.Add(acc, part.Mul(part, big.NewRat(1, 1_000_000)))
+			continue
+		}
 		num := new(big.Int).Mul(big.NewInt(2*dt*int64(d)*sa), big.NewInt(v))
 		num.Add(num, new(big.Int).Mul(big.NewInt(ds), new(big.Int).Mul(big.NewInt(v), big.NewInt(v))))
 		acc.Add(acc, new(big.Rat).SetFrac(num, big.NewInt(2*dt*int64(d)*1_000_000)))

@@ -157,7 +157,7 @@ describe("media sync", () => {
 			seek: false,
 			rate: expect.closeTo(2),
 		});
-		expect(videoDrive([0, 20 / 30], 0, fps)).toEqual({ seek: false, rate: 4 });
+		expect(videoDrive([0, 20 / 30], 0, fps)).toEqual({ seek: false, rate: 16 });
 		expect(videoDrive([1], 0, fps)).toEqual({ seek: false, rate: 1 });
 	});
 
@@ -194,6 +194,29 @@ describe("media sync", () => {
 		expect(drive.seconds).toBeCloseTo(2 + 3 / 30);
 		expect(drive.silent).toBe(false);
 		expect(audioDrive({ ...audio, reverse: true }, 12, fps).silent).toBe(true);
+	});
+
+	test("the offset of an eased ramp is the integral of its speed", () => {
+		for (const easing of ["ease_in", "ease_out", "ease_in_out"] as const) {
+			const ramp = {
+				points: [
+					{ t: 0, speed: { num: 1, den: 1 }, easing },
+					{ t: 0.4, speed: { num: 16, den: 1 } },
+					{ t: 1, speed: { num: 1, den: 4 } },
+				],
+				item_frames: 100,
+				first_frame: 0,
+			};
+			let read = 0;
+			const steps = 200;
+			for (let r = 0; r < 100; r++) {
+				expect(curveOffset(ramp, r)).toBeCloseTo(read, 2);
+				for (let k = 0; k < steps; k++) {
+					read +=
+						curveSpeedAt(ramp.points, (r + (k + 0.5) / steps) / 100) / steps;
+				}
+			}
+		}
 	});
 
 	test("currentTime is corrected only past two frames of drift", () => {

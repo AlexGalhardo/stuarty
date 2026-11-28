@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "Give one of args.preset and args.points.",
+  "hint": "Use a preset, for example montage, or the points of your own ramp.",
+  "retryable": false,
+  "path": "args.preset"
+}

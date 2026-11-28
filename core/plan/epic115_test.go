@@ -101,6 +101,84 @@ func TestLiftGammaGainReachesTheGrade(t *testing.T) {
 	}
 }
 
+// TestSpeedMappingIsExactAtEveryFrameRate compares the source frame of every frame of a ramp with the integral of
+// its speed, computed step by step, for the presets and for a ramp with every easing up to 16x, at three frame
+// rates of the project and two of the video. The window the preview reads has the same frames.
+func TestSpeedMappingIsExactAtEveryFrameRate(t *testing.T) {
+	t.Parallel()
+
+	one := func(n, d int) timeline.Rational { return timeline.Rational{Num: n, Den: d} }
+	curves := map[string][]timeline.SpeedPoint{"eased": {
+		{T: 0, Speed: one(1, 1), Easing: "ease_in"},
+		{T: 0.3, Speed: one(16, 1), Easing: "ease_out"},
+		{T: 0.6, Speed: one(1, 4), Easing: "ease_in_out"},
+		{T: 1, Speed: one(3, 1)},
+	}}
+
+	for _, p := range timeline.SpeedRampPresets {
+		curves[p.Name] = timeline.SpeedRampCurve(p.Name)
+	}
+
+	for name, curve := range curves {
+		for _, fps := range []int{24, 30, 60} {
+			for _, source := range []timeline.Rational{one(fps, 1), one(30000, 1001)} {
+				const duration, steps = 97, 400
+
+				d := newDoc()
+				d.Settings.FPS = one(fps, 1)
+				it := timeline.NewItem("itm_av", timeline.ItemClip, trkBottom, 0, duration)
+				it.Asset, it.SourceIn = "ast_v", 7
+				it.SpeedCurve, it.Speed = curve, timeline.CurveMean(curve)
+				d.Assets["ast_v"] = timeline.Asset{
+					ID: "ast_v", Kind: timeline.AssetVideo, FrameRate: source, FrameCount: 100000, Width: 1080, Height: 1920,
+				}
+				put(d, it)
+
+				planner, window := NewPlanner(d, Options{}), Window(d, 0, duration)
+				read := 0.0
+
+				for r := range duration {
+					// The exact mapping is a floor, so a rounding of the sum may only matter next to a whole number.
+					pos := 7 + math.Floor(read+1e-4)
+					got := planner.Frame(r).Layers[0].SourceFrame
+
+					if math.Abs(read-math.Round(read)) > 1e-3 {
+						ratio := float64(source.Num) / float64(source.Den*fps)
+						if want := int(math.Floor(pos*ratio + 1e-9)); got != want {
+							t.Fatalf("%s at %d fps of %v: frame %d shows %d, want %d", name, fps, source, r, got, want)
+						}
+					}
+
+					if s := window.Layers[0].SourceSeconds[r]; math.Abs(s*float64(source.Num)/float64(source.Den)-float64(got)) > 0.6 {
+						t.Fatalf("%s at %d fps: the window shows %v s at frame %d, the plan source frame %d", name, fps, s, r, got)
+					}
+
+					for k := range steps {
+						read += speedAt(curve, (float64(r)+(float64(k)+0.5)/steps)/duration) / steps
+					}
+				}
+
+				if mean := float64(it.Speed.Num) / float64(it.Speed.Den); math.Abs(read/duration-mean) > 1e-4 {
+					t.Errorf("%s: the mean speed is %v, the integral says %v", name, mean, read/duration)
+				}
+			}
+		}
+	}
+}
+
+// speedAt is the speed of a curve at the fraction u of the item, in floating point.
+func speedAt(curve []timeline.SpeedPoint, u float64) float64 {
+	i := 0
+	for i+2 < len(curve) && u > curve[i+1].T {
+		i++
+	}
+
+	a, b := curve[i], curve[i+1]
+	from, to := float64(a.Speed.Num)/float64(a.Speed.Den), float64(b.Speed.Num)/float64(b.Speed.Den)
+
+	return from + (to-from)*timeline.Ease(a.Easing, (u-a.T)/(b.T-a.T))
+}
+
 // TestStabilizationMovesEveryFrame is a clip of 40 seconds with another correction at every picture: each frame of
 // the plan, and of the window the preview reads, has the one of the picture it shows, over the keyframes of the
 // clip, after a trim and at another speed.

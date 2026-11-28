@@ -3,12 +3,22 @@
   "additionalProperties": false,
   "properties": {
     "curve": {
-      "description": "Speed ramp: 2 to 8 points, linear between them, first t 0 and last t 1. Not with speed.",
+      "description": "Speed ramp: 2 to 8 points, first t 0 and last t 1. Not with speed.",
       "items": {
         "additionalProperties": false,
         "properties": {
+          "easing": {
+            "description": "How the speed goes to the next point; default linear.",
+            "enum": [
+              "linear",
+              "ease_in",
+              "ease_out",
+              "ease_in_out"
+            ],
+            "type": "string"
+          },
           "speed": {
-            "description": "Text like \"0.5x\" (up to 3 decimals, 1/4 to 4), never a bare number.",
+            "description": "Text like \"0.5x\" (up to 3 decimals, 1/4 to 16), never a bare number.",
             "oneOf": [
               {
                 "examples": [

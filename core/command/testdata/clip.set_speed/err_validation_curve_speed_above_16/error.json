@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.curve[1].speed 16.1x is above the maximum 16x.",
+  "hint": "Use a speed from \"0.25x\" to \"16x\".",
+  "retryable": false,
+  "path": "args.curve[1].speed"
+}

@@ -354,7 +354,12 @@ func playbackMetadata(it *timeline.Item, props object) {
 	if len(it.SpeedCurve) > 0 {
 		pts := make([]any, len(it.SpeedCurve))
 		for i, p := range it.SpeedCurve {
-			pts[i] = object{"t": p.T, "speed": object{"num": p.Speed.Num, "den": p.Speed.Den}}
+			pt := object{"t": p.T, "speed": object{"num": p.Speed.Num, "den": p.Speed.Den}}
+			if p.Easing != "" {
+				pt["easing"] = p.Easing
+			}
+
+			pts[i] = pt
 		}
 
 		props["speed_curve"] = pts
@@ -658,6 +663,8 @@ func lostProperties(it *timeline.Item) []Lost {
 		{it.Crop != nil || it.Fit != "cover", "framing"},
 		{it.X != nil || it.Y != nil || it.Scale != 1 || it.Rotation != 0 || it.Opacity != 1, "transform and opacity"},
 		{it.Volume != 1 || it.AudioMuted || it.FadeIn != 0 || it.FadeOut != 0 || it.Denoise != 0 || it.Voice != "", "audio settings"},
+		{it.AudioLead != 0 || it.AudioTail != 0, "audio offset"},
+		{it.Stabilization != nil, "stabilization"},
 		{it.Slot != nil, "template slot"},
 	} {
 		if f.on {

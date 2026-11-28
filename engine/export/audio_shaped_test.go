@@ -1,9 +1,11 @@
 package export
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"sync/atomic"
 	"testing"
 
@@ -129,6 +131,83 @@ func abs(v int) int {
 	return v
 }
 
+// sine is n samples of a tone of hz, on both channels, with the loudness of a voice.
+func sine(hz float64, n int) []byte {
+	pcm := make([]byte, n*bytesPerFrame)
+
+	for i := range n {
+		v := int64(math.Round(9000 * math.Sin(2*math.Pi*hz*float64(i)/audio.SampleRate)))
+		putLE16(pcm[i*bytesPerFrame:], v)
+		putLE16(pcm[i*bytesPerFrame+2:], v)
+	}
+
+	return pcm
+}
+
+// TestStretchKeepsThePitch: whatever the speed, a tone stays the same tone, with no click at the joins.
+func TestStretchKeepsThePitch(t *testing.T) {
+	const hz = 440.0
+
+	src := sine(hz, 8*audio.SampleRate)
+
+	for name, speed := range map[string]func(u float64) float64{
+		"normal":    func(float64) float64 { return 1 },
+		"half":      func(float64) float64 { return 0.5 },
+		"twice":     func(float64) float64 { return 2 },
+		"slow ramp": func(u float64) float64 { return 1 - 0.75*u },
+		"fast ramp": func(u float64) float64 { return 0.5 + 5*u },
+	} {
+		pos := make([]int64, 2*audio.SampleRate)
+		at := 0.0
+
+		for j := range pos {
+			pos[j] = int64(at)
+			at += speed(float64(j) / float64(len(pos)))
+		}
+
+		out := stretch(src, pos)
+		left := func(i int) float64 { return float64(le16(out[i*bytesPerFrame:])) }
+
+		// The tone of the middle second, by its rising zero crossings.
+		crossings, first, last, jump := 0, 0, 0, 0.0
+
+		for i := audio.SampleRate / 2; i < 3*audio.SampleRate/2; i++ {
+			jump = max(jump, math.Abs(left(i)-left(i-1)))
+
+			if left(i-1) < 0 && left(i) >= 0 {
+				if crossings == 0 {
+					first = i
+				}
+
+				last = i
+				crossings++
+			}
+		}
+
+		got := float64(crossings-1) * audio.SampleRate / float64(last-first)
+		if math.Abs(got-hz) > hz*0.02 {
+			t.Errorf("%s: the tone is %.1f Hz, want %.0f", name, got, hz)
+		}
+
+		// One sample of the tone moves by at most 518; twice that would be a click.
+		if jump > 2*518 {
+			t.Errorf("%s: a jump of %.0f between two samples", name, jump)
+		}
+
+		if !bytes.Equal(out, stretch(src, pos)) {
+			t.Errorf("%s: not deterministic", name)
+		}
+
+		if name == "normal" && !bytes.Equal(out, src[:len(out)]) {
+			t.Error("at the speed of the source the output is not the source")
+		}
+	}
+
+	if out := stretch(nil, []int64{0, 1, 2}); !bytes.Equal(out, make([]byte, 3*bytesPerFrame)) {
+		t.Error("no source is silence")
+	}
+}
+
 func TestSpeedCurveMovesTheSoundWithTheFrames(t *testing.T) {
 	setup(t)
 
@@ -143,15 +222,16 @@ func TestSpeedCurveMovesTheSoundWithTheFrames(t *testing.T) {
 		}
 	}
 
-	// A constant 2x curve reads the source twice as fast: the burst at 0.5 s comes at 0.25 s.
+	// A constant 2x curve reads the source twice as fast: the burst at 0.5 s comes at 0.25 s, within a frame of the
+	// picture and as long as it was, because the pitch is kept.
 	two := shapedDecode(t, plan.AudioSource{
 		SourceStart: 0, Samples: total, Speed: timeline.Rational{Num: 2, Den: 1},
 		Curve: &plan.SpeedRamp{Points: pts(2, 2), ItemFrames: d},
 	})
 	a0, a1 := loudSpan(t, two)
 
-	if abs(a0-12000) > 100 || abs(a1-12240) > 100 {
-		t.Errorf("the burst at a constant 2x is at samples %d to %d, want about 12000 to 12240", a0, a1)
+	if frame := int(samplesAt(fps, 1)); abs(a0-12000) > frame || a1-a0 < 240 || a1-a0 > 2*480 {
+		t.Errorf("the burst at a constant 2x is at samples %d to %d, want one of about 480 near 12000", a0, a1)
 	}
 
 	// A ramp from 1x to 3x reads the first frames slowly and the last ones fast: by the frame r the item has
