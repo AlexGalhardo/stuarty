@@ -49,7 +49,7 @@ impl Brush {
 			if s.points.is_empty() || s.points.len() > MAX_STROKE_POINTS {
 				return bad(format!("a stroke of {} points", s.points.len()));
 			}
-			if !(s.radius > 0.0 && s.feather >= 0.0)
+			if !(s.radius > 0.0 && s.radius <= 1e6 && s.feather >= 0.0 && s.feather <= 1e6)
 				|| s.points
 					.iter()
 					.any(|p| !p.0.is_finite() || !p.1.is_finite())

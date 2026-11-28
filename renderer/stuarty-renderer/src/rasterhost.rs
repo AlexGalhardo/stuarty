@@ -397,6 +397,7 @@ impl TextHost {
 				"shape needs a positive width and height".to_owned(),
 			));
 		}
+		sh.validate().map_err(|e| invalid(e.0))?;
 		if mode == Mode::Measure {
 			let g = shape_geometry(&sh, scale);
 			return Ok(measured(g.cw as f64 / scale, g.ch as f64 / scale));
@@ -694,6 +695,35 @@ mod tests {
 			h.run(&shape_request(12, false)).unwrap_err().reason,
 			Reason::InvalidSpec
 		);
+	}
+
+	#[test]
+	fn a_shape_with_members_out_of_range_is_refused_not_drawn() {
+		let mut h = TextHost::new();
+		for (kind, sides, inner) in [
+			(3_u8, u32::MAX, 0_u32),
+			(3, 2, 0),
+			(4, 5, 99),
+			(4, 13, 500),
+			(5, 0, 901),
+		] {
+			let mut b = shape_request(kind, false);
+			b.extend_from_slice(&sides.to_le_bytes());
+			b.extend_from_slice(&inner.to_le_bytes());
+			put_f64(&mut b, 0.0);
+			b.push(0);
+			assert_eq!(
+				h.run(&b).unwrap_err().reason,
+				Reason::InvalidSpec,
+				"kind {kind} sides {sides} inner {inner}"
+			);
+		}
+		let mut b = shape_request(6, false);
+		put_u32(&mut b, 0);
+		put_u32(&mut b, 0);
+		put_f64(&mut b, f64::NAN);
+		b.push(0);
+		assert_eq!(h.run(&b).unwrap_err().reason, Reason::InvalidSpec);
 	}
 
 	#[test]
