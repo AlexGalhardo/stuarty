@@ -8,7 +8,7 @@ import (
 	"github.com/AlexGalhardo/vukem/schema"
 )
 
-const videoAnalysisKindID = "20261128100000_artifacts_videoanalysis_kind"
+const videoAnalysisKindID = "20261128120000_artifacts_videoanalysis_kind"
 
 // TestArtifactsVideoanalysisKindKeepsEveryArtifactAndTakesTheAnalysis: the rebuild keeps the artifacts a workspace
 // has, accepts the new kind and still refuses an unknown one; Down drops only the analyses.
@@ -47,7 +47,7 @@ func TestArtifactsVideoanalysisKindKeepsEveryArtifactAndTakesTheAnalysis(t *test
 		t.Error("an artifact of an unknown kind was accepted")
 	}
 
-	if err := m20261128100000ArtifactsVideoanalysisKind().Down(schema.New(ctx, db)); err != nil {
+	if err := m20261128120000ArtifactsVideoanalysisKind().Down(schema.New(ctx, db)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,7 +55,7 @@ func TestArtifactsVideoanalysisKindKeepsEveryArtifactAndTakesTheAnalysis(t *test
 		t.Errorf("%d artifacts after Down, want only the face track", n)
 	}
 
-	if err := m20261128100000ArtifactsVideoanalysisKind().Up(schema.New(ctx, db)); err != nil {
+	if err := m20261128120000ArtifactsVideoanalysisKind().Up(schema.New(ctx, db)); err != nil {
 		t.Fatalf("Up after Down: %v", err)
 	}
 }
