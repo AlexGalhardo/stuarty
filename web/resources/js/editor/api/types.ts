@@ -1079,6 +1079,24 @@ export interface AssetUse {
 	name: string;
 	timelines: string[];
 	asset_id: string;
+	// Where this project uses the file (SDD-011 section 14.13).
+	allocations?: AssetAllocation[];
+}
+
+export type AllocationTarget =
+	| "timeline"
+	| "image"
+	| "project_pending"
+	| "publication";
+
+// One place a file is used: a timeline or a pending import of a project, or an image document, which belongs to no
+// project (empty project_id and project_name).
+export interface AssetAllocation {
+	project_id: string;
+	project_name: string;
+	target_kind: AllocationTarget;
+	target_id: string;
+	target_title: string;
 }
 
 // What a library entry is on disk and in ingest (SDD-011 section 14.9).
@@ -1127,7 +1145,45 @@ export interface AssetQuery {
 }
 
 // GET /assets/{hash}, PUT /assets/{hash} and POST /assets/{hash}/tags answer one entry.
-export type AssetResult = LibraryAsset & { text: string };
+export type AssetResult = LibraryAsset & {
+	text: string;
+	// Every place the file is used, and whether there is none ("Library only"); only GET /assets/{hash} says them.
+	allocations?: AssetAllocation[];
+	library_only?: boolean;
+};
+
+// POST /assets/upload and POST /assets/import (SDD-011 section 14.13).
+export interface AssetImportResult {
+	assets: {
+		hash?: string;
+		asset_id?: string;
+		name: string;
+		kind?: string;
+		state: string;
+		error?: { code: string; message: string; hint?: string };
+	}[];
+	imported: number;
+	failed: number;
+	save_to_library: boolean;
+	project_id?: string;
+	text: string;
+}
+
+export interface AssetUnlinkResult {
+	hash: string;
+	project_id?: string;
+	in_library: boolean;
+	allocations: number;
+	text: string;
+}
+
+// What the person answered in the library copy modal, and where the file goes.
+export interface AssetUploadOptions {
+	save_to_library: boolean;
+	project_id?: string;
+	timeline_id?: string;
+	wait_ms?: number;
+}
 
 export interface AssetInfoBody {
 	description?: string;

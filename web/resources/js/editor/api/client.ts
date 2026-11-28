@@ -13,11 +13,14 @@ import type {
 	ApprovalRule,
 	ApprovalRuleListResult,
 	ApprovalRuleSetRequest,
+	AssetImportResult,
 	AssetInfoBody,
 	AssetListResult,
 	AssetQuery,
 	AssetResult,
 	AssetRevealResult,
+	AssetUnlinkResult,
+	AssetUploadOptions,
 	AudioMeasureQuery,
 	AudioMeasureResult,
 	AuditListResult,
@@ -331,6 +334,22 @@ export interface ApiClient {
 		hash: string,
 		timelineId?: string,
 	): Promise<MediaImportResult>;
+	// Sends the bytes of one file into the library, or into a project (SDD-011 section 14.13).
+	uploadAsset(
+		file: File,
+		options: AssetUploadOptions,
+	): Promise<AssetImportResult>;
+	// Brings files into the library by path on the machine of the service (the desktop shell and the server path).
+	importAssets(request: {
+		paths?: string[];
+		hashes?: string[];
+		save_to_library?: boolean;
+		project_id?: string;
+		timeline_id?: string;
+		wait_ms?: number;
+	}): Promise<AssetImportResult>;
+	// Takes a file out of one project, or out of the library when no project is given.
+	unlinkAsset(hash: string, projectId?: string): Promise<AssetUnlinkResult>;
 	// `path` is an absolute path to a font file on the machine of the service.
 	importFont(path: string): Promise<FontImportResult>;
 	getBrandKit(): Promise<BrandKit>;
@@ -927,6 +946,30 @@ export function createClient(
 				files: [{ hash }],
 				...(timelineId === undefined ? {} : { timeline_id: timelineId }),
 			}),
+		uploadAsset: (file, options) =>
+			call(
+				"POST",
+				`/assets/upload${query({
+					file_name: file.name,
+					save_to_library: String(options.save_to_library),
+					project_id: options.project_id,
+					timeline_id: options.timeline_id,
+					wait_ms: options.wait_ms,
+				})}`,
+				UPLOAD_TIMEOUT_MS,
+				undefined,
+				undefined,
+				file,
+			),
+		importAssets: (request) =>
+			call("POST", "/assets/import", UPLOAD_TIMEOUT_MS, request),
+		unlinkAsset: (hash, projectId) =>
+			call(
+				"POST",
+				`/assets/${encodeURIComponent(hash)}/unlink`,
+				EDIT_TIMEOUT_MS,
+				projectId === undefined ? {} : { project_id: projectId },
+			),
 		importFont: (path) => call("POST", "/fonts", EDIT_TIMEOUT_MS, { path }),
 		getBrandKit: () => call("GET", "/brand-kit", READ_TIMEOUT_MS),
 		setBrandKit: (kit) => call("PUT", "/brand-kit", EDIT_TIMEOUT_MS, kit),
