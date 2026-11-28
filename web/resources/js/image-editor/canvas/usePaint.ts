@@ -112,7 +112,7 @@ export function usePaint(stage: React.RefObject<HTMLDivElement | null>): {
 				return true;
 			}
 			const crop = t.layer.crop ?? { x: 0, y: 0, w: src.width, h: src.height };
-			const at = toSource(point, t.box, crop);
+			const at = toSource(point, t.box, crop, t.layer);
 			const state = toolStore.getState();
 			if (event.altKey || state.healSource?.layerId !== t.layer.id) {
 				state.setHealSource({ layerId: t.layer.id, ...at });

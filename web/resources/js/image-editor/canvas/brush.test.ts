@@ -7,6 +7,7 @@ import {
 	fitRadius,
 	healOp,
 	MAX_STROKE_POINTS,
+	retouchRegion,
 	strokeOf,
 	thin,
 	toBoxThousandths,
@@ -138,6 +139,18 @@ describe("the stamp", () => {
 		).toEqual({ x: 200, y: 100 });
 	});
 
+	it("mirrors the point on a flipped layer, whose stamps are drawn before the flip", () => {
+		const crop = { x: 0, y: 0, w: 1600, h: 900 };
+		// a quarter of the way across the box is three quarters across a picture flipped on x
+		expect(toSource({ x: 200, y: 100 }, box, crop, { flip_x: true })).toEqual({
+			x: 1200,
+			y: 225,
+		});
+		expect(
+			toSource({ x: 200, y: 100 }, box, crop, { flip_x: true, flip_y: true }),
+		).toEqual({ x: 1200, y: 675 });
+	});
+
 	it("holds the radius so that both discs lie inside the source", () => {
 		const source = { w: 100, h: 80 };
 		expect(
@@ -183,6 +196,49 @@ describe("the stamp", () => {
 		expect(
 			healOp(id, { x: 0, y: 0 }, { x: 20, y: 40 }, 24, 8, source),
 		).toBeNull();
+	});
+});
+
+describe("retouchRegion", () => {
+	const photo = (extra: Partial<Layer>): Layer => ({
+		id: "lyr_aaaaaaaaaa",
+		kind: "image",
+		name: "Photo",
+		visible: true,
+		opacity: 100,
+		x: 0,
+		y: 0,
+		w: 10,
+		h: 10,
+		...extra,
+	});
+	const mask: Layer["mask"] = {
+		kind: "strokes",
+		strokes: [
+			{ points: [{ x: 100, y: 200 }], radius: 30, erase: true },
+			{ points: [{ x: 900, y: 500 }], radius: 40 },
+		],
+	};
+
+	it("is every stroke of the brush mask, each marking the region", () => {
+		expect(retouchRegion(photo({ mask }))).toEqual([
+			{ points: [{ x: 100, y: 200 }], radius: 30, erase: false },
+			{ points: [{ x: 900, y: 500 }], radius: 40, erase: false },
+		]);
+	});
+
+	it("mirrors the strokes of a flipped layer onto the picture", () => {
+		expect(retouchRegion(photo({ mask, flip_x: true }))[0]?.points).toEqual([
+			{ x: 900, y: 200 },
+		]);
+		expect(retouchRegion(photo({ mask, flip_y: true }))[1]?.points).toEqual([
+			{ x: 900, y: 500 },
+		]);
+	});
+
+	it("is nothing without a brush mask", () => {
+		expect(retouchRegion(photo({}))).toEqual([]);
+		expect(retouchRegion(undefined)).toEqual([]);
 	});
 });
 
