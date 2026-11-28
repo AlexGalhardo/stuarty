@@ -128,6 +128,8 @@ type JobResult struct {
 	Transcribe *TranscribeResult `json:"transcribe,omitempty"`
 	// FaceTrack is the result of a face_track job (SDD-024 section 6).
 	FaceTrack *FaceTrackResult `json:"face_track,omitempty"`
+	// VideoAnalysis is the result of a video_analysis job (SDD-004 section 3.19).
+	VideoAnalysis *VideoAnalysisResult `json:"video_analysis,omitempty"`
 	// Batch is the state of the children of an export_batch job, read from them whenever the job is read.
 	Batch *BatchResult `json:"batch,omitempty"`
 	Text  *TextResult  `json:"text,omitempty"`

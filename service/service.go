@@ -439,6 +439,9 @@ type Options struct {
 	// FaceDetector replaces the face helper of the install set; nil runs the helper of tools/ when it is
 	// installed (SDD-024). Tests supply a fake.
 	FaceDetector FaceDetector
+	// VideoAnalyzer replaces the video analysis of engine/analysis over FFmpeg (SDD-004 section 3.19); tests supply
+	// a fake.
+	VideoAnalyzer VideoAnalyzer
 	// Tools is the install step of the helper; nil means it is not available.
 	Tools *Tools
 	// Doctor is what the diagnostic report learns from the process.
@@ -510,7 +513,9 @@ type svc struct {
 	version     string
 	transcriber transcribe.Provider
 	// faces replaces the face helper of the install set (tests); nil runs the helper of tools/.
-	faces      FaceDetector
+	faces FaceDetector
+	// analyzers replaces the video analysis of engine/analysis (tests); nil runs it over FFmpeg.
+	analyzers  VideoAnalyzer
 	tools      *Tools
 	toolsState toolsState
 	doctor     DoctorOptions
@@ -610,6 +615,7 @@ func New(o Options) (Service, error) {
 		version:     o.Version,
 		transcriber: o.Transcriber,
 		faces:       o.FaceDetector,
+		analyzers:   o.VideoAnalyzer,
 		tools:       o.Tools,
 		doctor:      o.Doctor,
 		keys:        o.Keys,
@@ -692,6 +698,8 @@ func New(o Options) (Service, error) {
 		JobExport:     make(chan struct{}, s.limits.MaxExports),
 		JobTranscribe: make(chan struct{}, s.limits.MaxTranscribes),
 		JobFaceTrack:  make(chan struct{}, 1),
+
+		JobVideoAnalysis: make(chan struct{}, 1),
 	}
 	s.peaksGate = make(chan struct{}, 1)
 

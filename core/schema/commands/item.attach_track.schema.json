@@ -27,6 +27,10 @@
       "description": "The clip that holds the moving object; not needed with enabled false.",
       "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"
+    },
+    "track": {
+      "description": "The track of the job result to follow, when the asset has several; default the newest.",
+      "type": "string"
     }
   },
   "required": [
