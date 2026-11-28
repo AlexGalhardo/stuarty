@@ -1,6 +1,6 @@
 ---
 title: "edit"
-description: "Edit project. Change a project (project_id), image or sound (domain, image_id)."
+description: "Edit project. Change a project (project_id) or image (domain=image, image_id)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Change a project (project_id), image or sound (domain, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.
+Change a project (project_id) or image (domain=image, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.
 
 ## Behaviour
 
@@ -27,10 +27,10 @@ These are the annotations of the tool definition, the hints a client uses to dec
 
 | Argument | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `domain` | `video`, `image`, `audio` | no |  |
+| `domain` | `video`, `image` | no | default `"video"` |
 | `project_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
 | `timeline_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
-| `image_id` | `string` | no | pattern `^(img\|aud)_[0-9a-hjkmnp-tv-z]{10}$` |
+| `image_id` | `string` | no | pattern `^img_[0-9a-hjkmnp-tv-z]{10}$` |
 | `base_revision` | `integer` | yes | min 0 |
 | `operations` | array of `object` | yes | at least 1 items; at most 200 items |
 | `operations[].op` | `string` | yes |  |
@@ -59,8 +59,8 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 
 | Operation | Summary | Scope |
 | --- | --- | --- |
-| [`animation.apply_preset`](/docs/mcp/tools/edit/animation.apply_preset) | Animates the start or end of a visual item with a motion preset. | `edit` |
-| [`animation.list_presets`](/docs/mcp/tools/edit/animation.list_presets) | Describes the animation presets and the named Bezier curves. | `edit` |
+| [`animation.apply_preset`](/docs/mcp/tools/edit/animation.apply_preset) | Animates an item edge with a motion preset. | `edit` |
+| [`animation.list_presets`](/docs/mcp/tools/edit/animation.list_presets) | Lists the animation presets and Bezier curves. | `edit` |
 | [`asset.remove`](/docs/mcp/tools/edit/asset.remove) | Removes an asset that no item uses. | `media` |
 | [`audio.add`](/docs/mcp/tools/edit/audio.add) | Places an audio asset, or the audio of a video, on an audio track. | `edit` |
 | [`audio.apply_preset`](/docs/mcp/tools/edit/audio.apply_preset) | Replaces a chain with a preset. | `edit` |
@@ -74,52 +74,58 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 | [`caption.add`](/docs/mcp/tools/edit/caption.add) | Adds a caption item with timed words. | `edit` |
 | [`caption.apply_style`](/docs/mcp/tools/edit/caption.apply_style) | Applies a named style to a caption track. | `edit` |
 | [`caption.edit_word`](/docs/mcp/tools/edit/caption.edit_word) | Changes the text of one word of a caption, or removes the word. | `edit` |
-| [`caption.from_transcript`](/docs/mcp/tools/edit/caption.from_transcript) | Creates captions for the speech of a clip from its transcript. | `edit` |
+| [`caption.from_transcript`](/docs/mcp/tools/edit/caption.from_transcript) | Creates captions from a clip's transcript. | `edit` |
 | [`caption.import_subtitles`](/docs/mcp/tools/edit/caption.import_subtitles) | Creates one caption per cue of an SRT or WebVTT text. | `edit` |
 | [`caption.list_styles`](/docs/mcp/tools/edit/caption.list_styles) | Describes the named caption styles. | `edit` |
-| [`caption.merge`](/docs/mcp/tools/edit/caption.merge) | Joins two captions of a track into one. | `edit` |
-| [`caption.retime_from_clip`](/docs/mcp/tools/edit/caption.retime_from_clip) | Retimes captions linked to a clip after it is moved, trimmed or sped up. | `edit` |
+| [`caption.merge`](/docs/mcp/tools/edit/caption.merge) | Joins two captions of one track into one that spans both. | `edit` |
+| [`caption.retime_from_clip`](/docs/mcp/tools/edit/caption.retime_from_clip) | Retimes the captions of a clip after it changes. | `edit` |
 | [`caption.set_breaks`](/docs/mcp/tools/edit/caption.set_breaks) | Sets the forced line breaks of a caption. | `edit` |
 | [`caption.set_style`](/docs/mcp/tools/edit/caption.set_style) | Sets, changes or clears the style override of one caption. | `edit` |
 | [`caption.set_words`](/docs/mcp/tools/edit/caption.set_words) | Replaces the words of a caption. | `edit` |
 | [`caption.split`](/docs/mcp/tools/edit/caption.split) | Splits a caption into two at a word boundary. | `edit` |
 | [`clip.add`](/docs/mcp/tools/edit/clip.add) | Places a video or image asset on a visual track. | `edit` |
 | [`clip.add_composition`](/docs/mcp/tools/edit/clip.add_composition) | Places another timeline of the project on a track as one clip. | `edit` |
+| [`clip.auto_color`](/docs/mcp/tools/edit/clip.auto_color) | Balances a clip's colour. | `edit` |
 | [`clip.blur_region`](/docs/mcp/tools/edit/clip.blur_region) | Blurs a rectangle of a clip for a time range. | `edit` |
 | [`clip.face_frame`](/docs/mcp/tools/edit/clip.face_frame) | Pans the crop to follow the speaker's face. | `edit` |
-| [`clip.remove_silences`](/docs/mcp/tools/edit/clip.remove_silences) | Cuts the silences out of a clip or audio item, one item per speech stretch. | `edit` |
-| [`clip.replace_media`](/docs/mcp/tools/edit/clip.replace_media) | Swaps the asset of a clip for another of the same kind, keeping the rest. | `edit` |
+| [`clip.remove_silences`](/docs/mcp/tools/edit/clip.remove_silences) | Cuts the silences out of a clip or audio item. | `edit` |
+| [`clip.replace_media`](/docs/mcp/tools/edit/clip.replace_media) | Swaps the asset of a clip, keeping the rest. | `edit` |
 | [`clip.set_blend`](/docs/mcp/tools/edit/clip.set_blend) | Sets how a visual item is mixed with what is below it. | `edit` |
 | [`clip.set_blur`](/docs/mcp/tools/edit/clip.set_blur) | Sets the blur radius of a visual item. | `edit` |
 | [`clip.set_chroma_key`](/docs/mcp/tools/edit/clip.set_chroma_key) | Keys out one colour of a clip, such as a green screen. | `edit` |
 | [`clip.set_color`](/docs/mcp/tools/edit/clip.set_color) | Grades a clip: basic colour, LUT, HSL, wheels and curves. | `edit` |
-| [`clip.set_effects`](/docs/mcp/tools/edit/clip.set_effects) | Sets a clip's effects: blur, glow, vignette, grain, RGB split, shake. | `edit` |
+| [`clip.set_color_wheels`](/docs/mcp/tools/edit/clip.set_color_wheels) | Sets lift, gamma and gain. | `edit` |
+| [`clip.set_effects`](/docs/mcp/tools/edit/clip.set_effects) | Sets a clip's visual effects. | `edit` |
 | [`clip.set_filter`](/docs/mcp/tools/edit/clip.set_filter) | Sets the colour filter of a visual item and its strength. | `edit` |
 | [`clip.set_flip`](/docs/mcp/tools/edit/clip.set_flip) | Mirrors a visual item horizontally, vertically or both. | `edit` |
-| [`clip.set_framing`](/docs/mcp/tools/edit/clip.set_framing) | Sets how a clip fits the frame and how much of each side is cropped. | `edit` |
+| [`clip.set_framing`](/docs/mcp/tools/edit/clip.set_framing) | Sets how a clip fits the frame, and its crop. | `edit` |
 | [`clip.set_mask`](/docs/mcp/tools/edit/clip.set_mask) | Limits where a visual item is drawn to a rectangle or an ellipse. | `edit` |
 | [`clip.set_outline`](/docs/mcp/tools/edit/clip.set_outline) | Gives a clip an outline that follows its visible shape. | `edit` |
 | [`clip.set_shadow`](/docs/mcp/tools/edit/clip.set_shadow) | Gives a clip a drop shadow that follows its visible shape. | `edit` |
 | [`clip.set_speed`](/docs/mcp/tools/edit/clip.set_speed) | Changes a clip or audio item's speed: constant, curved or reversed. | `edit` |
-| [`composition.create_from_selection`](/docs/mcp/tools/edit/composition.create_from_selection) | Moves the selected items into a new timeline, as one composition clip. | `edit` |
-| [`composition.expand`](/docs/mcp/tools/edit/composition.expand) | Puts a composition's items back on this timeline in its place. | `edit` |
+| [`clip.set_speed_ramp`](/docs/mcp/tools/edit/clip.set_speed_ramp) | Applies a speed ramp. | `edit` |
+| [`clip.set_stabilization`](/docs/mcp/tools/edit/clip.set_stabilization) | Steadies shaky footage. | `edit` |
+| [`composition.create_from_selection`](/docs/mcp/tools/edit/composition.create_from_selection) | Moves selected items into a new timeline as one clip. | `edit` |
+| [`composition.expand`](/docs/mcp/tools/edit/composition.expand) | Puts a composition's items back on the timeline. | `edit` |
 | [`font.add`](/docs/mcp/tools/edit/font.add) | Adds a font family to the project, or more weights to an existing one. | `media` |
 | [`font.remove`](/docs/mcp/tools/edit/font.remove) | Removes a user font family from the project. | `media` |
+| [`item.attach_track`](/docs/mcp/tools/edit/item.attach_track) | Pins an item to a tracked object. | `edit` |
 | [`item.crossfade`](/docs/mcp/tools/edit/item.crossfade) | Sets a fade-out and a fade-in on two overlapping visual items. | `edit` |
 | [`item.delete`](/docs/mcp/tools/edit/item.delete) | Removes items, and optionally closes the freed space. | `edit` |
 | [`item.duplicate`](/docs/mcp/tools/edit/item.duplicate) | Copies an item to another position, optionally on another track. | `edit` |
-| [`item.extract_audio`](/docs/mcp/tools/edit/item.extract_audio) | Makes a linked audio item from a clip's audio and mutes the clip. | `edit` |
-| [`item.freeze_frame`](/docs/mcp/tools/edit/item.freeze_frame) | Holds one frame of a clip: splits it there and inserts a still. | `edit` |
+| [`item.extract_audio`](/docs/mcp/tools/edit/item.extract_audio) | Extracts a clip's audio to a linked audio item. | `edit` |
+| [`item.freeze_frame`](/docs/mcp/tools/edit/item.freeze_frame) | Holds one frame: splits the clip and inserts a still. | `edit` |
 | [`item.link`](/docs/mcp/tools/edit/item.link) | Links items so that they move, trim and split together. | `edit` |
 | [`item.move`](/docs/mcp/tools/edit/item.move) | Moves an item in time, to another track of the same kind, or both. | `edit` |
 | [`item.paste_attributes`](/docs/mcp/tools/edit/item.paste_attributes) | Copies the look of one item to other items. | `edit` |
 | [`item.rename`](/docs/mcp/tools/edit/item.rename) | Sets the label of an item. | `edit` |
 | [`item.repeat`](/docs/mcp/tools/edit/item.repeat) | Repeats an item back to back, a number of times or until a time. | `edit` |
-| [`item.set_audio`](/docs/mcp/tools/edit/item.set_audio) | Sets volume, fades, mute, noise reduction or voice of a clip or audio item. | `edit` |
+| [`item.set_audio`](/docs/mcp/tools/edit/item.set_audio) | Sets volume, fades, mute, denoise or voice. | `edit` |
+| [`item.set_audio_offset`](/docs/mcp/tools/edit/item.set_audio_offset) | Makes a J or L cut. | `edit` |
 | [`item.set_enabled`](/docs/mcp/tools/edit/item.set_enabled) | Turns an item off or on without removing it from the timeline. | `edit` |
 | [`item.set_transform`](/docs/mcp/tools/edit/item.set_transform) | Sets the position, scale, rotation or opacity of a visual item. | `edit` |
 | [`item.set_transition`](/docs/mcp/tools/edit/item.set_transition) | Sets or removes the transition on one edge of a visual item. | `edit` |
-| [`item.slip`](/docs/mcp/tools/edit/item.slip) | Slides the source of a clip or audio item without moving or resizing it. | `edit` |
+| [`item.slip`](/docs/mcp/tools/edit/item.slip) | Slides the source of an item in place. | `edit` |
 | [`item.split`](/docs/mcp/tools/edit/item.split) | Splits an item into two at a timeline frame. | `edit` |
 | [`item.trim`](/docs/mcp/tools/edit/item.trim) | Moves the start edge or the end edge of an item to a timeline position. | `edit` |
 | [`item.unlink`](/docs/mcp/tools/edit/item.unlink) | Removes items from their link group. | `edit` |
@@ -138,7 +144,7 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 | [`recording.set_cursor`](/docs/mcp/tools/edit/recording.set_cursor) | Draws a smooth cursor on a screen take. | `edit` |
 | [`settings.reframe`](/docs/mcp/tools/edit/settings.reframe) | Changes the project aspect ratio and refits the items. | `edit` |
 | [`settings.set`](/docs/mcp/tools/edit/settings.set) | Sets the frame size, the background colour or the loudness target. | `edit` |
-| [`settings.set_fps`](/docs/mcp/tools/edit/settings.set_fps) | Changes the project frame rate and rescales every time quantity. | `edit` |
+| [`settings.set_fps`](/docs/mcp/tools/edit/settings.set_fps) | Changes the project frame rate and rescales times. | `edit` |
 | [`shape.add`](/docs/mcp/tools/edit/shape.add) | Adds a rectangle, rounded rectangle or ellipse to a visual track. | `edit` |
 | [`shape.set`](/docs/mcp/tools/edit/shape.set) | Changes the shape, size, colours, stroke or radius of a shape item. | `edit` |
 | [`slot.fill`](/docs/mcp/tools/edit/slot.fill) | Fills a template slot with media, text or caption words. | `edit` |
@@ -149,11 +155,12 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 | [`text.apply_preset`](/docs/mcp/tools/edit/text.apply_preset) | Animates one edge of a visual item with a named preset. | `edit` |
 | [`text.set`](/docs/mcp/tools/edit/text.set) | Changes the content or the style of a text item. | `edit` |
 | [`timeline.close_gap`](/docs/mcp/tools/edit/timeline.close_gap) | Closes the empty range that contains a given frame on a track. | `edit` |
+| [`timeline.snap_to_beats`](/docs/mcp/tools/edit/timeline.snap_to_beats) | Cuts clips to the music beats. | `edit` |
 | [`track.add`](/docs/mcp/tools/edit/track.add) | Adds an empty track at a place in the track order. | `edit` |
 | [`track.move`](/docs/mcp/tools/edit/track.move) | Changes the place of a track in the track order. | `edit` |
 | [`track.remove`](/docs/mcp/tools/edit/track.remove) | Removes a track, and its items when with_items is true. | `edit` |
-| [`track.set_caption_style`](/docs/mcp/tools/edit/track.set_caption_style) | Merges a partial caption style into a track, or replaces it. | `edit` |
-| [`track.update`](/docs/mcp/tools/edit/track.update) | Sets a track's name, flags (hidden, muted, locked, solo, magnet) or volume. | `edit` |
+| [`track.set_caption_style`](/docs/mcp/tools/edit/track.set_caption_style) | Merges or replaces a track's caption style. | `edit` |
+| [`track.update`](/docs/mcp/tools/edit/track.update) | Sets a track's name, flags or volume. | `edit` |
 | [`transcript.delete_range`](/docs/mcp/tools/edit/transcript.delete_range) | Removes the media of transcript words and closes the gap. | `edit` |
 
 ## Errors
