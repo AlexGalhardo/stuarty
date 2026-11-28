@@ -70,18 +70,23 @@ func TestPages(t *testing.T) {
 		t.Errorf("robots.txt = %d %s", robots.status, robots.body)
 	}
 
-	// The application opens on the dashboard (RF-310), and each section without
-	// a page of its own answers with its empty state, never an error.
+	// The application opens on the dashboard (RF-310).
 	home := page("/")
 	if home.status != http.StatusOK || !strings.Contains(string(home.body), `Dashboard\/Home`) {
 		t.Errorf("/ = %d, want the dashboard home", home.status)
 	}
 
-	for _, key := range []string{"edit-video"} {
-		res := page("/" + key)
-		if res.status != http.StatusOK || !strings.Contains(string(res.body), `Dashboard\/Section`) ||
-			!strings.Contains(string(res.body), `"section":"`+key+`"`) {
-			t.Errorf("/%s = %d, want its empty state", key, res.status)
+	// The standalone video editor (epic 105), the sound editor (epic 118) and the recording studio (epic 117)
+	// have their own pages, not the empty state of a section.
+	for path, component := range map[string]string{
+		"/edit-video": `EditVideo\/Index`,
+		"/edit-sound": `EditSound\/Index`,
+		"/record":     `Record\/Index`,
+	} {
+		res := page(path)
+		if res.status != http.StatusOK || !strings.Contains(string(res.body), component) ||
+			strings.Contains(string(res.body), `Dashboard\/Section`) {
+			t.Errorf("%s = %d, want the page %s", path, res.status, component)
 		}
 	}
 
