@@ -15,6 +15,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
+import { AssetDropzone } from "../../assetlibrary/AssetDropzone";
+import { sendItems } from "../../assetlibrary/ImportFlow";
+import type { ImportItem } from "../../assetlibrary/importItems";
+import { LibraryCopyBody } from "../../assetlibrary/LibraryCopyModal";
 import { createClient } from "../../editor/api/client";
 import { HttpTransport } from "../../editor/api/http";
 import { SELECT_CLASS } from "../Settings/SettingsSection";
@@ -42,31 +46,51 @@ export default function AddMedia({
 	const [format, setFormat] = useState<string>(SIZE_PRESETS[0]);
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<Failure | null>(null);
+	// A file to start the video with, and the question about keeping a copy of it in the library (epic 106).
+	const [items, setItems] = useState<ImportItem[]>([]);
+	const [asking, setAsking] = useState(false);
 
-	const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-		event.preventDefault();
+	const create = async (saveToLibrary: boolean | null): Promise<void> => {
 		setBusy(true);
 		setFailure(null);
+		setAsking(false);
 		try {
-			await createClient(new HttpTransport("/api/v1")).addProjectItem(
-				projectId,
-				{
-					kind: "timeline",
-					title:
-						title.trim() === ""
-							? projectName.slice(0, TITLE_MAX)
-							: title.trim(),
-					preset: format,
-				},
-			);
+			const added = await createClient(
+				new HttpTransport("/api/v1"),
+			).addProjectItem(projectId, {
+				kind: "timeline",
+				title:
+					title.trim() === "" ? projectName.slice(0, TITLE_MAX) : title.trim(),
+				preset: format,
+			});
+			if (saveToLibrary !== null && items.length > 0) {
+				const refused = await sendItems(items, saveToLibrary, {
+					projectId: added.item.timeline_id ?? projectId,
+				});
+				if (refused !== null) {
+					setFailure(refused);
+					onAdded();
+					return;
+				}
+			}
 			setOpen(false);
 			setTitle("");
+			setItems([]);
 			onAdded();
 		} catch (error) {
 			setFailure(failureOf(error));
 		} finally {
 			setBusy(false);
 		}
+	};
+
+	const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+		event.preventDefault();
+		if (items.length > 0) {
+			setAsking(true);
+			return;
+		}
+		await create(null);
 	};
 
 	return (
@@ -79,6 +103,7 @@ export default function AddMedia({
 				onOpenChange={(next) => {
 					setOpen(next);
 					setFailure(null);
+					setAsking(false);
 				}}
 			>
 				<DialogContent>
@@ -88,8 +113,23 @@ export default function AddMedia({
 							{t("ui.projects.add_media.description")}
 						</DialogDescription>
 					</DialogHeader>
+					{asking && (
+						<div className="flex flex-col gap-3" data-testid="add-media-copy">
+							<p className="text-sm" data-testid="library-copy-prompt">
+								{t("ui.assets.copy.prompt")}
+							</p>
+							<LibraryCopyBody
+								items={items}
+								where="here"
+								busy={busy}
+								onChoose={(save) => void create(save)}
+								onCancel={() => setAsking(false)}
+							/>
+						</div>
+					)}
 					<form
 						className="flex flex-col gap-3"
+						hidden={asking}
 						onSubmit={(event) => void submit(event)}
 					>
 						<div className="flex flex-col gap-1">
@@ -123,6 +163,25 @@ export default function AddMedia({
 									</option>
 								))}
 							</select>
+						</div>
+						<div className="flex flex-col gap-1">
+							<span className="text-sm font-medium">
+								{t("ui.projects.add_media.file")}
+							</span>
+							<AssetDropzone
+								compact
+								multiple={false}
+								disabled={busy}
+								accept="video/*,audio/*,image/*"
+								onItems={(next) => setItems(next.slice(0, 1))}
+							/>
+							{items.length > 0 && (
+								<p className="text-xs text-muted-foreground">
+									{items[0]?.kind === "file"
+										? items[0].file.name
+										: (items[0]?.path ?? "")}
+								</p>
+							)}
 						</div>
 						<FailureNote failure={failure} />
 						<DialogFooter>

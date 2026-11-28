@@ -99,8 +99,12 @@ export interface EditorRuntime {
 	onNestedUpdated(listener: () => void): () => void;
 	// Loads the document and opens the stream, then the media list and the jobs.
 	start(): Promise<void>;
-	// Imports each path with one request and refreshes the list (SDD-012 13.1).
-	importPaths(paths: readonly string[]): Promise<void>;
+	// Imports each path with one request and refreshes the list (SDD-012 13.1). `saveToLibrary` is the answer of the
+	// library copy question (epic 106): true keeps a copy in the asset library as well, false uses the file only in
+	// this project; left out, the path goes in as it always did.
+	importPaths(paths: readonly string[], saveToLibrary?: boolean): Promise<void>;
+	// Sends the bytes of each file chosen or dropped in the browser (POST /assets/upload) and refreshes the list.
+	importFiles(files: readonly File[], saveToLibrary: boolean): Promise<void>;
 	// Reloads the media list (after a trash, a restore or an asset.remove).
 	reloadLibrary(): Promise<void>;
 	// Promotes a standalone video session into a full production project (epic 105).
@@ -322,11 +326,46 @@ export function createRuntime(options: RuntimeOptions): EditorRuntime {
 			await sync.start();
 			await Promise.all([loadLibrary(), loadJobs(), historyControls.refresh()]);
 		},
-		async importPaths(paths) {
+		async importFiles(files, saveToLibrary) {
+			libraryWriter.setImportError(null);
+			for (const file of files) {
+				try {
+					const result = await client.uploadAsset(file, {
+						save_to_library: saveToLibrary,
+						project_id: projectId,
+					});
+					const refused = result.assets.find((a) => a.error !== undefined);
+					if (refused?.error !== undefined) {
+						libraryWriter.setImportError({
+							code: refused.error.code,
+							message: refused.error.message,
+							hint: refused.error.hint,
+						});
+					}
+				} catch (error) {
+					if (!(error instanceof ApiError)) throw error;
+					if (error.isAborted) continue;
+					libraryWriter.setImportError({
+						code: error.code,
+						message: error.message,
+						hint: error.hint,
+					});
+				}
+			}
+			await loadLibrary();
+		},
+		async importPaths(paths, saveToLibrary) {
 			libraryWriter.setImportError(null);
 			for (const path of paths) {
 				try {
-					const result = await client.importMedia(projectId, [path]);
+					const result =
+						saveToLibrary === undefined
+							? await client.importMedia(projectId, [path])
+							: await client.importAssets({
+									paths: [path],
+									project_id: projectId,
+									save_to_library: saveToLibrary,
+								});
 					for (const asset of result.assets) {
 						libraryWriter.rememberPath(asset.name, path);
 					}

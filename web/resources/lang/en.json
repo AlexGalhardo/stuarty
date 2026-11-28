@@ -1006,7 +1006,8 @@
         "title": "Add a video",
         "description": "The video is added to this project. The steps of a video join the path, and what is done stays done.",
         "name": "Name of the video",
-        "submit": "Add the video"
+        "submit": "Add the video",
+        "file": "Start with a file (optional)"
       },
       "new_project": {
         "title": "Start a new project",
@@ -2422,7 +2423,6 @@
         "path": "Path of a file to import",
         "import": "Import",
         "empty": "No media yet",
-        "choose": "Choose files",
         "path_why": "The editor imports by path: the server reads the file from its own disk, and a browser page cannot send or see file contents. Give the path of a file on the machine where the server runs. Shift+Enter adds a line for another path.",
         "import_open": "Import",
         "drop": "A browser page cannot see the path of a file. Paste the path into the field.",

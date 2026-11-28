@@ -29,6 +29,8 @@ export function AssetDropzone({
 	hint,
 	disabled = false,
 	compact = false,
+	multiple = true,
+	inputTestId = "asset-file-input",
 	onItems,
 }: {
 	// The `accept` of the file input: a filter for the dialog, never a check (the service probes the bytes).
@@ -36,6 +38,9 @@ export function AssetDropzone({
 	hint?: string;
 	disabled?: boolean;
 	compact?: boolean;
+	// False takes the first file only (the dialog of one image).
+	multiple?: boolean;
+	inputTestId?: string;
 	onItems(items: ImportItem[]): void;
 }): ReactNode {
 	const t = useT();
@@ -104,10 +109,10 @@ export function AssetDropzone({
 			<input
 				ref={input}
 				type="file"
-				multiple
+				multiple={multiple}
 				hidden
 				accept={accept}
-				data-testid="asset-file-input"
+				data-testid={inputTestId}
 				aria-label={t("ui.assets.import.choose")}
 				onChange={(event) => {
 					const files = Array.from(event.target.files ?? []);
@@ -122,6 +127,7 @@ export function AssetDropzone({
 				disabled={disabled}
 				aria-describedby={`${id}-text`}
 				data-testid="asset-choose"
+				data-import-choose=""
 				onClick={() => void choose()}
 			>
 				{t("ui.assets.import.choose")}
