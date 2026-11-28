@@ -292,7 +292,7 @@ func (s *svc) checkBatch(c Caller, req *EditRequest, allowInternal bool) (string
 	for i, op := range req.Operations {
 		cmd, ok := s.reg.Get(op.Op)
 		if !ok || cmd.Internal && !allowInternal {
-			return "", s.unknownOp(i)
+			return "", s.unknownOp(i, op.Op)
 		}
 
 		if !allowInternal && analysisOps[op.Op] && callerSuppliedResolved(op.Args) {
@@ -333,8 +333,10 @@ func (s *svc) checkBatch(c Caller, req *EditRequest, allowInternal bool) (string
 }
 
 // unknownOp is E_UNKNOWN_COMMAND for a name outside the registry and for an
-// internal command, listing the public names (SDD-003 section 2.4 rule 5).
-func (s *svc) unknownOp(i int) *Error {
+// internal command. Up to maxKnownListed public names are listed; past that the
+// error names the closest ones and points to command_help, so it stays inside the
+// envelope cap of every surface (SDD-003 section 2.4 rule 5 and section 3.10).
+func (s *svc) unknownOp(i int, name string) *Error {
 	var known []string
 
 	for _, c := range s.reg.List() {
@@ -343,10 +345,17 @@ func (s *svc) unknownOp(i int) *Error {
 		}
 	}
 
+	hint := "use one of the known commands: " + strings.Join(known, ", ")
+
+	if len(known) > maxKnownListed {
+		known = closestNames(known, name, maxKnownListed)
+		hint = "command_help with no name lists every operation"
+	}
+
 	idx := i
 
 	e := newError(command.CodeUnknownCommand, "operation %d names a command that does not exist.", i).
-		withHint("use one of the known commands: %s", strings.Join(known, ", ")).
+		withHint("%s", hint).
 		withPath(fmt.Sprintf("operations[%d].op", i)).withDetail("known", known)
 	e.OpIndex = &idx
 
