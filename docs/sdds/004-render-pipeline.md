@@ -160,6 +160,7 @@ Transitions modify the animated values; they never change the document.
 | `whip` | a slide with `s5(p) = 1 - (1 - p)^5` in place of `s(p)`, in the `direction` (default `left`) with the naming of the slides: `left` is `x = x - (1 - s5(p)) × Width`, `right` `x + ...`, `up` `y - (1 - s5(p)) × Height`, `down` `y + ...`; and a directional blur along the same axis (below) |
 | `dip` | the layer is mixed with a solid colour (below): its own pixels at `p`, the colour at `1 - p` |
 | `wipe` | the layer is revealed by a hard edge that crosses it in the `direction` (below) |
+| `whip_pan`, `zoom_in`, `zoom_out`, `slide_push`, `glitch`, `light_leak` | the creator transitions of epic 115, in section 3.17 |
 
 `s(p) = 1 - (1 - p)³`. For `transition_in` the name says where the item comes from; for `transition_out`, where it goes. `Width` and `Height` are the frame size.
 
@@ -472,6 +473,74 @@ The layer has the placement, opacity, blend, mask, filter, blur, flip, shadow, o
 **Window plan** (§10). A group layer is a window layer of kind `group` with the series of a media layer (no `source_seconds`), and a `group` member `{width, height, layers}` whose `layers` are the window layers of its nested frame, bottom first (by the track order of the item and of each composition item above it), each with the series of the frames of the window in which it is present; a nested layer is present on contiguous frames, so its series have one value per frame between its `first` and `last`. A flat composition adds only its path-named layers to the parent's list. A window layer or an audio entry that comes from a composition carries `timeline`, the id of the nested timeline whose `assets` table names its `asset` (the innermost one for a deeper nesting); the files of an asset are served under that timeline, so a client asks for the proxy, the chunk index, the peaks, the thumbnail and a LUT of that asset under `timeline` when it is present and under the open timeline when it is not. The size of the source of such an asset, which its `crop` is measured in, is in the document of `timeline` and may be absent from the open one: the browser executors, which cut a still from a thumbnail at most 640 wide, ask `media.inspect` of that timeline once for it (`preview/sourceSizes.ts`). The browser executors draw a `group` layer themselves, live, with the group rule of SDD-013 §3.12 (epic 52, author decision D-094): they expand `group.layers` at the frame, draw them on a surface of their own and place that surface as one layer; no `ViewFrame` request is made while the timeline plays. The paused frame is still the picture the server renders.
 
 **Revision.** The plan of a parent depends on the revision of every timeline it nests. The service keys its caches by the revision of the parent and those of the nested timelines it read, and a commit of a nested timeline emits `nested.updated` on the stream of every timeline that uses it, at any depth (SDD-006 section 3.3.1), so a preview that holds a parent plan asks again. In the frame and sheet caches the key is the revision of the parent when it holds no composition, and otherwise a number of at least 2^62 made from the revision of the parent and of every timeline it uses, at any depth, so it cannot be a real revision and changes with any of them; the revision the service reports does not change. An export keeps, with the document of the revision it was asked at, the canonical document of every timeline it uses (`nested` in the job input), so it renders what was asked for even when those timelines are edited while it waits. After every commit of a timeline, an edit, an undo, a redo or a revert (SDD-003 section 2.5.1), and when a timeline comes back from the trash, the service checks again the two rules of §3.5.1 of SDD-001 for the timeline, which catches a loop or a nesting too deep made by an undo, a revert, or the timelines it holds growing while it was in the trash; the change is refused with the error of the rule (a revert also as a dry run), and a revert publishes `nested.updated` as an edit does.
+
+### 3.17 Creator transitions (epic 115)
+
+Six kinds added to section 3.2, with the progress `p`, `s(p)` and the item frame `r` of that section. `Width` and `Height` are the frame size, `direction` is `left` when absent and names the side as the slides do. Four are values of the animated item, evaluated by `core/plan` (`animated.transition`); two draw pixels and the plan carries them as `Layer.Transition`.
+
+| Kind | Effect |
+| --- | --- |
+| `whip_pan` | the slide of a `whip` (`s5(p)`, in the `direction`) and `opacity = opacity × p`; the layer is also blurred along the axis exactly as a `whip` is: the plan carries `Layer.Transition.kind` `whip` for it, so the renderers need nothing new |
+| `zoom_in` | `scale = scale × (1 + 1.5 (1 - s(p)))` and `opacity = opacity × p`: the item settles from 2.5 times its size, or grows to 2.5 times while it fades out |
+| `zoom_out` | `scale = scale × (0.25 + 0.75 s(p))` and `opacity = opacity × p`: the item grows from a quarter of its size, or shrinks to a quarter while it fades out |
+| `slide_push` | the item is pushed in from the `direction` (the side it comes from, or leaves towards) with the smooth step `sm(p) = p² (3 - 2p)` in place of `s(p)`: `left` is `x = x - (1 - sm(p)) × Width`, and as the slides for the other sides; opacity is not changed |
+| `glitch` | pixels: displaced bands and split channels, below |
+| `light_leak` | `opacity = opacity × p`, and pixels: a warm light that peaks at the middle of the transition, below |
+
+`P` is the progress as 16.16 (section 3.2, strictly between 0 and 65536). `div255(v) = (v + 128 + ((v + 128) >> 8)) >> 8`. Both pixel kinds work on the premultiplied pixels of the layer after its pixel effects and its whip blur, before the mask, and neither pads the layer; `w` and `h` are the pixel size of the layer image and `(x, y)` the column and row of a pixel. They are in `Layer.Transition` with `kind` `glitch` or `light_leak`, `edge` and `p`.
+
+**Glitch.** `q = 65536 - P`, so the effect fades to nothing as the item settles. `bandH = max(1, h / 24)` and `b = y / bandH`. `hv = hash3(b, P >> 4, 0x676C6974)` (section 3.13). The band is **active** when `(hv & 0xFFFF) < q`; a band that is not is copied. In an active band, with `v = (hv >> 16) - 32768`, `dx = (v × w × q) >> 33` (arithmetic shift, a whole number) and `s = (w × q) >> 21`: the red channel of `(x, y)` is the red channel of the source pixel `(x - dx - s, y)`, the green channel and the alpha are those of `(x - dx, y)` and the blue channel is that of `(x - dx + s, y)`. A source column outside `0..w - 1` gives 0 for that channel (and for the alpha, when it is the column `x - dx`). Everything is `i64`.
+
+**Light leak.** `i = 2 × min(P, 65536 - P)` (0 to 65536, the peak at `P = 32768`) and `iq = (i × 255 + 32768) >> 16`. The light comes from the top right corner: `d = (w - 1 - x) + y`, `den = max(w + h, 1)`, `f = 255 - (d × 255) / den` (integer division, at least 0) and `g = div255(div255(f × f) × iq)`. The colour of the leak is `K = (255, 150, 60)`; `l(c) = div255(K(c) × g)` and each premultiplied channel with alpha `a` becomes `c' = c + div255((a - c) × l(c))`: a screen limited by the alpha of the pixel. The alpha is not changed.
+
+Golden cases `engine/export/testdata/golden/transition-glitch` and `-light-leak` (an entry and an exit of a clip, frames 0, 4, 7, 22, 26 and 29): 0 differing bytes between 1 and 8 bands, and the same bytes from the Go compositor and the Rust renderer (`TestRustCPUPathEqualsGoCompositor`). The four animated kinds have the pinned values of `TestCreatorTransitionFactors` in `core/plan`.
+
+### 3.18 Lift, gamma and gain (epic 115)
+
+A clip with `lgg` (SDD-001 §3.5, set by `clip.set_color_wheels` and `clip.auto_color`) has it in `Layer.Grade.lgg`, `{lift, gamma, gain}` each `{r, g, b}`. A group that is all zeros is not stored. Where it sits: in the grade of section 3.14, after the wheels and before the curves, on the straight colour. For each channel the three integers `L`, `G` and `N` (-100 to 100) give a table of 256 entries, built in `i64` (every division truncates toward zero) for `x` = 0 to 255:
+
+1. `x16 = x × 257` (0 to 65535).
+2. Gain: `t1 = (x16 × (65536 + N × 327)) >> 16`.
+3. Lift: `t2 = t1 + ((L × 164 × (65535 - t1)) >> 16)`; `t2` is kept between 0 and 65535.
+4. Gamma: `m = (t2 × (65535 - t2)) >> 14` and `t3 = t2 + (G × m) / 400`, kept between 0 and 65535.
+5. `out = (t3 × 255 + 32767) / 65535`.
+
+`N` above 0 multiplies the picture up to 1.5 times, below 0 down to half; `L` raises (or lowers) the blacks by up to a quarter of the headroom and leaves the white where it is; `G` bends the middle by up to a quarter. All three at 0 is the identity. The Go form is `plan.LggTable` and `engine/compositor/grade.go` calls it; `renderer/stuarty-renderer/src/grade.rs` has the same formula, and the golden case `grade-lgg` and its vector hold the pixels (0 differing bytes between the two).
+
+**Auto colour** (`clip.auto_color`). The `color` analysis of section 3.19 gives, for each channel, the levels `p1`, `p50` and `p99` (0 to 255) of the pictures the clip plays. Each channel gets `N` from `p99` (the integer in -100 to 100 for which table entry `p99` is closest to 240, the smallest such `N` on a tie), then `L` from `p1` (entry `p1` closest to 16), then `G` from `p50` (entry `p50` closest to the mean of the three targets for the middle, `(m_r + m_g + m_b) / 3` with `m_c` the entry of channel `c` at its `p50` after `N` and `L`), always by trying every integer and taking the first best. `strength` (0 to 100, default 100) scales each result as `round_half_away(v × strength / 100)`.
+
+### 3.19 Stabilization, tracking and the `videoanalysis` artifact (epic 115)
+
+**The analysis** is the job `video_analysis` (SDD-000 section 21): FFmpeg (LGPL, a separate process) decodes the range of the proxy of the asset at `fps` (1 to 30) scaled to 192 pixels wide (`stabilize` and `track`: 8-bit grey; `color`: RGB24), and `engine/analysis` (our own code, no model, no third-party library, nothing GPL: `libvidstab` is forbidden by ADR-0011) works on those frames. The artifact `videoanalysis-1-<variant>.json` (the variant says the analysis, the range and the box) is `{version, analysis, provider "stuarty-analysis-1", source {width, height}, start_ms, end_ms, fps, ...}` with, by `analysis`:
+
+- `stabilize`: `camera`, a list of `{t_ms, dx, dy, rot}`, one per analysed frame from the first: the motion of the picture since the first frame, `dx` and `dy` in ten-thousandths of the source width (both, so a unit is the same distance on both axes) and `rot` in thousandths of a degree, clockwise. Each step is estimated between two frames by block matching: 4 by 4 blocks of 32 pixels around the middle, an exhaustive search of ±12 pixels by the sum of absolute differences, the sub-pixel position by a parabola through the three best costs of the axis; the translation is the median of the block vectors and the rotation the least-squares angle of the residuals about the middle, after dropping the blocks whose residual is above 2 pixels.
+- `track`: `box` (`{x, y, width, height}` in ten-thousandths of the source frame, as the person drew it) and `at_ms`, and `path`, a list of `{t_ms, x, y, score, lost}` with the centre of the box in ten-thousandths of the source frame. The patch under the box at `at_ms` is searched in the later frames and in the earlier ones (±16 pixels around the last position, the sum of absolute differences over the patch, a parabola for the sub-pixel position); `score` is 1000 minus the mean absolute difference scaled to 0 to 1000 (at least 0), and `lost` is true when the mean absolute difference is above 48, in which case the position of the last good frame is kept.
+- `color`: `levels` `{samples, r, g, b}` with `{p1, p50, p99}` per channel: the 1st, 50th and 99th percentile of the histogram of every analysed pixel.
+
+The same frames and options give the same bytes. A track or a camera of fewer than 2 samples, a time that does not increase, a value outside its range or a file of more than 5 MB is refused by `core/videoanalysis.Validate`.
+
+**Stabilization keyframes** (`clip.set_stabilization`, `core/videoanalysis.PlanStabilization`). For each frame `r` of the clip the camera path is read at the asset time of the frame (linear between samples, held at the ends). The smoothed path is the mean of the raw path over the frames `r - R` to `r + R`, the window shortened near the ends to stay inside the clip, `R = round(smoothness × fps / 100)` frames (0 stabilizes nothing). The compensation of a frame is smoothed minus raw: `dx × Dw / 10000` and `dy × Dw / 10000` project pixels (`Dw` the drawn width of the clip, SDD-004 §3.4, scale included) and `rot / 1000` degrees. The enlargement `zoom` is the least `z >= 1` for which the four corners of the frame stay inside the clip drawn `z` times larger after moving and turning it by the compensation of every frame; when it is above `1 + max_crop_pct / 100` the compensation is multiplied by the largest `k` (in 1/1024) for which it fits. The clip gets keyframes of `x`, `y` and `rotation` (the static value plus the compensation) and of `scale` (the static value times `zoom`, at the first and the last frame) and the mark `stabilization`. A property cannot hold more than 100 keyframes: the keyframes are the points of the compensation after the Ramer-Douglas-Peucker simplification with the least tolerance (0.05 pixel and 0.005 degree to start, doubled until it fits in 96 points), and `effective.max_error` is the largest error of the line through them, in pixels.
+
+**Tracking keyframes** (`item.attach_track`, `core/videoanalysis.PlanAttach`). For each frame of the item, the asset time of the frame of the source clip at the same timeline frame (held at the first and last frame of the clip) gives the point of the path (linear between samples; the source point of the clip as the picture is drawn: `fit`, `crop`, `x`, `y`, `scale` and `rotation` of the clip at that frame, SDD-004 §3.4), and the keyframes of `x` and `y` of the item are that point plus the offset, simplified as above (tolerance from 0.25 pixel). The tracker follows a translation only: the size and the rotation of the object are not tracked.
+
+### 3.20 J and L cuts (epic 115)
+
+A clip with `audio_lead` `L` and `audio_tail` `T` (SDD-001 §3.5) sounds from the frame `start - L` to the frame `start + duration + T` of the timeline: its audio source starts `L` frames earlier, reads the source `L` frames (at the speed of the clip) before `source_in`, and lasts `L + T` frames longer. The source position of the frame `cs` of the window is `source_in + floor((cs - start) × num / den)` with a floor division, so it is below `source_in` before the start. The picture is not changed. Volume keyframes are in frames of the item and hold their first and last value outside it; the fades `fade_in` and `fade_out` are counted from the ends of the longer window. The clip must play forward at a constant speed and not be a freeze; `L` is at most `start` and `L × num / den` at most `source_in`; `T` at most the frames of the asset that follow its last played frame.
+
+### 3.21 Speed ramp presets (epic 115)
+
+`clip.set_speed_ramp` writes one of these `speed_curve` values with the rules of section 3.11 (the points are `{t, speed}`; the speeds are those of `clip.set_speed`, 0.25x to 4x):
+
+| Preset | Points |
+| --- | --- |
+| `montage` | (0, 1x) (0.2, 0.5x) (0.5, 3x) (0.8, 0.5x) (1, 1x) |
+| `hero` | (0, 1x) (0.35, 0.35x) (0.65, 0.35x) (1, 1x) |
+| `bullet` | (0, 2x) (0.4, 0.25x) (0.6, 0.25x) (1, 2x) |
+| `jump_cut` | (0, 1x) (0.4, 1x) (0.45, 4x) (0.55, 4x) (0.6, 1x) (1, 1x) |
+| `flash_in` | (0, 4x) (0.3, 1x) (1, 1x) |
+| `flash_out` | (0, 1x) (0.7, 1x) (1, 4x) |
+
+The curve integrates exactly as a curve written by `clip.set_speed` (section 3.11, in thousandths with `big.Rat`), so the picture and the audio (the speed-curve audio source of section 7) have the same timing in the preview and in the export. Easing between points is linear; a custom curve is `clip.set_speed` with `curve`.
 
 ## 4. Layout of text, captions and shapes
 
