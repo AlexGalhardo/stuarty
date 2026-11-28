@@ -3,7 +3,7 @@
 - Status: Draft (2026-11-19). Written by epic 14; the code follows in the same epic.
 - Depends on: ADR-0037 (Stuarty hosts the user's agent over the Agent Client Protocol), ADR-0036 (the user's own access), ADR-0032 (approval), ADR-0020 (untrusted text), ADR-0033 (no credential leaves the vault), SDD-000 (names), SDD-003 (surfaces and the MCP server), SDD-005 (persistence), SDD-007 (threats T-70 to T-74, scopes, process policy, untrusted text), SDD-015 (the approval queue)
 - Implements: PRD-004 RF-313, RF-380, RF-381, RF-382, RF-383 (the context part is the briefing and Memory the agent reads through its tools, section 6.3), RF-360 (the local agent as a way to connect)
-- Proposed, not implemented: section 14 (provider sessions) is a proposal under ADR-0054, which the author has not accepted; sections 1 to 13 are the specification of what is built.
+- Accepted, not implemented yet: section 14 (provider sessions) is specified under ADR-0054 (accepted 2026-11-28, D-164); sections 1 to 13 are the specification of what is built.
 - Owner area: `core/chat/`, `service/agenthost/`, the chat operations in `service/`, the controllers, the stream and the read commands in `web/app/`, the panel in `web/resources/js/dashboard/chat/`
 
 ## Contents
@@ -21,7 +21,7 @@
 11. Errors and limits
 12. Network deployments
 13. Tests
-14. Provider sessions (proposed under ADR-0054, not implemented)
+14. Provider sessions (ADR-0054, accepted, not implemented yet)
 
 ## 1. Overview
 
@@ -267,9 +267,9 @@ The agent runs **where the server runs**: it is a child of the server process, w
 - End to end: `web/e2e/specs/agent-chat.spec.ts` with the fake agent as the profile: open the panel from any section, start a session, see the messages arrive, answer a permission request, see the edit on the timeline, cancel, export the transcript.
 - A run with a real agent installed is a manual check recorded in the hand-off, never a CI test, and never a paid call made by a test.
 
-## 14. Provider sessions (proposed under ADR-0054, not implemented)
+## 14. Provider sessions (ADR-0054, accepted, not implemented yet)
 
-**Status of this section.** Proposed by task 1 of epic 107 for the author to review. ADR-0054 is not accepted. Nothing in this section is built, no name in it is in SDD-000, and sections 1 to 13 describe what the product does today and stay true: until ADR-0054 is accepted, Stuarty has no agent loop (section 1 rule 1, ADR-0037 item 3). If the author changes or refuses ADR-0054, this section changes or is removed with it.
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and not implemented yet. Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_VALIDATION` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
 
 ### 14.1 Session modes
 
@@ -278,7 +278,7 @@ A session has a `mode`, fixed when it starts:
 | `mode` | What runs | Credential |
 | --- | --- | --- |
 | `local_acp` | the child process of a profile, over ACP (sections 2 to 8). The only mode today | the user's own, inside the agent |
-| `oauth` | the runner of section 14.2, over a connection whose credential is a sign-in (SDD-016 section 12) | the vault, kind `oauth` |
+| `oauth` | the runner of section 14.2, over a connection whose credential is a sign-in that a chat accepts: OpenRouter only (Sign in with ChatGPT is refused, D-164) | the vault, kind `oauth` |
 | `api_key` | the same runner, over a connection whose credential is an API key | the vault, kind `api_key` |
 
 The mode of a provider session is read from the credential kind of the connection at the start and does not change if the connection is signed in again or replaced; a connection that is removed, or that needs a sign-in, ends the turn (section 14.5). A provider profile names a `connection_id` and a `model` and has no `command` and no `args`; it is written under the rule of section 3 (a person, the `admin` scope), is validated against the connection (it exists, its kind is a provider with the capability `chat`, SDD-016 section 13) and counts toward the 16 profiles.
@@ -299,7 +299,7 @@ The token, the credential of the connection and the session secrets are scrubbed
 
 ### 14.3 Limits
 
-Constants of the code, like those of section 4; none is a variable. Proposed values, for the author to confirm (ADR-0054 question 7):
+Constants of the code, like those of section 4; none is a variable (D-164 question 7: the person may only lower the steps of one session):
 
 | Limit | Value | When it is hit |
 | --- | --- | --- |
@@ -320,10 +320,10 @@ The events are those of section 8; the stream, the activity (section 8.1), the t
 
 - `usage` (a new kind): after each model request, `step`, `input_tokens`, `output_tokens`, `cost` (`micros`, `currency`, with `micros` 0 for a plan) and `estimate`. It is text the product wrote, never from the body of a provider.
 - `tool_call`: the `title` is the name the runner knows, not one the model chose, so `from_agent` of section 8.1 is false for a tool of Stuarty's server and the recognition of that section is exact.
-- `permission_request` and `permission_answer`: for a call that is not a read. The options are fixed by Stuarty (`allow_once`, `reject_once`) and the card is the one of section 7, with the same sentence about Approvals. `undo` stays `not_verified` (section 7.1, D-140). A person may switch the session to "run edits without asking"; the switch is for one session, is recorded as a `notice`, never applies to a costly generation or a publication (they wait in Approvals regardless), and is refused to the session token.
+- `permission_request` and `permission_answer`: for a call that is not a read. The options are fixed by Stuarty (`allow_once`, `reject_once`) and the card is the one of section 7, with the same sentence about Approvals. `undo` stays `not_verified` (section 7.1, D-140). A person may switch the session to "run edits without asking"; the switch is for one session, is recorded as a `notice`, never applies to a costly generation or a publication (they wait in Approvals regardless), and only a person's browser session can set it: the session token, a key and the model cannot.
 - `notice`: every end of a turn by a limit, with its `reason` and the sentence of section 14.5.
 
-Which calls are reads is decided by `core/chat`, by a catalogue keyed on the tool and its `action` (the table `chat.ToolDescriptions` keeps for section 8.1 is the model, with a test that fails for a tool with no entry). A tool or an action with no entry is not a read.
+Which calls are reads is decided **by the server**, in `core/chat`, by a catalogue keyed on the tool and its `action` (the table `chat.ToolDescriptions` keeps for section 8.1 is the model), checked against the operation catalogue and its scopes, with a test that fails for a tool or an action of `web/app/mcp/definitions/` that has no entry. A tool or an action with no entry is not a read, and so needs the confirmation. A title, a text or an argument from the model never decides it. A costly generation or a publication always goes through the approval queue, whatever the switch says.
 
 ### 14.5 Failure reasons, in plain language
 

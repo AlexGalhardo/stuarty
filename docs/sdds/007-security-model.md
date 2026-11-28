@@ -23,7 +23,7 @@
 13. [Reporting a vulnerability and verifying artifacts](#13-reporting-a-vulnerability-and-verifying-artifacts)
 14. [Residual risks](#14-residual-risks)
 15. [Acceptance](#15-acceptance)
-16. [Proposed threats of provider chat sessions (ADR-0054, not implemented)](#16-proposed-threats-of-provider-chat-sessions-adr-0054-not-implemented)
+16. [Threats of provider chat sessions (ADR-0054, accepted, not implemented yet)](#16-threats-of-provider-chat-sessions-adr-0054-accepted-not-implemented-yet)
 
 - [Appendix A: Decisions of this SDD and required amendments elsewhere](#appendix-a-decisions-of-this-sdd-and-required-amendments-elsewhere)
 
@@ -1354,9 +1354,9 @@ Run here: `go test -run TestSecurity_ ./... -count=1 -v` (private `STUARTY_E2E_H
 
 The fuzz campaign of the same day is recorded in the pull request of P4-SEC-001.
 
-## 16. Proposed threats of provider chat sessions (ADR-0054, not implemented)
+## 16. Threats of provider chat sessions (ADR-0054, accepted, not implemented yet)
 
-**Status of this section.** Proposed by task 1 of epic 107 for the author to review. ADR-0054 is not accepted, nothing here is built, and none of these is a threat of section 2: the ids below (`P54-NN`) are placeholders, not `T-` numbers, and have no test yet. The table of section 2, `threatcheck` and the acceptance of section 15 do not read this section. When the author accepts ADR-0054, epic 107 numbers the rows after the last `T-` of the table at that time (the line ended at T-188 on 2026-11-28, and other epics were adding rows), moves them into section 2 with their tests, and deletes this section. A test is named here only in words, and no `TestSecurity_` name is given until it exists.
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164), not implemented yet. None of these is a threat of section 2 yet: the ids below (`P54-NN`) are placeholders and have no test yet. The table of section 2, `threatcheck` and the acceptance of section 15 do not read this section. Epic 107 numbers the rows from T-200 (epic 109 uses T-189 on), moves them into section 2 with their tests in the commit that implements them, and deletes this section. A test is named here only in words, and no `TestSecurity_` name is given until it exists.
 
 Context: a provider session (SDD-017 section 14) is Stuarty's own bounded loop: a model reads untrusted text, chooses calls to Stuarty's MCP tools, and the runner executes them with a project-bound session token. What it can do is what that token can do, plus the money it may spend.
 
