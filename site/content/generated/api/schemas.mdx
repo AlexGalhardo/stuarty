@@ -483,12 +483,19 @@ The types named in the tables of the operations. The arguments of each editing c
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `budget_currency` | `string` | no |  |
+| `budget_left_micros` | `integer (int64)` | no |  |
+| `budget_micros` | `integer (int64)` | no |  |
+| `budget_request_id` | `string` | no |  |
+| `connection_id` | `string` | no |  |
 | `created_at` | `string (date-time)` | no |  |
 | `end_reason` | `string` | no |  |
 | `ended_at` | `string (date-time)` or `null` | no |  |
 | `event_count` | `integer` | no |  |
 | `id` | `string` | no |  |
 | `live` | `boolean` | no |  |
+| `mode` | `string` | no |  |
+| `model` | `string` | no |  |
 | `profile` | `string` | no |  |
 | `project_id` | `string` | no |  |
 | `state` | `string` | no |  |
@@ -2487,8 +2494,11 @@ The types named in the tables of the operations. The arguments of each editing c
 | --- | --- | --- | --- |
 | `args` | array of `string` | no |  |
 | `command` | `string` | no |  |
+| `connection_id` | `string` | no |  |
 | `created_at` | `string (date-time)` | no |  |
 | `created_by` | `string` | no |  |
+| `mode` | `string` | no |  |
+| `model` | `string` | no |  |
 | `name` | `string` | no |  |
 | `updated_at` | `string (date-time)` | no |  |
 
