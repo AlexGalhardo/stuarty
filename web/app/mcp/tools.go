@@ -670,8 +670,8 @@ func jobGet(ctx context.Context, svc service.Service, raw json.RawMessage) (*too
 		}
 
 		lines := []string{fmt.Sprintf("%d recording(s)", len(res.Recordings))}
-		for _, rec := range res.Recordings {
-			lines = append(lines, rec.Text)
+		for i := range res.Recordings {
+			lines = append(lines, res.Recordings[i].Text)
 		}
 
 		return &toolOutput{value: res, text: strings.Join(lines, "\n")}, nil
