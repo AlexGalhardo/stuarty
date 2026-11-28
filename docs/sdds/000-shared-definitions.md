@@ -274,7 +274,7 @@ An actor string is one of `user:<id>`, `key:<key id>`, `local:<label>`. `<label>
 
 `read`, `edit`, `media`, `render`, `admin`. In local mode the local token carries all five. A sixth scope, `posts:read` (epic 23, SDD-020 §47), is held by a key made for the read API of the blog and by the local token; it is accepted by three routes and no other, and is not implied by `read`.
 
-The connection kinds of the blog destinations (SDD-020 §42): `blog_files`, `blog_wordpress`, `blog_webhook`, `blog_webhook_local`, `blog_api`. The text kind `post` (SDD-019 §13).
+The provider ids of the connections to the AI providers that make images, video and voice (SDD-016 §2.5, epic 109): `higgsfield`, `fal`, `replicate`, `runway`, `luma`, `bfl`, `ideogram`, `recraft` and `elevenlabs`; the descriptor of a provider gains `media_hosts`. The connection kinds of the blog destinations (SDD-020 §42): `blog_files`, `blog_wordpress`, `blog_webhook`, `blog_webhook_local`, `blog_api`. The text kind `post` (SDD-019 §13).
 
 ## 5. Events on a project stream
 
