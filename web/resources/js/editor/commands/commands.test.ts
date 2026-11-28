@@ -592,7 +592,7 @@ describe("library and jobs from events", () => {
 		const h = await startHarness();
 		const urls: string[] = [];
 		h.server.routes.set("POST /assets/upload", (request) => {
-			urls.push(JSON.stringify(request.query ?? request));
+			urls.push(request.path);
 			return {
 				status: 200,
 				body: {

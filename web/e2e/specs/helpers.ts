@@ -122,6 +122,19 @@ export const test = base.extend<{ tipsSeen: boolean }>({
 
 export { expect } from "@playwright/test";
 
+// Brings a file of the server into the open editor by its path, the way a person with no browser file dialog does:
+// the path is under "Use server path", and the library copy question is answered "Use only here" (epic 106).
+export async function importByPath(page: Page, path: string): Promise<void> {
+	const panel = page.locator("#library-import");
+	const disclosure = panel.getByTestId("library-server-path");
+	if ((await disclosure.getAttribute("open")) === null) {
+		await disclosure.getByText("Use server path").click();
+	}
+	await page.getByLabel("Path of a file to import").fill(path);
+	await panel.getByRole("button", { name: "Import", exact: true }).click();
+	await page.getByTestId("library-copy-only-here").click();
+}
+
 // afterRender waits for the browser to draw twice. The answer of an edit is applied to the editor before the
 // frame that follows it, so a test that edits the same item again calls this once the answer arrived: a field
 // builds its batch from the document it shows, and the next one sent too soon would carry the old values.

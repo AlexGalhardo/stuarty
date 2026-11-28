@@ -66,7 +66,7 @@ test.describe("image editor command palette", () => {
 		await page.getByTestId("image-import-open").click();
 		const importing = page.getByTestId("image-import-dialog");
 		await expect(importing).toBeVisible();
-		await importing.locator("input:not([type=file])").first().focus();
+		await importing.getByLabel("Name").focus();
 		await page.keyboard.press("Control+k");
 		await expect(importing).toBeVisible();
 		await expect(page.getByTestId("image-palette")).toHaveCount(0);

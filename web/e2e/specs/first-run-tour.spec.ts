@@ -131,7 +131,7 @@ test.describe("empty states", () => {
 	}) => {
 		await openProject(page, request);
 		await expect(
-			page.getByText("Paste the path of a video, audio or image file above"),
+			page.getByText("Drop a video, audio or image file here"),
 		).toBeVisible();
 		await expect(page.getByText("The timeline is empty")).toBeVisible();
 		await page.keyboard.press("Alt+3");

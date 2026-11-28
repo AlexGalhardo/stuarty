@@ -253,14 +253,14 @@ test.describe("compatible keymap", () => {
 		await expect(page.getByRole("dialog", { name: /Export/ })).toBeVisible();
 	});
 
-	test("Ctrl+I goes to the import field of the library", async ({
+	test("Ctrl+I goes to the import control of the library", async ({
 		page,
 		request,
 	}) => {
 		const seeded = await seedProject(request, { tracks: 1, perTrack: 1 });
 		await open(page, seeded.id, 1);
 		await page.keyboard.press("Control+i");
-		await expect(page.locator("[data-import-path]")).toBeFocused();
+		await expect(page.locator("[data-import-choose]")).toBeFocused();
 	});
 
 	test("Ctrl+S says the project is saved and sends nothing", async ({

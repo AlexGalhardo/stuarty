@@ -2423,9 +2423,9 @@
         "path": "Caminho de um arquivo para importar",
         "import": "Importar",
         "empty": "Nenhuma mídia ainda",
-        "path_why": "O editor importa por caminho: o servidor lê o arquivo do próprio disco, e uma página do navegador não pode enviar nem ver o conteúdo de arquivos. Informe o caminho de um arquivo na máquina onde o servidor roda. Shift+Enter adiciona uma linha para outro caminho.",
+        "path_why": "O servidor lê um caminho do próprio disco. Use quando esta janela não está na máquina onde o servidor roda, em um script ou numa VPS: informe o caminho de um arquivo nessa máquina. Shift+Enter adiciona uma linha para outro caminho.",
         "import_open": "Importar",
-        "drop": "Uma página do navegador não vê o caminho de um arquivo. Cole o caminho no campo.",
+        "drop": "Nada para importar foi solto. Arraste arquivos do seu computador para a biblioteca, ou use Escolher arquivos.",
         "add": "Adicionar à linha do tempo",
         "choose_track": "Escolher a trilha de {name}",
         "add_to_track": "Adicionar à trilha",
@@ -2460,8 +2460,8 @@
           "ready": "Pronta",
           "failed": "Falhou"
         },
-        "empty_hint": "Cole acima o caminho de um arquivo de vídeo, áudio ou imagem e pressione Importar.",
-        "empty_hint_desktop": "Escolha arquivos, solte-os aqui ou cole um caminho acima e pressione Importar.",
+        "empty_hint": "Solte aqui um arquivo de vídeo, áudio ou imagem, ou abra Importar e escolha arquivos.",
+        "empty_hint_desktop": "Escolha arquivos ou solte-os aqui.",
         "audio_empty": "Nenhum áudio importado ainda",
         "for_selection": "Para a seleção",
         "duck": "Baixar sob a voz",
@@ -4098,7 +4098,7 @@
         "steps": {
           "library": {
             "title": "Sua mídia",
-            "body": "Seus arquivos ficam aqui. Cole o caminho de um arquivo de mídia e pressione Importar, ou pressione {import} para ir ao campo de importação."
+            "body": "Seus arquivos ficam aqui. Solte arquivos neste painel ou escolha-os, e diga se quer guardar uma cópia na sua biblioteca, ou pressione {import} para ir aos controles de importação."
           },
           "library_desktop": "Seus arquivos ficam aqui. Escolha arquivos, solte-os aqui ou cole um caminho e pressione Importar. Pressione {import} para começar.",
           "preview": {

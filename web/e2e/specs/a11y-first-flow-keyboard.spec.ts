@@ -175,6 +175,10 @@ test.describe("a11y-first-flow-keyboard @chromium-only", () => {
 		await test.step("import the footage, put it on the timeline and cut it to four seconds", async () => {
 			await page.goto(`/editor/${projectId}`);
 			await press(page, page.locator("[data-import-open]"));
+			await press(
+				page,
+				page.getByTestId("library-server-path").getByText("Use server path"),
+			);
 			await type(
 				page,
 				page.getByLabel("Path of a file to import"),
@@ -186,6 +190,7 @@ test.describe("a11y-first-flow-keyboard @chromium-only", () => {
 					.locator("#library-import")
 					.getByRole("button", { name: "Import", exact: true }),
 			);
+			await press(page, page.getByTestId("library-copy-only-here"));
 			const add = page.getByRole("button", { name: "Add to timeline" }).first();
 			await expect(add).toBeEnabled({ timeout: 60_000 });
 			await press(page, add);

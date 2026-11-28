@@ -113,7 +113,7 @@ export default function Library({
 			onDragOver={(event) => event.preventDefault()}
 			onDrop={(event) => {
 				event.preventDefault();
-				const files = Array.from(event.dataTransfer.files);
+				const files = Array.from(event.dataTransfer?.files ?? []);
 				if (canEdit && files.length > 0) flow.begin(itemsOfFiles(files));
 				else if (!drops) setDropped(true);
 			}}
