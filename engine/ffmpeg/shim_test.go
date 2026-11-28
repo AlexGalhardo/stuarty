@@ -40,7 +40,12 @@ func TestParseScoopShim(t *testing.T) {
 }
 
 func TestDiscoverResolvesScoopShimAndStreamsRawVideo(t *testing.T) {
-	root := t.TempDir()
+	// Discover resolves links, and the temporary folder of macOS is below one (/var is /private/var).
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	realDir := filepath.Join(root, "apps", "ffmpeg", "current", "bin")
 	realFFmpeg := install(t, realDir, "n9.0.2-scoop")
 	realFFprobe := filepath.Join(realDir, exeName("ffprobe"))
