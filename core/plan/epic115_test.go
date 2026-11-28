@@ -111,6 +111,22 @@ func TestLGGTable(t *testing.T) {
 		}
 	}
 
+	// The entries 0, 15, ..., 255 that web/resources/js/editor/preview/grade.test.ts pins for the preview.
+	for _, c := range []struct {
+		wheels [3]int
+		want   [18]uint8
+	}{
+		{[3]int{40, -30, 60}, [18]uint8{19, 32, 47, 62, 78, 94, 112, 130, 148, 168, 188, 209, 231, 253, 255, 255, 255, 255}},
+		{[3]int{-55, 80, -45}, [18]uint8{0, 0, 0, 8, 31, 53, 74, 93, 112, 129, 145, 161, 175, 188, 200, 210, 220, 229}},
+	} {
+		table := timeline.LGGTable(c.wheels[0], c.wheels[1], c.wheels[2])
+		for i, want := range c.want {
+			if table[i*15] != want {
+				t.Errorf("%v: %d -> %d, want %d", c.wheels, i*15, table[i*15], want)
+			}
+		}
+	}
+
 	if up := timeline.LGGTable(0, 0, 100); up[100] <= 100 || up[255] != 255 {
 		t.Errorf("gain 100: 100 -> %d, 255 -> %d", up[100], up[255])
 	}

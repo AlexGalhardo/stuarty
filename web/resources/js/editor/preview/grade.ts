@@ -129,10 +129,33 @@ export function curveTable(
 	return table;
 }
 
-// The RGBA texels (256 by 1) of the curves of a grade: the red, green and blue
-// tables each after the master table. Null when the grade has no curve.
+// The table of one channel of the lift, gamma and gain (SDD-004 section 3.18),
+// the one of `timeline.LGGTable`.
+export function lggTable(
+	lift: number,
+	gamma: number,
+	gain: number,
+): Uint8Array {
+	const keep = (v: number): number => Math.min(Math.max(v, 0), 65535);
+	const table = new Uint8Array(256);
+	for (let v = 0; v < 256; v++) {
+		const t1 = Math.min(shr(v * 257 * (65536 + gain * 327), 16), 65535);
+		const t2 = keep(t1 + shr(lift * 164 * (65535 - t1), 16));
+		const m = shr(t2 * (65535 - t2), 14);
+		const t3 = keep(t2 + Math.trunc((gamma * m) / 400));
+		table[v] = Math.trunc((t3 * 255 + 32767) / 65535);
+	}
+	return table;
+}
+
+const LGG_CHANNELS = ["r", "g", "b"] as const;
+
+// The RGBA texels (256 by 1) of the steps of a grade that are one table per
+// channel, in their order: the lift, gamma and gain, the master curve, the
+// curve of the channel. Null when the grade has none of them.
 export function curveTexels(
 	curves: NonNullable<PlanGrade["curves"]>,
+	lgg?: PlanGrade["lgg"],
 ): Uint8Array | null {
 	const master = curveTable(curves.master ?? []);
 	const chans = [
@@ -140,11 +163,19 @@ export function curveTexels(
 		curveTable(curves.green ?? []),
 		curveTable(curves.blue ?? []),
 	];
-	if (master === null && chans.every((c) => c === null)) return null;
+	if (lgg === undefined && master === null && chans.every((c) => c === null)) {
+		return null;
+	}
 	const texels = new Uint8Array(256 * 4);
-	for (let ch = 0; ch < 3; ch++) {
+	for (const [ch, name] of LGG_CHANNELS.entries()) {
+		const wheels = lggTable(
+			lgg?.lift?.[name] ?? 0,
+			lgg?.gamma?.[name] ?? 0,
+			lgg?.gain?.[name] ?? 0,
+		);
 		for (let v = 0; v < 256; v++) {
-			let o = master === null ? v : master[v];
+			const x = wheels[v];
+			let o = master === null ? x : master[x];
 			const own = chans[ch];
 			if (own !== null) o = own[o];
 			texels[v * 4 + ch] = o;
@@ -190,7 +221,8 @@ function wheelUniform(wheel: PlanWheel | undefined): Float32Array {
 }
 
 export interface GradeUniforms {
-	// 1 when the step runs: bands, wheels, curves.
+	// 1 when the step runs: bands, wheels, the tables (lift, gamma and gain, then
+	// the curves).
 	flags: Float32Array;
 	// One vec4 per range (hue, saturation, lightness, 0), in HSL_RANGES order.
 	bands: Float32Array[];
@@ -217,7 +249,7 @@ export function gradeUniforms(grade: PlanGrade): GradeUniforms {
 		wheelUniform(w?.highlights),
 	];
 	const hasWheel = wheels.some((v) => v.some((c) => c !== 0));
-	const curves = grade.curves === undefined ? null : curveTexels(grade.curves);
+	const curves = curveTexels(grade.curves ?? {}, grade.lgg);
 	return {
 		flags: new Float32Array([
 			hasHsl ? 1 : 0,
