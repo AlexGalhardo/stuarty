@@ -55,7 +55,7 @@ export default function VideoScopes({
 	}, [open, kind]);
 
 	return (
-		<div className="flex flex-col gap-1" data-video-scopes>
+		<div className="relative flex flex-col gap-1" data-video-scopes>
 			<div className="flex flex-wrap items-center gap-1">
 				<Button
 					type="button"
@@ -83,14 +83,16 @@ export default function VideoScopes({
 					))}
 			</div>
 			{open && (
-				<>
+				// Over a corner of the stage and out of the flow: in it, the scope would
+				// take the room of the picture it measures.
+				<div className="pointer-events-none absolute right-0 bottom-full z-30 mb-1 flex w-64 flex-col gap-1">
 					<canvas
 						ref={picture}
 						width={SCOPE_WIDTH}
 						height={SCOPE_HEIGHT}
 						role="img"
 						aria-label={t(`ui.editor.preview.scope.${kind}`)}
-						className="max-w-full rounded border border-border bg-black"
+						className="w-full rounded border border-border bg-black"
 						data-scope-canvas
 					/>
 					{!readable && (
@@ -98,7 +100,7 @@ export default function VideoScopes({
 							{t("ui.editor.preview.scopes_unreadable")}
 						</p>
 					)}
-				</>
+				</div>
 			)}
 		</div>
 	);
