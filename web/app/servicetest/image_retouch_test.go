@@ -323,14 +323,18 @@ func TestImageRetouch_ACroppedLayerIsRefusedAndTheLimitOfTheCanvasHolds(t *testi
 
 	e.edit(e.describe().Revision, op("layer.crop", `{"layer_id":"`+e.layer+`","x":0,"y":0,"w":32,"h":24}`))
 
-	_, err := e.retouch(provider.OperationMagicEraser, nil)
-	if se, ok := svcErr(err); !ok || se.Code != "E_INVALID_STATE" || se.Path != "args.layer_id" {
-		t.Errorf("a cropped layer: %v", err)
+	// Every retouch works on the whole source (SDD-016 section 6.5), the upscale too: its crop would be in
+	// pixels of a source that is no longer the one shown.
+	for _, o := range []string{provider.OperationMagicEraser, provider.OperationUpscale} {
+		_, err := e.retouch(o, nil)
+		if se, ok := svcErr(err); !ok || se.Code != "E_INVALID_STATE" || se.Path != "args.layer_id" {
+			t.Errorf("a cropped layer, %s: %v", o, err)
+		}
 	}
 
 	e.edit(e.describe().Revision, op("layer.crop", `{"layer_id":"`+e.layer+`","reset":true}`))
 
-	_, err = e.retouch(provider.OperationOutpaintExpand, func(a *service.ImageModelArgs) {
+	_, err := e.retouch(provider.OperationOutpaintExpand, func(a *service.ImageModelArgs) {
 		a.Expand = &service.ImageExpand{Left: 2048, Right: 2048}
 	})
 	if se, ok := svcErr(err); !ok || se.Code != "E_VALIDATION" || se.Path != "args" {
