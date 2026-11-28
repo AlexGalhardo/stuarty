@@ -29,14 +29,18 @@ Content type `application/json`.
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `base` | `all`, `none` | no | inpaint_fill and magic_eraser: none (default, only the strokes change) or all. |
 | `connection_id` | `string` | yes | The connection to the provider: with the image_edit capability and accepting image for remove_background, with the image capability and accepting text for generate.. min length 1 |
 | `dry_run` | `boolean` | no | true answers the job it would create, with its estimate, and writes and sends nothing. |
-| `layer_id` | `string` | no | remove_background: the image layer, required. generate: a layer whose box the new picture must cover; without it, the canvas. |
+| `expand` | [`ImageExpand`](/docs/api/schemas#imageexpand) or `any` or `null` or `null` | no | outpaint_expand: how far to extend the picture, left, top, right and bottom, 0 to 2048 pixels of the picture. |
+| `layer_id` | `string` | no | Every operation but generate: the image layer, required. generate: a layer whose box the new picture must cover; without it, the canvas. |
 | `model` | `string` | yes | The model id, as provider:models lists it.. min length 1 |
-| `operation` | `string` | yes | remove_background (the picture of the layer is sent to the provider) or generate (only the prompt is sent).. min length 1 |
+| `operation` | `string` | yes | remove_background, inpaint_fill, magic_eraser, outpaint_expand or upscale (the picture of the layer is sent to the provider), or generate (only the prompt is sent).. min length 1 |
 | `project_id` | `string` | yes | The project that holds the generated file and its cost, prj_ and 10 characters.. min length 1 |
-| `prompt` | `string` | no | generate only: what to draw, 1 to 4000 characters. |
+| `prompt` | `string` | no | generate and inpaint_fill (required), outpaint_expand (optional): what to draw, 1 to 4000 characters. |
+| `scale` | `integer` | no | upscale only: 2 (default) or 4. |
 | `size` | `string` | no | generate only: width and height in pixels joined by x; the default is the size nearest to the box to cover. |
+| `strokes` | array of [`Stroke`](/docs/api/schemas#stroke) | no | inpaint_fill and magic_eraser: the region to change, 1 to 64 brush strokes of layer.mask_set (points in thousandths of the picture). |
 | `wait_ms` | `integer` | no | Wait up to this many milliseconds for the job to finish. |
 
 ## Responses
