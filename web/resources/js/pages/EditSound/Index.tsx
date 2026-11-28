@@ -73,11 +73,28 @@ function SoundRows({ sounds }: { sounds: readonly SoundSummary[] }): ReactNode {
 	);
 }
 
+// The project of `?project=<id>` (SDD-026 section 10): the list shows its sounds and a new sound is linked to it.
+// The server checks the id; the page only carries it.
+export function projectOfSearch(search: string): string | undefined {
+	const id = new URLSearchParams(search).get("project");
+	return id === null || id === "" ? undefined : id;
+}
+
 // Edit Sound (SDD-012 section 26): drop a sound or a video here, record a take or begin with an empty mix, with no
-// project (RF-341). `?asset=<hash>` opens a Sound Asset of the library straight in the editor.
+// project (RF-341). `?asset=<hash>` opens a Sound Asset of the library straight in the editor, and `?project=<id>`
+// links what is made here to that project.
 export default function Index(): ReactNode {
 	const t = useT();
 	const api = useMemo(() => createSoundApi(new HttpTransport(API_BASE)), []);
+	const [projectId] = useState(() =>
+		typeof window === "undefined"
+			? undefined
+			: projectOfSearch(window.location.search),
+	);
+	const linked = useMemo(
+		() => (projectId === undefined ? {} : { project_id: projectId }),
+		[projectId],
+	);
 	const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
 	const [name, setName] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -124,17 +141,17 @@ export default function Index(): ReactNode {
 	const openFile = useCallback(
 		(file: Blob, fileName: string) =>
 			run(t("ui.sound.dropzone.uploading", { name: fileName }), () =>
-				api.importFile(file, fileName),
+				api.importFile(file, fileName, linked),
 			),
-		[api, run, t],
+		[api, linked, run, t],
 	);
 
 	const openPath = useCallback(
 		(path: string) =>
 			run(t("ui.sound.dropzone.opening"), () =>
-				api.create({ path, wait_ms: 25000 }),
+				api.create({ path, wait_ms: 25000, ...linked }),
 			),
-		[api, run, t],
+		[api, linked, run, t],
 	);
 
 	// Auto-open when arriving via /edit-sound?asset=<hash>.
@@ -144,9 +161,9 @@ export default function Index(): ReactNode {
 		if (!hash) return;
 		assetHandled.current = true;
 		void run(t("ui.sound.dropzone.opening_asset"), () =>
-			api.create({ hash, wait_ms: 25000 }),
+			api.create({ hash, wait_ms: 25000, ...linked }),
 		);
-	}, [api, run, t]);
+	}, [api, linked, run, t]);
 
 	// Desktop bridge integration for the native file picker and for files dropped on the window.
 	useEffect(() => {
@@ -170,7 +187,7 @@ export default function Index(): ReactNode {
 	useEffect(() => {
 		let live = true;
 		api
-			.list()
+			.list(projectId)
 			.then((result) => {
 				if (live) setLoaded({ state: "ready", sounds: result.sounds });
 			})
@@ -180,7 +197,7 @@ export default function Index(): ReactNode {
 		return () => {
 			live = false;
 		};
-	}, [api]);
+	}, [api, projectId]);
 
 	async function choose(): Promise<void> {
 		if (desktopPick) {
@@ -237,7 +254,9 @@ export default function Index(): ReactNode {
 	async function create(event: FormEvent<HTMLFormElement>): Promise<void> {
 		event.preventDefault();
 		await run(t("ui.sound.dropzone.creating"), () =>
-			api.create(name.trim() === "" ? {} : { name: name.trim() }),
+			api.create(
+				name.trim() === "" ? linked : { name: name.trim(), ...linked },
+			),
 		);
 	}
 
