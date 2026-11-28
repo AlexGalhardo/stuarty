@@ -21,6 +21,9 @@ type planner struct {
 	prefix string
 	trail  []string
 	kids   map[string]*kid
+
+	// The decoded motions of the stabilized items, by item id (motionOf).
+	motions map[string][]timeline.MotionSample
 }
 
 type trackItems struct {
@@ -320,10 +323,37 @@ func (p *planner) mediaLayer(l Layer, it *timeline.Item, r int, a animated) (Lay
 	if it.Lut != nil && it.Lut.Intensity > 0 {
 		l.Lut = &LutSpec{Asset: it.Lut.Asset, Intensity: it.Lut.Intensity}
 	}
+	if s := it.Stabilization; s != nil {
+		k := b * a.scale
+		dx, dy, turn := s.Steady(p.motionOf(it), it.ShownAt(&asset, p.doc.Settings.FPS, r), timeline.Picture{
+			Px: k * sw, OffX: (crop.X + crop.W/2 - sw/2) * k, OffY: (crop.Y + crop.H/2 - sh/2) * k,
+			Rot: a.rotation, FlipX: it.FlipX, FlipY: it.FlipY,
+		})
+		a.x, a.y, a.scale = a.x+dx, a.y+dy, a.scale*s.Zoom
+		l.Rotation, l.Scale = round3(a.rotation+turn), round3(a.scale)
+	}
+
 	l.CX, l.CY = round3(a.x), round3(a.y)
 	l.W, l.H = round3(crop.W*b*a.scale), round3(crop.H*b*a.scale)
 
 	return l, true
+}
+
+// motionOf is the decoded motion of a stabilized item, read once for all its frames. A motion that cannot be read
+// steadies nothing.
+func (p *planner) motionOf(it *timeline.Item) []timeline.MotionSample {
+	m, ok := p.motions[it.ID]
+	if !ok {
+		m, _ = timeline.DecodeMotion(it.Stabilization.Motion)
+
+		if p.motions == nil {
+			p.motions = map[string][]timeline.MotionSample{}
+		}
+
+		p.motions[it.ID] = m
+	}
+
+	return m
 }
 
 // fitToMaxWidth is the factor that brings a bitmap of natural width nw back to the style's max_width

@@ -23,7 +23,7 @@ func resolvedOf(a videoanalysis.Artifact) string {
 func artifact(analysis string) videoanalysis.Artifact {
 	return videoanalysis.Artifact{
 		Version: videoanalysis.Version, Analysis: analysis, Provider: videoanalysis.Provider,
-		Source: videoanalysis.Source{Width: 1080, Height: 1920}, EndMS: 3000, FPS: 10,
+		Source: videoanalysis.Source{Width: 1080, Height: 1920}, EndMS: 3000, Rate: timeline.Rational{Num: 10, Den: 1},
 	}
 }
 
@@ -47,7 +47,7 @@ func movingBox() videoanalysis.Artifact {
 	a.Box = &videoanalysis.Box{X: 2000, Y: 4000, Width: 1000, Height: 1000}
 
 	for i := range 31 {
-		a.Path = append(a.Path, videoanalysis.PathSample{TMS: i * 100, X: 2500 + i*50, Y: 5000, Score: 950})
+		a.Path = append(a.Path, videoanalysis.PathSample{TMS: i * 100, X: 2500 + i*50, Y: 5000, Scale: 1000 + i*20, Score: 950})
 	}
 
 	return a
@@ -114,11 +114,11 @@ func stabilizationCases() {
 		return func() *B { return base().clip(itemA, vidTr, 0, 90, 0, mods...) }
 	}
 	stabilized := func(it *timeline.Item) {
-		it.Stabilization = &timeline.Stabilization{Smoothness: 20, MaxCropPct: 8, Zoom: 1.02}
-		it.Keyframes = timeline.Keyframes{
-			"x": {kf(0, 540), kf(89, 541)}, "y": {kf(0, 960), kf(89, 960)}, "rotation": {kf(0, 0), kf(89, 0)},
-			"scale": {kf(0, 1.02), kf(89, 1.02)},
+		it.Stabilization = &timeline.Stabilization{
+			Smoothness: 20, MaxCropPct: 8, Zoom: 1.02, Rate: timeline.Rational{Num: 10, Den: 1},
+			Motion: timeline.EncodeMotion([]timeline.MotionSample{{DX: 5}, {DX: -5}}),
 		}
+		it.Keyframes = timeline.Keyframes{"x": {kf(0, 540), kf(89, 541)}}
 	}
 	arg := func(rest string) string { return fmt.Sprintf(`{"item_id": %q, %s}`, itemA, rest) }
 
@@ -126,17 +126,20 @@ func stabilizationCases() {
 	ss("ok_zoom_capped_by_max_crop", arg(`"smoothness": 100, "max_crop_pct": 2, `+resolvedOf(shakyCamera(500))), cl())
 	ss("ok_zero_smoothness_writes_the_mark", arg(`"smoothness": 0, `+resolvedOf(shakyCamera(60))), cl())
 	ss("ok_replaces_a_previous_stabilization", arg(`"smoothness": 80, `+resolvedOf(shakyCamera(60))), cl(stabilized))
-	ss("ok_disable_removes_keyframes", arg(`"enabled": false`), cl(stabilized))
-	ss("err_validation_resolved_missing", arg(`"smoothness": 50`), cl())
-	ss("err_validation_resolved_invalid", arg(resolvedOf(artifact(videoanalysis.AnalysisStabilize))), cl())
-	ss("err_validation_option_out_of_range", arg(`"smoothness": 101, `+resolvedOf(shakyCamera(60))), cl())
-	ss("err_invalid_state_user_keyframes", arg(resolvedOf(shakyCamera(60))), cl(func(it *timeline.Item) {
+	ss("ok_disable_keeps_the_keyframes", arg(`"enabled": false`), cl(stabilized))
+	ss("ok_keeps_the_keyframes_of_the_clip", arg(resolvedOf(shakyCamera(60))), cl(func(it *timeline.Item) {
 		it.Keyframes = timeline.Keyframes{"x": {kf(0, 500), kf(60, 560)}}
 	}))
-	ss("err_invalid_state_speed_curve", arg(resolvedOf(shakyCamera(60))), cl(func(it *timeline.Item) {
+	ss("ok_speed_ramp", arg(resolvedOf(shakyCamera(60))), cl(func(it *timeline.Item) {
 		it.SpeedCurve = timeline.SpeedRampCurve("hero")
 		it.Speed = timeline.CurveMean(it.SpeedCurve)
 		it.Duration = 120
+	}))
+	ss("err_validation_resolved_missing", arg(`"smoothness": 50`), cl())
+	ss("err_validation_resolved_invalid", arg(resolvedOf(artifact(videoanalysis.AnalysisStabilize))), cl())
+	ss("err_validation_option_out_of_range", arg(`"smoothness": 101, `+resolvedOf(shakyCamera(60))), cl())
+	ss("err_invalid_state_freeze_frame", arg(resolvedOf(shakyCamera(60))), cl(func(it *timeline.Item) {
+		it.Freeze = true
 	}))
 	ss("err_not_found", `{"item_id": "itm_zzzzzzzzzz"}`, cl())
 	ss(
@@ -167,6 +170,26 @@ func attachCases() {
 	at("ok_offset", arg(`"offset_x": 20, "offset_y": -120, `+box), scene(0, 90))
 	at("ok_holds_outside_the_source_clip", arg(box), scene(30, 30))
 	at("ok_replaces_a_previous_attachment", arg(`"offset_y": 40, `+box), scene(0, 90, attached))
+	region := func(it *timeline.Item) {
+		it.Blur, it.AudioMuted = 20, true
+		it.Mask = &timeline.Mask{Shape: "rect", X: 0.2, Y: 0.4, Width: 0.1, Height: 0.1}
+	}
+	blurred := func() *B {
+		return base().clip(itemA, vidTr, 0, 90, 0, func(it *timeline.Item) { it.Scale = 1.2 }).
+			clip(itemB, capTr, 0, 90, 0, func(it *timeline.Item) { it.Scale = 1.2 }, region)
+	}
+
+	at("ok_blur_region_moves_its_mask", arg(box), blurred)
+	at("ok_blur_region_follows_the_size", arg(`"follow_scale": true, `+box), blurred)
+	at("ok_follows_the_size", arg(`"follow_scale": true, `+box), scene(0, 90))
+	at("ok_source_with_speed_ramp_and_flip", arg(box), func() *B {
+		return base().clip(itemA, vidTr, 0, 90, 0, func(it *timeline.Item) {
+			it.SpeedCurve, it.FlipX = timeline.SpeedRampCurve("hero"), true
+			it.Speed = timeline.CurveMean(it.SpeedCurve)
+		}).text(itemB, capTr, 0, 90)
+	})
+	at("err_invalid_state_caption_position", arg(box),
+		func() *B { return base().clip(itemA, vidTr, 0, 90, 0).caption(itemB, 10, 4) })
 	at("ok_detach_removes_keyframes", fmt.Sprintf(`{"item_id": %q, "enabled": false}`, itemB), scene(0, 90, attached))
 	at("err_validation_resolved_missing", arg(`"offset_y": 10`), scene(0, 90))
 	at("err_validation_resolved_invalid", arg(resolvedOf(artifact(videoanalysis.AnalysisTrack))), scene(0, 90))

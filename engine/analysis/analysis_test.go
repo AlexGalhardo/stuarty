@@ -2,29 +2,39 @@ package analysis
 
 import (
 	"context"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 
+	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/core/videoanalysis"
 	"github.com/AlexGalhardo/stuarty/engine/ffmpeg"
 	"github.com/AlexGalhardo/stuarty/engine/ingest/mediagen"
 )
 
+// The size of the pictures of the camera tests: what a 16:9 video is analysed at.
+const (
+	camW = CameraSide
+	camH = CameraSide * 9 / 16
+)
+
 // texture is a picture with detail at every scale, as a function of the position, so a frame shifted or turned by
 // any amount is computed exactly and not interpolated.
 func texture(x, y float64) float64 {
+	x, y = x/3, y/3
 	v := 128 + 40*math.Sin(x*0.21+math.Sin(y*0.07)*2) + 30*math.Sin(y*0.17-x*0.05) + 20*math.Sin((x+y)*0.43) +
 		15*math.Sin(x*0.9)*math.Sin(y*0.8)
 
 	return min(max(v, 0), 255)
 }
 
-// frame draws the texture moved by (dx, dy) pixels and turned by rot radians about the middle, 192 by 108.
+// frame draws the texture moved by (dx, dy) pixels and turned by rot radians about the middle.
 func frame(dx, dy, rot float64) *Gray {
-	g := &Gray{W: Width, H: 108, Pix: make([]byte, Width*108)}
+	g := &Gray{W: camW, H: camH, Pix: make([]byte, camW*camH)}
 	cs, sn := math.Cos(rot), math.Sin(rot)
 
 	for y := range g.H {
@@ -48,18 +58,21 @@ func times(n int) []int {
 	return out
 }
 
+// shakyX and shakyY are a pan of 1.5 px a frame with a shake of up to 12 px each way.
+func shakyX(i int) float64 {
+	return float64(i)*1.5 + []float64{0, 10.5, -6.75, 12, -9, 5.25, -12, 7.5, -3, 9}[i%10]
+}
+
+func shakyY(i int) float64 {
+	return []float64{3, -6, 9, -10.5, 6, 1.5, -4.5, 9, -7.5, 3.75}[i%10]
+}
+
 func TestCameraTrackFollowsTheShake(t *testing.T) {
-	// A pan of 1.5 px a frame with a shake of up to 4 px each way, 40 frames.
 	n := 40
-	jx := []float64{0, 3.5, -2.25, 4, -3, 1.75, -4, 2.5, -1, 3}
-	jy := []float64{1, -2, 3, -3.5, 2, 0.5, -1.5, 3, -2.5, 1.25}
 	frames := make([]*Gray, n)
-	truth := make([]float64, n)
 
 	for i := range n {
-		x, y := float64(i)*1.5+jx[i%len(jx)], jy[i%len(jy)]
-		truth[i] = x
-		frames[i] = frame(x, y, 0)
+		frames[i] = frame(shakyX(i), shakyY(i), 0)
 	}
 
 	cam := CameraTrack(frames, times(n))
@@ -67,64 +80,49 @@ func TestCameraTrackFollowsTheShake(t *testing.T) {
 	var worst float64
 
 	for i := range n {
-		got := float64(cam[i].DX) * Width / videoanalysis.Unit
-		worst = max(worst, math.Abs(got-(truth[i]-truth[0])))
+		dx, dy := float64(cam[i].DX)*camW/videoanalysis.Unit, float64(cam[i].DY)*camW/videoanalysis.Unit
+		worst = max(worst, math.Abs(dx-(shakyX(i)-shakyX(0))), math.Abs(dy-(shakyY(i)-shakyY(0))))
 	}
 
 	if worst > 1 {
 		t.Fatalf("the camera track is %.2f px off the true motion, want at most 1", worst)
 	}
+
+	t.Logf("worst error %.3f px of %d", worst, camW)
 }
 
 func TestStabilizeLeavesLessThanOnePixelOfJitter(t *testing.T) {
 	n := 60
-	jx := []float64{0, 3.5, -2.25, 4, -3, 1.75, -4, 2.5, -1, 3}
 	frames := make([]*Gray, n)
 
 	for i := range n {
-		frames[i] = frame(float64(i)*1.0+jx[i%len(jx)], jx[(i+4)%len(jx)]/2, 0)
+		frames[i] = frame(shakyX(i), shakyY(i)/2, 0)
 	}
 
 	cam := CameraTrack(frames, times(n))
-	ms := make([]int, n)
-
-	for i := range ms {
-		ms[i] = i * 100
-	}
-
 	st := videoanalysis.Stabilize(&videoanalysis.StabilizeInput{
-		Camera:     cam,
-		AssetMS:    ms,
-		FPS:        10,
-		Smoothness: 100,
-		MaxCropPct: 25,
-		Layout: videoanalysis.Layout{
-			K:      1,
-			SrcW:   Width,
-			DrawW:  Width * 1.5,
-			DrawH:  108 * 1.5,
-			FrameW: Width,
-			FrameH: 108,
-		},
+		Camera: cam, Rate: timeline.Rational{Num: 10, Den: 1}, ToUS: int64(n-1) * 100_000,
+		Layout:     videoanalysis.NewLayout(camW, camW, camH, camW/2, camH/2, 0, camW, camH),
+		Smoothness: 100, MaxCropPct: 25,
 	})
 
-	radius := 10
+	// One window of the moving mean holds whole turns of the shake (10 pictures), so what is left is what the
+	// estimate got wrong.
+	var rawWorst, worst, left, n0 float64
 
-	var rawWorst, worst float64
-
-	for i := radius; i < n-radius; i++ {
-		raw := float64(cam[i].DX) * Width / videoanalysis.Unit
-		want := float64(i) // the intended pan
-		rawWorst = max(rawWorst, math.Abs(raw-want))
-		worst = max(worst, math.Abs(raw+st.DX[i]-want))
+	for i := 10; i < n-10; i++ {
+		left += shakyX(i) - float64(i)*1.5 + float64(st.Samples[i].DX)*camW/videoanalysis.Unit
+		n0++
 	}
 
-	if worst > 1 {
-		t.Fatalf("%.2f px of jitter left, want at most 1 (it was %.2f)", worst, rawWorst)
+	for i := 10; i < n-10; i++ {
+		shake := shakyX(i) - float64(i)*1.5
+		rawWorst = max(rawWorst, math.Abs(shake))
+		worst = max(worst, math.Abs(shake+float64(st.Samples[i].DX)*camW/videoanalysis.Unit-left/n0))
 	}
 
-	if rawWorst < 2*worst {
-		t.Fatalf("the shake went from %.2f to %.2f px: not reduced enough", rawWorst, worst)
+	if worst > 1.2 || rawWorst < 5*worst {
+		t.Fatalf("%.2f px of jitter left of %.2f, want at most 1.2 (0.2%% of the width)", worst, rawWorst)
 	}
 }
 
@@ -133,64 +131,108 @@ func TestCameraTrackSeesTheRotation(t *testing.T) {
 	cam := CameraTrack(frames, times(3))
 	got := float64(cam[2].Rot) / 1000 * math.Pi / 180
 
-	if math.Abs(got-0.04) > 0.008 {
+	if math.Abs(got-0.04) > 0.004 {
 		t.Fatalf("rotation %.4f rad, want 0.04", got)
 	}
 }
 
-func TestTrackBoxFollowsAMovingSquare(t *testing.T) {
-	n := 60
-	frames := make([]*Gray, n)
-	cx := make([]float64, n)
+// TestCameraTrackOfASmallPicture is a picture too small for a smaller one: the search is on the picture itself.
+func TestCameraTrackOfASmallPicture(t *testing.T) {
+	frames := []*Gray{frame(0, 0, 0).shrink(3), frame(9, -6, 0).shrink(3)}
 
-	for i := range n {
-		g := &Gray{W: Width, H: 108, Pix: make([]byte, Width*108)}
+	if l := newLevel(frames[0]); l.f != 1 {
+		t.Fatalf("factor %d for %d by %d, want 1", l.f, frames[0].W, frames[0].H)
+	}
+
+	cam := CameraTrack(frames, times(2))
+	if dx := float64(cam[1].DX) * 192 / videoanalysis.Unit; math.Abs(dx-3) > 0.3 {
+		t.Fatalf("dx %.2f, want 3", dx)
+	}
+}
+
+// squares draws a textured square of side(i) pixels with its middle at (x(i), y(i)) on a moving background.
+func squares(n int, side, x, y func(i int) float64) []*Gray {
+	const w, h = TrackSide, TrackSide * 9 / 16
+
+	frames := make([]*Gray, n)
+
+	for i := range frames {
+		g := &Gray{W: w, H: h, Pix: make([]byte, w*h)}
+		half := side(i) / 2
 
 		for p := range g.Pix {
-			g.Pix[p] = byte(texture(float64(p%Width)*0.3, float64(p/Width)*0.3)/2 + 30)
-		}
+			px, py := float64(p%w), float64(p/w)
+			g.Pix[p] = byte(texture(px, py)/3 + 20)
 
-		cx[i] = math.Floor(30 + float64(i)*2.2) // the square is drawn on whole pixels
-		cy := 54 + 20*math.Sin(float64(i)/9)
-
-		for y := int(cy) - 10; y < int(cy)+10; y++ {
-			for x := int(cx[i]) - 10; x < int(cx[i])+10; x++ {
-				g.Pix[y*Width+x] = byte(200 + ((x-int(cx[i])+20)*7+(y-int(cy)+20)*3)%50)
+			if u, v := (px-x(i))/half, (py-y(i))/half; math.Abs(u) < 1 && math.Abs(v) < 1 {
+				g.Pix[p] = byte(180 + 40*math.Sin(u*5+1)*math.Cos(v*4) + 25*u)
 			}
 		}
 
 		frames[i] = g
 	}
 
-	// The box drawn on frame 0 around the square.
-	box := videoanalysis.Box{
-		X: (30 - 12) * videoanalysis.Unit / Width, Y: (54 - 12) * videoanalysis.Unit / 108,
-		Width: 24 * videoanalysis.Unit / Width, Height: 24 * videoanalysis.Unit / 108,
-	}
-	path := TrackBox(frames, times(n), 0, box)
+	return frames
+}
 
-	if len(path) != n {
-		t.Fatalf("path has %d samples, want %d", len(path), n)
+func boxAt(cx, cy, side float64) videoanalysis.Box {
+	const w, h = TrackSide, TrackSide * 9 / 16
+
+	return videoanalysis.Box{
+		X: int((cx - side/2) * videoanalysis.Unit / w), Y: int((cy - side/2) * videoanalysis.Unit / h),
+		Width: int(side * videoanalysis.Unit / w), Height: int(side * videoanalysis.Unit / h),
+	}
+}
+
+func TestTrackBoxFollowsAMovingSquare(t *testing.T) {
+	n := 60
+	side := func(int) float64 { return 34 }
+	x := func(i int) float64 { return 50 + float64(i)*3.7 }
+	y := func(i int) float64 { return 90 + 33*math.Sin(float64(i)/9) }
+	frames := squares(n, side, x, y)
+	done := 0
+
+	path, err := TrackBox(t.Context(), frames, times(n), 0, boxAt(x(0), y(0), 40), func(d int) { done = d })
+	if err != nil || len(path) != n || done != n {
+		t.Fatalf("path has %d samples, %d searched (%v), want %d", len(path), done, err, n)
 	}
 
 	for i, s := range path {
-		got := float64(s.X) * Width / videoanalysis.Unit
-		if math.Abs(got-cx[i]) > 1.5 || s.Lost {
-			t.Fatalf("frame %d: x %.2f, want %.2f (lost %v)", i, got, cx[i], s.Lost)
+		gx, gy := float64(s.X)*TrackSide/videoanalysis.Unit, float64(s.Y)*float64(frames[0].H)/videoanalysis.Unit
+		if math.Abs(gx-x(i)) > 1.5 || math.Abs(gy-y(i)) > 1.5 || s.Lost || s.Scale < 930 || s.Scale > 1070 {
+			t.Fatalf("frame %d: (%.2f, %.2f) scale %d lost %v, want (%.2f, %.2f) scale 1000",
+				i, gx, gy, s.Scale, s.Lost, x(i), y(i))
 		}
 	}
 
 	// Drawn on a later frame the same square is followed backward as well.
-	later := videoanalysis.Box{
-		X:      (int(cx[30]) - 12) * videoanalysis.Unit / Width,
-		Y:      box.Y,
-		Width:  box.Width,
-		Height: box.Height,
+	back, err := TrackBox(t.Context(), frames, times(n), 30, boxAt(x(30), y(30), 40), nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	back := TrackBox(frames, times(n), 30, later)
 
-	if got := float64(back[5].X) * Width / videoanalysis.Unit; math.Abs(got-cx[5]) > 2 {
-		t.Fatalf("backward: x %.2f at frame 5, want %.2f", got, cx[5])
+	if got := float64(back[5].X) * TrackSide / videoanalysis.Unit; math.Abs(got-x(5)) > 2 {
+		t.Fatalf("backward: x %.2f at frame 5, want %.2f", got, x(5))
+	}
+}
+
+// TestTrackBoxFollowsTheSize is a square that comes closer, to twice its size, and goes away again.
+func TestTrackBoxFollowsTheSize(t *testing.T) {
+	n := 60
+	grow := func(i int) float64 { return 1 + math.Sin(float64(i)*math.Pi/59) }
+	x := func(i int) float64 { return 140 + float64(i)/2 }
+	y := func(int) float64 { return 90 }
+	frames := squares(n, func(i int) float64 { return 34 * grow(i) }, x, y)
+
+	path, err := TrackBox(t.Context(), frames, times(n), 0, boxAt(x(0), y(0), 34), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, s := range path {
+		if want := grow(i) * 1000; s.Lost || math.Abs(float64(s.Scale)-want) > want*0.05 {
+			t.Fatalf("frame %d: scale %d (lost %v), want about %.0f", i, s.Scale, s.Lost, want)
+		}
 	}
 }
 
@@ -201,16 +243,35 @@ func TestTrackBoxKeepsTheLastPositionWhenTheObjectIsGone(t *testing.T) {
 		frames[i] = frame(0, 0, 0)
 	}
 
-	for i := 3; i < 6; i++ { // the picture becomes a flat grey: nothing matches
-		for p := range frames[i].Pix {
-			frames[i].Pix[p] = 0
-		}
+	for i := 3; i < 6; i++ { // the picture becomes black: nothing matches
+		clear(frames[i].Pix)
 	}
 
-	path := TrackBox(frames, times(6), 0, videoanalysis.Box{X: 4000, Y: 4000, Width: 1200, Height: 1500})
+	path, err := TrackBox(
+		t.Context(), frames, times(6), 0, videoanalysis.Box{X: 4000, Y: 4000, Width: 1200, Height: 1500}, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if !path[4].Lost || path[4].X != path[2].X || path[4].Y != path[2].Y {
+	if !path[4].Lost || path[4].X != path[2].X || path[4].Y != path[2].Y || path[4].Scale != path[2].Scale {
 		t.Fatalf("frame 4 = %+v, want lost at the position of frame 2 = %+v", path[4], path[2])
+	}
+}
+
+func TestTrackBoxStopsWhenItIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	frames := squares(30, func(int) float64 { return 34 }, func(int) float64 { return 100 }, func(int) float64 { return 90 })
+	searched := 0
+
+	_, err := TrackBox(ctx, frames, times(30), 0, boxAt(100, 90, 40), func(done int) {
+		searched = done
+		if done == 5 {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) || searched != 5 {
+		t.Fatalf("searched %d frames, err %v, want 5 and a cancelled context", searched, err)
 	}
 }
 
@@ -235,49 +296,79 @@ func TestHistogramLevels(t *testing.T) {
 	}
 }
 
-func TestFrameSinkSplitsTheStream(t *testing.T) {
-	s := &frameSink{size: 4, max: 3}
+func input(analysis string) Input {
+	in := Input{
+		Analysis: analysis, Source: "a.mp4", WorkDir: &ffmpeg.RunDir{}, SrcW: 1920, SrcH: 1080, EndMS: 5000,
+		Rate: timeline.Rational{Num: 10, Den: 1},
+	}
+
+	if analysis == videoanalysis.AnalysisTrack {
+		in.AtMS, in.Box = 1000, &videoanalysis.Box{X: 100, Y: 100, Width: 500, Height: 500}
+	}
+
+	return in
+}
+
+func TestAnalyserSplitsTheStream(t *testing.T) {
+	in := input(videoanalysis.AnalysisTrack)
+	in.SrcW, in.SrcH, in.EndMS, in.AtMS = 2, 2, 100, 0
+	a := newAnalyser(t.Context(), &in)
 
 	for _, chunk := range [][]byte{{1, 2}, {3, 4, 5}, {6, 7, 8}, {9}} {
-		if _, err := s.Write(chunk); err != nil {
+		if _, err := a.Write(chunk); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	if len(s.frames) != 2 || s.frames[1][0] != 5 || len(s.buf) != 1 {
-		t.Fatalf("frames %v rest %v", s.frames, s.buf)
+	if len(a.frames) != 2 || a.frames[0].Pix[0] != 1 || a.frames[1].Pix[0] != 5 || len(a.buf) != 1 {
+		t.Fatalf("%d frames, rest %v", len(a.frames), a.buf)
 	}
 
-	over := &frameSink{size: 1, max: 1}
-	if _, err := over.Write([]byte{1, 2}); err == nil {
+	if _, err := a.Write(make([]byte, 100)); err == nil {
 		t.Fatal("more frames than the range holds must stop the run")
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := newAnalyser(ctx, &in).Write(make([]byte, 4)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a cancelled run must stop at a picture, got %v", err)
+	}
+}
+
+// TestAnalyserKeepsOnlyWhatItNeeds: the camera and the levels are streamed, so their memory does not grow with the
+// length of the range.
+func TestAnalyserKeepsOnlyWhatItNeeds(t *testing.T) {
+	for _, analysis := range []string{videoanalysis.AnalysisStabilize, videoanalysis.AnalysisColor} {
+		in := input(analysis)
+		a := newAnalyser(t.Context(), &in)
+
+		for range 20 {
+			if _, err := a.Write(make([]byte, a.size)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if len(a.frames) != 0 || cap(a.buf) > 4*a.size || a.n != 20 {
+			t.Errorf("%s keeps %d frames and %d bytes after %d pictures", analysis, len(a.frames), cap(a.buf), a.n)
+		}
 	}
 }
 
 func TestInputValidate(t *testing.T) {
-	run := &ffmpeg.RunDir{}
-	good := Input{
-		Analysis: videoanalysis.AnalysisTrack,
-		Source:   "a.mp4",
-		WorkDir:  run,
-		SrcW:     1920,
-		SrcH:     1080,
-		EndMS:    5000,
-		FPS:      10,
-		AtMS:     1000,
-		Box:      &videoanalysis.Box{X: 100, Y: 100, Width: 500, Height: 500},
-	}
+	good := input(videoanalysis.AnalysisTrack)
 
 	if err := good.Validate(); err != nil {
 		t.Fatal(err)
 	}
 
-	if good.Height() != 108 || good.Frames() != 51 {
-		t.Fatalf("height %d frames %d", good.Height(), good.Frames())
+	if w, h := good.Size(); w != 320 || h != 180 || good.Frames() != 51 {
+		t.Fatalf("size %d by %d, frames %d", w, h, good.Frames())
 	}
 
 	for name, mut := range map[string]func(in *Input){
-		"fps":       func(in *Input) { in.FPS = 31 },
+		"rate":      func(in *Input) { in.Rate.Num = 31 },
+		"no rate":   func(in *Input) { in.Rate = timeline.Rational{} },
 		"range":     func(in *Input) { in.EndMS = 0 },
 		"too long":  func(in *Input) { in.EndMS = 400_000 },
 		"box":       func(in *Input) { in.Box.Width = 20000 },
@@ -292,6 +383,51 @@ func TestInputValidate(t *testing.T) {
 
 		if err := in.Validate(); err == nil {
 			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+// TestMemoryIsBoundedWhateverTheAspect covers the pictures a hostile file may declare.
+func TestMemoryIsBoundedWhateverTheAspect(t *testing.T) {
+	for _, size := range [][2]int{{1920, 1080}, {1080, 1920}, {1080, 1080}, {1, 16384}, {16384, 1}, {16384, 16384}, {3, 5}} {
+		for _, analysis := range []string{
+			videoanalysis.AnalysisStabilize, videoanalysis.AnalysisTrack, videoanalysis.AnalysisColor,
+		} {
+			in := input(analysis)
+			in.SrcW, in.SrcH = size[0], size[1]
+			w, h := in.Size()
+
+			if w < 2 || h < 2 || w%2 != 0 || h%2 != 0 || w > CameraSide || h > CameraSide {
+				t.Errorf("%v %s: analysed at %d by %d", size, analysis, w, h)
+			}
+
+			if analysis == videoanalysis.AnalysisTrack && in.Limit()*w*h > MaxTrackBytes {
+				t.Errorf("%v: %d pictures of %d by %d pass the limit", size, in.Limit(), w, h)
+			}
+		}
+	}
+}
+
+func TestSampleRate(t *testing.T) {
+	r := func(num, den int) timeline.Rational { return timeline.Rational{Num: num, Den: den} }
+
+	for _, c := range []struct {
+		src   timeline.Rational
+		limit int
+		want  timeline.Rational
+	}{
+		{r(30, 1), 30, r(30, 1)},
+		{r(30000, 1001), 30, r(30000, 1001)},
+		{r(60000, 1001), 30, r(30000, 1001)},
+		{r(60, 1), 15, r(15, 1)},
+		{r(24, 1), 30, r(24, 1)},
+		{r(25, 1), 15, r(25, 2)},
+		{r(120, 1), 30, r(30, 1)},
+		{r(1, 2), 30, r(1, 2)},
+		{r(0, 1), 12, r(12, 1)},
+	} {
+		if got := SampleRate(c.src, c.limit); got != c.want || !timeline.ValidSampleRate(got) {
+			t.Errorf("SampleRate(%v, %d) = %v, want %v", c.src, c.limit, got, c.want)
 		}
 	}
 }
@@ -347,20 +483,12 @@ func TestRunOnARealClip(t *testing.T) {
 
 	t.Cleanup(func() { _ = run.Remove() })
 
-	base := Input{
-		Source:    clip,
-		InputDirs: []string{artifacts},
-		WorkDir:   run,
-		SrcW:      320,
-		SrcH:      180,
-		EndMS:     3000,
-		FPS:       10,
-	}
-
-	for _, analysis := range []string{videoanalysis.AnalysisStabilize, videoanalysis.AnalysisColor, videoanalysis.AnalysisTrack} {
-		in := base
-		in.Analysis = analysis
-		in.Box, in.AtMS = &videoanalysis.Box{X: 3000, Y: 3000, Width: 2000, Height: 2000}, 0
+	for _, analysis := range []string{
+		videoanalysis.AnalysisStabilize, videoanalysis.AnalysisColor, videoanalysis.AnalysisTrack,
+	} {
+		in := input(analysis)
+		in.Source, in.InputDirs, in.WorkDir = clip, []string{artifacts}, run
+		in.SrcW, in.SrcH, in.EndMS = 320, 180, 3000
 
 		a, err := Run(context.Background(), r, &in)
 		if err != nil {
@@ -376,12 +504,22 @@ func TestRunOnARealClip(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if len(a.Camera) != len(again.Camera) || len(a.Path) != len(again.Path) {
+		if !reflect.DeepEqual(a, again) {
 			t.Fatalf("%s: not deterministic", analysis)
 		}
 
 		if analysis == videoanalysis.AnalysisColor && a.Levels.Samples < 1000 {
 			t.Fatalf("levels over %d pixels", a.Levels.Samples)
 		}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := input(videoanalysis.AnalysisStabilize)
+	stopped.Source, stopped.InputDirs, stopped.WorkDir = clip, []string{artifacts}, run
+	stopped.SrcW, stopped.SrcH, stopped.EndMS = 320, 180, 3000
+	stopped.Progress = func(int, int) { cancel() }
+
+	if _, err := Run(ctx, r, &stopped); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a cancelled run returned %v", err)
 	}
 }

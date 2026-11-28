@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
+	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/core/videoanalysis"
 	"github.com/AlexGalhardo/stuarty/engine/analysis"
 	"github.com/AlexGalhardo/stuarty/engine/ffmpeg"
@@ -22,19 +23,25 @@ import (
 // of a box or the levels of the picture, by Stuarty's own code.
 const JobVideoAnalysis = "video_analysis"
 
-const (
-	defaultAnalysisFPS = 15
-	analysisKind       = "videoanalysis"
-)
+const analysisKind = "videoanalysis"
+
+// defaultAnalysisFPS are the most pictures a second each analysis reads when the job names none: the first that
+// keeps the range inside the limit, or the last one.
+var defaultAnalysisFPS = map[string][]int{
+	videoanalysis.AnalysisStabilize: {analysis.MaxRate, 15},
+	videoanalysis.AnalysisTrack:     {analysis.MaxRate, 15, 5},
+	videoanalysis.AnalysisColor:     {5, 1},
+}
 
 // VideoAnalysisArgs are the arguments of JobStart for a video analysis.
 type VideoAnalysisArgs struct {
 	AssetID string `json:"asset_id"`
 	// Analysis is stabilize, track or color.
 	Analysis string `json:"analysis"`
-	// FPS is the frames analysed per second, 1 to 30; 15 when zero (5 for color).
+	// FPS is the most pictures analysed per second, 1 to 30 (the rate of the video divided by a whole number). When
+	// zero it is 30, or lower for a range too long for that (5 for color).
 	FPS int `json:"fps,omitempty"`
-	// StartMS and EndMS are the range of the asset; the whole asset when both are zero.
+	// StartMS and EndMS are the range of the asset; an EndMS of zero is the end of the asset.
 	StartMS int `json:"start_ms,omitempty"`
 	EndMS   int `json:"end_ms,omitempty"`
 	// Box and AtMS are the patch of a track: a rectangle in ten-thousandths of the frame, drawn on the picture at
@@ -111,15 +118,9 @@ func decodeVideoAnalysisArgs(raw json.RawMessage) (VideoAnalysisArgs, *Error) {
 			withPath("args.box").withHint("give {x, y, width, height} in ten-thousandths of the frame")
 	}
 
-	if a.FPS == 0 {
-		a.FPS = defaultAnalysisFPS
-		if a.Analysis == videoanalysis.AnalysisColor {
-			a.FPS = 5
-		}
-	}
-
-	if a.FPS < 1 || a.FPS > 30 {
-		return a, newError(command.CodeValidation, "args.fps is %d; it must be 1 to 30.", a.FPS).withPath("args.fps")
+	if a.FPS < 0 || a.FPS > analysis.MaxRate {
+		return a, newError(command.CodeValidation, "args.fps is %d; it must be 1 to 30.", a.FPS).
+			withPath("args.fps").withHint("leave it out for the default of the analysis")
 	}
 
 	if a.StartMS < 0 || a.EndMS < 0 || a.EndMS != 0 && a.EndMS <= a.StartMS {
@@ -134,6 +135,52 @@ func decodeVideoAnalysisArgs(raw json.RawMessage) (VideoAnalysisArgs, *Error) {
 	}
 
 	return a, nil
+}
+
+// analysisInput is what engine/analysis needs of a job, and completes its arguments: the default fps, the start of
+// the range moved back to the start of a picture, so that every sample is one picture of the video, and the
+// picture of the box. The camera is measured on every picture up to 30 a second, or 15 when the range is too
+// long for that; a shake between two samples cannot be seen.
+func analysisInput(args *VideoAnalysisArgs, facts *AssetFacts) *analysis.Input {
+	var rate timeline.Rational
+	if facts.FrameRateNum != nil && facts.FrameRateDen != nil {
+		rate = timeline.Rational{Num: *facts.FrameRateNum, Den: *facts.FrameRateDen}
+	}
+
+	if rate.Num > 0 && rate.Den > 0 {
+		num, den := int64(rate.Num), int64(rate.Den)*1000
+		frame := (int64(args.StartMS)*num + den - 1) / den // the first picture at or after the start
+
+		if frame*den/num > int64(args.StartMS) {
+			frame-- // not even its start rounded down to a millisecond is the start: the one on screen
+		}
+
+		args.StartMS = int(frame * den / num)
+	}
+
+	if args.Analysis == videoanalysis.AnalysisTrack && args.AtMS == 0 {
+		args.AtMS = args.StartMS
+	}
+
+	in := &analysis.Input{
+		Analysis: args.Analysis, SrcW: *facts.Width, SrcH: *facts.Height,
+		StartMS: args.StartMS, EndMS: args.EndMS, Box: args.Box, AtMS: args.AtMS,
+	}
+
+	if args.FPS > 0 {
+		in.Rate = analysis.SampleRate(rate, args.FPS)
+
+		return in
+	}
+
+	for _, fps := range defaultAnalysisFPS[args.Analysis] {
+		args.FPS, in.Rate = fps, analysis.SampleRate(rate, fps)
+		if in.Frames() <= in.Limit() {
+			break
+		}
+	}
+
+	return in
 }
 
 func (s *svc) analyzer() (VideoAnalyzer, error) {
@@ -188,7 +235,7 @@ func (s *svc) startVideoAnalysis(ctx context.Context, c Caller, req JobStartRequ
 
 	duration := int(*ar.Facts.DurationMs)
 	if args.EndMS == 0 {
-		args.StartMS, args.EndMS = 0, duration
+		args.EndMS = duration
 	}
 
 	args.EndMS = min(args.EndMS, duration)
@@ -199,27 +246,13 @@ func (s *svc) startVideoAnalysis(ctx context.Context, c Caller, req JobStartRequ
 		).withPath("args.start_ms")
 	}
 
-	if args.Analysis == videoanalysis.AnalysisTrack && args.AtMS == 0 {
-		args.AtMS = args.StartMS
-	}
+	in := analysisInput(&args, &ar.Facts)
+	in.Source, in.WorkDir = "x", &ffmpeg.RunDir{}
 
-	in := analysis.Input{
-		Analysis: args.Analysis,
-		Source:   "x",
-		WorkDir:  &ffmpeg.RunDir{},
-		SrcW:     *ar.Facts.Width,
-		SrcH:     *ar.Facts.Height,
-		StartMS:  args.StartMS,
-		EndMS:    args.EndMS,
-		FPS:      args.FPS,
-		Box:      args.Box,
-		AtMS:     args.AtMS,
-	}
-
-	if frames := in.Frames(); frames > analysis.MaxFrames {
-		return nil, newError("E_LIMIT_EXCEEDED", "The range is %d frames at %d a second; the limit is %d frames.",
-			frames, args.FPS, analysis.MaxFrames).
-			withLimit("analysis_frames", int64(frames), analysis.MaxFrames).
+	if frames, limit := in.Frames(), in.Limit(); frames > limit {
+		return nil, newError("E_LIMIT_EXCEEDED", "The range is %d pictures at %d a second; the limit is %d.",
+			frames, args.FPS, limit).
+			withLimit("analysis_frames", int64(frames), int64(limit)).
 			withHint("analyse a shorter range with start_ms and end_ms, or a lower fps")
 	}
 
@@ -345,24 +378,16 @@ func (s *svc) runVideoAnalysis(ctx context.Context, job *JobRow, pw *progress) (
 
 	pw.report(ctx, 0.03, "reading the video")
 
-	artifact, aerr2 := runner.Analyze(ctx, &analysis.Input{
-		Analysis:  in.Analysis,
-		Source:    source,
-		InputDirs: []string{filepath.Join(s.workspace, "artifacts", hexHash)},
-		WorkDir:   runDir,
-		SrcW:      *ar.Facts.Width,
-		SrcH:      *ar.Facts.Height,
-		StartMS:   in.StartMS,
-		EndMS:     in.EndMS,
-		FPS:       in.FPS,
-		Box:       in.Box,
-		AtMS:      in.AtMS,
-		Progress: func(done, total int) {
-			if total > 0 {
-				pw.report(ctx, 0.05+0.9*float64(min(done, total))/float64(total), "analysing the pictures")
-			}
-		},
-	})
+	run := analysisInput(&in.VideoAnalysisArgs, &ar.Facts)
+	run.Source, run.WorkDir = source, runDir
+	run.InputDirs = []string{filepath.Join(s.workspace, "artifacts", hexHash)}
+	run.Progress = func(done, total int) {
+		if total > 0 {
+			pw.report(ctx, 0.05+0.9*float64(min(done, total))/float64(total), "analysing the pictures")
+		}
+	}
+
+	artifact, aerr2 := runner.Analyze(ctx, run)
 	if aerr2 != nil {
 		return nil, analysisFailure(aerr2)
 	}
@@ -395,10 +420,19 @@ func (s *svc) runVideoAnalysis(ctx context.Context, job *JobRow, pw *progress) (
 	return analysisResult(&in, body)
 }
 
-// analysisFailure turns an error of the analysis into a service error.
+// analysisFailure turns an error of the analysis itself into a service error. A cancellation, an error of FFmpeg
+// and an error of the service keep their own code and hint.
 func analysisFailure(err error) error {
-	if _, ok := errors.AsType[*Error](err); ok {
+	_, own := errors.AsType[*Error](err)
+	_, fromFFmpeg := errors.AsType[*ffmpeg.Error](err)
+
+	if own || fromFFmpeg || errors.Is(err, context.Canceled) {
 		return err
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return newError(command.CodeInternal, "The video analysis took too long and was stopped.").
+			withDetail("reason", "timeout").withHint("analyse a shorter range with start_ms and end_ms, or a lower fps")
 	}
 
 	return newError(
@@ -421,7 +455,7 @@ func analysisResult(in *videoAnalysisInput, body []byte) (json.RawMessage, error
 	}
 
 	raw, err := json.Marshal(JobResult{VideoAnalysis: &VideoAnalysisResult{
-		AssetID: in.AssetID, Analysis: a.Analysis, Track: in.Key, Samples: n, FPS: a.FPS,
+		AssetID: in.AssetID, Analysis: a.Analysis, Track: in.Key, Samples: n, FPS: in.FPS,
 	}})
 	if err != nil {
 		return nil, internalError()

@@ -14,26 +14,30 @@ import (
 )
 
 // stubAnalyzer needs no FFmpeg: a camera that shakes, a box that crosses the frame, levels with a blue cast.
-type stubAnalyzer struct{ calls atomic.Int64 }
+type stubAnalyzer struct {
+	calls atomic.Int64
+	last  atomic.Pointer[analysis.Input]
+}
 
 func (s *stubAnalyzer) Analyze(_ context.Context, in *analysis.Input) (*videoanalysis.Artifact, error) {
 	s.calls.Add(1)
+	s.last.Store(in)
 
 	a := &videoanalysis.Artifact{
 		Version: videoanalysis.Version, Analysis: in.Analysis, Provider: videoanalysis.Provider,
 		Source:  videoanalysis.Source{Width: in.SrcW, Height: in.SrcH},
-		StartMS: in.StartMS, EndMS: in.EndMS, FPS: in.FPS,
+		StartMS: in.StartMS, EndMS: in.EndMS, Rate: in.Rate,
 	}
 
-	step := 1000 / in.FPS
+	for i := range in.Frames() {
+		ms := in.StartMS + i*1000*in.Rate.Den/in.Rate.Num
 
-	for ms, i := in.StartMS, 0; ms <= in.EndMS; ms, i = ms+step, i+1 {
 		switch in.Analysis {
 		case videoanalysis.AnalysisStabilize:
 			a.Camera = append(a.Camera, videoanalysis.CameraSample{TMS: ms, DX: i * 20, DY: (i % 3) * 30})
 		case videoanalysis.AnalysisTrack:
 			a.Box, a.AtMS = in.Box, in.AtMS
-			a.Path = append(a.Path, videoanalysis.PathSample{TMS: ms, X: 2000 + i*100, Y: 5000, Score: 900})
+			a.Path = append(a.Path, videoanalysis.PathSample{TMS: ms, X: min(2000+i*100, 8000), Y: 5000, Scale: 1000, Score: 900})
 		}
 	}
 
@@ -116,6 +120,44 @@ func TestVideoAnalysisJobsStoreOnceAndFeedTheCommands(t *testing.T) {
 	res = m.mustEdit(ui, project, m.head(project).Revision, op("clip.auto_color", fmt.Sprintf(`{"item_id":%q}`, clip)))
 	if len(res.Diff) == 0 {
 		t.Errorf("the auto colour changed nothing: %+v", res)
+	}
+}
+
+// TestVideoAnalysisSamplesThePicturesOfTheVideo: the camera is measured on every picture up to 30 a second, from the
+// start of a picture, and a blur region and a text follow a track of the same asset.
+func TestVideoAnalysisSamplesThePicturesOfTheVideo(t *testing.T) {
+	an := &stubAnalyzer{}
+	m := newMediaEnv(t, mediaCfg{analyzer: an})
+	project, clip, _, hash := m.speechProject()
+	asset := m.projectAssetOf(project, hash)
+
+	if job, err := m.analysisJob(project, asset, `"analysis":"stabilize","start_ms":50`); err != nil ||
+		job.State != service.JobSucceeded || job.Result.VideoAnalysis.FPS != 30 {
+		t.Fatalf("job = %+v, %v", job, err)
+	}
+
+	if in := an.last.Load(); in.StartMS != 33 || in.Rate.Num != 30 || in.Rate.Den != 1 {
+		t.Errorf("analysed from %d ms at %v, want 33 (the picture on screen at 50) at 30", in.StartMS, in.Rate)
+	}
+
+	if job, err := m.analysisJob(project, asset, `"analysis":"stabilize","fps":12`); err != nil ||
+		job.State != service.JobSucceeded || an.last.Load().Rate.Num != 10 {
+		t.Errorf("at most 12 of 30 pictures = %+v (rate %v), %v; want 10", job, an.last.Load().Rate, err)
+	}
+
+	if job, err := m.analysisJob(project, asset,
+		`"analysis":"track","box":{"x":2000,"y":4000,"width":1000,"height":1000}`); err != nil ||
+		job.State != service.JobSucceeded {
+		t.Fatalf("track job = %+v, %v", job, err)
+	}
+
+	res := m.mustEdit(ui, project, m.head(project).Revision,
+		op("clip.blur_region", fmt.Sprintf(
+			`{"item_id":%q,"x":0.2,"y":0.4,"width":0.1,"height":0.1,"new_id":"itm_b1b1b1b1b1"}`, clip)),
+		op("item.attach_track", fmt.Sprintf(`{"item_id":"itm_b1b1b1b1b1","source_item_id":%q}`, clip)))
+
+	if d := fmt.Sprint(res.Diff); !strings.Contains(d, "mask_x") {
+		t.Errorf("the region does not follow the object: %s", d)
 	}
 }
 

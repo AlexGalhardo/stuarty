@@ -4286,7 +4286,7 @@
 			],
 			"type": "object"
 		},
-		"description": "Writes keyframes of x, y, rotation and scale that move the picture against its own shake, so the camera seems to glide: the shake is the difference between the motion of the camera and its smoothed path (smoothness 0 to 100, default 50), and the clip is enlarged just enough to hide its borders, by at most max_crop_pct percent (0 to 25, default 8; the correction is reduced when it needs more). The motion comes from a video_analysis job of analysis stabilize that the service supplies in resolved; the command never starts one, and the same motion and options always give the same keyframes (at most 100 a property; a long shaky clip is steadier when split). enabled false removes them. The clip must play forward at a constant speed and have no keyframes of its own on x, y, rotation or scale: the stabilization would replace them.",
+		"description": "Moves and turns the picture against its own shake at every frame, so the camera seems to glide: the shake is the difference between the motion of the camera and its smoothed path (smoothness 0 to 100, default 50), and the clip is enlarged just enough to hide its borders, by at most max_crop_pct percent (0 to 25, default 8; the correction is reduced when it needs more, and effective.kept_pct says how much of it was kept). It is added to the position, the scale, the rotation and the keyframes of the clip and follows a trim, a split, a speed ramp and a reverse. The motion comes from a video_analysis job of analysis stabilize that the service supplies in resolved; the command never starts one, and the same motion and options always give the same result. enabled false removes it. A freeze frame has no shake.",
 		"domain": "video",
 		"errors": [
 			"E_VALIDATION",
@@ -4506,6 +4506,10 @@
 					"description": "false removes the attachment; default true.",
 					"type": "boolean"
 				},
+				"follow_scale": {
+					"description": "true also follows the size of the object; default false.",
+					"type": "boolean"
+				},
 				"item_id": {
 					"description": "The item that follows: a clip, text, caption, shape or composition.",
 					"pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -4538,7 +4542,7 @@
 			],
 			"type": "object"
 		},
-		"description": "Writes keyframes of x and y so a text, a shape, a caption, a clip or a blur region follows an object that moves in source_item_id: the path comes from a video_analysis job of analysis track that the service supplies in resolved (the job tracks a box the person drew; the command never starts one). The item sits at the object plus offset_x and offset_y project pixels, as the source clip is drawn at each frame, and holds the first or last position where it does not overlap the source clip in time. At most 100 keyframes a property, the same path and options always give the same ones. enabled false removes them. The source clip must play forward at a constant speed; the item must have no keyframes of its own on x or y. The tracker follows a position only, not the size or the turn of the object.",
+		"description": "Makes a text, a shape, a caption of position custom, a clip or a blur region follow an object that moves in source_item_id: the path comes from a video_analysis job of analysis track that the service supplies in resolved (the job tracks a box the person drew; the command never starts one). The item sits at the object plus offset_x and offset_y project pixels, as the source clip is drawn at each frame (its keyframes, crop, flip, speed and stabilization included), and holds the first or last position where it does not overlap the source clip in time; follow_scale true also makes it grow and shrink with the object, from its size at its first frame. The path is written as keyframes of x and y (and scale); a blur region, the masked copy of the source clip that clip.blur_region makes, keeps its picture in place and gets keyframes of its mask instead. At most 100 keyframes a property; the same path and options always give the same ones. enabled false removes them. The item must have no keyframes of its own on those properties.",
 		"domain": "video",
 		"errors": [
 			"E_VALIDATION",
