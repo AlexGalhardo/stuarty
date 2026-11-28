@@ -371,6 +371,13 @@ test.describe("video-editor-parity", () => {
 		await page.locator("[data-scopes-toggle]").click();
 		const canvas = page.locator("[data-scope-canvas]");
 		await expect(canvas).toBeVisible();
+		// The scope floats over the stage: the picture it measures keeps its size.
+		const stage = page
+			.getByRole("main", { name: "Preview" })
+			.locator("canvas[data-drawn]");
+		await expect
+			.poll(async () => (await stage.boundingBox())?.height ?? 0)
+			.toBeGreaterThan(150);
 		for (const kind of ["waveform", "vectorscope", "parade"]) {
 			await page.locator(`[data-scope-kind="${kind}"]`).click();
 			await expect(page.locator(`[data-scope-kind="${kind}"]`)).toHaveAttribute(
