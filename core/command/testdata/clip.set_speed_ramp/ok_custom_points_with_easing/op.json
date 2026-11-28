@@ -1,0 +1,27 @@
+{
+  "op": "clip.set_speed_ramp",
+  "args": {
+    "item_id": "itm_m1n2p3q4r5",
+    "points": [
+      {
+        "pos_permille": 0,
+        "speed_pct": 100,
+        "easing": "ease_in"
+      },
+      {
+        "pos_permille": 400,
+        "speed_pct": 1600,
+        "easing": "ease_out"
+      },
+      {
+        "pos_permille": 700,
+        "speed_pct": 25,
+        "easing": "ease_in_out"
+      },
+      {
+        "pos_permille": 1000,
+        "speed_pct": 100
+      }
+    ]
+  }
+}

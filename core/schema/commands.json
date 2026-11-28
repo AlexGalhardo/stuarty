@@ -4066,12 +4066,22 @@
       "additionalProperties": false,
       "properties": {
         "curve": {
-          "description": "Speed ramp: 2 to 8 points, linear between them, first t 0 and last t 1. Not with speed.",
+          "description": "Speed ramp: 2 to 8 points, first t 0 and last t 1. Not with speed.",
           "items": {
             "additionalProperties": false,
             "properties": {
+              "easing": {
+                "description": "How the speed goes to the next point; default linear.",
+                "enum": [
+                  "linear",
+                  "ease_in",
+                  "ease_out",
+                  "ease_in_out"
+                ],
+                "type": "string"
+              },
               "speed": {
-                "description": "Text like \"0.5x\" (up to 3 decimals, 1/4 to 4), never a bare number.",
+                "description": "Text like \"0.5x\" (up to 3 decimals, 1/4 to 16), never a bare number.",
                 "oneOf": [
                   {
                     "examples": [
@@ -4168,7 +4178,7 @@
       ],
       "type": "object"
     },
-    "description": "Sets either speed, from 0.25x to 4x, or curve, 2 to 8 points {t, speed} (speed is text like \"0.5x\") with t the fraction of the item from 0 to 1 (first 0, last 1) and a linear ramp between points; a speed clears the curve. Rescales the duration, the fades, the transitions and the keyframes by the ratio of the old to the new mean speed. With ripple track the later items of the track follow the change in length. Captions linked to the clip are listed, not changed. reverse true plays the same source range backwards (false restores it), alone or with a speed or a curve. A composition item takes a constant speed only: a curve or a reverse on it is refused.",
+    "description": "Sets either speed, from 0.25x to 4x, or curve, 2 to 8 points {t, speed, easing} (speed is text like \"0.5x\", to 16x) with t the fraction of the item from 0 to 1 (first 0, last 1) and easing the way to the next point (linear by default); a speed clears the curve. The sound keeps its pitch. Rescales the duration, the fades, the transitions and the keyframes by the ratio of the old to the new mean speed. With ripple track the later items of the track follow the change in length. Captions linked to the clip are listed, not changed. reverse true plays the same source range backwards (false restores it), alone or with a speed or a curve. A composition item takes a constant speed only: a curve or a reverse on it is refused.",
     "domain": "video",
     "errors": [
       "E_VALIDATION",
@@ -4210,8 +4220,44 @@
           "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
           "type": "string"
         },
+        "points": {
+          "description": "Your own ramp: first pos_permille 0, last 1000, increasing. Not with preset.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "easing": {
+                "description": "How the speed goes to the next point; default linear.",
+                "enum": [
+                  "linear",
+                  "ease_in",
+                  "ease_out",
+                  "ease_in_out"
+                ],
+                "type": "string"
+              },
+              "pos_permille": {
+                "description": "Place in the item, in thousandths.",
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "speed_pct": {
+                "description": "The speed there, in percent.",
+                "maximum": 1600,
+                "minimum": 25,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pos_permille",
+              "speed_pct"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
         "preset": {
-          "description": "montage, hero, bullet, jump_cut, flash_in or flash_out.",
+          "description": "montage, hero, bullet, jump_cut, flash_in or flash_out. Not with points.",
           "enum": [
             "montage",
             "hero",
@@ -4232,17 +4278,18 @@
         }
       },
       "required": [
-        "item_id",
-        "preset"
+        "item_id"
       ],
       "type": "object"
     },
-    "description": "Plays the item along one of six speed ramps: montage (slow, fast, slow), hero (a slow middle), bullet (a very slow middle between fast ends), jump_cut (a burst of 4x), flash_in (fast then normal) or flash_out (normal then fast). It is clip.set_speed with the curve of the preset: the duration, the fades, the transitions and the keyframes are rescaled by the same rule, ripple track shifts the later items, and the picture and the sound follow the same exact frame mapping in the preview and in the export. For your own curve use clip.set_speed with curve.",
+    "description": "Plays the item along a speed ramp: a preset (montage: slow, fast, slow; hero: a slow middle; bullet: a very slow middle between fast ends; jump_cut: a burst of 4x; flash_in: fast then normal; flash_out: normal then fast) or your own points, 2 to 8 of {pos_permille, speed_pct, easing}: the place in the item in thousandths (first 0, last 1000), the speed in percent (25 to 1600) and how it goes to the next point (linear by default). It is clip.set_speed with that curve: the duration, the fades, the transitions and the keyframes are rescaled by the same rule, ripple track shifts the later items, and the picture and the sound, which keeps its pitch, follow the same exact frame mapping in the preview and in the export.",
     "domain": "video",
     "errors": [
       "E_VALIDATION",
       "E_NOT_FOUND",
       "E_TYPE_MISMATCH",
+      "E_OUT_OF_SOURCE",
+      "E_INVALID_TIME",
       "E_OVERLAP"
     ],
     "example": {
@@ -4252,7 +4299,7 @@
     "internal": false,
     "name": "clip.set_speed_ramp",
     "scope": "edit",
-    "summary": "Applies a named speed ramp."
+    "summary": "Applies a speed ramp."
   },
   {
     "args_schema": {

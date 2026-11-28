@@ -90,6 +90,26 @@ func speedRampCases() {
 		func() *B { return base().clip(itemA, vidTr, 0, 150, 0).clip(itemB, vidTr, 150, 60, 0) })
 	sr("ok_replaces_constant_speed", arg("hero"),
 		cl(func(it *timeline.Item) { it.Speed, it.Duration = timeline.Rational{Num: 2, Den: 1}, 75 }))
+	points := func(pts string) string { return fmt.Sprintf(`{"item_id": %q, "points": [%s]}`, itemA, pts) }
+	sr("ok_custom_points_with_easing", points(`{"pos_permille": 0, "speed_pct": 100, "easing": "ease_in"}, `+
+		`{"pos_permille": 400, "speed_pct": 1600, "easing": "ease_out"}, `+
+		`{"pos_permille": 700, "speed_pct": 25, "easing": "ease_in_out"}, {"pos_permille": 1000, "speed_pct": 100}`), cl())
+	sr("ok_custom_points_linear_16x", points(`{"pos_permille": 0, "speed_pct": 1600, "easing": "linear"}, `+
+		`{"pos_permille": 1000, "speed_pct": 1600}`), cl())
+	sr("err_validation_preset_and_points", fmt.Sprintf(
+		`{"item_id": %q, "preset": "hero", "points": [{"pos_permille": 0, "speed_pct": 100}, `+
+			`{"pos_permille": 1000, "speed_pct": 100}]}`, itemA), cl())
+	sr("err_validation_neither", fmt.Sprintf(`{"item_id": %q}`, itemA), cl())
+	sr("err_validation_point_out_of_range", points(`{"pos_permille": 0, "speed_pct": 24}, `+
+		`{"pos_permille": 1000, "speed_pct": 100}`), cl())
+	sr("err_validation_points_not_increasing", points(`{"pos_permille": 0, "speed_pct": 100}, `+
+		`{"pos_permille": 500, "speed_pct": 100}, {"pos_permille": 400, "speed_pct": 100}`), cl())
+	sr("err_out_of_source_no_frame_fits", points(`{"pos_permille": 0, "speed_pct": 400}, `+
+		`{"pos_permille": 1000, "speed_pct": 400}`), func() *B { return base().clip(itemA, vidTr, 0, 1, 899) })
+	sr("err_invalid_time_ripple_pushes_item_past_108000",
+		fmt.Sprintf(`{"item_id": %q, "preset": "hero", "ripple": "track"}`, itemA), func() *B {
+			return base().clip(itemA, vidTr, 100000, 100, 0).text(itemC, vidTr, 107990, 10)
+		})
 	sr("err_validation_unknown_preset", arg("rocket"), cl())
 	sr("err_validation_composition_item", arg("montage"), func() *B {
 		b := base()

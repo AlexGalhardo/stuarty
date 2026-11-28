@@ -1299,11 +1299,15 @@ export interface ClipSetShadowArgs {
 
 export interface ClipSetSpeedArgs {
   /**
-   * Speed ramp: 2 to 8 points, linear between them, first t 0 and last t 1. Not with speed.
+   * Speed ramp: 2 to 8 points, first t 0 and last t 1. Not with speed.
    */
   curve?: {
     /**
-     * Text like "0.5x" (up to 3 decimals, 1/4 to 4), never a bare number.
+     * How the speed goes to the next point; default linear.
+     */
+    easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
+    /**
+     * Text like "0.5x" (up to 3 decimals, 1/4 to 16), never a bare number.
      */
     speed:
       | string
@@ -1345,9 +1349,26 @@ export interface ClipSetSpeedRampArgs {
    */
   item_id: string;
   /**
-   * montage, hero, bullet, jump_cut, flash_in or flash_out.
+   * Your own ramp: first pos_permille 0, last 1000, increasing. Not with preset.
    */
-  preset: "montage" | "hero" | "bullet" | "jump_cut" | "flash_in" | "flash_out";
+  points?: {
+    /**
+     * How the speed goes to the next point; default linear.
+     */
+    easing?: "linear" | "ease_in" | "ease_out" | "ease_in_out";
+    /**
+     * Place in the item, in thousandths.
+     */
+    pos_permille: number;
+    /**
+     * The speed there, in percent.
+     */
+    speed_pct: number;
+  }[];
+  /**
+   * montage, hero, bullet, jump_cut, flash_in or flash_out. Not with points.
+   */
+  preset?: "montage" | "hero" | "bullet" | "jump_cut" | "flash_in" | "flash_out";
   /**
    * none (default) or track: shift the later items of the track.
    */
@@ -3281,7 +3302,7 @@ export const COMMANDS: Record<CommandName, { summary: string; scope: "edit" | "m
 	"clip.set_outline": { summary: "Gives a clip an outline that follows its visible shape.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_shadow": { summary: "Gives a clip a drop shadow that follows its visible shape.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH"] },
 	"clip.set_speed": { summary: "Changes a clip or audio item's speed: constant, curved or reversed.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_OUT_OF_SOURCE","E_INVALID_TIME","E_OVERLAP"] },
-	"clip.set_speed_ramp": { summary: "Applies a named speed ramp.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_OVERLAP"] },
+	"clip.set_speed_ramp": { summary: "Applies a speed ramp.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_OUT_OF_SOURCE","E_INVALID_TIME","E_OVERLAP"] },
 	"clip.set_stabilization": { summary: "Steadies shaky footage.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE"] },
 	"composition.create_from_selection": { summary: "Moves selected items into a new timeline as one clip.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_INVALID_STATE","E_ID_EXISTS","E_OVERLAP","E_LIMIT"] },
 	"composition.expand": { summary: "Puts a composition's items back on the timeline.", scope: "edit", internal: false, errors: ["E_VALIDATION","E_NOT_FOUND","E_TYPE_MISMATCH","E_INVALID_STATE","E_ID_EXISTS","E_LIMIT"] },

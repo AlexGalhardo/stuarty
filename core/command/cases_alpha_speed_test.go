@@ -148,8 +148,8 @@ func init() {
 		alone(0, 60, 0),
 	)
 	sp(
-		"err_validation_curve_speed_above_4",
-		sa(`"curve": [{"t": 0, "speed": "1x"}, {"t": 1, "speed": "5x"}]`),
+		"err_validation_curve_speed_above_16",
+		sa(`"curve": [{"t": 0, "speed": "1x"}, {"t": 1, "speed": "16.1x"}]`),
 		alone(0, 60, 0),
 	)
 	sp("err_validation_curve_speed_rational_not_thousandths",

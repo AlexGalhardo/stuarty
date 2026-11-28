@@ -266,7 +266,11 @@ func TestCompositionSpeedCurvedSourceFollowsTheScale(t *testing.T) {
 	two := at(&timeline.Rational{Num: 2, Den: 1})
 	half := at(&timeline.Rational{Num: 1, Den: 2})
 
-	if abs(two-plain/2) > 20 || abs(half-plain*2) > 40 {
+	// The pitch is kept, so a sound may start up to a piece of the stretch away from its exact sample: within a
+	// frame of the picture.
+	frame := int(samplesAt(fps, 1))
+
+	if abs(two-plain/2) > frame || abs(half-plain*2) > 2*frame {
 		t.Errorf(
 			"the burst is at sample %d, and at %d and %d under the time scales 2 and 1/2: want half and double",
 			plain,

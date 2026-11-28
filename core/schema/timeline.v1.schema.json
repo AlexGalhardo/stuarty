@@ -1143,6 +1143,14 @@
     },
     "SpeedPoint": {
       "properties": {
+        "easing": {
+          "enum": [
+            "ease_in",
+            "ease_out",
+            "ease_in_out"
+          ],
+          "type": "string"
+        },
         "speed": {
           "$ref": "#/$defs/Rational"
         },

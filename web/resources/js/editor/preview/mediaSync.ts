@@ -1,9 +1,16 @@
-import type { PlanLayer, PlanMediaLayer, PlanSpeedRamp } from "../api/types";
+import type {
+	PlanLayer,
+	PlanMediaLayer,
+	PlanSpeedRamp,
+	SpeedEasing,
+} from "../api/types";
+import { speedEase } from "../commands/units";
 import type { FrameRate } from "../state/selectors";
 
 export const MAX_VIDEO_LAYERS = 4;
 const MIN_RATE = 0.25;
-const MAX_RATE = 4;
+// What a media element plays at most, and the most a ramp asks for.
+const MAX_RATE = 16;
 export const DRIFT_FRAMES = 2;
 
 export function frameSeconds(fps: FrameRate): number {
@@ -23,8 +30,23 @@ export function audioSourceSeconds(
 	);
 }
 
-// The speed of a ramp at `u`, a fraction of the item: the linear interpolation
-// of the neighbouring points (SDD-004 section 3.11).
+// The integral of the easing of a segment of a ramp from 0 to `x` (SDD-004
+// section 3.11).
+function rampArea(easing: SpeedEasing | undefined, x: number): number {
+	switch (easing) {
+		case "ease_in":
+			return x ** 4 / 4;
+		case "ease_out":
+			return x - (1 - (1 - x) ** 4) / 4;
+		case "ease_in_out":
+			return x <= 0.5 ? x ** 4 : x - 0.5 + (1 - x) ** 4;
+		default:
+			return x ** 2 / 2;
+	}
+}
+
+// The speed of a ramp at `u`, a fraction of the item, between the neighbouring
+// points by the easing of the first (SDD-004 section 3.11).
 export function curveSpeedAt(
 	points: PlanSpeedRamp["points"],
 	u: number,
@@ -38,7 +60,9 @@ export function curveSpeedAt(
 		const t1 = points[i + 1]?.t ?? 1;
 		if (u <= t1 || i + 2 === points.length) {
 			const f = t1 === t0 ? 0 : Math.min(Math.max((u - t0) / (t1 - t0), 0), 1);
-			return value(i) + (value(i + 1) - value(i)) * f;
+			return (
+				value(i) + (value(i + 1) - value(i)) * speedEase(points[i]?.easing, f)
+			);
 		}
 	}
 	return 1;
@@ -54,12 +78,13 @@ export function curveOffset(ramp: PlanSpeedRamp, r: number): number {
 	for (let i = 0; i + 1 < ramp.points.length; i++) {
 		const t0 = ramp.points[i]?.t ?? 0;
 		const t1 = ramp.points[i + 1]?.t ?? 1;
-		if (u <= t0) break;
-		const end = Math.min(u, t1);
+		if (u <= t0 || t1 <= t0) break;
+		const from = curveSpeedAt(ramp.points, t0);
+		const to = curveSpeedAt(ramp.points, t1);
+		const x = (Math.min(u, t1) - t0) / (t1 - t0);
 		total +=
-			((end - t0) *
-				(curveSpeedAt(ramp.points, t0) + curveSpeedAt(ramp.points, end))) /
-			2;
+			(t1 - t0) *
+			(from * x + (to - from) * rampArea(ramp.points[i]?.easing, x));
 	}
 	return total * d;
 }

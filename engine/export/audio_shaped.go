@@ -110,10 +110,10 @@ func reverseFrames(pcm []byte) {
 	}
 }
 
-// curved is the audio of an item with a speed curve, with or without reverse: the source is read at the
-// positions the curve gives to the boundaries of the frames of the item, and straight between them, by
-// linear interpolation of the samples (the pitch follows the speed, like a tape). Positions are 48 kHz
-// samples in 16.16 fixed point, so the bytes are the same on every machine.
+// curved is the audio of an item with a speed curve, with or without reverse: the source is read along the
+// positions the curve gives to the boundaries of the frames of the item, and straight between them, and its
+// pitch is kept (stretch), as the preview keeps it. Positions are 48 kHz samples in 16.16 fixed point, so the
+// bytes are the same on every machine.
 func (o *audioOpener) curved(ctx context.Context, src plan.AudioSource, fps timeline.Rational) ([]byte, error) {
 	ramp := src.Curve
 	first, last := ramp.FirstFrame, ramp.ItemFrames
@@ -168,29 +168,108 @@ func (o *audioOpener) curved(ctx context.Context, src plan.AudioSource, fps time
 		}
 	}
 
+	// The positions from the first sample of pcm. Backwards, the sound is turned around first, and then it is
+	// read forwards too.
+	whole := make([]int64, len(pos))
+	for j, p := range pos {
+		whole[j] = p>>16 - lo
+	}
+
+	if src.Reverse {
+		pcm = pcm[:len(pcm)/bytesPerFrame*bytesPerFrame]
+		reverseFrames(pcm)
+
+		last := int64(len(pcm)/bytesPerFrame) - 1
+		for j := range whole {
+			whole[j] = last - whole[j]
+		}
+	}
+
+	return stretch(pcm, whole), nil
+}
+
+// The overlap-add of stretch, in samples of 48 kHz: pieces of 40 ms start every 20 ms, and each may move by up
+// to 10 ms either way to continue the one before it.
+const (
+	stretchHop    = 960
+	stretchSearch = 480
+	stretchCoarse = 8
+)
+
+// stretch reads pcm along pos, the sample that each output sample plays, which never goes back, and keeps the
+// pitch (SDD-004 section 7): the output is pieces of the source at its own speed, each taken where pos says its
+// middle is, moved to the place nearby that sounds most like the end of the piece before it, and crossfaded over
+// half of its length. Where pos moves one sample at a time the output is the source, sample by sample. Outside
+// pcm is silence. Everything is an integer, so the bytes are the same on every machine.
+func stretch(pcm []byte, pos []int64) []byte {
+	out := make([]byte, len(pos)*bytesPerFrame)
+	if len(pos) == 0 {
+		return out
+	}
+
 	have := int64(len(pcm) / bytesPerFrame)
 	sample := func(i int64, ch int) int64 {
 		if i < 0 || i >= have {
 			return 0
 		}
 
-		at := int(i)*bytesPerFrame + 2*ch
-
-		return le16(pcm[at:])
+		return le16(pcm[int(i)*bytesPerFrame+2*ch:])
 	}
 
-	out := make([]byte, src.Samples*bytesPerFrame)
+	// How much the hop from a goes with the one from b, every step samples: their correlation. After a silence
+	// every place is as good, so the one that is on time stays and a short sound is not stepped over.
+	alike := func(a, b, step int64) int64 {
+		var sum int64
 
-	for j, p := range pos {
-		i, w := p>>16-lo, p&0xFFFF
-
-		for ch := range audio.Channels {
-			v := (sample(i, ch)*(65536-w) + sample(i+1, ch)*w + 32768) >> 16
-			putLE16(out[j*bytesPerFrame+2*ch:], v)
+		for x := int64(0); x < stretchHop; x += step {
+			sum += (sample(a+x, 0) + sample(a+x, 1)) * (sample(b+x, 0) + sample(b+x, 1))
 		}
+
+		return sum
 	}
 
-	return out, nil
+	n := int64(len(pos))
+	next := pos[0] // where the piece before goes on
+
+	for at := int64(0); at < n; at += stretchHop {
+		// The piece is heard whole one hop later, so that is where it must be on time.
+		end := min(at+stretchHop, n-1)
+		want := pos[end] - (end - at)
+		best, score := want, int64(0)
+
+		search := func(centre, reach, step, every int64) {
+			score = alike(next, centre, every)
+			best = centre
+
+			for d := step; d <= reach; d += step {
+				for _, b := range [2]int64{centre - d, centre + d} {
+					if s := alike(next, b, every); s > score {
+						best, score = b, s
+					}
+				}
+			}
+		}
+
+		if next != want { // at the speed of the source there is nothing to look for
+			search(want, stretchSearch, stretchCoarse, stretchCoarse)
+			search(best, stretchCoarse-1, 1, stretchCoarse/2)
+		}
+
+		for x := int64(0); x < stretchHop && at+x < n; x++ {
+			for ch := range audio.Channels {
+				v := (sample(next+x, ch)*(stretchHop-x) + sample(best+x, ch)*x + stretchHop/2) / stretchHop
+				if next == best {
+					v = sample(best+x, ch)
+				}
+
+				putLE16(out[int(at+x)*bytesPerFrame+2*ch:], v)
+			}
+		}
+
+		next = best + stretchHop
+	}
+
+	return out
 }
 
 // le16 is the signed 16-bit little-endian sample at the start of b.

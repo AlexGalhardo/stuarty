@@ -434,8 +434,15 @@ export interface PlanAudio {
 // The ramp of a speed curve as the plan carries it: the points (`t` a fraction
 // of the item, `speed` a fraction), the item's length in frames and the item
 // frame at which the window starts.
+export type SpeedEasing = "linear" | "ease_in" | "ease_out" | "ease_in_out";
+
 export interface PlanSpeedRamp {
-	points: { t: number; speed: { num: number; den: number } }[];
+	points: {
+		t: number;
+		speed: { num: number; den: number };
+		// How the speed goes to the next point; absent is linear.
+		easing?: SpeedEasing;
+	}[];
 	item_frames: number;
 	first_frame: number;
 	// The speed of the composition the source sits in (SDD-004 section 7); the

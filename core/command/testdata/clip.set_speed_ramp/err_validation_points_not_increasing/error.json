@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "args.points is not a speed ramp: the first point is at t 0 and the last at t 1.",
+  "hint": "Use 2 to 8 points from pos_permille 0 to 1000, each after the one before.",
+  "retryable": false,
+  "path": "args.points"
+}
