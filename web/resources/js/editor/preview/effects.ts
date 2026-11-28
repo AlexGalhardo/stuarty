@@ -206,7 +206,11 @@ function transitionPass(
 	}
 	if (kind === "glitch" || kind === "light_leak") {
 		return {
-			pass: { kind: FX[kind], p: [p, ctx.scale * (ctx.sourceRatio ?? 1), 0, 0, 0, 0, 0], padding: 0 },
+			pass: {
+				kind: FX[kind],
+				p: [p, ctx.scale * (ctx.sourceRatio ?? 1), 0, 0, 0, 0, 0],
+				padding: 0,
+			},
 			after: false,
 		};
 	}

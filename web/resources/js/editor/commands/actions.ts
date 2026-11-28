@@ -52,6 +52,7 @@ import {
 	shapeAddOperations,
 	slideOperations,
 	slipOperations,
+	snapToBeatsOperations,
 	splitOperations,
 	type TrackChanges,
 	type TrackPlacement,
@@ -68,7 +69,7 @@ import {
 } from "./builders";
 import { newId } from "./ids";
 import { magnetTrackId } from "./magnet";
-import { formatTime, fpsOf } from "./units";
+import { byStart, formatTime, fpsOf } from "./units";
 
 // The action registry of the Prototype (SDD-012 sections 8.2, 9 and 15): every
 // gesture builds its operations from what the user chose and sends one batch
@@ -149,6 +150,9 @@ export interface Actions {
 	duplicateSelection(): Promise<EditOutcome | null>;
 	// The menu entry "Create composition from selection" (SDD-002 C.85).
 	createComposition(): Promise<EditOutcome | null>;
+	// The button "Sync clips to beats" of a music item (SDD-002 C.104): the clips of the timeline that are not
+	// linked, in the order they play, on its beat markers.
+	snapToBeats(referenceId: string): Promise<EditOutcome | null>;
 	// The menu entry "Expand composition" on one composition item (SDD-002 C.86).
 	expandComposition(itemId: string): Promise<EditOutcome | null>;
 	// V and the menu: every selected item off when any is on, else all on.
@@ -671,6 +675,32 @@ export function createActions(runtime: EditorRuntime): Actions {
 		duplicateSelection: () => send(duplicateOperations(rangesOf(actedIds()))),
 		createComposition: () => send(createCompositionOperations(actedIds())),
 		expandComposition: (itemId) => send(expandCompositionOperations(itemId)),
+		snapToBeats(referenceId) {
+			const doc = documents.getState().document;
+			if (doc === null) return Promise.resolve(null);
+			const clips = Object.values(doc.items)
+				.filter((item) => item.type === "clip" && item.link === undefined)
+				.sort(byStart)
+				.map((item) => item.id);
+			if (
+				clips.length === 0 ||
+				(doc.items[referenceId]?.markers ?? []).length < 2
+			) {
+				noticeWriter.push({
+					kind: "info",
+					message: "",
+					messageKey: "ui.editor.notice.snap_needs_beats",
+				});
+				return Promise.resolve(null);
+			}
+			return send(
+				snapToBeatsOperations({
+					referenceId,
+					itemIds: clips,
+					every: 1,
+				}),
+			);
+		},
 		toggleEnabled() {
 			const doc = documents.getState().document;
 			if (doc === null) return Promise.resolve(null);

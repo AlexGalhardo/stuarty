@@ -47,6 +47,7 @@ import type {
 	PreviewExecutor,
 	PreviewState,
 } from "./types";
+import VideoScopes from "./VideoScopes";
 
 const DEFAULT_FPS = { num: 30, den: 1 } as const;
 // While playing the committed playhead follows at most every 250 ms, for the
@@ -535,6 +536,7 @@ export default function Preview({
 					</div>
 				</div>
 			</div>
+			<VideoScopes host={host} />
 			{unsupported && (
 				<p role="status" className="text-xs text-warning">
 					{t("ui.editor.preview.unsupported")}

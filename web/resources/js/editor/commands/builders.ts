@@ -731,6 +731,12 @@ export const TRANSITION_KINDS = [
 	"spin",
 	"shrink",
 	"grow",
+	"whip_pan",
+	"zoom_in",
+	"zoom_out",
+	"slide_push",
+	"glitch",
+	"light_leak",
 ] as const;
 export type TransitionKind = (typeof TRANSITION_KINDS)[number];
 
@@ -785,7 +791,10 @@ export type TransitionDirection = (typeof TRANSITION_DIRECTIONS)[number];
 export const transitionTakesColor = (kind: TransitionKind): boolean =>
 	kind === "dip";
 export const transitionTakesDirection = (kind: TransitionKind): boolean =>
-	kind === "whip" || kind === "wipe";
+	kind === "whip" ||
+	kind === "wipe" ||
+	kind === "whip_pan" ||
+	kind === "slide_push";
 
 export function presetOperations(input: {
 	itemId: string;
@@ -2318,6 +2327,157 @@ export function backgroundOperations(
 				...(options.kind === "image" && options.assetId !== undefined
 					? { asset_id: options.assetId }
 					: {}),
+			},
+		},
+	];
+}
+
+// The named speed ramps of `clip.set_speed_ramp` (SDD-004 section 3.21), in the order of the registry.
+export const SPEED_RAMP_PRESETS = [
+	"montage",
+	"hero",
+	"bullet",
+	"jump_cut",
+	"flash_in",
+	"flash_out",
+] as const;
+export type SpeedRampPreset = (typeof SPEED_RAMP_PRESETS)[number];
+
+export function speedRampOperations(
+	itemId: string,
+	preset: SpeedRampPreset,
+	ripple: boolean,
+): Operations {
+	return [
+		{
+			op: "clip.set_speed_ramp",
+			args: {
+				item_id: itemId,
+				preset,
+				...(ripple ? { ripple: "track" } : {}),
+			},
+		},
+	];
+}
+
+// `clip.set_stabilization`: the core reads the analysis the service supplies; `enabled: false` removes it.
+export function stabilizationOperations(
+	itemId: string,
+	options: { smoothness?: number; maxCropPct?: number; enabled?: boolean },
+): Operations {
+	return [
+		{
+			op: "clip.set_stabilization",
+			args: {
+				item_id: itemId,
+				...(options.smoothness === undefined
+					? {}
+					: { smoothness: options.smoothness }),
+				...(options.maxCropPct === undefined
+					? {}
+					: { max_crop_pct: options.maxCropPct }),
+				...(options.enabled === undefined ? {} : { enabled: options.enabled }),
+			},
+		},
+	];
+}
+
+// `item.attach_track`: pin an item to the object a track analysis followed in another clip.
+export function attachTrackOperations(input: {
+	itemId: string;
+	sourceItemId?: string;
+	offsetX?: number;
+	offsetY?: number;
+	track?: string;
+	enabled?: boolean;
+}): Operations {
+	return [
+		{
+			op: "item.attach_track",
+			args: {
+				item_id: input.itemId,
+				...(input.sourceItemId === undefined
+					? {}
+					: { source_item_id: input.sourceItemId }),
+				...(input.offsetX === undefined ? {} : { offset_x: input.offsetX }),
+				...(input.offsetY === undefined ? {} : { offset_y: input.offsetY }),
+				...(input.track === undefined || input.track === ""
+					? {}
+					: { track: input.track }),
+				...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+			},
+		},
+	];
+}
+
+// `item.set_audio_offset`: the J cut (lead) and the L cut (tail) of a clip, each a time.
+export function audioOffsetOperations(
+	itemId: string,
+	offsets: { lead?: string; tail?: string },
+): Operations {
+	return [
+		{
+			op: "item.set_audio_offset",
+			args: {
+				item_id: itemId,
+				...(offsets.lead === undefined ? {} : { lead: offsets.lead }),
+				...(offsets.tail === undefined ? {} : { tail: offsets.tail }),
+			},
+		},
+	];
+}
+
+export const COLOR_WHEEL_GROUPS = ["lift", "gamma", "gain"] as const;
+export type ColorWheelGroup = (typeof COLOR_WHEEL_GROUPS)[number];
+export const COLOR_CHANNELS = ["r", "g", "b"] as const;
+export type ColorChannel = (typeof COLOR_CHANNELS)[number];
+
+// `clip.set_color_wheels`: one group with its three channels; the group of zeros removes it.
+export function colorWheelsOperations(
+	itemId: string,
+	group: ColorWheelGroup,
+	values: Record<ColorChannel, number>,
+): Operations {
+	return [
+		{
+			op: "clip.set_color_wheels",
+			args: { item_id: itemId, [group]: values },
+		},
+	];
+}
+
+export function autoColorOperations(
+	itemId: string,
+	strength?: number,
+): Operations {
+	return [
+		{
+			op: "clip.auto_color",
+			args: {
+				item_id: itemId,
+				...(strength === undefined ? {} : { strength }),
+			},
+		},
+	];
+}
+
+// `timeline.snap_to_beats`: lay the clips on the beat markers of a music item.
+export function snapToBeatsOperations(input: {
+	referenceId: string;
+	itemIds: readonly string[];
+	every: 1 | 2 | 4;
+	transition?: TransitionKind;
+}): Operations {
+	return [
+		{
+			op: "timeline.snap_to_beats",
+			args: {
+				reference_id: input.referenceId,
+				item_ids: [...input.itemIds],
+				every: input.every,
+				...(input.transition === undefined
+					? {}
+					: { transition: { kind: input.transition } }),
 			},
 		},
 	];

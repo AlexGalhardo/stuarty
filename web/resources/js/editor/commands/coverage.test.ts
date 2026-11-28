@@ -4,7 +4,10 @@ import registry from "@/generated/commands.json";
 import {
 	addAudioOperations,
 	addClipOperations,
+	attachTrackOperations,
+	audioOffsetOperations,
 	audioOperations,
+	autoColorOperations,
 	autoZoomOperations,
 	backgroundOperations,
 	blendOperations,
@@ -25,6 +28,7 @@ import {
 	clickHighlightOperations,
 	closeGapOperations,
 	colorOperations,
+	colorWheelsOperations,
 	createCompositionOperations,
 	crossfadeOperations,
 	cursorOperations,
@@ -77,9 +81,12 @@ import {
 	slotFillOperations,
 	slotMarkOperations,
 	slotUnmarkOperations,
+	snapToBeatsOperations,
 	speedCurveOperations,
 	speedOperations,
+	speedRampOperations,
 	splitOperations,
+	stabilizationOperations,
 	templateInfoOperations,
 	textAddOperations,
 	textSetOperations,
@@ -157,7 +164,7 @@ describe("command coverage (SDD-012 section 9.3)", () => {
 	test("every non-internal command has a key", () => {
 		const keys = commands.filter((c) => !c.internal).map((c) => c.name);
 		expect(Object.keys(COVERAGE).sort()).toEqual(keys.sort());
-		expect(keys).toHaveLength(96);
+		expect(keys).toHaveLength(103);
 	});
 
 	test("every command has a palette entry, and the commands with an inspector control keep it", () => {
@@ -502,6 +509,30 @@ describe("command coverage (SDD-012 section 9.3)", () => {
 				gainDb: -12,
 				attack: "0.2s",
 				release: "0.5s",
+			}).map((o) => o.op),
+			"inspector.speed_ramp": speedRampOperations("itm_a", "hero", false).map(
+				(o) => o.op,
+			),
+			"inspector.stabilization": stabilizationOperations("itm_a", {
+				smoothness: 40,
+			}).map((o) => o.op),
+			"inspector.pin_track": attachTrackOperations({
+				itemId: "itm_a",
+				sourceItemId: "itm_b",
+			}).map((o) => o.op),
+			"inspector.audio_offset": audioOffsetOperations("itm_a", {
+				lead: "1s",
+			}).map((o) => o.op),
+			"inspector.color_wheels": colorWheelsOperations("itm_a", "lift", {
+				r: 1,
+				g: 0,
+				b: 0,
+			}).map((o) => o.op),
+			"inspector.auto_color": autoColorOperations("itm_a").map((o) => o.op),
+			"inspector.snap_to_beats": snapToBeatsOperations({
+				referenceId: "itm_a",
+				itemIds: ["itm_b"],
+				every: 1,
 			}).map((o) => o.op),
 			"inspector.mark_beats": markBeatsOperations("itm_a", {
 				every: 2,
