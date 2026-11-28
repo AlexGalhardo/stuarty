@@ -2436,7 +2436,7 @@ The structured result of `undo` is an `UndoResult` (§2.5: the `EditResult` memb
 ```json
 {
   "name": "media_import",
-  "description": "Import files into a project, or into the library with no project_id. paths: absolute media paths, or library hashes sha256:... (no copy). Waits up to wait_ms; use assets once ready. origin={kind,source,provider,model,prompt,rights_note}: generated needs provider,model; fetched_by_agent source,rights_note; rendered_externally source. info={tags,reusable,description}; hash without paths edits that entry; info.name renames it; info.unlink drops it from project_id, or the library.",
+  "description": "Import files into project_id, or the library without it. paths: absolute media paths, or library hashes sha256:... (no copy). Waits up to wait_ms; use assets once ready. origin={kind,source,provider,model,prompt,rights_note}: generated needs provider,model; fetched_by_agent source,rights_note; rendered_externally source. info={tags,reusable,description}; hash without paths edits that entry; info.name renames it; info.unlink drops it from project_id or the library.",
   "inputSchema": {
     "type": "object",
     "properties": {
