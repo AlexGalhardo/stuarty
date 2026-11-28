@@ -80,7 +80,7 @@ export function AssetDropzone({
 		event.preventDefault();
 		setOver(false);
 		if (disabled) return;
-		const files = Array.from(event.dataTransfer.files);
+		const files = Array.from(event.dataTransfer?.files ?? []);
 		if (files.length > 0) onItems(itemsOfFiles(files));
 	}
 

@@ -2423,9 +2423,9 @@
         "path": "Path of a file to import",
         "import": "Import",
         "empty": "No media yet",
-        "path_why": "The editor imports by path: the server reads the file from its own disk, and a browser page cannot send or see file contents. Give the path of a file on the machine where the server runs. Shift+Enter adds a line for another path.",
+        "path_why": "The server reads a path from its own disk. Use it when this window is not on the machine where the server runs, for a script or a VPS: give the path of a file on that machine. Shift+Enter adds a line for another path.",
         "import_open": "Import",
-        "drop": "A browser page cannot see the path of a file. Paste the path into the field.",
+        "drop": "Nothing to import was dropped. Drag files from your computer onto the library, or use Choose files.",
         "add": "Add to timeline",
         "choose_track": "Choose the track for {name}",
         "add_to_track": "Add to track",
@@ -2460,8 +2460,8 @@
           "ready": "Ready",
           "failed": "Failed"
         },
-        "empty_hint": "Paste the path of a video, audio or image file above and press Import.",
-        "empty_hint_desktop": "Choose files, drop them here or paste a path above, then press Import.",
+        "empty_hint": "Drop a video, audio or image file here, or open Import and choose files.",
+        "empty_hint_desktop": "Choose files or drop them here.",
         "audio_empty": "No audio imported yet",
         "for_selection": "For the selection",
         "duck": "Duck under voice",
@@ -4098,7 +4098,7 @@
         "steps": {
           "library": {
             "title": "Your media",
-            "body": "Your files live here. Paste the path of a media file and press Import, or press {import} to go to the import field."
+            "body": "Your files live here. Drop files on this panel or choose them, and say whether to keep a copy in your library, or press {import} to go to the import controls."
           },
           "library_desktop": "Your files live here. Choose files, drop them here or paste a path, then press Import. Press {import} to start.",
           "preview": {

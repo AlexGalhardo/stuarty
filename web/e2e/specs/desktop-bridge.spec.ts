@@ -3,18 +3,34 @@ import { expect, seedProject, test, testClip } from "./helpers";
 
 // P3-DSK-003 (SDD-012 sections 13.1 item 2 and 21.1): the desktop shell defines
 // window.vukemDesktop; the library then offers "Choose files" and accepts drops,
-// and sends the paths to the same importMedia route. In a browser the object is
-// absent and the Prototype message stays.
+// and sends the paths to the import route once the person has answered the library
+// copy question (epic 106). In a browser the object is absent and the files go as bytes.
 
 function recordImports(page: Page): string[][] {
 	const imports: string[][] = [];
 	page.on("request", (r) => {
-		if (r.method() === "POST" && r.url().endsWith("/media")) {
-			const body = r.postDataJSON() as { files: { path: string }[] };
-			imports.push(body.files.map((f) => f.path));
+		if (r.method() === "POST" && r.url().endsWith("/assets/import")) {
+			const body = r.postDataJSON() as { paths: string[] };
+			imports.push(body.paths);
 		}
 	});
 	return imports;
+}
+
+// Ctrl+I goes to the chooser of the window; it does nothing while the editor loads, so it is pressed until the
+// library copy question appears.
+async function pressImportShortcut(page: Page): Promise<void> {
+	await expect(async () => {
+		await page.keyboard.press("Control+i");
+		await expect(page.getByTestId("library-copy-modal")).toBeVisible({
+			timeout: 500,
+		});
+	}).toPass({ timeout: 15_000 });
+}
+
+// The library copy question of the import: the paths are used only in this project.
+async function useOnlyHere(page: Page): Promise<void> {
+	await page.getByTestId("library-copy-only-here").click();
 }
 
 async function fakeBridge(page: Page, picked: string[]): Promise<void> {
@@ -53,6 +69,7 @@ test.describe("desktop-bridge", () => {
 		await page.locator("[data-import-open]").click();
 
 		await page.getByRole("button", { name: "Choose files" }).click();
+		await useOnlyHere(page);
 		await expect.poll(() => imports.length).toBe(2);
 		expect(imports).toEqual([[picked[0]], [picked[1]]]);
 	});
@@ -70,7 +87,8 @@ test.describe("desktop-bridge", () => {
 		await expect(page.locator("[data-import-open]")).toBeVisible();
 		const imports = recordImports(page);
 
-		await page.keyboard.press("Control+i");
+		await pressImportShortcut(page);
+		await useOnlyHere(page);
 		await expect.poll(() => imports.length).toBe(1);
 		expect(imports[0]).toEqual(picked);
 
@@ -79,7 +97,8 @@ test.describe("desktop-bridge", () => {
 		await expect(
 			page.getByRole("button", { name: "Choose files" }),
 		).toHaveCount(0);
-		await page.keyboard.press("Control+i");
+		await pressImportShortcut(page);
+		await useOnlyHere(page);
 		await expect.poll(() => imports.length).toBe(2);
 	});
 
@@ -97,37 +116,48 @@ test.describe("desktop-bridge", () => {
 		const imports = recordImports(page);
 
 		const dropped = [testClip(3)];
-		await page.evaluate((paths) => {
-			(window as unknown as { __dropPaths(p: string[]): void }).__dropPaths(
-				paths,
-			);
-		}, dropped);
+		// The shell drops a path as soon as it likes: until the editor is ready for edits the drop is ignored, as it
+		// always was, so the drop is repeated until the question appears.
+		await expect(async () => {
+			await page.evaluate((paths) => {
+				(window as unknown as { __dropPaths(p: string[]): void }).__dropPaths(
+					paths,
+				);
+			}, dropped);
+			await expect(page.getByTestId("library-copy-modal")).toBeVisible({
+				timeout: 500,
+			});
+		}).toPass({ timeout: 15_000 });
+		await useOnlyHere(page);
 		await expect.poll(() => imports.length).toBe(1);
 		expect(imports[0]).toEqual(dropped);
 
 		await page.getByRole("region", { name: "Media" }).dispatchEvent("drop");
-		await expect(page.getByText("A browser page cannot see")).toHaveCount(0);
-		await expect(page.getByText("The editor imports by path")).toHaveCount(0);
+		await expect(page.getByText("Nothing to import was dropped")).toHaveCount(
+			0,
+		);
 	});
 
-	test("without the object the button is absent and the plain message shows", async ({
+	test("without the object the files go as bytes, and the path is under Use server path", async ({
 		page,
 		request,
 	}) => {
 		const seeded = await seedProject(request, { tracks: 1, perTrack: 0 });
 		await page.goto(`/editor/${seeded.id}`);
 		await page.locator("[data-import-open]").click();
+		// The button opens the file dialog of the browser: the bytes are sent, never a path.
 		await expect(
 			page.getByRole("button", { name: "Choose files" }),
-		).toHaveCount(0);
+		).toBeVisible();
 
-		// VV-062: the page explains why the import is by path.
-		await expect(page.getByText("The editor imports by path")).toBeVisible();
+		// VV-062: the page explains when a path is the right way, under "Use server path".
+		await page.getByText("Use server path").click();
+		await expect(
+			page.getByText("The server reads a path from its own disk"),
+		).toBeVisible();
 
 		await page.getByRole("region", { name: "Media" }).dispatchEvent("drop");
-		await expect(
-			page.getByText("A browser page cannot see the path of a file"),
-		).toBeVisible();
+		await expect(page.getByText("Nothing to import was dropped")).toBeVisible();
 	});
 });
 
@@ -175,14 +205,14 @@ test.describe("desktop-bridge first-run tour", () => {
 		);
 	});
 
-	test("the library step says to paste a path in a browser", async ({
+	test("the library step says to drop files in a browser", async ({
 		page,
 		request,
 	}) => {
 		const seeded = await seedProject(request, { tracks: 1, perTrack: 0 });
 		await page.goto(`/editor/${seeded.id}`);
 		await expect(page.locator("[data-tour-card]")).toContainText(
-			"Paste the path of a media file",
+			"Drop files on this panel or choose them",
 		);
 	});
 });

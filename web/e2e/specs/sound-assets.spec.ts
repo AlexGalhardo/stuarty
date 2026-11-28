@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { audioClip, caller, expect, test } from "./helpers";
 
-// Epic 58 (SDD-011 section 14.6, D-121): a sound is imported from the Sound Assets page, plays with its waveform
+// Epic 58 (SDD-011 section 14.6, D-121) and epic 106: a sound is dropped or chosen on the Sound Assets page, plays with its waveform
 // (the peaks come from the server) and is used in a project with two timelines, choosing the timeline.
 test.describe("Sound Assets", () => {
 	test("import a sound, play it with its waveform, use it in a project with two timelines", async ({
@@ -15,7 +15,6 @@ test.describe("Sound Assets", () => {
 		const create = async (name: string): Promise<string> =>
 			((await call("POST", "/projects", { name })) as { project_id: string })
 				.project_id;
-		await create(`Sound source ${stamp}`);
 		const target = await create(`Sound target ${stamp}`);
 		await call("POST", `/projects/${target}/items`, {
 			kind: "timeline",
@@ -29,16 +28,10 @@ test.describe("Sound Assets", () => {
 		).toBeVisible();
 		await expect(page.getByRole("link", { name: "Sounds" })).toBeVisible();
 
-		await page.getByRole("button", { name: "Import audio" }).click();
-		const form = page.getByTestId("sound-import");
-		await form.getByLabel("Project").selectOption({
-			label: `Sound source ${stamp}`,
-		});
-		await form
-			.getByLabel("Path of the file on this computer")
-			.fill(audioClip(58));
-		await form.getByRole("button", { name: "Import" }).click();
-		await expect(form.getByRole("status")).toContainText("being prepared");
+		// No project is chosen and no path typed: the person picks the file, and the library keeps a copy.
+		await page.getByTestId("asset-file-input").setInputFiles(audioClip(58));
+		await page.getByTestId("library-copy-keep").click();
+		await expect(page.getByTestId("asset-import-done")).toBeVisible();
 
 		// The file is ingested by the service; the list is read again until it holds the sound.
 		const row = page

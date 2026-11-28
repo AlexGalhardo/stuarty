@@ -32,6 +32,7 @@ test.describe("image import", () => {
 		const dialog = page.getByTestId("image-import-dialog");
 		await dialog.getByTestId("image-import-file").setInputFiles(testPhoto(0));
 		await dialog.getByTestId("image-import-submit").click();
+		await dialog.getByTestId("library-copy-only-here").click();
 
 		await page.waitForURL(/\/edit-image\/img_/);
 		const id = page.url().split("/").pop() ?? "";
@@ -58,6 +59,7 @@ test.describe("image import", () => {
 			.getByLabel("Size of the new image")
 			.selectOption("square_post");
 		await dialog.getByTestId("image-import-submit").click();
+		await dialog.getByTestId("library-copy-only-here").click();
 
 		await page.waitForURL(/\/edit-image\/img_/);
 		const id = page.url().split("/").pop() ?? "";
@@ -78,6 +80,7 @@ test.describe("image import", () => {
 		const dialog = page.getByTestId("image-import-dialog");
 		await dialog.getByTestId("image-import-file").setInputFiles(testPhoto(2));
 		await dialog.getByTestId("image-import-submit").click();
+		await dialog.getByTestId("library-copy-only-here").click();
 
 		const layer = page.getByRole("treeitem", { name: /^photo-2\.png,/ });
 		await expect(layer).toBeVisible();
@@ -92,8 +95,13 @@ test.describe("image import", () => {
 		await page.goto("/edit-image");
 		await page.getByTestId("image-import-open").click();
 		const dialog = page.getByTestId("image-import-dialog");
+		await dialog
+			.getByTestId("image-import-server-path")
+			.getByText("Use server path")
+			.click();
 		await dialog.getByTestId("image-import-path").fill(testPhoto(3));
 		await dialog.getByTestId("image-import-submit").click();
+		await dialog.getByTestId("library-copy-only-here").click();
 		await page.waitForURL(/\/edit-image\/img_/);
 		const id = page.url().split("/").pop() ?? "";
 		const state = await imageState(await caller(request, "agent"), id);
@@ -115,6 +123,7 @@ test.describe("image import", () => {
 			),
 		});
 		await dialog.getByTestId("image-import-submit").click();
+		await dialog.getByTestId("library-copy-only-here").click();
 
 		await expect(dialog.getByRole("alert")).toContainText("not");
 		await expect(page).toHaveURL(/\/edit-image$/);
