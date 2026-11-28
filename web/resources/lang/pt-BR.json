@@ -1468,21 +1468,43 @@
       "model": {
         "remove": "Remover o fundo",
         "remove_needs_layer": "Remover o fundo (selecione antes uma camada de imagem)",
+        "retouch": "Retoque com IA",
+        "retouch_needs_layer": "Retoque com IA (selecione antes uma camada de imagem)",
+        "retouch_inpaint_fill": "Preenchimento generativo",
+        "retouch_magic_eraser": "Borracha mágica",
+        "retouch_outpaint_expand": "Expansão mágica",
+        "retouch_upscale": "Aumentar resolução",
         "generate": "Gerar imagem",
         "title": {
           "remove_background": "Remover o fundo",
+          "inpaint_fill": "Preenchimento generativo",
+          "magic_eraser": "Borracha mágica",
+          "outpaint_expand": "Expansão mágica",
+          "upscale": "Aumentar resolução",
           "generate": "Gerar uma imagem dentro desta"
         },
         "intro": {
           "remove_background": "O fundo da camada é removido pelo modelo de um provedor que você conectou. O resultado é a mesma camada com a imagem nova, e um Desfazer traz o original de volta.",
+          "inpaint_fill": "A região que você pintou é preenchida com o que você descrever, pelo modelo de um provedor que você conectou. A camada ganha a imagem nova, e um Desfazer traz o original de volta.",
+          "magic_eraser": "O que você pintou é removido e preenchido com o que está em volta, pelo modelo de um provedor que você conectou. Um Desfazer traz o original de volta.",
+          "outpaint_expand": "A imagem da camada é estendida além das bordas pelo modelo de um provedor que você conectou, e a camada cresce em volta da imagem antiga. Um Desfazer traz o original de volta.",
+          "upscale": "A imagem da camada é refeita com mais pixels pelo modelo de um provedor que você conectou. Um Desfazer traz o original de volta.",
           "generate": "Uma camada nova é feita a partir do seu texto pelo modelo de um provedor que você conectou. Um Desfazer a tira. O preço aparece antes de qualquer pedido ao provedor."
         },
         "sent": {
           "remove_background": "A imagem da camada {layer} será enviada para {provider}. Nada é enviado até você aprovar o custo.",
+          "inpaint_fill": "A imagem da camada {layer}, uma máscara da região que você pintou e o seu texto serão enviados para {provider}. Nada é enviado até você aprovar o custo.",
+          "magic_eraser": "A imagem da camada {layer} e uma máscara da região que você pintou serão enviadas para {provider}. Nada é enviado até você aprovar o custo.",
+          "outpaint_expand": "A imagem da camada {layer}, uma tela transparente maior e uma máscara da área nova serão enviadas para {provider}. Nada é enviado até você aprovar o custo.",
+          "upscale": "A imagem da camada {layer} será enviada para {provider}. Nada é enviado até você aprovar o custo.",
           "generate": "Somente o texto que você escrever abaixo será enviado para {provider}. Nada é enviado até você aprovar o custo."
         },
         "no_provider": {
           "remove_background": "Nenhum provedor conectado remove fundos ainda. A conexão precisa aceitar imagens.",
+          "inpaint_fill": "Nenhum provedor conectado retoca imagens ainda. A conexão precisa aceitar imagens.",
+          "magic_eraser": "Nenhum provedor conectado retoca imagens ainda. A conexão precisa aceitar imagens.",
+          "outpaint_expand": "Nenhum provedor conectado retoca imagens ainda. A conexão precisa aceitar imagens.",
+          "upscale": "Nenhum provedor conectado retoca imagens ainda. A conexão precisa aceitar imagens.",
           "generate": "Nenhum provedor conectado gera imagens ainda."
         },
         "open_connections": "Conecte um na página Conexões",
@@ -1499,6 +1521,10 @@
         "submit": "Começar",
         "working": {
           "remove_background": "Removendo o fundo de",
+          "inpaint_fill": "Preenchendo uma região de",
+          "magic_eraser": "Apagando de",
+          "outpaint_expand": "Estendendo",
+          "upscale": "Aumentando a resolução de",
           "generate": "Gerando uma imagem"
         },
         "layer_working": "em andamento",
@@ -1517,6 +1543,104 @@
           "kept": "A imagem não foi alterada. O arquivo está na sua biblioteca e custou {amount}."
         },
         "dismiss": "Fechar esta mensagem"
+      },
+      "parity": {
+        "resize": {
+          "open": "Redimensionamento mágico",
+          "title": "Redimensionamento mágico",
+          "intro": "Muda a tela para outro formato e reorganiza todas as camadas: fundos cobrem a tela, o texto é escalado e títulos e legendas mantêm o lugar no topo e na base. Um Desfazer traz a tela antiga de volta.",
+          "format": "Formato",
+          "custom": "Tamanho personalizado",
+          "width": "Largura",
+          "height": "Altura",
+          "margin": "Margem de segurança",
+          "apply": "Redimensionar",
+          "same": "A tela já tem este tamanho.",
+          "youtube": "Miniatura do YouTube, 1280 x 720",
+          "instagram_post": "Post do Instagram, 1080 x 1080",
+          "instagram_portrait": "Retrato do Instagram, 1080 x 1350",
+          "story": "Story, Reels e capa do TikTok, 1080 x 1920",
+          "linkedin": "Banner do LinkedIn, 1584 x 396"
+        },
+        "distribute": {
+          "title": "Distribuir",
+          "horizontal": "Distribuir na horizontal",
+          "vertical": "Distribuir na vertical",
+          "mode": "Espaçamento",
+          "edges": "Vãos iguais",
+          "centers": "Centros iguais",
+          "needs": "Selecione três ou mais camadas para espaçá-las por igual."
+        },
+        "flip": {
+          "title": "Espelhar",
+          "horizontal": "Espelhar na horizontal",
+          "vertical": "Espelhar na vertical"
+        },
+        "gradient": {
+          "title": "Gradiente",
+          "kind": "Tipo",
+          "none": "Nenhum",
+          "linear": "Em linha",
+          "radial": "Circular",
+          "angle": "Ângulo",
+          "stop": "Cor {n}",
+          "offset": "Posição",
+          "add": "Adicionar uma cor",
+          "remove": "Remover a cor {n}",
+          "clear": "Remover o gradiente"
+        },
+        "text": {
+          "curve": "Curvatura",
+          "spacing": "Espaço entre letras",
+          "line_height": "Altura da linha",
+          "pill": "Cor da etiqueta",
+          "pill_padding": "Respiro da etiqueta",
+          "pill_radius": "Raio da etiqueta"
+        },
+        "shape": {
+          "sides": "Lados",
+          "points": "Pontas",
+          "inner": "Tamanho interno"
+        },
+        "tool": {
+          "title": "Pincel e carimbo",
+          "select": "Selecionar",
+          "brush": "Máscara de pincel",
+          "heal": "Corrigir manchas",
+          "needs_image": "Selecione uma camada de imagem destravada para usar o pincel ou o carimbo.",
+          "brush_mode": "O pincel",
+          "reveal": "Revela",
+          "hide": "Esconde",
+          "radius": "Tamanho do pincel",
+          "feather": "Borda suave",
+          "brush_hint": "Pinte sobre a imagem: o pincel que revela mostra a camada só onde você pinta, o que esconde a corta. Esc volta para Selecionar.",
+          "brush_clear": "Remover a máscara de pincel",
+          "strokes": "{count} pinceladas na máscara",
+          "heal_radius": "Tamanho do carimbo",
+          "heal_feather": "Borda suave",
+          "heal_hint": "Alt e clique escolhem a parte a copiar; depois clique na mancha para cobri-la. O arquivo nunca é alterado, e Desfazer tira o carimbo.",
+          "heal_reset": "Remover os carimbos",
+          "stamps": "{count} carimbos na camada"
+        },
+        "retouch": {
+          "prompt": "O que pintar na região",
+          "region": "A região é o que você pintou com a máscara de pincel desta camada. Pinte primeiro, escolhendo Revela.",
+          "region_missing": "Pinte a região primeiro: escolha Máscara de pincel, depois Revela, e pinte sobre a imagem.",
+          "expand": "Estender a imagem em (pixels da imagem)",
+          "left": "Esquerda",
+          "top": "Topo",
+          "right": "Direita",
+          "bottom": "Base",
+          "scale": "Escala",
+          "scale_2": "2 vezes maior",
+          "scale_4": "4 vezes maior"
+        },
+        "add": {
+          "polygon": "Adicionar polígono",
+          "star": "Adicionar estrela",
+          "arrow": "Adicionar seta",
+          "line": "Adicionar linha"
+        }
       },
       "import": {
         "open_new": "Importar imagem",
@@ -1576,6 +1700,15 @@
       "shape": {
         "rect": "Retângulo",
         "rounded_rect": "Retângulo arredondado",
+        "polygon": "Polígono",
+        "star": "Estrela",
+        "arrow": "Seta",
+        "line": "Linha",
+        "frame_arch": "Moldura em arco",
+        "frame_circle": "Moldura circular",
+        "frame_star": "Moldura em estrela",
+        "frame_badge": "Moldura de selo",
+        "frame_device": "Moldura de aparelho",
         "ellipse": "Elipse"
       },
       "inspector": {
@@ -1691,6 +1824,15 @@
         "mask_rect": "Retângulo",
         "mask_rounded_rect": "Retângulo arredondado",
         "mask_ellipse": "Elipse",
+        "mask_frame_arch": "Moldura em arco",
+        "mask_frame_circle": "Moldura circular",
+        "mask_frame_star": "Moldura em estrela",
+        "mask_frame_badge": "Moldura de selo",
+        "mask_frame_device": "Moldura de aparelho",
+        "mask_strokes": "Pincel",
+        "mask_base": "A máscara começa",
+        "mask_base_all": "Mostrando a camada",
+        "mask_base_none": "Escondendo a camada",
         "mask_layer": "Forma de outra camada",
         "mask_x": "Esquerda",
         "mask_y": "Topo",

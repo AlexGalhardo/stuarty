@@ -14,6 +14,7 @@ import { ModelEditDialog } from "../modeledit/ModelEditDialog";
 import { findLayer, useImage } from "../state/context";
 import { useLibrary } from "../state/library";
 import { useAddImage } from "./addImage";
+import { MagicResizeDialog } from "./MagicResizeDialog";
 import { useOperationDialogs } from "./operations";
 
 // The dialogs the operations open: the picker of a workspace image, the import of a file and the operation with
@@ -28,8 +29,14 @@ export function OperationDialogs(): ReactNode {
 	const selection = useImage((s) => s.selection);
 	const library = useLibrary();
 	const { picking, setPicking } = useAddImage();
-	const { importing, setImporting, modelOperation, setModelOperation } =
-		useOperationDialogs();
+	const {
+		importing,
+		setImporting,
+		modelOperation,
+		setModelOperation,
+		resizing,
+		setResizing,
+	} = useOperationDialogs();
 	const created = (r: { created: string[] }): string[] => r.created.slice(0, 1);
 
 	const only = selection.length === 1 ? selection[0] : undefined;
@@ -108,6 +115,7 @@ export function OperationDialogs(): ReactNode {
 					)}
 				</DialogContent>
 			</Dialog>
+			<MagicResizeDialog open={resizing} onOpenChange={setResizing} />
 			{modelOperation !== null && (
 				<ModelEditDialog
 					operation={modelOperation}

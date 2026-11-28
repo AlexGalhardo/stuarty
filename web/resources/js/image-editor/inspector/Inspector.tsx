@@ -26,9 +26,33 @@ import {
 	ToggleField,
 } from "./fields";
 import LookFields from "./LookFields";
+import {
+	DistributeFields,
+	FlipFields,
+	GradientFields,
+	PaintFields,
+	ShapeMembers,
+	TextBendFields,
+} from "./ParityFields";
 import { replacePhoto } from "./replace";
 
 const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+
+// The shapes of a shape layer (SDD-021 section 3.3): the three of the video and the ones of epic 114.
+const SHAPES = [
+	"rect",
+	"rounded_rect",
+	"ellipse",
+	"polygon",
+	"star",
+	"arrow",
+	"line",
+	"frame_arch",
+	"frame_circle",
+	"frame_star",
+	"frame_badge",
+	"frame_device",
+] as const;
 
 // The inspector (SDD-012 section 24.6): the fields of the document, or of the layer selected, by kind. A field
 // sends one command of SDD-021 section 3 and the server's answer is what it shows next.
@@ -82,6 +106,7 @@ export default function Inspector(): ReactNode {
 							</p>
 						</Section>
 						<AlignFields doc={doc} layers={layers} />
+						<DistributeFields doc={doc} ids={layers.map((l) => l.id)} />
 					</>
 				)}
 				{layers.length === 1 && layers[0] !== undefined && (
@@ -336,7 +361,10 @@ function LayerFields({
 				</div>
 			</Section>
 			<AlignFields doc={doc} layers={[layer]} />
+			{!group && <FlipFields layer={layer} />}
+			{!group && <PaintFields layer={layer} />}
 			{!group && <LookFields doc={doc} layer={layer} />}
+			{!group && layer.kind !== "image" && <GradientFields layer={layer} />}
 			{layer.kind === "image" && <ImageFields doc={doc} layer={layer} />}
 			{layer.kind === "text" && <TextFields layer={layer} />}
 			{(layer.kind === "shape" || layer.kind === "fill") && (
@@ -588,6 +616,7 @@ function TextFields({ layer }: { layer: Layer }): ReactNode {
 				testId="image-field-text-stroke-width"
 				onCommit={(stroke_width) => setStyle({ stroke_width })}
 			/>
+			<TextBendFields layer={layer} />
 		</Section>
 	);
 }
@@ -618,14 +647,14 @@ function ShapeFields({ layer }: { layer: Layer }): ReactNode {
 					value={layer.shape ?? "rect"}
 					disabled={locked}
 					testId="image-field-shape"
-					options={[
-						{ value: "rect", label: t("ui.image.shape.rect") },
-						{ value: "rounded_rect", label: t("ui.image.shape.rounded_rect") },
-						{ value: "ellipse", label: t("ui.image.shape.ellipse") },
-					]}
+					options={SHAPES.map((value) => ({
+						value,
+						label: t(`ui.image.shape.${value}`),
+					}))}
 					onCommit={(shape) => set({ shape })}
 				/>
 			)}
+			{layer.kind === "shape" && <ShapeMembers layer={layer} />}
 			<ColorField
 				label={t("ui.image.inspector.fill")}
 				value={layer.fill ?? "#FFFFFF"}
