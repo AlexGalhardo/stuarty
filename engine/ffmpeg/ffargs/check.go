@@ -300,6 +300,10 @@ func checkOutput(argv []string, i int, opts []option, path string, pol Policy, p
 			meta++
 		case "-map_metadata:g":
 			metaG++
+
+			if n, err := strconv.Atoi(o.value); err == nil && n >= 0 && !slices.Contains(metaInputs, n) {
+				return violate("FF-08", argv, o.idx, "-map_metadata:g names an input that is not an ffmetadata input")
+			}
 		case "-map_metadata:s":
 			metaS++
 		case "-map_chapters":

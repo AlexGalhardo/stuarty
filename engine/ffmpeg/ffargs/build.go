@@ -305,6 +305,7 @@ type Output struct {
 	NoAudio, NoVideo, NoSubs, NoData bool
 	Shortest                         bool
 	Chapters                         int    // the index of a MetadataInput whose chapters are written; 0 writes none
+	Tags                             bool   // the global tags of that MetadataInput are written too (needs Chapters)
 	VF, AF                           string // a plain filter chain, from Chain1
 	Opts                             []Opt
 }
@@ -409,7 +410,12 @@ func (o *Output) appendTo(a []string) []string {
 		}
 	}
 	if o.Chapters > 0 {
-		a = append(a, "-map_metadata:g", "-1", "-map_metadata:s", "-1", "-map_chapters", strconv.Itoa(o.Chapters))
+		tags := "-1"
+		if o.Tags {
+			tags = strconv.Itoa(o.Chapters)
+		}
+
+		a = append(a, "-map_metadata:g", tags, "-map_metadata:s", "-1", "-map_chapters", strconv.Itoa(o.Chapters))
 	} else {
 		a = append(a, "-map_metadata", "-1", "-map_chapters", "-1")
 	}

@@ -879,8 +879,9 @@ func TestSecurity_AlphaProxyGrammar(t *testing.T) {
 	if err := audio("libopus", "webm"); err != nil {
 		t.Errorf("the alpha proxy audio: %v", err)
 	}
+	// Opus in Ogg is the format of the Sound Editor (SDD-026 section 7, sound_test.go), not of the proxy.
 	for _, c := range []struct{ codec, format string }{
-		{"libvorbis", "webm"}, {"opus", "webm"}, {"libopus", "matroska"}, {"libopus", "ogg"},
+		{"libvorbis", "webm"}, {"opus", "webm"}, {"libopus", "matroska"},
 	} {
 		if audio(c.codec, c.format) == nil {
 			t.Errorf("%s in %s was accepted", c.codec, c.format)

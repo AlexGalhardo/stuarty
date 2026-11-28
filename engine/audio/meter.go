@@ -54,11 +54,14 @@ type Meter struct {
 	weighted float64 // sum of the K-weighted squares of both channels in the block
 	raw      float64 // sum of the squares of both channels in the block
 
-	hops  []float64 // the weighted sum of each finished 100 ms block
-	raws  []float64 // the raw sum of each finished 100 ms block
-	peak  float64
-	hist  [2][truePeakTaps]float64
-	phase [truePeakPhases][truePeakTaps]float64
+	hops []float64 // the weighted sum of each finished 100 ms block
+	raws []float64 // the raw sum of each finished 100 ms block
+	peak float64
+	// hopPeak is the highest true peak of the 100 ms block being filled; hopPeaks keeps those of the finished ones.
+	hopPeak  float64
+	hopPeaks []float64
+	hist     [2][truePeakTaps]float64
+	phase    [truePeakPhases][truePeakTaps]float64
 }
 
 // NewMeter is a meter at the start of a stretch of audio.
@@ -105,6 +108,8 @@ func (m *Meter) Write(block []float32) {
 		if m.left == meterBlock {
 			m.hops = append(m.hops, m.weighted)
 			m.raws = append(m.raws, m.raw)
+			m.hopPeaks = append(m.hopPeaks, m.hopPeak)
+			m.hopPeak = 0
 			m.left, m.weighted, m.raw = 0, 0, 0
 		}
 	}
@@ -115,6 +120,7 @@ func (m *Meter) truePeak(c int, x float64) {
 	copy(m.hist[c][1:], m.hist[c][:truePeakTaps-1])
 	m.hist[c][0] = x
 	m.peak = math.Max(m.peak, math.Abs(x))
+	m.hopPeak = math.Max(m.hopPeak, math.Abs(x))
 
 	for p := 1; p < truePeakPhases; p++ {
 		var y float64
@@ -124,6 +130,7 @@ func (m *Meter) truePeak(c int, x float64) {
 		}
 
 		m.peak = math.Max(m.peak, math.Abs(y))
+		m.hopPeak = math.Max(m.hopPeak, math.Abs(y))
 	}
 }
 

@@ -56,11 +56,15 @@ var videoCodecs = []string{
 	"av1_nvenc", "av1_qsv", "av1_amf", "av1_vaapi", "libsvtav1", "libaom-av1",
 }
 
-var audioCodecs = []string{"pcm_s16le", "aac", "libopus", "copy"}
+// The audio codecs: those of video exports, and the encoders of the Sound Editor (SDD-026 section 7): FLAC and AAC
+// are FFmpeg own, libmp3lame is LGPL and libopus is BSD; the PCM ones write a WAV.
+var audioCodecs = []string{
+	"pcm_s16le", "pcm_s24le", "pcm_f32le", "aac", "libopus", "flac", "libmp3lame", "copy",
+}
 
 // OutputFormats is FF-13, plus mov (normalized video, SDD-011 4.3) and null (analysis
 // and detection runs write nothing).
-var outputFormats = []string{"mp4", "mov", "webm", "wav", "image2", "rawvideo", "s16le", "null"}
+var outputFormats = []string{"mp4", "mov", "webm", "wav", "flac", "mp3", "ogg", "image2", "rawvideo", "s16le", "null"}
 
 type optClass int
 
@@ -115,9 +119,12 @@ var ffmpegOptions = map[string]optSpec{
 	"-dn":      {class: classEither, flag: true},
 
 	// output only
-	"-map":                   {class: classOutput, value: kMap},
-	"-map_metadata":          {class: classOutput, value: enum("-1")},
-	"-map_metadata:g":        {class: classOutput, value: enum("-1")},
+	"-map":          {class: classOutput, value: kMap},
+	"-map_metadata": {class: classOutput, value: enum("-1")},
+	"-map_metadata:g": {
+		class: classOutput,
+		value: match(`^(-1|[1-7])$`),
+	}, // an ffmetadata input: tags and chapters
 	"-map_metadata:s":        {class: classOutput, value: enum("-1")},
 	"-map_chapters":          {class: classOutput, value: match(`^(-1|[1-7])$`)},
 	"-metadata:s:v:0":        {class: classOutput, value: enum("alpha_mode=1")},
@@ -128,6 +135,9 @@ var ffmpegOptions = map[string]optSpec{
 	"-q:v":                   {class: classOutput, value: intRange(1, 31)},
 	"-b:v":                   {class: classOutput, value: kBitrate},
 	"-b:a":                   {class: classOutput, value: kBitrate},
+	"-sample_fmt":            {class: classOutput, value: enum("s16", "s32")}, // flac: 16 or 24 bit
+	"-q:a":                   {class: classOutput, value: intRange(0, 9)},     // libmp3lame, variable bit rate
+	"-compression_level":     {class: classOutput, value: intRange(0, 12)},    // flac
 	"-crf":                   {class: classOutput, value: intRange(0, 63)},
 	"-quality":               {class: classOutput, value: intRange(1, 100)}, // libwebp, lossy
 	"-lossless":              {class: classOutput, value: enum("1")},        // libwebp
