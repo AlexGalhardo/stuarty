@@ -467,3 +467,15 @@ func randomOps(rng *rand.Rand, d *Document) []command.Operation {
 
 	return ops
 }
+
+// An error names the same member on every run: with both fades too long, fade_in is the one reported.
+func TestTheErrorOfABatchIsTheSameOnEveryRun(t *testing.T) {
+	for range 64 {
+		_, err := ApplyBatch(base(t), []command.Operation{
+			op("clip.set_fade", `{"clip_id": "acl_c000000001", "fade_in": 480001, "fade_out": 480001}`),
+		}, testEnv())
+		if got := command.AsError(err); got.Code != command.CodeValidation || got.Path != "args.fade_in" {
+			t.Fatalf("the error is %s at %q, want E_VALIDATION at args.fade_in", got.Code, got.Path)
+		}
+	}
+}
