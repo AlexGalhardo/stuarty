@@ -1548,6 +1548,7 @@
       "markers": {
         "add": "Add at playhead",
         "chapter": "Chapter",
+        "default_name": "Marker at {time}",
         "name": "Marker name",
         "name_help": "A name for this point of the sound. A chapter is also written into the exported file.",
         "name_ph": "Intro",
@@ -1583,6 +1584,7 @@
         "title": "Normalize the mix"
       },
       "record": {
+        "count_in": "Recording in {n}",
         "denied": "The microphone is not available. Allow it in the browser and try again.",
         "start": "Record",
         "stop": "Stop"

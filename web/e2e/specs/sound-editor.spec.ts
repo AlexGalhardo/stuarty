@@ -178,6 +178,13 @@ test.describe("sound editor", () => {
 		await page.waitForURL(/\/edit-sound\/aud_/, { timeout: 60_000 });
 		await expect(page.getByTestId("sound-clip").first()).toBeVisible();
 
+		// The keyboard: M adds a marker at the playhead and Ctrl+Z takes it back, each as one command.
+		await page.locator("body").click({ position: { x: 1, y: 1 } });
+		await page.keyboard.press("m");
+		await expect(page.getByTestId("sound-marker-row")).toHaveCount(1);
+		await page.keyboard.press("Control+z");
+		await expect(page.getByTestId("sound-marker-row")).toHaveCount(0);
+
 		// Send to Video Editor: the export, kept in the library, joins the media of the project.
 		await page.getByTestId("sound-export-open").click();
 		const dialog = page.getByTestId("sound-export-dialog");
