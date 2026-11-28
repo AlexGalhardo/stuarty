@@ -18,6 +18,7 @@
 9. Audit
 10. Surfaces
 11. Tests
+12. The budget of a provider chat session (ADR-0054, accepted, not implemented yet)
 
 ## 1. Overview
 
