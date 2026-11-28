@@ -404,18 +404,12 @@ func (s *svc) RecordingStart(ctx context.Context, req RecordingStartRequest) (*R
 			withPath(fields[0].Field)
 	}
 
-	if _, err := s.authorizeProject(ctx, "RecordingStart", req.ProjectID); err != nil {
+	project, projectID, err := s.recordingTarget(ctx, c, "RecordingStart", req.ProjectID, req.FPS)
+	if err != nil {
 		return nil, err
 	}
 
-	project, projectErr := s.recordingDestination(ctx, c, req.ProjectID, req.FPS)
-	if projectErr != nil {
-		return nil, projectErr
-	}
-
-	if project != nil {
-		req.ProjectID = project.ID
-	}
+	req.ProjectID = projectID
 
 	limits := s.recordingLimits()
 	if lerr := limits.CheckStart(s.freeBytes()); lerr != nil {
@@ -460,10 +454,8 @@ func (s *svc) RecordingStart(ctx context.Context, req RecordingStartRequest) (*R
 				withHint("stop the recording in progress first")
 		}
 
-		if project != nil {
-			if err := s.writeStandaloneRowsTx(ctx, tx, c, project); err != nil {
-				return err
-			}
+		if err := s.writeRecordingProject(ctx, tx, c, project); err != nil {
+			return err
 		}
 
 		if err := claimOrInsert(ctx, tx, prepared, row); err != nil {
@@ -763,6 +755,39 @@ func (s *svc) stopSession(ctx context.Context, id string, sess *recSession, reas
 	})
 
 	return err
+}
+
+// recordingTarget authorizes method on the project id and resolves the destination: the standalone timeline to
+// create, or nil for an existing project, and the id the recording belongs to.
+func (s *svc) recordingTarget(
+	ctx context.Context,
+	c Caller,
+	method, id string,
+	fps int,
+) (*ProjectRow, string, error) {
+	if _, err := s.authorizeProject(ctx, method, id); err != nil {
+		return nil, "", err
+	}
+
+	project, err := s.recordingDestination(ctx, c, id, fps)
+	if err != nil {
+		return nil, "", err
+	}
+
+	if project != nil {
+		id = project.ID
+	}
+
+	return project, id, nil
+}
+
+// writeRecordingProject creates the standalone timeline recordingTarget prepared, if there is one.
+func (s *svc) writeRecordingProject(ctx context.Context, tx Tx, c Caller, project *ProjectRow) error {
+	if project == nil {
+		return nil
+	}
+
+	return s.writeStandaloneRowsTx(ctx, tx, c, project)
 }
 
 // recordingDestination resolves an existing project or prepares a standalone timeline. The transaction

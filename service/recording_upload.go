@@ -229,18 +229,12 @@ func (s *svc) RecordingUploadBegin(ctx context.Context, req RecordingUploadBegin
 			withPath(fields[0].Field)
 	}
 
-	if _, err := s.authorizeProject(ctx, "RecordingUploadBegin", req.ProjectID); err != nil {
+	project, projectID, err := s.recordingTarget(ctx, c, "RecordingUploadBegin", req.ProjectID, 0)
+	if err != nil {
 		return nil, err
 	}
 
-	project, projectErr := s.recordingDestination(ctx, c, req.ProjectID, 0)
-	if projectErr != nil {
-		return nil, projectErr
-	}
-
-	if project != nil {
-		req.ProjectID = project.ID
-	}
+	req.ProjectID = projectID
 
 	if lerr := s.recordingLimits().CheckStart(s.freeBytes()); lerr != nil {
 		return nil, diskLowError()
@@ -295,10 +289,8 @@ func (s *svc) RecordingUploadBegin(ctx context.Context, req RecordingUploadBegin
 				withHint("wait for one to finish")
 		}
 
-		if project != nil {
-			if err := s.writeStandaloneRowsTx(ctx, tx, c, project); err != nil {
-				return err
-			}
+		if err := s.writeRecordingProject(ctx, tx, c, project); err != nil {
+			return err
 		}
 
 		if err := tx.Recordings().Insert(ctx, row); err != nil {
