@@ -80,8 +80,9 @@ export interface SoundApi {
 	): Promise<SoundCreateResult>;
 	// Active production projects the exported sound can be sent to (SDD-026 section 10).
 	listProjects(): Promise<{ projects: { id: string; name: string }[] }>;
-	// Imports an exported sound file into the media of a project, for the video editor.
-	attachExportToProject(projectId: string, path: string): Promise<unknown>;
+	// Adds an exported sound, kept in the library, to the media of a project for the video editor: by its hash, as
+	// MediaImport takes a file of the library (a path inside the workspace is refused by the path guard).
+	attachExportToProject(projectId: string, hash: string): Promise<unknown>;
 }
 
 export function createSoundApi(transport: Transport): SoundApi {
@@ -196,12 +197,12 @@ export function createSoundApi(transport: Transport): SoundApi {
 				file,
 			),
 		listProjects: () => call("GET", "/projects", READ_TIMEOUT_MS),
-		attachExportToProject: (projectId, path) =>
+		attachExportToProject: (projectId, hash) =>
 			call(
 				"POST",
 				`/projects/${encodeURIComponent(projectId)}/media`,
 				IMPORT_TIMEOUT_MS,
-				{ path },
+				{ files: [{ hash }] },
 			),
 	};
 }
