@@ -100,7 +100,12 @@ func send(ctx context.Context, c connections.Credential, call *Call) (*http.Resp
 		body, contentType = bytes.NewReader(raw), "application/json"
 	}
 
-	req, err := http.NewRequestWithContext(ctx, call.Method, URL(c, call.Path), body)
+	target := URL(c, call.Path)
+	if call.URL != "" {
+		target = call.URL
+	}
+
+	req, err := http.NewRequestWithContext(ctx, call.Method, target, body)
 	if err != nil {
 		return nil, err
 	}
