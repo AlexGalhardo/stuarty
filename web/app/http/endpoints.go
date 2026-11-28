@@ -1530,7 +1530,7 @@ var Endpoints = []Endpoint{
 	},
 	{
 		ID: "audio_docs.loudness", Method: http.MethodGet, Path: "/audio-docs/{id}/loudness", Scope: service.ScopeRead,
-		Service: "SoundAnalyze", Status: 200, MaxInFlight: 2,
+		Service: "SoundAnalyze", Status: 200,
 		Summary: "Measure the mix of an audio document: loudness, true peak, series and equaliser response",
 	},
 	{
