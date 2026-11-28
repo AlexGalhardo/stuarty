@@ -5,7 +5,7 @@ use stuarty_renderer::blend::BlendMode;
 use stuarty_renderer::chroma::ChromaKeySpec;
 use stuarty_renderer::compose::{Layer, LayerExt, Source, premultiply};
 use stuarty_renderer::effects::{Direction, Effect, FrameInfo, Transition, TransitionKind};
-use stuarty_renderer::grade::{CurvePoint, GradeSpec, HslBand, Wheel};
+use stuarty_renderer::grade::{CurvePoint, GradeSpec, HslBand, Lgg, Wheel};
 use stuarty_renderer::image::Image;
 use stuarty_renderer::lut::Lut;
 use stuarty_renderer::mask::{MaskShape, MaskSpec};
@@ -192,7 +192,9 @@ pub fn read_cases() -> (u64, Vec<Case>) {
 					let kind = match k {
 						1 => TransitionKind::Whip,
 						2 => TransitionKind::Dip,
-						_ => TransitionKind::Wipe,
+						3 => TransitionKind::Wipe,
+						4 => TransitionKind::Glitch,
+						_ => TransitionKind::LightLeak,
 					};
 					let _edge = r.u8();
 					let p = i64::from(r.u32());
@@ -239,6 +241,21 @@ pub fn read_cases() -> (u64, Vec<Case>) {
 				g.red = curve();
 				g.green = curve();
 				g.blue = curve();
+				if r.u8() == 1 {
+					let mut group = || -> [i64; 3] {
+						let b = r.take(3);
+						[
+							i64::from(b[0] as i8),
+							i64::from(b[1] as i8),
+							i64::from(b[2] as i8),
+						]
+					};
+					g.lgg = Some(Lgg {
+						lift: group(),
+						gamma: group(),
+						gain: group(),
+					});
+				}
 				g
 			});
 			let lut = (r.u8() == 1).then(|| {

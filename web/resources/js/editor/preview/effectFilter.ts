@@ -20,6 +20,7 @@ import type { EffectPass } from "./effects";
 //   4 rgb split                     p0 p1 offset
 //   6 dip                           p0 share of the layer, p1 p2 p3 colour
 //   7 wipe                          p0 progress, p1 direction (left right up down)
+//   8 glitch and 9 light leak       p0 the progress P as 16.16, p1 output pixels per frame pixel (SDD-004 section 3.17)
 
 // The integer hash needs GLSL ES 3.00 (`uint`, `textureLod`), which PixiJS only
 // asks for when the source says so.
@@ -61,6 +62,34 @@ uint mixu(uint v) {
 
 uint hash3(uint a, uint b, uint c) {
 	return mixu(a + mixu(b + mixu(c + 0x9e3779b9u)));
+}
+
+// The glitched texel (ix, iy) of the layer's own picture (SDD-004 section 3.17),
+// read at its centre. The export shifts whole texels and resamples the result,
+// so the preview does the same: the four texels around a pixel are glitched
+// each and blended.
+vec4 glitchTexel(int ix, int iy, vec2 px, vec2 lp, int w, int h, int P, float sc) {
+	vec2 ax = vec2(uRot.x, uRot.y);
+	vec2 ay = vec2(-uRot.y, uRot.x);
+	vec2 at = px + ax * ((float(ix) + 0.5) * sc - lp.x) + ay * ((float(iy) + 0.5) * sc - lp.y);
+	if (ix < 0 || ix >= w || iy < 0 || iy >= h) return vec4(0.0);
+	int q = 65536 - P;
+	uint hv = hash3(uint(iy / max(1, h / 24)), uint(P >> 4), 0x676C6974u);
+	if (int(hv & 0xFFFFu) >= q) return srcAt(at);
+	float v = float(int(hv >> 16u) - 32768);
+	float dx = floor(v * float(w) * float(q) / 8589934592.0);
+	float s = floor(float(w) * float(q) / 2097152.0);
+	float gx = float(ix) - dx;
+	vec4 g = (gx >= 0.0 && gx < float(w)) ? srcAt(at - ax * dx * sc) : vec4(0.0);
+	float r = (gx - s >= 0.0 && gx - s < float(w)) ? srcAt(at - ax * (dx + s) * sc).r : 0.0;
+	float b = (gx + s >= 0.0 && gx + s < float(w)) ? srcAt(at - ax * (dx - s) * sc).b : 0.0;
+	// Where the green column is out of the picture the texel is transparent, whatever the red and the blue say.
+	if (g.a <= 0.0) return vec4(0.0);
+	return vec4(r, g.g, b, g.a);
+}
+
+int div255(int v) {
+	return (v + 128 + ((v + 128) >> 8)) >> 8;
 }
 
 void main() {
@@ -134,6 +163,41 @@ void main() {
 		else if (dir == 2) cov = lp.y < uP0.y * size.y ? 1.0 : 0.0;
 		else cov = lp.y >= size.y - uP0.y * size.y ? 1.0 : 0.0;
 		o = c * cov;
+	} else if (kind == 8) {
+		vec2 lp = localPos(px);
+		float sc = max(uP0.z, 0.001);
+		int w = int(uGeom.z * 2.0 / sc + 0.5);
+		int h = int(uGeom.w * 2.0 / sc + 0.5);
+		int P = int(uP0.y + 0.5);
+		vec2 u = lp / sc - 0.5;
+		ivec2 i0 = ivec2(floor(u));
+		vec2 f = u - vec2(i0);
+		vec4 t00 = glitchTexel(i0.x, i0.y, px, lp, w, h, P, sc);
+		vec4 t10 = glitchTexel(i0.x + 1, i0.y, px, lp, w, h, P, sc);
+		vec4 t01 = glitchTexel(i0.x, i0.y + 1, px, lp, w, h, P, sc);
+		vec4 t11 = glitchTexel(i0.x + 1, i0.y + 1, px, lp, w, h, P, sc);
+		o = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
+	} else if (kind == 9) {
+		vec2 lp = localPos(px);
+		float sc = max(uP0.z, 0.001);
+		int w = int(uGeom.z * 2.0 / sc + 0.5);
+		int h = int(uGeom.w * 2.0 / sc + 0.5);
+		int P = int(uP0.y + 0.5);
+		int iq = ((2 * min(P, 65536 - P)) * 255 + 32768) >> 16;
+		int den = max(w + h, 1);
+		int d = max((w - 1 - int(floor(lp.x / sc))) + int(floor(lp.y / sc)), 0);
+		int f = max(255 - (d * 255) / den, 0);
+		int g = div255(div255(f * f) * iq);
+		int a = int(c.a * 255.0 + 0.5);
+		vec3 cc = floor(c.rgb * 255.0 + 0.5);
+		vec3 kk = vec3(255.0, 150.0, 60.0);
+		vec3 res = vec3(0.0);
+		for (int k = 0; k < 3; k++) {
+			int ci = int(cc[k]);
+			int l = div255(int(kk[k]) * g);
+			res[k] = float(min(ci + div255(max(a - ci, 0) * l), 255));
+		}
+		o = vec4(res / 255.0, c.a);
 	}
 	finalColor = o;
 }
@@ -222,6 +286,39 @@ fn mixu(vin: u32) -> u32 {
 
 fn hash3(a: u32, b: u32, c: u32) -> u32 {
 	return mixu(a + mixu(b + mixu(c + 0x9e3779b9u)));
+}
+
+// See glitchTexel in the GLSL source.
+fn glitchTexel(ix: i32, iy: i32, px: vec2<f32>, lp: vec2<f32>, w: i32, h: i32, P: i32, sc: f32) -> vec4<f32> {
+	let ax = vec2<f32>(fx.uRot.x, fx.uRot.y);
+	let ay = vec2<f32>(-fx.uRot.y, fx.uRot.x);
+	let at = px + ax * ((f32(ix) + 0.5) * sc - lp.x) + ay * ((f32(iy) + 0.5) * sc - lp.y);
+	if (ix < 0 || ix >= w || iy < 0 || iy >= h) {
+		return vec4<f32>(0.0);
+	}
+	let q = 65536 - P;
+	let hv = hash3(u32(iy / max(1, h / 24)), u32(P >> 4u), 0x676C6974u);
+	if (i32(hv & 0xFFFFu) >= q) {
+		return srcAt(at);
+	}
+	let v = f32(i32(hv >> 16u) - 32768);
+	let dx = floor(v * f32(w) * f32(q) / 8589934592.0);
+	let s = floor(f32(w) * f32(q) / 2097152.0);
+	let gx = f32(ix) - dx;
+	var g = vec4<f32>(0.0);
+	if (gx >= 0.0 && gx < f32(w)) { g = srcAt(at - ax * dx * sc); }
+	var r = 0.0;
+	if (gx - s >= 0.0 && gx - s < f32(w)) { r = srcAt(at - ax * (dx + s) * sc).r; }
+	var b = 0.0;
+	if (gx + s >= 0.0 && gx + s < f32(w)) { b = srcAt(at - ax * (dx - s) * sc).b; }
+	if (g.a <= 0.0) {
+		return vec4<f32>(0.0);
+	}
+	return vec4<f32>(r, g.g, b, g.a);
+}
+
+fn div255(v: i32) -> i32 {
+	return (v + 128 + ((v + 128) >> 8u)) >> 8u;
 }
 
 @fragment
@@ -317,6 +414,41 @@ fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
 			if (lp.y >= size.y - fx.uP0.y * size.y) { cov = 1.0; }
 		}
 		o = c * cov;
+	} else if (kind == 8) {
+		let lp = localPos(px);
+		let sc = max(fx.uP0.z, 0.001);
+		let w = i32(fx.uGeom.z * 2.0 / sc + 0.5);
+		let h = i32(fx.uGeom.w * 2.0 / sc + 0.5);
+		let P = i32(fx.uP0.y + 0.5);
+		let u = lp / sc - vec2<f32>(0.5);
+		let i0 = vec2<i32>(floor(u));
+		let f = u - vec2<f32>(i0);
+		let t00 = glitchTexel(i0.x, i0.y, px, lp, w, h, P, sc);
+		let t10 = glitchTexel(i0.x + 1, i0.y, px, lp, w, h, P, sc);
+		let t01 = glitchTexel(i0.x, i0.y + 1, px, lp, w, h, P, sc);
+		let t11 = glitchTexel(i0.x + 1, i0.y + 1, px, lp, w, h, P, sc);
+		o = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
+	} else if (kind == 9) {
+		let lp = localPos(px);
+		let sc = max(fx.uP0.z, 0.001);
+		let w = i32(fx.uGeom.z * 2.0 / sc + 0.5);
+		let h = i32(fx.uGeom.w * 2.0 / sc + 0.5);
+		let P = i32(fx.uP0.y + 0.5);
+		let iq = ((2 * min(P, 65536 - P)) * 255 + 32768) >> 16u;
+		let den = max(w + h, 1);
+		let d = max((w - 1 - i32(floor(lp.x / sc))) + i32(floor(lp.y / sc)), 0);
+		let f = max(255 - (d * 255) / den, 0);
+		let g = div255(div255(f * f) * iq);
+		let a = i32(c.a * 255.0 + 0.5);
+		let cc = floor(c.rgb * 255.0 + 0.5);
+		let kk = vec3<i32>(255, 150, 60);
+		var res = vec3<f32>(0.0);
+		for (var k = 0; k < 3; k = k + 1) {
+			let ci = i32(cc[k]);
+			let l = div255(kk[k] * g);
+			res[k] = f32(min(ci + div255(max(a - ci, 0) * l), 255));
+		}
+		o = vec4<f32>(res / 255.0, c.a);
 	}
 	return o;
 }
