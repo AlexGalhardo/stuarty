@@ -1,35 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 import { audioClip, caller } from "./helpers";
+import { openTone, seconds, tone } from "./sound-support";
 
 // Epic 118 (SDD-026, SDD-012 section 26): a person drops a sound file on /edit-sound with no project at all, trims
 // it, applies the Studio voice preset, normalizes it to -16 LUFS and exports a verified WAV and MP3. The sound is a
 // real file read by the real ingest, and the numbers on the screen are the ones the engine measured.
-
-// A mono 16-bit WAV of a tone with a slow beat, so it has loudness and a spectrum worth measuring.
-function tone(seconds: number, rate = 48000): Buffer {
-	const frames = seconds * rate;
-	const data = Buffer.alloc(frames * 2);
-	for (let i = 0; i < frames; i++) {
-		const envelope = 0.5 + 0.5 * Math.sin((2 * Math.PI * 2 * i) / rate);
-		const sample = Math.sin((2 * Math.PI * 440 * i) / rate) * 0.4 * envelope;
-		data.writeInt16LE(Math.round(sample * 32767), i * 2);
-	}
-	const header = Buffer.alloc(44);
-	header.write("RIFF", 0);
-	header.writeUInt32LE(36 + data.length, 4);
-	header.write("WAVEfmt ", 8);
-	header.writeUInt32LE(16, 16);
-	header.writeUInt16LE(1, 20);
-	header.writeUInt16LE(1, 22);
-	header.writeUInt32LE(rate, 24);
-	header.writeUInt32LE(rate * 2, 28);
-	header.writeUInt16LE(2, 32);
-	header.writeUInt16LE(16, 34);
-	header.write("data", 36);
-	header.writeUInt32LE(data.length, 40);
-	return Buffer.concat([header, data]);
-}
 
 test.describe("sound editor", () => {
 	test.describe.configure({ timeout: 180_000 });
@@ -202,5 +178,50 @@ test.describe("sound editor", () => {
 			assets: unknown[];
 		};
 		expect(media.assets.length).toBe(2);
+	});
+});
+
+test.describe("the live preview (SDD-026 section 5.1)", () => {
+	test.describe.configure({ timeout: 180_000 });
+
+	test("the render plays at once, keeps playing through an edit and is moved by the ruler", async ({
+		page,
+	}) => {
+		await openTone(page);
+		const play = page.getByTestId("sound-play");
+		await play.click();
+		await expect(play).toHaveAttribute("aria-pressed", "true");
+		await expect(page.getByTestId("sound-preview-level")).toContainText(
+			"Preview level",
+		);
+		await expect.poll(() => seconds(page)).toBeGreaterThan(0.4);
+
+		// an edit while it plays: the new render takes over at the playhead, it does not start again from zero
+		const before = await seconds(page);
+		await page.keyboard.press("m");
+		await expect(page.getByTestId("sound-marker")).toHaveCount(1);
+		await expect(page.getByTestId("sound-preview-updating")).toHaveCount(0, {
+			timeout: 30_000,
+		});
+		await expect(play).toHaveAttribute("aria-pressed", "true");
+		await expect.poll(() => seconds(page)).toBeGreaterThan(before);
+
+		// a click on the ruler moves the audio too
+		const ruler = await page.getByTestId("sound-ruler").boundingBox();
+		if (ruler === null) throw new Error("the ruler has no box");
+		await page.mouse.click(ruler.x + 40, ruler.y + ruler.height / 2);
+		await expect.poll(() => seconds(page)).toBeLessThan(2);
+		await play.click();
+		await expect(play).toHaveAttribute("aria-pressed", "false");
+
+		// a drag on the ruler, stopped, moves the playhead
+		await page.mouse.move(ruler.x + 20, ruler.y + ruler.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(ruler.x + 300, ruler.y + ruler.height / 2, {
+			steps: 6,
+		});
+		await page.mouse.up();
+		expect(await seconds(page)).toBeGreaterThan(2);
+		await expect(play).toHaveAttribute("aria-pressed", "false");
 	});
 });

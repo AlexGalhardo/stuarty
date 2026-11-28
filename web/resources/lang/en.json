@@ -1583,9 +1583,19 @@
         "preset_youtube": "YouTube {lufs}",
         "title": "Normalize the mix"
       },
+      "preview": {
+        "failed": "The preview could not be loaded. Press play to try again.",
+        "help": "The level of the sound that plays. It is a picture of the signal, not a measurement: the loudness is in the analysis.",
+        "label": "Preview level",
+        "updating": "Updating the preview"
+      },
       "record": {
         "count_in": "Recording in {n}",
         "denied": "The microphone is not available. Allow it in the browser and try again.",
+        "hear_mic": "Hear the microphone",
+        "hear_mix": "Hear the mix while recording",
+        "headphones": "Use headphones: the sound of the speakers enters the microphone.",
+        "input_level": "Input level",
         "start": "Record",
         "stop": "Stop"
       },

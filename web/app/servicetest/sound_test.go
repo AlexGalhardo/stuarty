@@ -251,6 +251,17 @@ func TestSoundAnalysisOfTheMix(t *testing.T) {
 		t.Fatalf("%v %+v", err, f)
 	}
 
+	// A render that lost its preview file (an edit dropped the folder while a request was reading it) is made
+	// again, not served as a failure.
+	if err := os.Remove(filepath.Join(string(e.dir), filepath.FromSlash(f.Path))); err != nil {
+		t.Fatal(err)
+	}
+
+	if again, err := e.svc.SoundPreview(ctx, service.SoundPreviewRequest{SoundID: id}); err != nil ||
+		again.Size != f.Size {
+		t.Fatalf("a preview whose file vanished: %v %+v", err, again)
+	}
+
 	if _, err := e.svc.SoundPreview(
 		ctx,
 		service.SoundPreviewRequest{SoundID: id, Revision: 1},

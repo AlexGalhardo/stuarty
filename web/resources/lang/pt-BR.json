@@ -1583,9 +1583,19 @@
         "preset_youtube": "YouTube {lufs}",
         "title": "Normalizar a mixagem"
       },
+      "preview": {
+        "failed": "Não foi possível carregar a prévia. Toque em reproduzir para tentar de novo.",
+        "help": "O nível do som que está tocando. É uma imagem do sinal, não uma medição: o volume está na análise.",
+        "label": "Nível da prévia",
+        "updating": "Atualizando a prévia"
+      },
       "record": {
         "count_in": "Gravando em {n}",
         "denied": "O microfone não está disponível. Permita no navegador e tente de novo.",
+        "hear_mic": "Ouvir o microfone",
+        "hear_mix": "Ouvir a mixagem ao gravar",
+        "headphones": "Use fones de ouvido: o som das caixas entra no microfone.",
+        "input_level": "Nível de entrada",
         "start": "Gravar",
         "stop": "Parar"
       },
