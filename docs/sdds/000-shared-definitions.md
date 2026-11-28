@@ -384,7 +384,7 @@ The core's codes are in SDD-002 §A.8. The service adds:
 | `E_AGENT_NOT_FOUND` | the agent profile does not exist (SDD-017 §11) | no |
 | `E_CHAT_NOT_FOUND` | the chat session does not exist, or the caller may not see its project (SDD-017 §11) | no |
 | `E_WEBHOOK_NOT_FOUND` | the webhook or the delivery does not exist (SDD-022 §8) | no |
-| `E_AGENT_UNAVAILABLE` | the hosted agent could not be started or opened; `details.reason` `not_found`, `start_failed`, `exited`, `timeout`, `protocol`, `protocol_version`, `no_http_mcp`, `sign_in_required`, `limit` (SDD-017 §11) | no |
+| `E_AGENT_UNAVAILABLE` | the hosted agent could not be started or opened; `details.reason` `not_found`, `start_failed`, `exited`, `timeout`, `protocol`, `protocol_version`, `no_http_mcp`, `sign_in_required`, `limit` (SDD-017 §11), and for a provider session (ADR-0054, SDD-017 §14) `local_only`, `sign_in_not_supported`, `connection_missing`, `model_no_tools`, `price_unknown` | no |
 | `E_CAPTURE_UNAVAILABLE` | screen capture cannot run here: `details.reason` `platform` (not Windows), `web`, `network_mode`, `ffmpeg_missing`, `helper_missing` or `protocol_version` (SDD-025 §1) | no |
 | `E_CAPTURE_FAILED` | a capture ended badly: `details.reason` `source_gone`, `unsupported`, `encoder_failed`, `io`, `helper_lost`, `no_frames`, `protocol`, or, for a recording made in a browser, `assemble` (the uploaded chunks could not be made into a readable file) or `ffmpeg_missing`; the reason of a recording that failed at its end is the start of its message, as in `no_frames: ...` (SDD-025 §6, §10, §18.5) | no |
 | `E_RECORDING_NOT_FOUND` | the recording does not exist, or the caller may not see it (a dismissed one, SDD-025 §4) | no |
@@ -642,6 +642,7 @@ The operations of the registry of domain `image` (`core/command` registry built 
 | `layer.group`, `layer.ungroup`, `layer.move` | operation | structure: group, ungroup, change order and parent |
 | `layer.transform`, `layer.set`, `layer.crop`, `layer.duplicate`, `layer.remove` | operation | geometry, common properties, crop of an image layer, copy, removal |
 | `layer.replace_source` | operation | give an image layer another file and keep the layer (SDD-021 section 3.2) |
+| `chat` | provider capability | a provider that takes a model request of a conversation with tools, for a provider chat session (ADR-0054, SDD-016 section 13). Also three names of the same decision: `chat.session` (the approval request kind of the budget of a provider session, no job, `payload_ref` `chat:<session id>`), `chat.step` (the ledger kind of one model request of a session), and the session `mode` (`local_acp`, `oauth`, `api_key`) of SDD-017 section 14.1 |
 | `image_edit` | provider capability | a provider that edits a picture it is sent (SDD-016 section 2.4), with the operation `remove_background` of the job `image.edit`; the other operation of that job, `generate`, uses the capability `image` |
 | `layer.set_text`, `layer.set_shape` | operation | change the content or style of a text layer, the look of a shape |
 | `layer.align`, `layer.fit` | operation | align to the canvas or to a layer, fit (cover, contain) |
