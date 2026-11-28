@@ -4531,6 +4531,9 @@ Every `Service` operation has an encoding on each surface. The table is the proo
 | `AssetSetInfo`, `AssetTag` | `media_import` (called with a `hash` and no `paths`) | `asset:set`, `asset:tag` | `PUT /assets/{hash}`, `POST /assets/{hash}/tags` |
 | `AssetRename` | `media_import` (called with a `hash`, no `paths` and `info.name`) | `asset:rename` | `POST /assets/{hash}/rename` |
 | `AssetReveal` | none (exception E-6) | `asset:path` (always `E_PRIVILEGED_SESSION`) | `POST /assets/{hash}/reveal` (local mode, a person only) |
+| `AssetImport` | `media_import` (called with `paths` and no `project_id`) | `asset:import` | `POST /assets/import` |
+| `AssetUpload` | none (bytes are not sent in a tool call) | none | `POST /assets/upload` |
+| `AssetUnlink` | `media_import` (called with a `hash`, no `paths` and `info.unlink`) | `asset:unlink` | `POST /assets/{hash}/unlink` |
 | `AuditList` | none (exception E-3) | `audit` | `GET /audit` (scope `admin`) |
 | `ActivityList` | `history` with `action=activity` | `activity` | `GET /history`, `GET /projects/{id}/activity` (scope `read`) |
 | `TrashEmpty` | none (exception E-4) | none (exception E-4) | `POST /trash/empty` |

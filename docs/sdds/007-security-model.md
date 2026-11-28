@@ -501,6 +501,7 @@ Scopes: `read`, `edit`, `media`, `render`, `admin` (SDD-000 §4). They are indep
 | `CutsPropose` | `GET /projects/{id}/cuts` | - | R | - | - | - | Project and ownership check; the asset must be in the timeline and the caller needs `edit`; it reads two artifacts, starts no job and changes nothing (SDD-024 section 8) |
 | `TranscriptDetectFillers` | `GET /projects/{id}/transcript/fillers` | R | - | - | - | - | As `TranscriptView`; it returns suggestions and changes nothing (SDD-023) |
 | `AssetList` | `GET /assets` | R | - | - | - | - | The files of the projects the caller may see: the owner's in network mode, one project for a project-limited key |
+| `AssetImport`, `AssetUpload`, `AssetUnlink` | `POST /assets/import`, `POST /assets/upload`, `POST /assets/{hash}/unlink` | - | - | R | - | - | Upload rules of SDD-011 §14.13: the size cap before the first byte is kept, a name is never a path, the probe decides the kind, the owner isolates; a key limited to one project cannot bring a file into the library |
 | `FontList` | `GET /fonts` | R | - | - | - | - | Families and weights, and the imported font files by hash (VV-094); in network mode only the files the caller owns (7.7); no per-project data |
 | `Undo`, `Redo` | `POST /projects/{id}/undo`, `/redo` | - | R | - | - | - | Own steps only (ADR-0006) |
 | `HistoryDiff`, `CheckpointList` | `GET /projects/{id}/diff`, `/checkpoints` | R | - | - | - | - | Project and ownership check; names and notes are untrusted text (SDD-003 §3.7.1) |
