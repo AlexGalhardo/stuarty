@@ -60,16 +60,21 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 
 	signedIn := false
 
-	if err := s.conns.WithStored(ctx, connectionID, time.Minute, func(c connections.Credential) error {
+	if err := s.conns.With(ctx, connectionID, func(c connections.Credential) error {
 		signedIn = c.SignedIn
 
 		return nil
 	}); err != nil {
+		if errors.Is(err, connections.ErrNeedsSignIn) {
+			return "", conn, providerSessionRefused(chat.ReasonNeedsSignIn,
+				"the sign-in of this connection must be done again.", "sign in again on the Connections page")
+		}
+
 		return "", conn, providerSessionRefused(chat.ReasonConnectionMissing,
 			"the credential of this connection cannot be read.", "connect it again on the Connections page")
 	}
 
-	if signedIn && conn.Kind == "openai" {
+	if refusesChat(conn.Kind, signedIn) {
 		return "", conn, providerSessionRefused(chat.ReasonSignInNotSupported,
 			"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
 			"connect OpenAI with an API key, or use OpenRouter")
@@ -84,6 +89,11 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 
 	return mode, conn, nil
 }
+
+// refusesChat reports whether a connection cannot run a chat whatever else is true: one made by Sign in with
+// ChatGPT (D-164 question 4). The pages of the provider say nothing of tool use with a plan token (SDD-016 section
+// 12.1), so the service refuses it, and the screen does not offer it.
+func refusesChat(kind string, signedIn bool) bool { return signedIn && kind == "openai" }
 
 // providerProfile makes the provider profile of AgentProfileSet: a connection and a model, no command.
 func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSetRequest) (*agenthost.Profile, error) {
@@ -272,7 +282,7 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 	var res providers.ChatStepResult
 
 	callErr := s.conns.WithTimeout(ctx, sess.ConnectionID, chatStepTimeout, func(c connections.Credential) error {
-		if c.SignedIn && conn.Kind == "openai" {
+		if refusesChat(conn.Kind, c.SignedIn) {
 			return errChatSignIn
 		}
 
