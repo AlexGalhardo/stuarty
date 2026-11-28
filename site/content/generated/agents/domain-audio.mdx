@@ -33,4 +33,13 @@ CLI: `stuarty audio` lists the commands of the domain and `stuarty audio <verb>`
 
 ## Operations
 
-No edit operations yet. The domain is reached through the tools and commands above; operations that a later epic registers in it appear here, and `command_help domain=audio` lists them.
+These 33 operations go in the `operations` of `edit` with `domain=audio`, grouped by namespace; `command_help domain=audio` lists them with their summaries and `command_help name=<operation> domain=audio` gives the arguments of one.
+
+- `audio`: create, set
+- `clip`: add, crossfade, delete, duplicate, move, remove_silences, reverse, set_fade, set_gain, set_speed, slip, split, trim
+- `envelope`: remove_point, set_point
+- `fx`: add, apply_preset, move, remove, set
+- `loudness`: normalize
+- `marker`: add, remove, set
+- `master`: set_target_lufs
+- `track`: add, move, mute, remove, solo, update
