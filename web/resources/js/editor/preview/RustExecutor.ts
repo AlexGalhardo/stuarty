@@ -399,7 +399,6 @@ export class RustExecutor implements PreviewExecutor {
 		return this.windows.peek(frame)?.safe_area ?? null;
 	}
 
-	// A read of the pixels the canvas shows, for the eyedropper.
 	readPicture(side: number): ImageData | null {
 		const canvas = this.canvas;
 		if (canvas === null || canvas.getAttribute("data-drawn") === null) {
@@ -408,6 +407,7 @@ export class RustExecutor implements PreviewExecutor {
 		return pictureOf(canvas, side);
 	}
 
+	// A read of the pixels the canvas shows, for the eyedropper.
 	readColour(x: number, y: number): string | null {
 		const context = this.context2d;
 		const info = this.info;
