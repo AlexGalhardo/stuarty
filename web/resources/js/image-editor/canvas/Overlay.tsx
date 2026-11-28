@@ -150,7 +150,7 @@ export default function Overlay({
 					key={`${g.axis}-${g.from}-${g.to}-${g.at}`}
 					data-testid="image-guide-gap"
 					aria-hidden="true"
-					className="pointer-events-none absolute flex items-center justify-center border-ed-snap text-[10px] leading-none text-ed-snap tabular-nums"
+					className="pointer-events-none absolute flex items-center justify-center border-ed-snap text-xs leading-none text-ed-snap tabular-nums"
 					style={
 						g.axis === "x"
 							? {
