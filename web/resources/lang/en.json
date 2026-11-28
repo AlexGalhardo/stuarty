@@ -548,6 +548,7 @@
         "projects": "Projects",
         "edit-video": "Video editor",
         "edit-image": "Image editor",
+        "edit-sound": "Sound editor",
         "record": "Record",
         "write": "Writing",
         "visual-assets": "Images",
@@ -883,6 +884,9 @@
         },
         "edit-image": {
           "holds": "The image editor: layers, text and thumbnails."
+        },
+        "edit-sound": {
+          "holds": "The sound editor: record, clean, mix and master your audio."
         },
         "write": {
           "holds": "Scripts, copy and blog posts, written alone or with an agent."
@@ -1360,6 +1364,234 @@
         "ask_yes": "Keep running in the background",
         "ask_no": "Not now",
         "ask_later": "You can change this in Settings, Background."
+      }
+    },
+    "sound": {
+      "clip": {
+        "fade_help": "How long the sound takes to rise from silence, or to fall back to it, in seconds. Drag the dot on the clip for the same thing.",
+        "fade_in": "Fade in (s)",
+        "fade_out": "Fade out (s)",
+        "fade_ph": "0.5",
+        "gain": "Clip gain (dB)",
+        "gain_help": "Makes this clip louder (positive) or quieter (negative), from -60 to 24 dB. 0 leaves it as recorded.",
+        "gain_ph": "0",
+        "move": "Clip {name}: drag to move, Delete to remove",
+        "reverse": "Play backwards",
+        "speed": "Speed (%)",
+        "speed_help": "Plays the clip faster or slower, from 50 to 200 percent. The pitch changes with the speed.",
+        "speed_ph": "100",
+        "trim_end": "Trim the end of the clip",
+        "trim_start": "Trim the start of the clip",
+        "waveform": "Waveform of {name}"
+      },
+      "dropzone": {
+        "choose": "Choose a sound or video file",
+        "creating": "Creating the sound...",
+        "opening": "Opening the file...",
+        "opening_asset": "Opening the sound from your library...",
+        "section": "Open a sound",
+        "subtitle": "WAV, MP3, FLAC, M4A, OGG or Opus, or a video whose audio you want. No project needed.",
+        "title": "Drop a sound file here",
+        "uploading": "Sending {name}..."
+      },
+      "editor": {
+        "back": "Back to the sounds",
+        "failed": "The sound could not be opened.",
+        "findings": "{count} to check",
+        "loading": "Opening the sound...",
+        "name": "Name of the sound",
+        "name_help": "The name shown in your list and used for the exported file.",
+        "name_ph": "Episode 12",
+        "panels": "Sound panels",
+        "retry": "Try again",
+        "rev_short": "r{revision}",
+        "title": "Sound editor"
+      },
+      "eq": {
+        "band": "Equaliser band {band}: drag for frequency and gain",
+        "curve": "Response curve of the equaliser"
+      },
+      "error": {
+        "dismiss": "Dismiss the error"
+      },
+      "export": {
+        "bitrate": "Bit rate (kbps)",
+        "bitrate_help": "How much data each second of sound gets: 24 to 320. Higher sounds better and makes a bigger file; 192 suits speech and music.",
+        "bitrate_ph": "192",
+        "bits": "{bits}-bit",
+        "close": "Close",
+        "depth": "Bit depth",
+        "done": "Exported {format}: {bytes} bytes, {chapters} chapters.",
+        "download": "Download",
+        "error": "Error",
+        "findings": "Things to check",
+        "format": "Format",
+        "hint": "The sound is mixed and set to its loudness target, then written and checked.",
+        "measured": "Measured in the file: {lufs} LUFS, true peak {peak} dBTP",
+        "no_findings": "Nothing to check.",
+        "open": "Export",
+        "project": "Project",
+        "run": "Export sound",
+        "send": "Send to video editor",
+        "sent": "Added to the media of the project.",
+        "tag_artist": "Artist",
+        "tag_artist_ph": "Your name",
+        "tag_help": "Written in the file for players and podcast apps. Leave it empty to write nothing.",
+        "tag_title": "Title",
+        "tag_title_ph": "Episode 12",
+        "title": "Export sound",
+        "to_library": "Also keep it in Sound Assets",
+        "warning": "Warning"
+      },
+      "fx": {
+        "add": "Add",
+        "apply_preset": "Apply",
+        "down": "Move down the chain",
+        "empty": "No effects here yet. Add one, or apply a preset.",
+        "enable": "Turn {kind} on or off",
+        "kind": "Kind of effect",
+        "kind_compressor": "Compressor",
+        "kind_deesser": "De-esser",
+        "kind_delay": "Delay",
+        "kind_eq": "Equaliser",
+        "kind_gate": "Noise gate",
+        "kind_limiter": "Limiter",
+        "kind_noise_reduction": "Noise reduction",
+        "kind_reverb": "Reverb",
+        "master": "Master",
+        "preset": "Preset",
+        "preset_broadcast": "Broadcast",
+        "preset_clean_noisy_room": "Clean a noisy room",
+        "preset_podcast": "Podcast",
+        "preset_room_rescue": "Room rescue",
+        "preset_smooth_deesser": "Smooth de-esser",
+        "preset_studio": "Studio voice",
+        "preset_voice": "Voice",
+        "preset_voice_with_music": "Voice with music",
+        "preset_warm_room": "Warm room",
+        "remove": "Remove the effect",
+        "target": "Where the effects apply",
+        "title": "Effects",
+        "up": "Move up the chain"
+      },
+      "index": {
+        "create": "Create empty sound",
+        "documents": "Your sounds",
+        "empty": "Drop a file above, record a take or create an empty sound to begin.",
+        "empty_title": "No sounds yet",
+        "intro": "Record, clean, mix and master your audio, with or without a project.",
+        "loading": "Loading your sounds...",
+        "meta": "{seconds} s, {tracks} tracks",
+        "name": "Name",
+        "name_help": "The name of the new sound. You can change it later.",
+        "name_ph": "Episode 12",
+        "new": "New sound",
+        "title": "Sound editor"
+      },
+      "inspector": {
+        "title": "Properties"
+      },
+      "markers": {
+        "add": "Add at playhead",
+        "chapter": "Chapter",
+        "name": "Marker name",
+        "name_help": "A name for this point of the sound. A chapter is also written into the exported file.",
+        "name_ph": "Intro",
+        "remove": "Remove the marker",
+        "title": "Markers and chapters"
+      },
+      "master": {
+        "ceiling": "True-peak ceiling (dBTP)",
+        "ceiling_help": "The loudest peak the export may reach, from -12 to 0. -1 is the usual safe value.",
+        "ceiling_ph": "-1",
+        "target": "Loudness target (LUFS)",
+        "target_help": "The loudness the export is set to, from -70 to 0. -16 suits a podcast, -14 YouTube.",
+        "target_ph": "-16"
+      },
+      "meters": {
+        "integrated": "Integrated",
+        "momentary": "Momentary",
+        "noise_floor": "Noise floor",
+        "range": "Loudness range",
+        "short_term": "Short-term",
+        "title": "Loudness",
+        "true_peak": "True peak"
+      },
+      "normalize": {
+        "apply": "Normalize",
+        "custom": "Target (LUFS)",
+        "custom_help": "Sets the whole mix to this loudness, from -70 to 0. The true-peak ceiling is kept.",
+        "custom_ph": "-16",
+        "preset_broadcast": "Broadcast {lufs}",
+        "preset_podcast_mono": "Mono podcast {lufs}",
+        "preset_podcast_stereo": "Podcast {lufs}",
+        "preset_youtube": "YouTube {lufs}",
+        "title": "Normalize the mix"
+      },
+      "record": {
+        "denied": "The microphone is not available. Allow it in the browser and try again.",
+        "start": "Record",
+        "stop": "Stop"
+      },
+      "spectrogram": {
+        "label": "Spectrogram of the mix",
+        "missing": "The spectrogram could not be drawn.",
+        "title": "Spectrogram"
+      },
+      "timeline": {
+        "empty": "This sound has no tracks yet. Drop a file on the sound list, or record a take."
+      },
+      "tool": {
+        "delete": "Delete",
+        "duplicate": "Duplicate",
+        "redo": "Redo",
+        "split": "Split at playhead",
+        "undo": "Undo"
+      },
+      "track": {
+        "gain": "Track gain (dB)",
+        "gain_help": "Makes the whole track louder or quieter, from -60 to 24 dB.",
+        "kind_bus": "bus",
+        "kind_music": "music",
+        "kind_sfx": "effects",
+        "kind_voice": "voice",
+        "lock": "Lock the track",
+        "lock_short": "L",
+        "mute": "Mute the track",
+        "mute_short": "M",
+        "name": "Track name",
+        "name_help": "The name of this track in the list.",
+        "name_ph": "Voice",
+        "pan": "Pan",
+        "pan_help": "Places the track between left (-100) and right (100). 0 is the centre.",
+        "pan_ph": "0",
+        "solo": "Solo the track",
+        "solo_short": "S"
+      },
+      "transport": {
+        "label": "Transport and tools",
+        "pause": "Pause",
+        "play": "Play"
+      },
+      "versions": {
+        "empty": "No saved versions yet.",
+        "hint": "Save the sound as it is now, and go back to it whenever you want. Going back is a step you can undo.",
+        "name": "Version name",
+        "name_help": "A name to find this version later, up to 60 characters.",
+        "name_ph": "Before the music",
+        "open": "Versions",
+        "remove": "Remove",
+        "revert": "Go back",
+        "revision": "r{revision}",
+        "save": "Save version",
+        "title": "Versions"
+      },
+      "waveform": {
+        "missing": "The waveform could not be drawn."
+      },
+      "zoom": {
+        "in": "Zoom in",
+        "out": "Zoom out"
       }
     },
     "image": {
@@ -6118,6 +6350,11 @@
         "L_IMAGE_LOW_CONTRAST": "A text layer has low contrast against its background.",
         "L_IMAGE_UPSCALED": "An image layer is scaled well above its original resolution.",
         "L_IMAGE_TEXT_NO_GLYPH": "The selected font is missing one or more characters in this text.",
+        "L_AUDIO_CLIPPING": "The sound reaches 0 dBFS in places and may distort.",
+        "L_AUDIO_LUFS_TARGET": "The loudness of the mix is away from its target.",
+        "L_AUDIO_DEAD_AIR": "The sound has a long silent stretch.",
+        "L_AUDIO_MONO_COMPAT": "The mix loses level when it is heard in mono.",
+        "L_AUDIO_EMPTY": "The sound has no clips to play.",
         "L_SKILL_NO_SKILL_MD": "The skill folder is missing its SKILL.md file.",
         "L_SKILL_FRONT_MATTER": "The skill front matter is missing or invalid.",
         "L_SKILL_NAME": "The skill name is missing or invalid.",

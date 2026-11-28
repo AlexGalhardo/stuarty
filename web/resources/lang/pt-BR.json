@@ -548,6 +548,7 @@
         "projects": "Projetos",
         "edit-video": "Editor de vídeo",
         "edit-image": "Editor de imagem",
+        "edit-sound": "Editor de som",
         "record": "Gravar",
         "write": "Escrita",
         "visual-assets": "Visuais",
@@ -883,6 +884,9 @@
         },
         "edit-image": {
           "holds": "O editor de imagem: camadas, texto e miniaturas."
+        },
+        "edit-sound": {
+          "holds": "O editor de som: grave, limpe, mixe e masterize seu áudio."
         },
         "write": {
           "holds": "Roteiros, textos de divulgação e artigos de blog, escritos sozinho ou com um agente."
@@ -1360,6 +1364,234 @@
         "ask_yes": "Continuar rodando em segundo plano",
         "ask_no": "Agora não",
         "ask_later": "Você pode mudar isto em Configurações, Segundo plano."
+      }
+    },
+    "sound": {
+      "clip": {
+        "fade_help": "Quanto tempo o som leva para subir do silêncio, ou para voltar a ele, em segundos. Arraste o ponto no clipe para o mesmo efeito.",
+        "fade_in": "Fade in (s)",
+        "fade_out": "Fade out (s)",
+        "fade_ph": "0,5",
+        "gain": "Ganho do clipe (dB)",
+        "gain_help": "Deixa este clipe mais alto (positivo) ou mais baixo (negativo), de -60 a 24 dB. 0 mantém como foi gravado.",
+        "gain_ph": "0",
+        "move": "Clipe {name}: arraste para mover, Delete para remover",
+        "reverse": "Tocar ao contrário",
+        "speed": "Velocidade (%)",
+        "speed_help": "Toca o clipe mais rápido ou mais devagar, de 50 a 200 por cento. O tom muda junto com a velocidade.",
+        "speed_ph": "100",
+        "trim_end": "Cortar o fim do clipe",
+        "trim_start": "Cortar o início do clipe",
+        "waveform": "Forma de onda de {name}"
+      },
+      "dropzone": {
+        "choose": "Escolher um arquivo de som ou vídeo",
+        "creating": "Criando o som...",
+        "opening": "Abrindo o arquivo...",
+        "opening_asset": "Abrindo o som da sua biblioteca...",
+        "section": "Abrir um som",
+        "subtitle": "WAV, MP3, FLAC, M4A, OGG ou Opus, ou um vídeo cujo áudio você quer. Não precisa de projeto.",
+        "title": "Solte um arquivo de som aqui",
+        "uploading": "Enviando {name}..."
+      },
+      "editor": {
+        "back": "Voltar para os sons",
+        "failed": "Não foi possível abrir o som.",
+        "findings": "{count} para verificar",
+        "loading": "Abrindo o som...",
+        "name": "Nome do som",
+        "name_help": "O nome mostrado na sua lista e usado no arquivo exportado.",
+        "name_ph": "Episódio 12",
+        "panels": "Painéis do som",
+        "retry": "Tentar de novo",
+        "rev_short": "r{revision}",
+        "title": "Editor de som"
+      },
+      "eq": {
+        "band": "Banda {band} do equalizador: arraste para frequência e ganho",
+        "curve": "Curva de resposta do equalizador"
+      },
+      "error": {
+        "dismiss": "Dispensar o erro"
+      },
+      "export": {
+        "bitrate": "Taxa de bits (kbps)",
+        "bitrate_help": "Quantos dados cada segundo de som recebe: de 24 a 320. Mais alto soa melhor e gera arquivo maior; 192 serve para fala e música.",
+        "bitrate_ph": "192",
+        "bits": "{bits} bits",
+        "close": "Fechar",
+        "depth": "Profundidade de bits",
+        "done": "Exportado {format}: {bytes} bytes, {chapters} capítulos.",
+        "download": "Baixar",
+        "error": "Erro",
+        "findings": "Coisas para verificar",
+        "format": "Formato",
+        "hint": "O som é mixado e ajustado ao alvo de volume, depois gravado e conferido.",
+        "measured": "Medido no arquivo: {lufs} LUFS, pico real {peak} dBTP",
+        "no_findings": "Nada para verificar.",
+        "open": "Exportar",
+        "project": "Projeto",
+        "run": "Exportar som",
+        "send": "Enviar ao editor de vídeo",
+        "sent": "Adicionado à mídia do projeto.",
+        "tag_artist": "Artista",
+        "tag_artist_ph": "Seu nome",
+        "tag_help": "Gravado no arquivo para players e apps de podcast. Deixe vazio para não gravar nada.",
+        "tag_title": "Título",
+        "tag_title_ph": "Episódio 12",
+        "title": "Exportar som",
+        "to_library": "Guardar também em Sons",
+        "warning": "Aviso"
+      },
+      "fx": {
+        "add": "Adicionar",
+        "apply_preset": "Aplicar",
+        "down": "Descer na cadeia",
+        "empty": "Ainda não há efeitos aqui. Adicione um ou aplique um preset.",
+        "enable": "Ligar ou desligar {kind}",
+        "kind": "Tipo de efeito",
+        "kind_compressor": "Compressor",
+        "kind_deesser": "De-esser",
+        "kind_delay": "Delay",
+        "kind_eq": "Equalizador",
+        "kind_gate": "Noise gate",
+        "kind_limiter": "Limitador",
+        "kind_noise_reduction": "Redução de ruído",
+        "kind_reverb": "Reverb",
+        "master": "Master",
+        "preset": "Preset",
+        "preset_broadcast": "Broadcast",
+        "preset_clean_noisy_room": "Limpar sala ruidosa",
+        "preset_podcast": "Podcast",
+        "preset_room_rescue": "Resgate de sala",
+        "preset_smooth_deesser": "De-esser suave",
+        "preset_studio": "Voz de estúdio",
+        "preset_voice": "Voz",
+        "preset_voice_with_music": "Voz com música",
+        "preset_warm_room": "Sala quente",
+        "remove": "Remover o efeito",
+        "target": "Onde os efeitos valem",
+        "title": "Efeitos",
+        "up": "Subir na cadeia"
+      },
+      "index": {
+        "create": "Criar som vazio",
+        "documents": "Seus sons",
+        "empty": "Solte um arquivo acima, grave uma take ou crie um som vazio para começar.",
+        "empty_title": "Nenhum som ainda",
+        "intro": "Grave, limpe, mixe e masterize seu áudio, com ou sem projeto.",
+        "loading": "Carregando seus sons...",
+        "meta": "{seconds} s, {tracks} faixas",
+        "name": "Nome",
+        "name_help": "O nome do novo som. Você pode mudar depois.",
+        "name_ph": "Episódio 12",
+        "new": "Novo som",
+        "title": "Editor de som"
+      },
+      "inspector": {
+        "title": "Propriedades"
+      },
+      "markers": {
+        "add": "Adicionar no cursor",
+        "chapter": "Capítulo",
+        "name": "Nome do marcador",
+        "name_help": "Um nome para este ponto do som. Um capítulo também é gravado no arquivo exportado.",
+        "name_ph": "Abertura",
+        "remove": "Remover o marcador",
+        "title": "Marcadores e capítulos"
+      },
+      "master": {
+        "ceiling": "Teto de pico real (dBTP)",
+        "ceiling_help": "O pico mais alto que a exportação pode atingir, de -12 a 0. -1 é o valor seguro de costume.",
+        "ceiling_ph": "-1",
+        "target": "Alvo de volume (LUFS)",
+        "target_help": "O volume em que a exportação é ajustada, de -70 a 0. -16 serve para podcast, -14 para YouTube.",
+        "target_ph": "-16"
+      },
+      "meters": {
+        "integrated": "Integrado",
+        "momentary": "Momentâneo",
+        "noise_floor": "Piso de ruído",
+        "range": "Faixa de volume",
+        "short_term": "Curto prazo",
+        "title": "Volume",
+        "true_peak": "Pico real"
+      },
+      "normalize": {
+        "apply": "Normalizar",
+        "custom": "Alvo (LUFS)",
+        "custom_help": "Ajusta a mixagem inteira para este volume, de -70 a 0. O teto de pico real é mantido.",
+        "custom_ph": "-16",
+        "preset_broadcast": "Broadcast {lufs}",
+        "preset_podcast_mono": "Podcast mono {lufs}",
+        "preset_podcast_stereo": "Podcast {lufs}",
+        "preset_youtube": "YouTube {lufs}",
+        "title": "Normalizar a mixagem"
+      },
+      "record": {
+        "denied": "O microfone não está disponível. Permita no navegador e tente de novo.",
+        "start": "Gravar",
+        "stop": "Parar"
+      },
+      "spectrogram": {
+        "label": "Espectrograma da mixagem",
+        "missing": "Não foi possível desenhar o espectrograma.",
+        "title": "Espectrograma"
+      },
+      "timeline": {
+        "empty": "Este som ainda não tem faixas. Solte um arquivo na lista de sons ou grave uma take."
+      },
+      "tool": {
+        "delete": "Excluir",
+        "duplicate": "Duplicar",
+        "redo": "Refazer",
+        "split": "Dividir no cursor",
+        "undo": "Desfazer"
+      },
+      "track": {
+        "gain": "Ganho da faixa (dB)",
+        "gain_help": "Deixa a faixa inteira mais alta ou mais baixa, de -60 a 24 dB.",
+        "kind_bus": "bus",
+        "kind_music": "música",
+        "kind_sfx": "efeitos",
+        "kind_voice": "voz",
+        "lock": "Travar a faixa",
+        "lock_short": "T",
+        "mute": "Silenciar a faixa",
+        "mute_short": "M",
+        "name": "Nome da faixa",
+        "name_help": "O nome desta faixa na lista.",
+        "name_ph": "Voz",
+        "pan": "Pan",
+        "pan_help": "Posiciona a faixa entre esquerda (-100) e direita (100). 0 é o centro.",
+        "pan_ph": "0",
+        "solo": "Solar a faixa",
+        "solo_short": "S"
+      },
+      "transport": {
+        "label": "Transporte e ferramentas",
+        "pause": "Pausar",
+        "play": "Tocar"
+      },
+      "versions": {
+        "empty": "Nenhuma versão salva ainda.",
+        "hint": "Salve o som como está agora e volte a ele quando quiser. Voltar é um passo que dá para desfazer.",
+        "name": "Nome da versão",
+        "name_help": "Um nome para achar esta versão depois, até 60 caracteres.",
+        "name_ph": "Antes da música",
+        "open": "Versões",
+        "remove": "Remover",
+        "revert": "Voltar",
+        "revision": "r{revision}",
+        "save": "Salvar versão",
+        "title": "Versões"
+      },
+      "waveform": {
+        "missing": "Não foi possível desenhar a forma de onda."
+      },
+      "zoom": {
+        "in": "Aproximar",
+        "out": "Afastar"
       }
     },
     "image": {
@@ -6118,6 +6350,11 @@
         "L_IMAGE_LOW_CONTRAST": "Uma camada de texto tem pouco contraste com o fundo.",
         "L_IMAGE_UPSCALED": "Uma camada de imagem está ampliada bem acima da resolução original.",
         "L_IMAGE_TEXT_NO_GLYPH": "A fonte selecionada não possui um ou mais caracteres deste texto.",
+        "L_AUDIO_CLIPPING": "O som chega a 0 dBFS em alguns pontos e pode distorcer.",
+        "L_AUDIO_LUFS_TARGET": "O volume da mixagem está longe do alvo.",
+        "L_AUDIO_DEAD_AIR": "O som tem um trecho longo de silêncio.",
+        "L_AUDIO_MONO_COMPAT": "A mixagem perde volume quando ouvida em mono.",
+        "L_AUDIO_EMPTY": "O som não tem clipes para tocar.",
         "L_SKILL_NO_SKILL_MD": "A pasta da skill não tem o arquivo SKILL.md.",
         "L_SKILL_FRONT_MATTER": "O cabeçalho da skill está ausente ou inválido.",
         "L_SKILL_NAME": "O nome da skill está ausente ou inválido.",

@@ -156,6 +156,14 @@ export function SoundRow({
 			aria-current={selected}
 			data-asset-hash={asset.hash}
 			data-testid="sound-row"
+			// A double click opens the sound in the Sound Editor (epic 118); the audio player keeps its own clicks.
+			onDoubleClick={(event) => {
+				if ((event.target as HTMLElement).closest("audio") === null) {
+					window.location.assign(
+						`/edit-sound?asset=${encodeURIComponent(asset.hash)}`,
+					);
+				}
+			}}
 		>
 			{/* The menu is on the header only: the player keeps the context menu of the browser. */}
 			{rename === undefined ? (

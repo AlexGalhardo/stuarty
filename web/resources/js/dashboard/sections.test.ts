@@ -16,6 +16,7 @@ describe("SECTIONS", () => {
 			"projects",
 			"edit-video",
 			"edit-image",
+			"edit-sound",
 			"write",
 			"record",
 			"visual-assets",
@@ -31,7 +32,7 @@ describe("SECTIONS", () => {
 	});
 
 	test("each has its own path and icon", () => {
-		expect(new Set(SECTIONS.map((s) => s.path)).size).toBe(14);
+		expect(new Set(SECTIONS.map((s) => s.path)).size).toBe(15);
 		for (const s of SECTIONS) {
 			expect(s.path).toBe(`/${s.key}`);
 			expect(s.icon).toBeTruthy();
