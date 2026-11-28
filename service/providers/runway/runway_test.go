@@ -1,0 +1,156 @@
+package runway_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/AlexGalhardo/stuarty/core/provider"
+	"github.com/AlexGalhardo/stuarty/internal/outbound"
+	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/connections/connectionstest"
+	"github.com/AlexGalhardo/stuarty/service/providers"
+	"github.com/AlexGalhardo/stuarty/service/providers/providertest"
+	"github.com/AlexGalhardo/stuarty/service/providers/runway"
+)
+
+// The answers below are written by hand from the documentation of the Runway API (SDD-016 section 2.5, read on
+// 2026-11-28): no key and no call to the real service was available, so nothing here was recorded from it.
+
+const (
+	secret = "key_SECRET0123456789"
+	tid    = "17f20503-6c24-4c16-946b-35dbbce2af2f"
+)
+
+var (
+	auth = map[string]string{"Authorization": "Bearer " + secret, "X-Runway-Version": "2024-11-06"}
+	mp4  = append([]byte("\x00\x00\x00\x18ftypisom"), bytes.Repeat([]byte{1}, 64)...)
+	vreq = provider.VideoRequest{Model: runway.Model, Prompt: "a boat", Seconds: 6, Aspect: "9:16"}
+)
+
+func run(
+	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *runway.Adapter), xs ...providertest.Exchange,
+) *providertest.Recorder {
+	t.Helper()
+
+	rec := providertest.Serve(t, "testdata", xs...)
+
+	connectionstest.New(t, runway.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
+		fn(ctx, c, runway.New())
+	})
+
+	return rec
+}
+
+func task(status, output string) string {
+	return `{"id":"` + tid + `","status":"` + status + `","output":` + output + `}`
+}
+
+func TestSubmitPollFetchCancel(t *testing.T) {
+	rec := run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+		id, err := a.Submit(ctx, c, vreq, nil)
+		if err != nil || id != tid {
+			t.Fatalf("submit = %q, %v", id, err)
+		}
+
+		for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
+			st, perr := a.Poll(ctx, c, id)
+			if perr != nil || st.State != want {
+				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+			}
+		}
+
+		f, err := a.Fetch(ctx, c, id, 1<<20)
+		if err != nil || !bytes.Equal(f.Data, mp4) {
+			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+		}
+
+		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
+			t.Fatalf("cancel = %v, %v", ok, cerr)
+		}
+	},
+		providertest.JSON("POST", "/v1/text_to_video", auth, 200, `{"id":"`+tid+`"}`),
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("THROTTLED", "null")),
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("RUNNING", "null")),
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("SUCCEEDED", `["{{ENDPOINT}}/o/v.mp4"]`)),
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("SUCCEEDED", `["{{ENDPOINT}}/o/v.mp4"]`)),
+		providertest.Exchange{Method: "GET", Path: "/o/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.Exchange{Method: "DELETE", Path: "/v1/tasks/" + tid, Header: auth, Status: 204},
+	)
+
+	for _, want := range []string{`"model":"gen4.5"`, `"promptText":"a boat"`, `"ratio":"720:1280"`, `"duration":6`} {
+		if !strings.Contains(rec.Body(0), want) {
+			t.Errorf("submit body %s lacks %s", rec.Body(0), want)
+		}
+	}
+}
+
+func TestFailedIsChargedAndCancelledIsNot(t *testing.T) {
+	run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+		for _, want := range []bool{true, false} {
+			st, err := a.Poll(ctx, c, tid)
+			if err != nil || st.State != providers.VideoFailed || st.Charged != want {
+				t.Fatalf("poll = %+v, %v; want charged %v", st, err, want)
+			}
+		}
+	},
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("FAILED", "null")),
+		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("CANCELLED", "null")),
+	)
+}
+
+func TestAResultOnAHostTheConnectionDoesNotListIsRefused(t *testing.T) {
+	rec := run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+		_, err := a.Fetch(ctx, c, tid, 1<<20)
+		if !errors.Is(err, outbound.ErrDestination) {
+			t.Fatalf("err = %v, want the destination error of the gate", err)
+		}
+	}, providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("SUCCEEDED", `["https://cdn.example.test/v.mp4"]`)))
+
+	if len(rec.Requests) != 1 {
+		t.Fatalf("%d requests, want only the task", len(rec.Requests))
+	}
+}
+
+func TestARequestTheModelCannotTakeIsRefusedBeforeARequest(t *testing.T) {
+	rec := run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+		bad := []provider.VideoRequest{
+			{Model: "gen4_turbo", Prompt: "x", Seconds: 5, Aspect: "16:9"},
+			{Model: runway.Model, Prompt: "x", Seconds: 5, Aspect: "1:1"},
+			{Model: runway.Model, Prompt: strings.Repeat("x", 1001), Seconds: 5, Aspect: "16:9"},
+		}
+
+		for _, r := range bad {
+			if _, err := a.Submit(ctx, c, r, nil); err == nil {
+				t.Errorf("%+v was submitted", r)
+			}
+		}
+
+		if _, err := a.Poll(ctx, c, "../tasks"); err == nil {
+			t.Error("a task id with a path was polled")
+		}
+	})
+
+	if len(rec.Requests) != 0 {
+		t.Fatalf("%d requests were made", len(rec.Requests))
+	}
+}
+
+func TestErrorsNeverCarryTheKeyOrTheBody(t *testing.T) {
+	for status, kind := range map[int]string{401: providers.KindAuth, 429: providers.KindRateLimited, 500: providers.KindUnavailable, 400: providers.KindBadRequest} {
+		run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+			_, err := a.Submit(ctx, c, vreq, nil)
+
+			pe, ok := providers.AsError(err)
+			if !ok || pe.Kind != kind {
+				t.Fatalf("status %d: err = %v, want %s", status, err, kind)
+			}
+
+			if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "ECHO") {
+				t.Fatalf("the error holds the key or the body: %v", err)
+			}
+		}, providertest.JSON("POST", "/v1/text_to_video", auth, status, `{"error":"ECHO `+secret+`"}`))
+	}
+}
