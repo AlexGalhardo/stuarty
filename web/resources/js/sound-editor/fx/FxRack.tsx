@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { FieldLabel } from "@/components/FieldHelp";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { FX_KINDS, FX_PRESETS, type FxParamSpec } from "@/generated/audio-fx";
@@ -14,9 +15,18 @@ function specsOf(kind: string): readonly FxParamSpec[] {
 	return FX_KINDS.find((k) => k.kind === kind)?.params ?? [];
 }
 
+// The translation key of a parameter: the bands of the equaliser (b1_hz to b6_q) share one text with their number.
+export function paramKey(name: string): { key: string; band: number } {
+	const match = /^b(\d)_(.+)$/.exec(name);
+	return match === null
+		? { key: name, band: 0 }
+		: { key: `band_${match[2]}`, band: Number(match[1]) };
+}
+
 // One parameter as a slider: the value is drafted while the pointer moves and sent as one command when it is let
 // go, so a drag is one undo step. The range is the core one (the generated catalogue), never a copy.
 function Param({ fx, spec }: { fx: SoundFx; spec: FxParamSpec }): ReactNode {
+	const t = useT();
 	const store = useSoundStore();
 	const stored = fx.params?.[spec.name] ?? spec.default;
 	const [draft, setDraft] = useState(stored);
@@ -32,18 +42,27 @@ function Param({ fx, spec }: { fx: SoundFx; spec: FxParamSpec }): ReactNode {
 		]);
 	};
 
+	const { key, band } = paramKey(spec.name);
+	const label = t(`ui.sound.fx.param.${key}`, { band });
+	const id = `sound-param-${fx.id}-${spec.name}`;
+
 	return (
-		<label className="flex items-center gap-2 text-xs">
-			<span className="w-24 shrink-0 truncate font-mono" title={spec.name}>
-				{spec.name}
-			</span>
+		<div className="flex items-center gap-2 text-xs">
+			<FieldLabel
+				htmlFor={id}
+				label={label}
+				help={t(`ui.sound.fx.param_help.${key}`)}
+				className="w-32 shrink-0"
+				labelClassName="truncate text-xs"
+			/>
 			<input
+				id={id}
 				type="range"
 				min={spec.min}
 				max={spec.max}
 				step={step}
 				value={draft}
-				aria-label={spec.name}
+				aria-label={label}
 				data-testid={`sound-param-${spec.name}`}
 				className="min-w-0 flex-1"
 				onChange={(event) => setDraft(Number(event.target.value))}
@@ -54,7 +73,7 @@ function Param({ fx, spec }: { fx: SoundFx; spec: FxParamSpec }): ReactNode {
 			<span className="w-16 shrink-0 text-right font-mono tabular-nums">
 				{draft.toFixed(spec.max - spec.min > 50 ? 0 : 2)} {spec.unit}
 			</span>
-		</label>
+		</div>
 	);
 }
 
