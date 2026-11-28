@@ -63,7 +63,12 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 		CanTT *bool  `json:"can_do_text_to_speech"`
 	}
 
-	if err := wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: "/v1/models", Header: headers(c)}, &ans); err != nil {
+	if err := wire.JSON(
+		ctx,
+		c,
+		wire.Call{Method: http.MethodGet, Path: "/v1/models", Header: headers(c)},
+		&ans,
+	); err != nil {
 		return nil, err
 	}
 

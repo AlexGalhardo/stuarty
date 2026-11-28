@@ -53,17 +53,32 @@ func submitted(pollingURL string) string {
 func TestGenerateSubmitsPollsTheCheckedAddressAndDownloadsWithoutTheKey(t *testing.T) {
 	poll := "/v1/get_result?id=" + tid
 
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *bfl.Adapter) {
-		res, err := a.GenerateImages(ctx, c, req, 1<<20)
-		if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *bfl.Adapter) {
+			res, err := a.GenerateImages(ctx, c, req, 1<<20)
+			if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
 		providertest.JSON("POST", "/v1/flux-2-pro", auth, 200, submitted("{{ENDPOINT}}"+poll)),
 		providertest.JSON("GET", poll, auth, 200, `{"id":"`+tid+`","status":"Pending","result":null}`),
 		providertest.JSON("GET", poll, auth, 200, `{"id":"`+tid+`","status":"Generating","progress":0.5}`),
-		providertest.JSON("GET", poll, auth, 200, `{"id":"`+tid+`","status":"Ready","result":{"sample":"{{ENDPOINT}}/d/i.png"}}`),
-		providertest.Exchange{Method: "GET", Path: "/d/i.png", Absent: []string{"x-key"}, Status: 200, Body: png, ContentType: "image/png"},
+		providertest.JSON(
+			"GET",
+			poll,
+			auth,
+			200,
+			`{"id":"`+tid+`","status":"Ready","result":{"sample":"{{ENDPOINT}}/d/i.png"}}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/d/i.png",
+			Absent:      []string{"x-key"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
 	for _, want := range []string{`"prompt":"a fox"`, `"width":1280`, `"height":720`, `"output_format":"png"`} {
@@ -112,21 +127,29 @@ func TestARegionalPollingAddressPassesTheCheckAndTheGateStopsAHostTheConnectionD
 func TestModerationIsARefusalAndAResultOnAForeignHostIsRefused(t *testing.T) {
 	poll := "/v1/get_result?id=" + tid
 
-	run(t, func(ctx context.Context, c connections.Credential, a *bfl.Adapter) {
-		_, err := a.GenerateImages(ctx, c, req, 1<<20)
-		if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindRefused {
-			t.Fatalf("err = %v, want a refusal", err)
-		}
+	run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *bfl.Adapter) {
+			_, err := a.GenerateImages(ctx, c, req, 1<<20)
+			if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindRefused {
+				t.Fatalf("err = %v, want a refusal", err)
+			}
 
-		_, err = a.GenerateImages(ctx, c, req, 1<<20)
-		if !errors.Is(err, outbound.ErrDestination) {
-			t.Fatalf("err = %v, want the destination error of the gate", err)
-		}
-	},
+			_, err = a.GenerateImages(ctx, c, req, 1<<20)
+			if !errors.Is(err, outbound.ErrDestination) {
+				t.Fatalf("err = %v, want the destination error of the gate", err)
+			}
+		},
 		providertest.JSON("POST", "/v1/flux-2-pro", auth, 200, submitted("{{ENDPOINT}}"+poll)),
 		providertest.JSON("GET", poll, auth, 200, `{"id":"`+tid+`","status":"Content Moderated"}`),
 		providertest.JSON("POST", "/v1/flux-2-pro", auth, 200, submitted("{{ENDPOINT}}"+poll)),
-		providertest.JSON("GET", poll, auth, 200, `{"id":"`+tid+`","status":"Ready","result":{"sample":"https://delivery.example.test/i.png"}}`),
+		providertest.JSON(
+			"GET",
+			poll,
+			auth,
+			200,
+			`{"id":"`+tid+`","status":"Ready","result":{"sample":"https://delivery.example.test/i.png"}}`,
+		),
 	)
 }
 

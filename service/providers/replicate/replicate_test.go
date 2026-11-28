@@ -32,16 +32,19 @@ var (
 )
 
 func run(
-	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *replicate.Adapter), xs ...providertest.Exchange,
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *replicate.Adapter),
+	xs ...providertest.Exchange,
 ) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 	a := &replicate.Adapter{Interval: 1}
 
-	connectionstest.New(t, replicate.ID, rec.Endpoint("/v1"), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, a)
-	})
+	connectionstest.New(t, replicate.ID, rec.Endpoint("/v1"), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, a)
+		})
 
 	return rec
 }
@@ -52,34 +55,49 @@ func pred(status, output string) string {
 }
 
 func TestVideoCreatePollFetchCancel(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *replicate.Adapter) {
-		id, err := a.Submit(ctx, c, vreq, nil)
-		if err != nil || id != pid {
-			t.Fatalf("submit = %q, %v", id, err)
-		}
-
-		for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
-			st, perr := a.Poll(ctx, c, id)
-			if perr != nil || st.State != want {
-				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *replicate.Adapter) {
+			id, err := a.Submit(ctx, c, vreq, nil)
+			if err != nil || id != pid {
+				t.Fatalf("submit = %q, %v", id, err)
 			}
-		}
 
-		f, err := a.Fetch(ctx, c, id, 1<<20)
-		if err != nil || !bytes.Equal(f.Data, mp4) {
-			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
-		}
+			for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
+				st, perr := a.Poll(ctx, c, id)
+				if perr != nil || st.State != want {
+					t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+				}
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
-			t.Fatalf("cancel = %v, %v; a canceled prediction is billed, so it is never a confirmation", ok, cerr)
-		}
-	},
-		providertest.JSON("POST", "/v1/models/kwaivgi/kling-v2.5-turbo-pro/predictions", auth, 201, pred("starting", "null")),
+			f, err := a.Fetch(ctx, c, id, 1<<20)
+			if err != nil || !bytes.Equal(f.Data, mp4) {
+				t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+			}
+
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
+				t.Fatalf("cancel = %v, %v; a canceled prediction is billed, so it is never a confirmation", ok, cerr)
+			}
+		},
+		providertest.JSON(
+			"POST",
+			"/v1/models/kwaivgi/kling-v2.5-turbo-pro/predictions",
+			auth,
+			201,
+			pred("starting", "null"),
+		),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("starting", "null")),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("processing", "null")),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("succeeded", `"{{ENDPOINT}}/d/v.mp4"`)),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("succeeded", `"{{ENDPOINT}}/d/v.mp4"`)),
-		providertest.Exchange{Method: "GET", Path: "/d/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/d/v.mp4",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        mp4,
+			ContentType: "video/mp4",
+		},
 		providertest.JSON("POST", "/v1/predictions/"+pid+"/cancel", auth, 200, pred("canceled", "null")),
 	)
 
@@ -106,18 +124,33 @@ func TestPollFailedAndCanceledAreChargedAndAbortedIsNot(t *testing.T) {
 }
 
 func TestImageOutputIsAListAndIsDownloadedWithoutTheKey(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *replicate.Adapter) {
-		res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
-			Model: replicate.ImageModel, Prompt: "a fox", Size: "1536x1024", Count: 1,
-		}, 1<<20)
-		if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
-		providertest.JSON("POST", "/v1/models/black-forest-labs/flux-schnell/predictions", auth, 201, pred("starting", "null")),
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *replicate.Adapter) {
+			res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
+				Model: replicate.ImageModel, Prompt: "a fox", Size: "1536x1024", Count: 1,
+			}, 1<<20)
+			if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
+		providertest.JSON(
+			"POST",
+			"/v1/models/black-forest-labs/flux-schnell/predictions",
+			auth,
+			201,
+			pred("starting", "null"),
+		),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("processing", "null")),
 		providertest.JSON("GET", "/v1/predictions/"+pid, auth, 200, pred("succeeded", `["{{ENDPOINT}}/d/i.png"]`)),
-		providertest.Exchange{Method: "GET", Path: "/d/i.png", Absent: []string{"Authorization"}, Status: 200, Body: png, ContentType: "image/png"},
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/d/i.png",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
 	if b := rec.Body(0); !strings.Contains(b, `"aspect_ratio":"3:2"`) || !strings.Contains(b, `"num_outputs":1`) {

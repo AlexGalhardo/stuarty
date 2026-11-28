@@ -104,8 +104,11 @@ func (s *svc) ProviderList(ctx context.Context, _ ProviderListRequest) (*Provide
 
 	out := &ProviderListResult{Providers: []ProviderView{}, Prices: prices}
 
-	for _, d := range s.providers.Descriptors() {
-		v := ProviderView{Descriptor: d, Connections: []string{}}
+	descriptors := s.providers.Descriptors()
+
+	for i := range descriptors {
+		d := &descriptors[i]
+		v := ProviderView{Descriptor: *d, Connections: []string{}}
 
 		for i := range conns {
 			if conns[i].Kind == d.ID {
