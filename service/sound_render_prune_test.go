@@ -30,7 +30,7 @@ func TestPruneSoundRendersKeepsWhatWasJustRendered(t *testing.T) {
 		}
 	}
 
-	pruneSoundRenders(dir, "cccc", renderGrace)
+	pruneSoundRenders(dir, "cccc")
 
 	left := map[string]bool{}
 
@@ -62,5 +62,5 @@ func TestPruneSoundRendersKeepsWhatWasJustRendered(t *testing.T) {
 	}
 
 	// A folder that is not there is nothing to prune.
-	pruneSoundRenders(filepath.Join(dir, "missing"), "", renderGrace)
+	pruneSoundRenders(filepath.Join(dir, "missing"), "")
 }
