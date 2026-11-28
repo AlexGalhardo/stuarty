@@ -103,3 +103,43 @@ func TestMediaToolsReachTheLibrary(t *testing.T) {
 		t.Errorf("an asset_id with no project must be refused: %s", textOf(t, bad))
 	}
 }
+
+// media_import with paths and no project_id brings the files into the library, and with a hash and info.unlink
+// lets the library go of one (SDD-011 section 14.13, epic 106); neither adds a tool.
+func TestMediaImportWithNoProjectReachesTheLibrary(t *testing.T) {
+	t.Parallel()
+
+	env := testenv.New(t, testenv.Options{})
+	cs := connect(t, env.Service, Options{}, "claude-code")
+	clip := env.WriteFile(t, "loose.mov", "not really a video")
+
+	imp := ok(t, call(t, cs, "media_import", map[string]any{"paths": []any{clip}, "wait_ms": 10000}))
+
+	assets, _ := structured(t, imp)["assets"].([]any)
+	if len(assets) != 1 {
+		t.Fatalf("import = %v", structured(t, imp))
+	}
+
+	hash, _ := assets[0].(map[string]any)["hash"].(string)
+	if hash == "" {
+		t.Fatalf("no hash in %v", assets)
+	}
+
+	list := ok(t, call(t, cs, "media_inspect", map[string]any{"library": map[string]any{}}))
+
+	found, _ := structured(t, list)["assets"].([]any)
+	if len(found) != 1 || found[0].(map[string]any)["hash"] != hash || found[0].(map[string]any)["projects"] != float64(0) {
+		t.Fatalf("library list = %v", structured(t, list))
+	}
+
+	detail := ok(t, call(t, cs, "media_inspect", map[string]any{"hash": hash}))
+	if structured(t, detail)["library_only"] != true || !strings.Contains(textOf(t, detail), "library only") {
+		t.Errorf("detail = %v", structured(t, detail))
+	}
+
+	ok(t, call(t, cs, "media_import", map[string]any{"hash": hash, "info": map[string]any{"unlink": true}}))
+
+	if gone := call(t, cs, "media_inspect", map[string]any{"hash": hash}); !gone.IsError {
+		t.Error("the file is still in the library after info.unlink")
+	}
+}

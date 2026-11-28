@@ -1,6 +1,6 @@
 ---
 title: "project_create"
-description: "Create project. A project, no timeline yet (project_item add timeline)."
+description: "Create project. Create project (name 4-32, description 64-1024, SMART goal 16-280 + due YYYY-MM-DD)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-A project, no timeline yet (project_item add timeline). name 4-32 letters/digits, description 64-1024, goal: SMART parts 16-280 each + due YYYY-MM-DD; all required, agents read them first. from copies one. preset, fps: ignored.
+Create project (name 4-32, description 64-1024, SMART goal 16-280 + due YYYY-MM-DD). from copies one. standalone=true opens a standalone video (optional path/asset_hash/preset/fps).
 
 ## Behaviour
 
@@ -31,6 +31,9 @@ These are the annotations of the tool definition, the hints a client uses to dec
 | `description` | `string` | no |  |
 | `goal` | `object` | no |  |
 | `kind` | `text`, `video`, `image` | no |  |
+| `standalone` | `boolean` | no |  |
+| `path` | `string` | no |  |
+| `asset_hash` | `string` | no |  |
 | `preset` | `any` | no |  |
 | `fps` | `any` | no |  |
 | `id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |

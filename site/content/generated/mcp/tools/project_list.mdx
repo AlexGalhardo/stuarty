@@ -1,6 +1,6 @@
 ---
 title: "project_list"
-description: "List projects. Projects, newest first, a line each: id, name, revision, size, duration."
+description: "List projects. List projects newest first (standalone=true for standalone video edits)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Projects, newest first, a line each: id, name, revision, size, duration. next_cursor as cursor gives more.
+List projects newest first (standalone=true for standalone video edits).
 
 ## Behaviour
 
@@ -28,6 +28,7 @@ These are the annotations of the tool definition, the hints a client uses to dec
 | Argument | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `state` | `active`, `trashed`, `all` | no | default `"active"` |
+| `standalone` | `boolean` | no |  |
 | `cursor` | `string` | no |  |
 | `limit` | `integer` | no | min 1; max 100; default `20` |
 

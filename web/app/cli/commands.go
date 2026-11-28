@@ -155,6 +155,8 @@ func registry() []*spec {
 		assetTagCmd,
 		assetRenameCmd,
 		assetPathCmd,
+		assetImportCmd,
+		assetUnlinkCmd,
 		motionBriefCmd,
 		motionCheckCmd,
 		motionReplaceCmd,

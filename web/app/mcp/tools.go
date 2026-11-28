@@ -421,13 +421,17 @@ func mediaImport(ctx context.Context, svc service.Service, raw json.RawMessage) 
 	}
 
 	if in.Hash != "" && len(in.Paths) == 0 {
-		return libraryEdit(ctx, svc, in.Hash, in.Info)
+		return libraryEdit(ctx, svc, in.Hash, in.ProjectID, in.Info)
+	}
+
+	if in.ProjectID == "" && len(in.Paths) > 0 {
+		return libraryImport(ctx, svc, in.Paths, in.WaitMS, in.Origin, in.Info)
 	}
 
 	if in.ProjectID == "" || len(in.Paths) == 0 {
 		return nil, &service.Error{
 			Code: command.CodeValidation, Path: "paths",
-			Message: "media_import needs project_id and paths, or a hash to edit.",
+			Message: "media_import needs paths (with project_id, or for the library without it), or a hash to edit.",
 		}
 	}
 

@@ -374,6 +374,18 @@ func (s stub) AssetRename(context.Context, service.AssetRenameRequest) (*service
 	return reply[service.AssetResult](s.err)
 }
 
+func (s stub) AssetImport(context.Context, service.AssetImportRequest) (*service.AssetImportResult, error) {
+	return reply[service.AssetImportResult](s.err)
+}
+
+func (s stub) AssetUpload(context.Context, service.AssetUploadRequest) (*service.AssetImportResult, error) {
+	return reply[service.AssetImportResult](s.err)
+}
+
+func (s stub) AssetUnlink(context.Context, service.AssetUnlinkRequest) (*service.AssetUnlinkResult, error) {
+	return reply[service.AssetUnlinkResult](s.err)
+}
+
 func (s stub) AssetReveal(context.Context, service.AssetRevealRequest) (*service.AssetRevealResult, error) {
 	return reply[service.AssetRevealResult](s.err)
 }

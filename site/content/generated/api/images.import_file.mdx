@@ -30,6 +30,7 @@ Send the secret in the header `Authorization: Bearer <secret>`: the local token 
 | `base_revision` | `integer` | no | The revision of the image the layer is added to; a stale one is E_STALE_REVISION.. min 0 |
 | `wait_ms` | `integer` | no | Wait up to this many milliseconds for the import to finish.. min 0 |
 | `idempotency_key` | `string` | no | Makes a retry return the first answer; the Idempotency-Key header does the same. |
+| `save_to_library` | `boolean` | no | Keep a copy in the asset library as well (default false). |
 | `dry_run` | `boolean` | no | Validate and report, change nothing. |
 
 ## Responses

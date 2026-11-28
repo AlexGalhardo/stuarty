@@ -21,6 +21,8 @@ type assetFake struct {
 	get    service.AssetRef
 	uses   service.AssetUsesRequest
 	upload service.MediaImportRequest
+	imp    service.AssetImportRequest
+	unlink service.AssetUnlinkRequest
 }
 
 func (f *assetFake) AssetList(_ context.Context, r service.AssetListRequest) (*service.AssetListResult, error) {
@@ -51,6 +53,18 @@ func (f *assetFake) AssetTag(_ context.Context, r service.AssetTagRequest) (*ser
 	f.tag = r
 
 	return &service.AssetResult{Text: "tag"}, nil
+}
+
+func (f *assetFake) AssetImport(_ context.Context, r service.AssetImportRequest) (*service.AssetImportResult, error) {
+	f.imp = r
+
+	return &service.AssetImportResult{Text: "imported"}, nil
+}
+
+func (f *assetFake) AssetUnlink(_ context.Context, r service.AssetUnlinkRequest) (*service.AssetUnlinkResult, error) {
+	f.unlink = r
+
+	return &service.AssetUnlinkResult{Text: "unlinked"}, nil
 }
 
 func (f *assetFake) AssetRename(_ context.Context, r service.AssetRenameRequest) (*service.AssetResult, error) {
@@ -185,5 +199,40 @@ func TestMediaImportSendsTheOriginAndTheHash(t *testing.T) {
 
 	if code := h.run("media:import", "--project", "prj_7k2m9x4q1b"); code != ExitFailure {
 		t.Errorf("an import of nothing: exit %d", code)
+	}
+}
+
+func TestAssetImportAndUnlinkSendWhatTheFlagsSay(t *testing.T) {
+	t.Parallel()
+
+	f := &assetFake{}
+	h := newHarness(t)
+	h.res.svc = f
+
+	hash := "sha256:" + "1111111111111111111111111111111111111111111111111111111111111111"
+
+	if code := h.run("asset:import", "a.wav", "--sound-kind", "music", "--tag", "intro"); code != ExitOK ||
+		len(f.imp.Paths) != 1 || !strings.HasSuffix(f.imp.Paths[0], "a.wav") || f.imp.ProjectID != "" ||
+		f.imp.SaveToLibrary != nil || f.imp.Info == nil || f.imp.Info.SoundKind != "music" {
+		t.Errorf("asset:import: %+v", f.imp)
+	}
+
+	if code := h.run("asset:import", "--hash", hash, "--project", "prj_7k2m9x4q1b", "--no-library"); code != ExitOK ||
+		!slices.Equal(f.imp.Hashes, []string{hash}) || f.imp.ProjectID != "prj_7k2m9x4q1b" ||
+		f.imp.SaveToLibrary == nil || *f.imp.SaveToLibrary {
+		t.Errorf("asset:import --no-library: %+v", f.imp)
+	}
+
+	if code := h.run("asset:import"); code != ExitFailure {
+		t.Errorf("asset:import with nothing: exit %d, want 1", code)
+	}
+
+	if code := h.run("asset:unlink", hash, "--project", "prj_7k2m9x4q1b"); code != ExitOK ||
+		f.unlink.Hash != hash || f.unlink.ProjectID != "prj_7k2m9x4q1b" {
+		t.Errorf("asset:unlink: %+v", f.unlink)
+	}
+
+	if code := h.run("asset:unlink"); code != ExitFailure {
+		t.Errorf("asset:unlink with no hash: exit %d, want 1", code)
 	}
 }

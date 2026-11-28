@@ -948,7 +948,7 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"StandaloneVideoUpload": func() error {
-			_, err := e.svc.StandaloneVideoUpload(ctx, service.StandaloneVideoUploadRequest{FileName: "a.mp4"})
+			_, err := e.svc.StandaloneVideoUpload(ctx, service.StandaloneVideoUploadRequest{Body: strings.NewReader("x")})
 			return err
 		},
 		"StandalonePromote": func() error {
@@ -956,7 +956,19 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"ImageOpenFromAsset": func() error {
-			_, err := e.svc.ImageOpenFromAsset(ctx, service.ImageOpenFromAssetRequest{AssetHash: "sha256:00"})
+			_, err := e.svc.ImageOpenFromAsset(ctx, service.ImageOpenFromAssetRequest{AssetHash: "sha256:" + strings.Repeat("0", 64)})
+			return err
+		},
+		"AssetImport": func() error {
+			_, err := e.svc.AssetImport(ctx, service.AssetImportRequest{Paths: []string{"x"}})
+			return err
+		},
+		"AssetUpload": func() error {
+			_, err := e.svc.AssetUpload(ctx, service.AssetUploadRequest{FileName: "x", Body: strings.NewReader("x")})
+			return err
+		},
+		"AssetUnlink": func() error {
+			_, err := e.svc.AssetUnlink(ctx, service.AssetUnlinkRequest{Hash: "sha256:" + strings.Repeat("0", 64)})
 			return err
 		},
 	}

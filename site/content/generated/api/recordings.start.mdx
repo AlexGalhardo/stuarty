@@ -27,7 +27,7 @@ Content type `application/json`.
 | `events` | `boolean` | no | Save the pointer position and the clicks (never a key) beside the recording. |
 | `fps` | `integer` | no | 24, 30 (the default) or 60. |
 | `microphone` | `string` | no | A microphone id from GET /recording/sources, or default; empty records no microphone. |
-| `project_id` | `string` | no | The project the recording will join once a person adds it. Required unless recording_id is sent. |
+| `project_id` | `string` | no | The recording destination. Omit to create a standalone recording. |
 | `recording_id` | `string` | no | A recording that was prepared (POST /recordings/prepare): its stored plan is the request, and nothing else may be sent. |
 | `source` | `any` | no | What to capture. Required unless recording_id is sent. |
 | `system_audio` | `boolean` | no | Record the sound the computer plays on a track of its own. |

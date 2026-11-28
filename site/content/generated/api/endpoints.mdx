@@ -57,6 +57,10 @@ Every operation has its own page with the parameters, the body, the responses an
 | `POST` | `/api/v1/projects/{id}/trash` | [`projects.trash`](/docs/api/projects.trash) | Move a project to the trash |
 | `POST` | `/api/v1/projects/{id}/undo` | [`projects.undo`](/docs/api/projects.undo) | Undo the caller's latest step |
 | `POST` | `/api/v1/projects/import` | [`projects.bundle.import`](/docs/api/projects.bundle.import) | Import a .vvbundle as a project |
+| `GET` | `/api/v1/standalone/videos` | [`standalone.videos.list`](/docs/api/standalone.videos.list) | List standalone video editor sessions |
+| `POST` | `/api/v1/standalone/videos` | [`standalone.videos.create`](/docs/api/standalone.videos.create) | Create a standalone video editor session from a preset, path or library asset |
+| `POST` | `/api/v1/standalone/videos/{id}/promote` | [`standalone.videos.promote`](/docs/api/standalone.videos.promote) | Promote a standalone video session into a full production project |
+| `POST` | `/api/v1/standalone/videos/upload` | [`standalone.videos.upload`](/docs/api/standalone.videos.upload) | Upload a video file and open a standalone video editor session |
 | `POST` | `/api/v1/trash/empty` | [`trash.empty`](/docs/api/trash.empty) | Empty the trash for good (a browser session or an admin key only; the local token gets 403) |
 
 ## Media
@@ -69,7 +73,10 @@ Every operation has its own page with the parameters, the body, the responses an
 | `POST` | `/api/v1/assets/{hash}/rename` | [`assets.rename`](/docs/api/assets.rename) | Rename a file of the library; the stored file keeps its hash |
 | `POST` | `/api/v1/assets/{hash}/reveal` | [`assets.reveal`](/docs/api/assets.reveal) | The checked path of the stored file, for a person in local mode; there is no such route in network mode |
 | `POST` | `/api/v1/assets/{hash}/tags` | [`assets.tag`](/docs/api/assets.tag) | Add and remove the tags of a file |
+| `POST` | `/api/v1/assets/{hash}/unlink` | [`assets.unlink`](/docs/api/assets.unlink) | Take a file out of one project, or out of the library when no project is named |
 | `GET` | `/api/v1/assets/{hash}/uses` | [`assets.uses`](/docs/api/assets.uses) | List the projects that use a file of the library |
+| `POST` | `/api/v1/assets/import` | [`assets.import`](/docs/api/assets.import) | Bring files into the library by path, with no project, or keep files a project holds |
+| `POST` | `/api/v1/assets/upload` | [`assets.upload`](/docs/api/assets.upload) | Upload a file into the library with no project, or into a project |
 | `GET` | `/api/v1/projects/{id}/media` | [`media.list`](/docs/api/media.list) | List the assets of a project |
 | `POST` | `/api/v1/projects/{id}/media` | [`media.import`](/docs/api/media.import) | Import media files |
 | `GET` | `/api/v1/projects/{id}/media/{asset_id}` | [`media.inspect`](/docs/api/media.inspect) | Inspect an asset |
@@ -233,6 +240,7 @@ Every operation has its own page with the parameters, the body, the responses an
 | `POST` | `/api/v1/images/{id}/redo` | [`images.redo`](/docs/api/images.redo) | Redo the latest undone step of the caller on an image |
 | `POST` | `/api/v1/images/{id}/revert` | [`images.revert`](/docs/api/images.revert) | Go back to an earlier revision of an image as a new step |
 | `POST` | `/api/v1/images/{id}/undo` | [`images.undo`](/docs/api/images.undo) | Undo the latest step of the caller on an image |
+| `POST` | `/api/v1/images/from-asset` | [`images.from_asset`](/docs/api/images.from_asset) | Open a standalone image document directly from a workspace asset hash |
 | `POST` | `/api/v1/images/import` | [`images.import`](/docs/api/images.import) | Import an image file into a new image document, or as a layer of one |
 | `POST` | `/api/v1/images/import/file` | [`images.import_file`](/docs/api/images.import_file) | Import an image file sent as the body of the request into a new image document, or as a layer of one |
 
@@ -291,6 +299,7 @@ Every operation has its own page with the parameters, the body, the responses an
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/projects/{id}/recordings` | [`projects.recordings`](/docs/api/projects.recordings) | List the recordings of a project |
 | `GET` | `/api/v1/recording/sources` | [`recording.sources`](/docs/api/recording.sources) | List the displays and windows that can be captured |
+| `GET` | `/api/v1/recordings` | [`recordings.list`](/docs/api/recordings.list) | List recent recordings |
 | `POST` | `/api/v1/recordings` | [`recordings.start`](/docs/api/recordings.start) | Start recording a display or a window, or a recording that was prepared (a person in the browser only; the local token and keys get 403) |
 | `GET` | `/api/v1/recordings/{id}` | [`recordings.get`](/docs/api/recordings.get) | Read one recording |
 | `POST` | `/api/v1/recordings/{id}/cancel` | [`recordings.cancel`](/docs/api/recordings.cancel) | Discard a recording in progress; delete a finished one (a person in the browser only) |

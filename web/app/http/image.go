@@ -73,6 +73,7 @@ type imageImportIn struct {
 	BaseRevision   int64  `json:"base_revision,omitempty"   doc:"With image_id: the revision the layer was planned against."`
 	IdempotencyKey string `json:"idempotency_key,omitempty" doc:"With image_id: 8 to 64 characters; the Idempotency-Key header is the same."`
 	DryRun         any    `json:"dry_run,omitempty"`
+	SaveToLibrary  *bool  `json:"save_to_library,omitempty" doc:"Keep a copy of the file in the asset library as well; default false."`
 }
 
 func (h *apiHandler) imageImport(c *web.Ctx, in imageImportIn) (service.ImageImportResult, error) {
@@ -97,6 +98,7 @@ func (h *apiHandler) imageImport(c *web.Ctx, in imageImportIn) (service.ImageImp
 	res, err := h.Service.ImageImport(c.Context(), service.ImageImportRequest{
 		Path: in.Path, Hash: in.Hash, ImageID: in.ImageID, Name: in.Name, Width: in.Width, Height: in.Height,
 		Preset: in.Preset, WaitMS: in.WaitMS, BaseRevision: in.BaseRevision, IdempotencyKey: key, DryRun: dryRun,
+		SaveToLibrary: in.SaveToLibrary,
 	})
 	if err != nil {
 		return service.ImageImportResult{}, err
@@ -174,9 +176,25 @@ func (h *apiHandler) imageImportFile(c *web.Ctx, _ noIn) (service.ImageImportRes
 		return service.ImageImportResult{}, err
 	}
 
+	var save *bool
+
+	switch raw := q("save_to_library"); raw {
+	case "":
+	case "true", "false":
+		v := raw == "true"
+		save = &v
+	default:
+		return service.ImageImportResult{}, &service.Error{
+			Code: command.CodeValidation, Path: "save_to_library",
+			Message: "save_to_library must be true or false.",
+		}
+	}
+
 	res, err := h.Service.ImageImportFile(c.Context(), service.ImageImportFileRequest{
-		ImageID: q("image_id"), Name: q("name"), Width: width, Height: height, Preset: q("preset"), WaitMS: wait,
-		BaseRevision: base, IdempotencyKey: key, DryRun: dryRun,
+		ImageImportRequest: service.ImageImportRequest{
+			ImageID: q("image_id"), Name: q("name"), Width: width, Height: height, Preset: q("preset"), WaitMS: wait,
+			BaseRevision: base, IdempotencyKey: key, DryRun: dryRun, SaveToLibrary: save,
+		},
 		FileName: q("file_name"), Body: r.Body, Size: r.ContentLength,
 	})
 	if err != nil {

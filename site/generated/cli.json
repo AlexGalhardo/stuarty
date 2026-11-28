@@ -301,6 +301,210 @@
       ]
     },
     {
+      "name": "video:standalone-list",
+      "domain": "video",
+      "summary": "list standalone video editor sessions",
+      "usage": [
+        "stuarty video:standalone-list [--state active|trashed|all] [--cursor c] [--limit n]"
+      ],
+      "example": "stuarty video:standalone-list --json",
+      "flags": [
+        {
+          "name": "state",
+          "type": "string",
+          "default": "active",
+          "usage": "active, trashed or all"
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "usage": "continue a list from this cursor"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "20",
+          "usage": "items per page"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "video:quick-open",
+      "domain": "video",
+      "summary": "open a standalone video editor session from a file, library asset or blank preset",
+      "usage": [
+        "stuarty video:quick-open [path] [--asset sha256:...] [--preset 9:16|16:9|1:1|4:5] [--name n]"
+      ],
+      "example": "stuarty video:quick-open ./clip.mp4 --json",
+      "flags": [
+        {
+          "name": "path",
+          "type": "string",
+          "usage": "path to a video file to import onto V1"
+        },
+        {
+          "name": "asset",
+          "type": "string",
+          "usage": "sha256: content hash of a library asset to open"
+        },
+        {
+          "name": "preset",
+          "type": "string",
+          "usage": "canvas preset: 9:16, 16:9, 1:1 or 4:5"
+        },
+        {
+          "name": "fps",
+          "type": "string",
+          "usage": "frame rate, e.g. 30 or 30000/1001"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "title for the standalone edit"
+        },
+        {
+          "name": "wait-ms",
+          "type": "integer",
+          "usage": "milliseconds to wait for ingest (0 to 25000)"
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "usage": "optional prj_ identifier"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "video:promote",
+      "domain": "project",
+      "summary": "promote a standalone video session into a full production project",
+      "usage": [
+        "stuarty video:promote <id> --name <n> --description <t> --specific ... --due <date>"
+      ],
+      "example": "stuarty video:promote prj_7k2m9x4q1b --name \"Launch teaser\" --description \"...\" --specific \"...\" --measurable \"...\" --achievable \"...\" --relevant \"...\" --time-bound \"...\" --due 2027-03-31",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "project name: 4 to 32 letters, digits and single spaces (required)"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "usage": "project description: 64 to 1024 characters (required)"
+        },
+        {
+          "name": "specific",
+          "type": "string",
+          "usage": "SMART goal: specific, 16 to 280 characters (required)"
+        },
+        {
+          "name": "measurable",
+          "type": "string",
+          "usage": "SMART goal: measurable, 16 to 280 characters (required)"
+        },
+        {
+          "name": "achievable",
+          "type": "string",
+          "usage": "SMART goal: achievable, 16 to 280 characters (required)"
+        },
+        {
+          "name": "relevant",
+          "type": "string",
+          "usage": "SMART goal: relevant, 16 to 280 characters (required)"
+        },
+        {
+          "name": "time-bound",
+          "type": "string",
+          "usage": "SMART goal: time-bound, 16 to 280 characters (required)"
+        },
+        {
+          "name": "due",
+          "type": "string",
+          "usage": "SMART goal due date, YYYY-MM-DD (required)"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "usage": "project kind: video (default), text, image or undecided"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "project",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "image:quick-open",
+      "domain": "image",
+      "summary": "open a standalone image document from a workspace asset hash or file path",
+      "usage": [
+        "stuarty image:quick-open [path|--asset sha256:...] [--name n] [--preset p]"
+      ],
+      "example": "stuarty image:quick-open --asset sha256:... --json",
+      "flags": [
+        {
+          "name": "asset",
+          "type": "string",
+          "usage": "sha256: content hash of an image in the workspace library"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "usage": "path to an image file on disk"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "name for the new image document"
+        },
+        {
+          "name": "preset",
+          "type": "string",
+          "usage": "optional canvas preset"
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "usage": "optional canvas width (1 to 4096)"
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "usage": "optional canvas height (1 to 4096)"
+        },
+        {
+          "name": "wait-ms",
+          "type": "integer",
+          "usage": "milliseconds to wait for ingest (0 to 25000)"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
       "name": "edit",
       "domain": "video",
       "summary": "apply a batch of operations to a project (its lint block is lint_scope fast: lint runs every rule)",
@@ -2477,7 +2681,7 @@
       "domain": "video",
       "summary": "start recording a display or a window (for a person in the app; the local token is refused)",
       "usage": [
-        "stuarty recording:start --project <id> --kind display|window --source <id> [--fps 24|30|60] [--microphone <id>|default] [--system-audio] [--camera <id>] [--events]",
+        "stuarty recording:start [--project <id>] --kind display|window --source <id> [--fps 24|30|60] [--microphone <id>|default] [--system-audio] [--camera <id>] [--events]",
         "stuarty recording:start --recording <id of a prepared recording>"
       ],
       "example": "stuarty recording:start --project prj_7k2m9x4q1b --kind display --source d1",
@@ -2650,17 +2854,23 @@
     {
       "name": "recording:list",
       "domain": "video",
-      "summary": "list the recordings of a project that you may see, newest first",
+      "summary": "list recordings that you may see, newest first",
       "usage": [
-        "stuarty recording:list --project <id>"
+        "stuarty recording:list [--project <id>]"
       ],
       "example": "stuarty recording:list --project prj_7k2m9x4q1b",
+      "flags": [
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "the project (default $STUARTY_PROJECT)"
+        }
+      ],
       "globals": [
         "json",
         "workspace",
         "actor",
-        "key-file",
-        "project"
+        "key-file"
       ]
     },
     {
@@ -4134,6 +4344,142 @@
         "stuarty asset:path <hash>"
       ],
       "example": "stuarty asset:path sha256:3b4c0a1d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "asset:import",
+      "domain": "asset",
+      "summary": "bring files into the library with no project (and keep a copy there), or into a project",
+      "usage": [
+        "stuarty asset:import <path>... [--wait] [--timeout d] [--no-library --project <id>] [--timeline <id>]",
+        "stuarty asset:import --hash sha256:...   (keep a file a project holds in the library)",
+        "origin and reuse: [--origin-kind k] [--origin-source s] [--provider p] [--model m] [--prompt t] [--rights-note t] [--tag t] [--reusable] [--description t] [--sound-kind k]"
+      ],
+      "example": "stuarty asset:import ~/Music/theme.wav --sound-kind music --wait --json",
+      "flags": [
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "also use the files in this project"
+        },
+        {
+          "name": "timeline",
+          "type": "string",
+          "usage": "the timeline of the project; needed when it has several"
+        },
+        {
+          "name": "no-library",
+          "type": "boolean",
+          "usage": "use the files only in the project: no copy is kept in the library (needs --project)"
+        },
+        {
+          "name": "hash",
+          "type": "string",
+          "usage": "the hash of a file of the library to use in the project, in place of a path",
+          "repeat": true
+        },
+        {
+          "name": "origin-kind",
+          "type": "string",
+          "usage": "imported (default), generated, fetched_by_agent or rendered_externally"
+        },
+        {
+          "name": "origin-source",
+          "type": "string",
+          "usage": "a path, a URL or a tool name, as plain text (required for fetched_by_agent and rendered_externally)"
+        },
+        {
+          "name": "provider",
+          "type": "string",
+          "usage": "the provider that generated the files (required for generated)"
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "usage": "the model that generated the files (required for generated)"
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "usage": "the prompt that generated the files"
+        },
+        {
+          "name": "cost-micros",
+          "type": "integer",
+          "usage": "what the files cost, in millionths of a US dollar"
+        },
+        {
+          "name": "engine",
+          "type": "string",
+          "usage": "the motion engine that rendered the files (rendered_externally)"
+        },
+        {
+          "name": "engine-version",
+          "type": "string",
+          "usage": "the version of that engine (rendered_externally)"
+        },
+        {
+          "name": "render-key",
+          "type": "string",
+          "usage": "a stable name for the animation, the same each time it is rendered again (rendered_externally)"
+        },
+        {
+          "name": "rights-note",
+          "type": "string",
+          "usage": "your own record of the licence or the permission (required for fetched_by_agent)"
+        },
+        {
+          "name": "tag",
+          "type": "string",
+          "usage": "a tag for the files; repeat it or give a comma list",
+          "repeat": true
+        },
+        {
+          "name": "reusable",
+          "type": "boolean",
+          "usage": "mark the files to be offered again"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "usage": "what the files are, in your words"
+        },
+        {
+          "name": "sound-kind",
+          "type": "string",
+          "usage": "music, voice or effect, for the audio files"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "wait",
+        "timeout",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "asset:unlink",
+      "domain": "asset",
+      "summary": "take a file out of a project, or out of the library when no project is given; the bytes stay",
+      "usage": [
+        "stuarty asset:unlink <hash> [--project <id>]"
+      ],
+      "example": "stuarty asset:unlink sha256:3b4c0a1d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b --project prj_7k2m9x4q1b",
+      "flags": [
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "the project to take the file out of; without it the library lets go of the file"
+        }
+      ],
       "globals": [
         "json",
         "workspace",

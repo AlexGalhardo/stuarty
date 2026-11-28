@@ -485,6 +485,21 @@ var Endpoints = []Endpoint{
 		Service: "AssetRename", Status: 200, Summary: "Rename a file of the library; the stored file keeps its hash",
 	},
 	{
+		ID: "assets.import", Method: http.MethodPost, Path: "/assets/import", Scope: service.ScopeMedia,
+		Service: "AssetImport", Status: 200,
+		Summary: "Bring files into the library by path, with no project, or keep files a project holds",
+	},
+	{
+		ID: "assets.upload", Method: http.MethodPost, Path: "/assets/upload", Scope: service.ScopeMedia,
+		Service: "AssetUpload", Status: 200,
+		Summary: "Upload a file into the library with no project, or into a project",
+	},
+	{
+		ID: "assets.unlink", Method: http.MethodPost, Path: "/assets/{hash}/unlink", Scope: service.ScopeMedia,
+		Service: "AssetUnlink", Status: 200,
+		Summary: "Take a file out of one project, or out of the library when no project is named",
+	},
+	{
 		ID:      "assets.reveal",
 		Method:  http.MethodPost,
 		Path:    "/assets/{hash}/reveal",
