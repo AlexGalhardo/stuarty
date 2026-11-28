@@ -177,6 +177,7 @@ export const navigation: NavCategory[] = [
 			"domain-project",
 			"domain-video",
 			"domain-image",
+			"domain-audio",
 			"domain-writing",
 			"domain-asset",
 			"domain-publish",
