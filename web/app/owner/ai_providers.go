@@ -8,9 +8,18 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 	"github.com/AlexGalhardo/stuarty/service/providers/anthropic"
+	"github.com/AlexGalhardo/stuarty/service/providers/bfl"
+	"github.com/AlexGalhardo/stuarty/service/providers/elevenlabs"
+	"github.com/AlexGalhardo/stuarty/service/providers/fal"
 	"github.com/AlexGalhardo/stuarty/service/providers/google"
+	"github.com/AlexGalhardo/stuarty/service/providers/higgsfield"
+	"github.com/AlexGalhardo/stuarty/service/providers/ideogram"
+	"github.com/AlexGalhardo/stuarty/service/providers/luma"
 	"github.com/AlexGalhardo/stuarty/service/providers/openai"
 	"github.com/AlexGalhardo/stuarty/service/providers/openrouter"
+	"github.com/AlexGalhardo/stuarty/service/providers/recraft"
+	"github.com/AlexGalhardo/stuarty/service/providers/replicate"
+	"github.com/AlexGalhardo/stuarty/service/providers/runway"
 )
 
 // adapters is the one list of the AI providers of this build (SDD-016 section 2): a provider is a package
@@ -21,6 +30,15 @@ func adapters() []providers.Provider {
 		anthropic.New(),
 		openrouter.New(),
 		google.New(),
+		higgsfield.New(),
+		fal.New(),
+		replicate.New(),
+		runway.New(),
+		luma.New(),
+		bfl.New(),
+		ideogram.New(),
+		recraft.New(),
+		elevenlabs.New(),
 	}
 }
 
