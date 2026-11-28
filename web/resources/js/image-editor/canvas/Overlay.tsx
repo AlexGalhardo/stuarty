@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import type { LayerBox } from "./boxes";
 import { type Box, HANDLES, type Handle } from "./gestures";
 import type { Drag } from "./useGestures";
+import type { Paint } from "./usePaint";
 import type { Point } from "./viewport";
 
 // The place of each handle on the box, as a fraction of its width and height.
@@ -34,6 +35,7 @@ interface Props {
 	selection: readonly string[];
 	changed: readonly string[];
 	drag: Drag | null;
+	paint?: Paint;
 	zoom: number;
 	origin: Point;
 	canvas: { w: number; h: number };
@@ -47,6 +49,7 @@ export default function Overlay({
 	selection,
 	changed,
 	drag,
+	paint,
 	zoom,
 	origin,
 	canvas,
@@ -142,6 +145,77 @@ export default function Overlay({
 					</div>
 				);
 			})}
+			{drag?.gaps?.map((g) => (
+				<div
+					key={`${g.axis}-${g.from}-${g.to}-${g.at}`}
+					data-testid="image-guide-gap"
+					aria-hidden="true"
+					className="pointer-events-none absolute flex items-center justify-center border-ed-snap text-[10px] leading-none text-ed-snap tabular-nums"
+					style={
+						g.axis === "x"
+							? {
+									left: origin.x + g.from * zoom,
+									top: origin.y + g.at * zoom,
+									width: (g.to - g.from) * zoom,
+									borderTopWidth: 1,
+									borderTopStyle: "solid",
+								}
+							: {
+									left: origin.x + g.at * zoom,
+									top: origin.y + g.from * zoom,
+									height: (g.to - g.from) * zoom,
+									borderLeftWidth: 1,
+									borderLeftStyle: "solid",
+								}
+					}
+				>
+					{Math.round(g.to - g.from)}
+				</div>
+			))}
+			{paint !== undefined && (
+				<svg
+					data-testid="image-paint-overlay"
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-0 size-full overflow-visible"
+				>
+					{paint.stroke.length > 0 && (
+						<polyline
+							data-testid="image-paint-stroke"
+							fill="none"
+							stroke="var(--ed-handle, #3b82f6)"
+							strokeOpacity={0.5}
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							strokeWidth={Math.max(paint.ring * 2 * zoom, 1)}
+							points={paint.stroke
+								.map((p) => `${origin.x + p.x * zoom},${origin.y + p.y * zoom}`)
+								.join(" ")}
+						/>
+					)}
+					{paint.cursor !== null && paint.ring > 0 && (
+						<circle
+							data-testid="image-paint-ring"
+							cx={origin.x + paint.cursor.x * zoom}
+							cy={origin.y + paint.cursor.y * zoom}
+							r={paint.ring * zoom}
+							fill="none"
+							stroke="var(--ed-handle, #3b82f6)"
+							strokeDasharray="4 3"
+						/>
+					)}
+					{paint.source !== null && (
+						<circle
+							data-testid="image-heal-source"
+							cx={origin.x + paint.source.x * zoom}
+							cy={origin.y + paint.source.y * zoom}
+							r={10}
+							fill="none"
+							stroke="var(--ed-snap, #f59e0b)"
+							strokeWidth={2}
+						/>
+					)}
+				</svg>
+			)}
 			{drag?.guideX != null && (
 				<div
 					data-testid="image-guide-x"

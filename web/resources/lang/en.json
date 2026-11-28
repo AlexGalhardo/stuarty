@@ -1468,21 +1468,43 @@
       "model": {
         "remove": "Remove background",
         "remove_needs_layer": "Remove background (select an image layer first)",
+        "retouch": "AI retouching",
+        "retouch_needs_layer": "AI retouching (select an image layer first)",
+        "retouch_inpaint_fill": "Generative fill",
+        "retouch_magic_eraser": "Magic eraser",
+        "retouch_outpaint_expand": "Magic expand",
+        "retouch_upscale": "Upscale",
         "generate": "Generate image",
         "title": {
           "remove_background": "Remove the background",
+          "inpaint_fill": "Generative fill",
+          "magic_eraser": "Magic eraser",
+          "outpaint_expand": "Magic expand",
+          "upscale": "Upscale",
           "generate": "Generate an image into this one"
         },
         "intro": {
           "remove_background": "The background of the layer is removed by the model of a provider you connected. The result is the same layer with its new picture, and one Undo brings the original back.",
+          "inpaint_fill": "The region you painted is filled with what you describe, by the model of a provider you connected. The layer gets its new picture, and one Undo brings the original back.",
+          "magic_eraser": "What you painted is removed and filled with what is around it, by the model of a provider you connected. One Undo brings the original back.",
+          "outpaint_expand": "The picture of the layer is extended past its borders by the model of a provider you connected, and the layer grows around the old picture. One Undo brings the original back.",
+          "upscale": "The picture of the layer is made again with more pixels by the model of a provider you connected. One Undo brings the original back.",
           "generate": "A new layer is made from your prompt by the model of a provider you connected. One Undo takes it away. The price is shown before anything is asked of the provider."
         },
         "sent": {
           "remove_background": "The picture of the layer {layer} will be sent to {provider}. Nothing is sent until you approve the cost.",
+          "inpaint_fill": "The picture of the layer {layer}, a mask of the region you painted and your text will be sent to {provider}. Nothing is sent until you approve the cost.",
+          "magic_eraser": "The picture of the layer {layer} and a mask of the region you painted will be sent to {provider}. Nothing is sent until you approve the cost.",
+          "outpaint_expand": "The picture of the layer {layer}, a larger transparent canvas and a mask of the new area will be sent to {provider}. Nothing is sent until you approve the cost.",
+          "upscale": "The picture of the layer {layer} will be sent to {provider}. Nothing is sent until you approve the cost.",
           "generate": "Only the text you write below will be sent to {provider}. Nothing is sent until you approve the cost."
         },
         "no_provider": {
           "remove_background": "No connected provider removes backgrounds yet. The connection must accept pictures.",
+          "inpaint_fill": "No connected provider retouches pictures yet. The connection must accept pictures.",
+          "magic_eraser": "No connected provider retouches pictures yet. The connection must accept pictures.",
+          "outpaint_expand": "No connected provider retouches pictures yet. The connection must accept pictures.",
+          "upscale": "No connected provider retouches pictures yet. The connection must accept pictures.",
           "generate": "No connected provider makes images yet."
         },
         "open_connections": "Connect one on the Connections page",
@@ -1499,6 +1521,10 @@
         "submit": "Start",
         "working": {
           "remove_background": "Removing the background of",
+          "inpaint_fill": "Filling a region of",
+          "magic_eraser": "Erasing from",
+          "outpaint_expand": "Extending",
+          "upscale": "Upscaling",
           "generate": "Generating an image"
         },
         "layer_working": "working on it",
@@ -1517,6 +1543,104 @@
           "kept": "The image was not changed. The file is in your library and it cost {amount}."
         },
         "dismiss": "Close this message"
+      },
+      "parity": {
+        "resize": {
+          "open": "Magic Resize",
+          "title": "Magic Resize",
+          "intro": "Change the canvas to another format and reflow every layer: backgrounds cover it, text is scaled, and titles and captions keep their place at the top and the bottom. One Undo brings the old canvas back.",
+          "format": "Format",
+          "custom": "Custom size",
+          "width": "Width",
+          "height": "Height",
+          "margin": "Safe margin",
+          "apply": "Resize",
+          "same": "The canvas already has this size.",
+          "youtube": "YouTube thumbnail, 1280 x 720",
+          "instagram_post": "Instagram post, 1080 x 1080",
+          "instagram_portrait": "Instagram portrait, 1080 x 1350",
+          "story": "Story, Reels and TikTok cover, 1080 x 1920",
+          "linkedin": "LinkedIn banner, 1584 x 396"
+        },
+        "distribute": {
+          "title": "Distribute",
+          "horizontal": "Distribute horizontally",
+          "vertical": "Distribute vertically",
+          "mode": "Spacing",
+          "edges": "Equal gaps",
+          "centers": "Equal centres",
+          "needs": "Select three or more layers to space them evenly."
+        },
+        "flip": {
+          "title": "Flip",
+          "horizontal": "Flip horizontally",
+          "vertical": "Flip vertically"
+        },
+        "gradient": {
+          "title": "Gradient",
+          "kind": "Type",
+          "none": "None",
+          "linear": "Linear",
+          "radial": "Radial",
+          "angle": "Angle",
+          "stop": "Colour {n}",
+          "offset": "Position",
+          "add": "Add a colour",
+          "remove": "Remove colour {n}",
+          "clear": "Remove the gradient"
+        },
+        "text": {
+          "curve": "Curve",
+          "spacing": "Letter spacing",
+          "line_height": "Line height",
+          "pill": "Pill colour",
+          "pill_padding": "Pill padding",
+          "pill_radius": "Pill corner radius"
+        },
+        "shape": {
+          "sides": "Sides",
+          "points": "Points",
+          "inner": "Inner size"
+        },
+        "tool": {
+          "title": "Brush and heal",
+          "select": "Select",
+          "brush": "Brush mask",
+          "heal": "Spot heal",
+          "needs_image": "Select one unlocked image layer to use the brush or the stamp.",
+          "brush_mode": "The brush",
+          "reveal": "Reveals",
+          "hide": "Hides",
+          "radius": "Brush size",
+          "feather": "Soft edge",
+          "brush_hint": "Paint on the picture: a revealing brush shows the layer only where you paint, a hiding brush cuts it away. Esc goes back to Select.",
+          "brush_clear": "Remove the brush mask",
+          "strokes": "{count} strokes in the mask",
+          "heal_radius": "Stamp size",
+          "heal_feather": "Soft edge",
+          "heal_hint": "Alt and click choose the part to copy, then click the blemish to cover it. The file is never changed, and Undo takes the stamp away.",
+          "heal_reset": "Remove the stamps",
+          "stamps": "{count} stamps in the layer"
+        },
+        "retouch": {
+          "prompt": "What to paint into the region",
+          "region": "The region is what you painted with the brush mask of this layer. Paint it first, and choose Reveals.",
+          "region_missing": "Paint the region first: choose Brush mask, then Reveals, and paint on the picture.",
+          "expand": "Extend the picture by (pixels of the picture)",
+          "left": "Left",
+          "top": "Top",
+          "right": "Right",
+          "bottom": "Bottom",
+          "scale": "Scale",
+          "scale_2": "2 times larger",
+          "scale_4": "4 times larger"
+        },
+        "add": {
+          "polygon": "Add polygon",
+          "star": "Add star",
+          "arrow": "Add arrow",
+          "line": "Add line"
+        }
       },
       "import": {
         "open_new": "Import image",
@@ -1576,6 +1700,15 @@
       "shape": {
         "rect": "Rectangle",
         "rounded_rect": "Rounded rectangle",
+        "polygon": "Polygon",
+        "star": "Star",
+        "arrow": "Arrow",
+        "line": "Line",
+        "frame_arch": "Arch frame",
+        "frame_circle": "Circle frame",
+        "frame_star": "Star frame",
+        "frame_badge": "Badge frame",
+        "frame_device": "Device frame",
         "ellipse": "Ellipse"
       },
       "inspector": {
@@ -1691,6 +1824,15 @@
         "mask_rect": "Rectangle",
         "mask_rounded_rect": "Rounded rectangle",
         "mask_ellipse": "Ellipse",
+        "mask_frame_arch": "Arch frame",
+        "mask_frame_circle": "Circle frame",
+        "mask_frame_star": "Star frame",
+        "mask_frame_badge": "Badge frame",
+        "mask_frame_device": "Device frame",
+        "mask_strokes": "Brush",
+        "mask_base": "The mask starts",
+        "mask_base_all": "Showing the layer",
+        "mask_base_none": "Hiding the layer",
         "mask_layer": "Shape of another layer",
         "mask_x": "Left",
         "mask_y": "Top",

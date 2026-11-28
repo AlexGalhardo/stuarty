@@ -4,16 +4,26 @@ import {
 	Copy,
 	Droplet,
 	Eraser,
+	Expand,
 	FileUp,
+	FlipHorizontal2,
+	FlipVertical2,
 	Group,
+	Hexagon,
 	ImagePlus,
+	ImageUpscale,
 	type LucideIcon,
 	Maximize,
+	Minus,
+	MoveRight,
+	PaintbrushVertical,
 	Redo2,
+	Scaling,
 	ScanSearch,
 	SendToBack,
 	Square,
 	Stamp,
+	Star,
 	Trash2,
 	Type,
 	Undo2,
@@ -37,6 +47,7 @@ import { moveOp, step, treeRows } from "../layers/tree";
 import { isFinal, useModelJob } from "../modeledit/state";
 import { findLayer, useImage, useImageStore } from "../state/context";
 import { useLibrary } from "../state/library";
+import { toolStore } from "../state/tool";
 import { useAddImage } from "./addImage";
 import type { ShortcutRow } from "./shortcuts";
 
@@ -62,6 +73,8 @@ interface Dialogs {
 	setModelOperation(operation: ModelOperation | null): void;
 	paletteOpen: boolean;
 	setPaletteOpen(open: boolean): void;
+	resizing: boolean;
+	setResizing(open: boolean): void;
 }
 
 const DialogsContext = createContext<Dialogs | null>(null);
@@ -78,6 +91,7 @@ export function OperationsProvider({
 		null,
 	);
 	const [paletteOpen, setPaletteOpen] = useState(false);
+	const [resizing, setResizing] = useState(false);
 	const value = useMemo(
 		() => ({
 			importing,
@@ -86,8 +100,10 @@ export function OperationsProvider({
 			setModelOperation,
 			paletteOpen,
 			setPaletteOpen,
+			resizing,
+			setResizing,
 		}),
-		[importing, modelOperation, paletteOpen],
+		[importing, modelOperation, paletteOpen, resizing],
 	);
 	return (
 		<DialogsContext.Provider value={value}>{children}</DialogsContext.Provider>
@@ -120,7 +136,8 @@ export function useOperations(): Operation[] {
 	const send = useImage((s) => s.send);
 	const library = useLibrary();
 	const { setPicking } = useAddImage();
-	const { setImporting, setModelOperation } = useOperationDialogs();
+	const { setImporting, setModelOperation, setResizing } =
+		useOperationDialogs();
 	const running = useModelJob(
 		(s) => s.tracked !== null && !isFinal(s.tracked.job),
 	);
@@ -156,6 +173,36 @@ export function useOperations(): Operation[] {
 	const removable =
 		only !== undefined && only.kind === "image" && only.asset !== undefined;
 	const modelOff = off || running;
+	// The retouching of epic 114 works on one unlocked image layer that has a file.
+	const retouchable = removable && only?.locked !== true;
+	const flippable =
+		only !== undefined && only.kind !== "group" && only.locked !== true;
+	const flip = (key: "flip_x" | "flip_y"): void => {
+		if (only !== undefined) {
+			void send([
+				{
+					op: "layer.set_flip",
+					args: { layer_id: only.id, [key]: only[key] !== true },
+				},
+			]);
+		}
+	};
+	const addShape = (shape: string, w: number, h: number) => () =>
+		void send([{ op: "layer.add_shape", args: { shape, w, h } }], created);
+	const retouch = (
+		id: "inpaint_fill" | "magic_eraser" | "outpaint_expand" | "upscale",
+		icon: LucideIcon,
+	): Operation => ({
+		id: `model-${id}`,
+		group: "model",
+		label: retouchable
+			? t(`ui.image.model.retouch_${id}`)
+			: t("ui.image.model.retouch_needs_layer"),
+		icon,
+		disabled: modelOff || !retouchable,
+		testId: `image-model-${id.replaceAll("_", "-")}`,
+		run: () => setModelOperation(id),
+	});
 
 	return [
 		{
@@ -381,6 +428,82 @@ export function useOperations(): Operation[] {
 			disabled: modelOff,
 			testId: "image-model-generate",
 			run: () => setModelOperation("generate"),
+		},
+		retouch("inpaint_fill", WandSparkles),
+		retouch("magic_eraser", Eraser),
+		retouch("outpaint_expand", Expand),
+		retouch("upscale", ImageUpscale),
+		{
+			id: "magic-resize",
+			group: "arrange",
+			label: t("ui.image.parity.resize.open"),
+			icon: Scaling,
+			disabled: off,
+			testId: "image-magic-resize",
+			run: () => setResizing(true),
+		},
+		{
+			id: "flip-horizontal",
+			group: "arrange",
+			label: t("ui.image.parity.flip.horizontal"),
+			icon: FlipHorizontal2,
+			disabled: busy || !flippable,
+			testId: "image-flip-horizontal",
+			run: () => flip("flip_x"),
+		},
+		{
+			id: "flip-vertical",
+			group: "arrange",
+			label: t("ui.image.parity.flip.vertical"),
+			icon: FlipVertical2,
+			disabled: busy || !flippable,
+			testId: "image-flip-vertical",
+			run: () => flip("flip_y"),
+		},
+		{
+			id: "add-polygon",
+			group: "add",
+			label: t("ui.image.parity.add.polygon"),
+			icon: Hexagon,
+			disabled: off,
+			testId: "image-add-polygon",
+			run: addShape("polygon", side, side),
+		},
+		{
+			id: "add-star",
+			group: "add",
+			label: t("ui.image.parity.add.star"),
+			icon: Star,
+			disabled: off,
+			testId: "image-add-star",
+			run: addShape("star", side, side),
+		},
+		{
+			id: "add-arrow",
+			group: "add",
+			label: t("ui.image.parity.add.arrow"),
+			icon: MoveRight,
+			disabled: off,
+			testId: "image-add-arrow",
+			run: addShape("arrow", side, Math.max(Math.round(side / 2), 1)),
+		},
+		{
+			id: "add-line",
+			group: "add",
+			label: t("ui.image.parity.add.line"),
+			icon: Minus,
+			disabled: off,
+			testId: "image-add-line",
+			run: addShape("line", side, 8),
+		},
+		{
+			id: "tool-brush",
+			group: "arrange",
+			label: t("ui.image.parity.tool.brush"),
+			icon: PaintbrushVertical,
+			disabled: busy || !flippable,
+			testId: "image-tool-brush",
+			run: () => toolStore.getState().setTool("brush"),
 		},
 		{
 			id: "zoom-out",

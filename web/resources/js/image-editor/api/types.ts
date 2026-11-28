@@ -78,11 +78,73 @@ export interface Filter {
 	color?: string;
 }
 
-export type MaskKind = "rect" | "rounded_rect" | "ellipse" | "layer";
+// The frames of epic 114 (SDD-021 section 3.3): shapes and mask kinds both.
+export const FRAME_KINDS = [
+	"frame_arch",
+	"frame_circle",
+	"frame_star",
+	"frame_badge",
+	"frame_device",
+] as const;
+export type FrameKind = (typeof FRAME_KINDS)[number];
 
-// The mask of a layer: a shape in thousandths of its box, or the alpha of the layer named by `source`.
+export type MaskKind =
+	| "rect"
+	| "rounded_rect"
+	| "ellipse"
+	| "layer"
+	| "strokes"
+	| FrameKind;
+
+// A brush stroke of a mask: points in thousandths of the box, a radius and a feather in thousandths of its
+// shorter side; erase false reveals and true hides.
+export interface BrushPoint {
+	x: number;
+	y: number;
+}
+export interface Stroke {
+	points: BrushPoint[];
+	radius: number;
+	feather?: number;
+	erase?: boolean;
+}
+
+export type ShapeKind =
+	| "rect"
+	| "rounded_rect"
+	| "ellipse"
+	| "polygon"
+	| "star"
+	| "arrow"
+	| "line"
+	| FrameKind;
+
+export interface GradientStop {
+	offset: number;
+	color: string;
+}
+export interface Gradient {
+	kind: "linear" | "radial";
+	angle?: number;
+	stops: GradientStop[];
+}
+
+// A spot-heal stamp, in pixels of the source.
+export interface Stamp {
+	x: number;
+	y: number;
+	from_x: number;
+	from_y: number;
+	radius: number;
+	feather?: number;
+}
+
+// The mask of a layer: a shape in thousandths of its box, the alpha of the layer named by `source`, a frame, or a
+// brush.
 export interface Mask {
 	kind: MaskKind;
+	base?: "all" | "none";
+	strokes?: Stroke[];
 	x?: number;
 	y?: number;
 	w?: number;
@@ -110,7 +172,15 @@ export interface Layer {
 	crop?: Crop;
 	text?: string;
 	style?: TextStyle;
-	shape?: "rect" | "rounded_rect" | "ellipse";
+	shape?: ShapeKind;
+	sides?: number;
+	inner_ratio?: number;
+	gradient?: Gradient;
+	flip_x?: boolean;
+	flip_y?: boolean;
+	curve_arc?: number;
+	letter_spacing?: number;
+	heal?: Stamp[];
 	fill?: string;
 	stroke_color?: string;
 	stroke_width?: number;

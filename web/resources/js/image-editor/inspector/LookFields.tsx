@@ -15,6 +15,7 @@ import type {
 } from "../api/types";
 import { useImage } from "../state/context";
 import { useLibrary } from "../state/library";
+import { toolStore } from "../state/tool";
 import {
 	ColorField,
 	NumberField,
@@ -488,6 +489,12 @@ const MASK_KINDS: readonly (MaskKind | "none")[] = [
 	"rounded_rect",
 	"ellipse",
 	"layer",
+	"frame_arch",
+	"frame_circle",
+	"frame_star",
+	"frame_badge",
+	"frame_device",
+	"strokes",
 ];
 
 function flatten(layers: readonly Layer[]): Layer[] {
@@ -558,6 +565,11 @@ function MaskFields({
 							{ op: "layer.mask_clear", args: { layer_id: layer.id } },
 						]);
 					}
+					if (value === "strokes") {
+						// A brush has no stroke yet: the tool paints the first one, and that sends the mask.
+						toolStore.getState().setTool("brush");
+						return undefined;
+					}
 					if (value === "layer") {
 						const first = sources[0];
 						return first === undefined
@@ -567,48 +579,81 @@ function MaskFields({
 					return set({ kind: value });
 				}}
 			/>
-			{mask !== undefined && mask.kind !== "layer" && (
+			{mask !== undefined && mask.kind === "strokes" && (
 				<>
-					<div className="flex flex-col gap-2">
-						{(["x", "y", "w", "h"] as const).map((key) => (
-							<NumberField
-								key={key}
-								label={t(`ui.image.look.mask_${key}`)}
-								value={mask[key] ?? (key === "w" || key === "h" ? 1000 : 0)}
-								unit="‰"
-								disabled={locked}
-								testId={`image-mask-${key}`}
-								onCommit={(value) => change({ kind: mask.kind, [key]: value })}
-							/>
-						))}
-						{mask.kind === "rounded_rect" && (
-							<NumberField
-								label={t("ui.image.look.mask_radius")}
-								value={mask.radius ?? 0}
-								unit="px"
-								disabled={locked}
-								testId="image-mask-radius"
-								onCommit={(radius) => change({ kind: mask.kind, radius })}
-							/>
-						)}
-						<NumberField
-							label={t("ui.image.look.mask_feather")}
-							value={mask.feather ?? 0}
-							unit="px"
-							disabled={locked}
-							testId="image-mask-feather"
-							onCommit={(feather) => change({ kind: mask.kind, feather })}
-						/>
-					</div>
+					<SelectField
+						label={t("ui.image.look.mask_base")}
+						value={mask.base ?? "all"}
+						disabled={locked}
+						testId="image-mask-base"
+						options={[
+							{ value: "all", label: t("ui.image.look.mask_base_all") },
+							{ value: "none", label: t("ui.image.look.mask_base_none") },
+						]}
+						onCommit={(base) =>
+							change({
+								kind: "strokes",
+								base: base === "none" ? "none" : "all",
+							})
+						}
+					/>
 					<ToggleField
 						label={t("ui.image.look.mask_invert")}
 						checked={mask.invert === true}
 						disabled={locked}
 						testId="image-mask-invert"
-						onCommit={(invert) => change({ kind: mask.kind, invert })}
+						onCommit={(invert) => change({ kind: "strokes", invert })}
 					/>
 				</>
 			)}
+			{mask !== undefined &&
+				mask.kind !== "layer" &&
+				mask.kind !== "strokes" && (
+					<>
+						<div className="flex flex-col gap-2">
+							{(["x", "y", "w", "h"] as const).map((key) => (
+								<NumberField
+									key={key}
+									label={t(`ui.image.look.mask_${key}`)}
+									value={mask[key] ?? (key === "w" || key === "h" ? 1000 : 0)}
+									unit="‰"
+									disabled={locked}
+									testId={`image-mask-${key}`}
+									onCommit={(value) =>
+										change({ kind: mask.kind, [key]: value })
+									}
+								/>
+							))}
+							{mask.kind === "rounded_rect" && (
+								<NumberField
+									label={t("ui.image.look.mask_radius")}
+									value={mask.radius ?? 0}
+									unit="px"
+									disabled={locked}
+									testId="image-mask-radius"
+									onCommit={(radius) => change({ kind: mask.kind, radius })}
+								/>
+							)}
+							{!mask.kind.startsWith("frame_") && (
+								<NumberField
+									label={t("ui.image.look.mask_feather")}
+									value={mask.feather ?? 0}
+									unit="px"
+									disabled={locked}
+									testId="image-mask-feather"
+									onCommit={(feather) => change({ kind: mask.kind, feather })}
+								/>
+							)}
+						</div>
+						<ToggleField
+							label={t("ui.image.look.mask_invert")}
+							checked={mask.invert === true}
+							disabled={locked}
+							testId="image-mask-invert"
+							onCommit={(invert) => change({ kind: mask.kind, invert })}
+						/>
+					</>
+				)}
 			{mask !== undefined && mask.kind === "layer" && (
 				<>
 					<SelectField
@@ -660,7 +705,17 @@ function MaskFields({
 function shapeArgs(mask: Mask | undefined): { [key: string]: unknown } {
 	if (mask === undefined || mask.kind === "layer") return {};
 	const args: { [key: string]: unknown } = {};
-	for (const key of ["x", "y", "w", "h", "radius", "feather"] as const) {
+	if (mask.kind === "strokes") {
+		if (mask.base !== undefined) args.base = mask.base;
+		if (mask.strokes !== undefined) args.strokes = mask.strokes;
+		if (mask.invert === true) args.invert = true;
+		return args;
+	}
+	// A frame has no corner radius and no soft edge (SDD-021 section 3.3).
+	const keys = mask.kind.startsWith("frame_")
+		? (["x", "y", "w", "h"] as const)
+		: (["x", "y", "w", "h", "radius", "feather"] as const);
+	for (const key of keys) {
 		const value = mask[key];
 		if (value !== undefined) args[key] = value;
 	}

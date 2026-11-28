@@ -17,6 +17,7 @@ import {
 } from "./gestures";
 import { hitTest } from "./hit";
 import { edgesOf, snap, snapTargets } from "./snapping";
+import { type Gap, spacingSnap } from "./spacing";
 import { effectiveZoom, type Point, toDocument } from "./viewport";
 
 // What a drag is showing while the pointer is down: the outline of each layer at its transient box, and the
@@ -25,6 +26,8 @@ export interface Drag {
 	boxes: ReadonlyMap<string, Box>;
 	guideX: number | null;
 	guideY: number | null;
+	// The equal gaps the move snapped to (epic 114), drawn with their size.
+	gaps?: readonly Gap[];
 }
 
 type Mode =
@@ -38,6 +41,8 @@ interface Active {
 	ids: string[];
 	startBoxes: Map<string, LayerBox>;
 	targets: ReturnType<typeof snapTargets>;
+	// The boxes of the layers that stay, for the equal gaps.
+	spacingTargets: Box[];
 	moved: boolean;
 }
 
@@ -146,6 +151,15 @@ export function useGestures(stage: React.RefObject<HTMLDivElement | null>): {
 					{ w: doc.width, h: doc.height },
 					new Set(movable),
 				),
+				spacingTargets: boxes
+					.filter(
+						(b) =>
+							!movable.includes(b.id) &&
+							b.visible &&
+							b.kind !== "group" &&
+							b.rotation === 0,
+					)
+					.map(asBox),
 				moved: false,
 			};
 			(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -175,6 +189,7 @@ export function useGestures(stage: React.RefObject<HTMLDivElement | null>): {
 			const out = new Map<string, Box>();
 			let guideX: number | null = null;
 			let guideY: number | null = null;
+			let gaps: readonly Gap[] = [];
 			const primary = a.startBoxes.get(a.ids[0] ?? "");
 			if (primary === undefined) return;
 
@@ -190,6 +205,16 @@ export function useGestures(stage: React.RefObject<HTMLDivElement | null>): {
 					dy += s.dy;
 					guideX = s.guideX;
 					guideY = s.guideY;
+					// Between two layers the gaps on both sides become equal; an axis snapped to an edge is left alone.
+					const spaced = spacingSnap(
+						moveBox(union, dx, dy),
+						a.spacingTargets,
+						6 / zoom,
+						{ x: s.dx !== 0, y: s.dy !== 0 },
+					);
+					dx += spaced.dx;
+					dy += spaced.dy;
+					gaps = spaced.gaps;
 				}
 				for (const id of a.ids) {
 					const b = a.startBoxes.get(id);
@@ -222,7 +247,7 @@ export function useGestures(stage: React.RefObject<HTMLDivElement | null>): {
 					rotation: rotationTo(start, point, event.shiftKey ? 15 : 1),
 				});
 			}
-			latest.current = { boxes: out, guideX, guideY };
+			latest.current = { boxes: out, guideX, guideY, gaps };
 			setDrag(latest.current);
 		},
 		[store, docPoint],

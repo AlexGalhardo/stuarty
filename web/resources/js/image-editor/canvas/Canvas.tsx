@@ -11,11 +11,13 @@ import {
 
 import { type Translate, useT } from "@/lib/i18n";
 import { useImage, useImageStore } from "../state/context";
+import { toolStore, useTool } from "../state/tool";
 import { type LayerBox, layerBoxes } from "./boxes";
 import Frame from "./Frame";
 import { nudgeOps } from "./nudge";
 import Overlay from "./Overlay";
 import { useGestures } from "./useGestures";
+import { usePaint } from "./usePaint";
 import { effectiveZoom, origin, ZOOM_STEP } from "./viewport";
 
 // The stage of the image editor (SDD-012 section 24.4): the picture of the document at the zoom and the pan of
@@ -38,6 +40,8 @@ export default function Canvas(): ReactNode {
 	const selection = useImage((s) => s.selection);
 	const changed = useImage((s) => s.changedByOthers);
 	const gestures = useGestures(stageRef);
+	const paintTools = usePaint(stageRef);
+	const tool = useTool((s) => s.tool);
 	const boxes = useMemo(
 		() => (doc === null ? [] : layerBoxes(doc.layers)),
 		[doc],
@@ -102,15 +106,17 @@ export default function Canvas(): ReactNode {
 				event.currentTarget.setPointerCapture(event.pointerId);
 				return;
 			}
+			if (paintTools.onPointerDown(event)) return;
 			gestures.onPointerDown(event);
 		},
-		[store, gestures.onPointerDown],
+		[store, gestures.onPointerDown, paintTools.onPointerDown],
 	);
 
 	const onPointerMove = useCallback(
 		(event: ReactPointerEvent<HTMLDivElement>) => {
 			const start = panning.current;
 			if (start === null) {
+				paintTools.onPointerMove(event);
 				gestures.onPointerMove(event);
 				return;
 			}
@@ -119,7 +125,7 @@ export default function Canvas(): ReactNode {
 				panY: start.panY + event.clientY - start.y,
 			});
 		},
-		[store, gestures.onPointerMove],
+		[store, gestures.onPointerMove, paintTools.onPointerMove],
 	);
 
 	const endPointer = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -128,6 +134,7 @@ export default function Canvas(): ReactNode {
 			setGrabbing(false);
 			return;
 		}
+		if (paintTools.onPointerUp(event)) return;
 		gestures.onPointerUp(event);
 	};
 
@@ -139,6 +146,7 @@ export default function Canvas(): ReactNode {
 		}
 		if (event.key === "Escape") {
 			gestures.cancel();
+			toolStore.getState().setTool("select");
 			return;
 		}
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -213,7 +221,14 @@ export default function Canvas(): ReactNode {
 				if (event.key === " ") space.current = false;
 			}}
 			className="relative size-full touch-none overflow-hidden bg-ed-preview-surround outline-offset-[-2px]"
-			style={{ cursor: grabbing ? "grabbing" : undefined }}
+			data-tool={tool}
+			style={{
+				cursor: grabbing
+					? "grabbing"
+					: tool === "select"
+						? undefined
+						: "crosshair",
+			}}
 		>
 			{doc !== null && stage.w > 0 && (
 				<div
@@ -241,6 +256,7 @@ export default function Canvas(): ReactNode {
 					selection={selection}
 					changed={changed}
 					drag={gestures.drag}
+					paint={paintTools.paint}
 					zoom={zoom}
 					origin={at}
 					canvas={{ w: doc.width, h: doc.height }}

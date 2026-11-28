@@ -79,7 +79,7 @@ export function settledFor(
 // The capability a provider needs for the operation: removing a background sends the picture to an editor of
 // images, generating sends the prompt to a maker of images.
 export function capabilityOf(operation: ModelOperation): string {
-	return operation === "remove_background" ? "image_edit" : "image";
+	return operation === "generate" ? "image" : "image_edit";
 }
 
 export interface Choice {

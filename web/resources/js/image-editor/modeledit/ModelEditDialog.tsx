@@ -31,6 +31,7 @@ import {
 	type ModelOperation,
 	startModelEdit,
 } from "../api/modelEdit";
+import type { Stroke } from "../api/types";
 import { useImage, useImageStore } from "../state/context";
 import { choicesOf, modelJobStore, orderedModels } from "./state";
 
@@ -67,11 +68,26 @@ export function ModelEditDialog({
 	const [model, setModel] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [cover, setCover] = useState(false);
+	const [expand, setExpand] = useState({
+		left: 0,
+		top: 0,
+		right: 0,
+		bottom: 0,
+	});
+	const [scale, setScale] = useState(2);
 	const [estimate, setEstimate] = useState<Job | null>(null);
 	const [failure, setFailure] = useState<Failure | null>(null);
 	const [busy, setBusy] = useState(false);
 
-	const isRemoval = operation === "remove_background";
+	// Every operation but generate sends the picture of one layer; the retouching ones also take a region, an
+	// extension or a scale (SDD-016 section 6.5).
+	const isRemoval = operation !== "generate";
+	const wantsRegion =
+		operation === "inpaint_fill" || operation === "magic_eraser";
+	const takesPrompt =
+		operation === "generate" ||
+		operation === "inpaint_fill" ||
+		operation === "outpaint_expand";
 	const layer = (function find(
 		layers: NonNullable<typeof doc>["layers"],
 	): NonNullable<typeof doc>["layers"][number] | undefined {
@@ -82,6 +98,13 @@ export function ModelEditDialog({
 		}
 		return undefined;
 	})(doc?.layers ?? []);
+
+	// The region of a retouch is what was painted with the brush mask of the layer: every stroke marks it.
+	const region: Stroke[] =
+		layer?.mask?.kind === "strokes"
+			? (layer.mask.strokes ?? []).map((s) => ({ ...s, erase: false }))
+			: [];
+	const grows = expand.left + expand.top + expand.right + expand.bottom > 0;
 
 	useEffect(() => {
 		if (!open) return;
@@ -148,7 +171,10 @@ export function ModelEditDialog({
 						? {}
 						: { layer_id: layerId }
 					: {}),
-				...(isRemoval ? {} : { prompt }),
+				...(takesPrompt && prompt.trim() !== "" ? { prompt } : {}),
+				...(wantsRegion ? { strokes: region, base: "none" as const } : {}),
+				...(operation === "outpaint_expand" ? { expand } : {}),
+				...(operation === "upscale" ? { scale } : {}),
 				...(dryRun ? { dry_run: true } : {}),
 			};
 			return startModelEdit(store.getState().imageId, body);
@@ -163,6 +189,11 @@ export function ModelEditDialog({
 			layerId,
 			prompt,
 			store,
+			takesPrompt,
+			wantsRegion,
+			region,
+			expand,
+			scale,
 		],
 	);
 
@@ -204,7 +235,10 @@ export function ModelEditDialog({
 		project !== "" &&
 		connection !== "" &&
 		model !== "" &&
-		(isRemoval ? layerId !== null : prompt.trim() !== "");
+		(isRemoval ? layerId !== null : prompt.trim() !== "") &&
+		(operation !== "inpaint_fill" || prompt.trim() !== "") &&
+		(!wantsRegion || region.length > 0) &&
+		(operation !== "outpaint_expand" || grows);
 	const noProvider = providers !== null && choices.length === 0;
 	const providerName = chosen?.providerName ?? "";
 
@@ -240,7 +274,7 @@ export function ModelEditDialog({
 							role="note"
 						>
 							{isRemoval
-								? t("ui.image.model.sent.remove_background", {
+								? t(`ui.image.model.sent.${operation}`, {
 										layer: layer?.name ?? "",
 										provider: providerName,
 									})
@@ -313,12 +347,98 @@ export function ModelEditDialog({
 								))}
 							</select>
 						</div>
-						{!isRemoval && (
+						{wantsRegion && region.length === 0 && (
+							<p
+								className="text-sm"
+								data-testid="model-edit-region-missing"
+								role="note"
+							>
+								{t("ui.image.parity.retouch.region_missing")}
+							</p>
+						)}
+						{wantsRegion && region.length > 0 && (
+							<p
+								className="text-xs text-muted-foreground"
+								data-testid="model-edit-region"
+							>
+								{t("ui.image.parity.retouch.region")}
+							</p>
+						)}
+						{operation === "outpaint_expand" && (
+							<fieldset
+								className="flex flex-col gap-1"
+								data-testid="model-edit-expand"
+							>
+								<legend className="text-sm">
+									{t("ui.image.parity.retouch.expand")}
+								</legend>
+								<div className="grid grid-cols-4 gap-2">
+									{(["left", "top", "right", "bottom"] as const).map((side) => (
+										<div key={side} className="flex flex-col gap-1">
+											<Label
+												htmlFor={`model-edit-expand-${side}`}
+												className="text-xs"
+											>
+												{t(`ui.image.parity.retouch.${side}`)}
+											</Label>
+											<input
+												id={`model-edit-expand-${side}`}
+												type="number"
+												min={0}
+												max={2048}
+												value={expand[side]}
+												placeholder={t("ui.help.g5.img_num_ph")}
+												title={t("ui.help.g5.img_num_help")}
+												onChange={(event) => {
+													setExpand({
+														...expand,
+														[side]: Math.min(
+															Math.max(Number(event.target.value) || 0, 0),
+															2048,
+														),
+													});
+													setEstimate(null);
+												}}
+												className={SELECT_CLASS}
+											/>
+										</div>
+									))}
+								</div>
+							</fieldset>
+						)}
+						{operation === "upscale" && (
+							<div className="flex flex-col gap-1">
+								<Label htmlFor="model-edit-scale">
+									{t("ui.image.parity.retouch.scale")}
+								</Label>
+								<select
+									id="model-edit-scale"
+									value={scale}
+									onChange={(event) => {
+										setScale(Number(event.target.value));
+										setEstimate(null);
+									}}
+									className={SELECT_CLASS}
+								>
+									<option value={2}>
+										{t("ui.image.parity.retouch.scale_2")}
+									</option>
+									<option value={4}>
+										{t("ui.image.parity.retouch.scale_4")}
+									</option>
+								</select>
+							</div>
+						)}
+						{takesPrompt && (
 							<>
 								<div className="flex flex-col gap-1">
 									<FieldLabel
 										htmlFor="model-edit-prompt"
-										label={t("ui.image.model.prompt")}
+										label={
+											operation === "generate"
+												? t("ui.image.model.prompt")
+												: t("ui.image.parity.retouch.prompt")
+										}
 										help={t("ui.help.g5.img_model_prompt_help")}
 									/>
 									<Textarea
@@ -332,7 +452,7 @@ export function ModelEditDialog({
 										}}
 									/>
 								</div>
-								{layerId !== null && (
+								{operation === "generate" && layerId !== null && (
 									<label className="flex items-center gap-2 text-sm">
 										<input
 											type="checkbox"

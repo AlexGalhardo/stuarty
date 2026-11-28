@@ -5,12 +5,27 @@ import { TransportError } from "../../editor/api/transport";
 import type { Job, ModelView, ProviderView } from "../../editor/api/types";
 import type { ProjectSummary } from "../../types";
 import { API_BASE } from "./imageApi";
+import type { Stroke } from "./types";
 
 // The operations of an image with a model (SDD-016 section 6.5, epic 30), read and started through the
 // client of the video editor, which already has the providers, the projects and the jobs. The only place of
 // the image editor that reaches the network for them (rule R6).
 
-export type ModelOperation = "remove_background" | "generate";
+export type ModelOperation =
+	| "remove_background"
+	| "generate"
+	| "inpaint_fill"
+	| "magic_eraser"
+	| "outpaint_expand"
+	| "upscale";
+
+// The operations that send the picture of one layer and, for some, a mask of a region the person painted.
+export const RETOUCHES = [
+	"inpaint_fill",
+	"magic_eraser",
+	"outpaint_expand",
+	"upscale",
+] as const;
 
 export interface ModelEditRequest {
 	project_id: string;
@@ -19,6 +34,12 @@ export interface ModelEditRequest {
 	model: string;
 	layer_id?: string;
 	prompt?: string;
+	// The retouching operations (SDD-016 section 6.5): the brush that marks the region, how far to extend the
+	// picture, and the scale of an upscale.
+	strokes?: Stroke[];
+	base?: "all" | "none";
+	expand?: { left: number; top: number; right: number; bottom: number };
+	scale?: number;
 	dry_run?: boolean;
 }
 
