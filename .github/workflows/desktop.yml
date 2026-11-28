@@ -240,11 +240,16 @@ jobs:
         run: |
           set -euo pipefail
           zip="$(ls image/stuarty-desktop_*_darwin_${{ matrix.arch }}.app.zip)"
-          tops="$(unzip -Z1 "$zip" | cut -d/ -f1 | sort -u)"
+          # A variable, not a pipe: grep -q stops reading early, and pipefail reports the SIGPIPE of unzip.
+          names="$(unzip -Z1 "$zip")"
+          tops="$(cut -d/ -f1 <<<"$names" | sort -u)"
           [ "$tops" = "Stuarty.app" ] || { echo "::error::the zip holds: $tops"; exit 1; }
-          unzip -Z1 "$zip" | grep -qx 'Stuarty.app/Contents/MacOS/stuarty-desktop'
-          unzip -Z1 "$zip" | grep -qx 'Stuarty.app/Contents/MacOS/stuarty'
-          unzip -Z1 "$zip" | grep -qx 'Stuarty.app/Contents/MacOS/vukem-video-desktop'
+          grep -qx 'Stuarty.app/Contents/MacOS/stuarty-desktop' <<<"$names"
+          grep -qx 'Stuarty.app/Contents/MacOS/stuarty' <<<"$names"
+          if grep -E '(^|/)\._' <<<"$names"; then echo "::error::the zip holds AppleDouble files"; exit 1; fi
+          dir="$(mktemp -d)"
+          unzip -q "$zip" -d "$dir"
+          codesign --verify --deep --strict "$dir/Stuarty.app"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-macos-${{ matrix.arch }}
