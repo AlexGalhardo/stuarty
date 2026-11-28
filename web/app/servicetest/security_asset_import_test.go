@@ -20,10 +20,10 @@ func TestSecurity_T184_ALibraryUploadIsBoundedNamedSafelyAndOwned(t *testing.T) 
 	alice, bob := as("alice"), as("bob")
 
 	// The name is a label: the directory goes, the hidden characters go, the bytes land in the store by hash.
-	res, err := m.svc.AssetUpload(alice, upload(`..\..\..\etc/passwd`+"‮"+`.mp4`, clipBytes))
+	res, err := m.svc.AssetUpload(alice, upload(`..\..\..\etc/passwd`+"\u202e"+`.mp4`, clipBytes))
 	hash := importedHash(t, res, err)
 
-	if name := res.Assets[0].Name; strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, '‮') {
+	if name := res.Assets[0].Name; strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, '\u202e') {
 		t.Errorf("the name keeps a path or a hidden character: %q", name)
 	}
 
