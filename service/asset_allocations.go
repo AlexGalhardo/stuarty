@@ -60,10 +60,11 @@ func (s *svc) allocationsOf(ctx context.Context, c Caller, h *assets.Held) []ass
 	return asset.Allocations(out)
 }
 
-// imageAllocations finds the image documents of the caller that list the hash among their assets.
+// imageAllocations finds the image documents of the caller that list the hash among their assets. A key limited
+// to one project reaches no image (SDD-021 section 10), so it is told of none.
 func (s *svc) imageAllocations(ctx context.Context, c Caller, hash string) []asset.Allocation {
 	images := s.store.Images()
-	if images == nil {
+	if images == nil || c.ProjectID != "" {
 		return nil
 	}
 
