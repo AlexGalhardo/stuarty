@@ -4,7 +4,7 @@
 - Depends on: ADR-0036 (one provider layer), ADR-0032 (outbound only to connected destinations; costly generation waits for a person), ADR-0033 (the vault), ADR-0018 (jobs), SDD-000 (names), SDD-007 (threat model, untrusted text), SDD-014 (connections and vault), SDD-015 (approval and cost)
 - Implements: PRD-004 RF-360, RF-361, RF-362, RF-363, RF-364, RF-365; PRD-002 RF-133; NFR-063, NFR-064
 - Owner area: `core/provider/`, `service/providers/` and `service/providers/<name>/`, the provider operations and the job kinds in `service/`, the controllers, commands and the job arguments in `web/app/`, the provider cards of the Connections page
-- Proposed, not implemented: section 13 (a chat turn on a provider) is a proposal under ADR-0054, which the author has not accepted; every other section is the specification of what is built.
+- Accepted, not implemented yet: section 13 (a chat turn on a provider) is specified under ADR-0054 (accepted 2026-11-28, D-164); the code follows in epic 107.
 
 ## Contents
 
@@ -20,7 +20,7 @@
 10. Surfaces
 11. Tests
 12. Sign-in connections (epic 12)
-13. A chat turn on a provider (proposed under ADR-0054, not implemented)
+13. A chat turn on a provider (ADR-0054, accepted, not implemented yet)
 
 ## 1. Overview
 
@@ -658,9 +658,9 @@ A real sign-in needs an account of the author: it is the manual check below, and
 
 **Manual check (the author).** Run `stuarty serve` and open `http://127.0.0.1:7878`. On the Connections page, choose "Sign in with ChatGPT" (a Plus or Pro plan), name the agent on the page of OpenAI, accept, and expect to land on the sign-in page of Stuarty with "signed in". Open the models of the connection and run `stuarty text:generate` with one of them. For OpenRouter choose "Sign in with OpenRouter" and expect a connection whose models list shows prices. Then revoke access in the provider account and expect the next use (the models with a refresh, or a generation) to answer `needs_sign_in`, and the ChatGPT card to show "needs sign-in" once its token is renewed.
 
-## 13. A chat turn on a provider (proposed under ADR-0054, not implemented)
+## 13. A chat turn on a provider (ADR-0054, accepted, not implemented yet)
 
-**Status of this section.** Proposed by task 1 of epic 107 for the author to review; ADR-0054 is not accepted and nothing here is built. Section 1 still says what the product does today: no chat, no agent loop, no streaming of the answer to a person, one request and one answer. If ADR-0054 is changed or refused, this section changes or is removed with it. Names written here (`chat` as a capability, `chat.session`, `chat.step`) are not in SDD-000 and are added there only on acceptance.
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and not implemented yet: a marker is removed in the commit that implements the part it marks. Section 1 still says what the product does today: no chat, no agent loop, one request and one answer. The names used here (`chat` as a capability, `chat.session`, `chat.step`) go into SDD-000 before the code.
 
 ### 13.1 What a provider must offer
 
@@ -694,8 +694,8 @@ type ChatStepResult struct {
 - The runner is the only caller (SDD-017 section 14). It reaches the adapter only through `connections.Manager.With`, so the gate of section 1 rule 1 holds: the hosts of the connection only, and the key read in the closure.
 - **Each adapter speaks the wire the provider documents** for tool use, and its author reads the page on the day and records it in section 12.1 style, with the address and the date. This section does not state a wire format. The three the epic needs are: the Responses API for OpenAI (`store` false, `stream` true for a sign-in, section 12.1), Chat Completions with `tools` for OpenRouter (documented at <https://openrouter.ai/docs/guides/features/tool-calling>, read on 2026-11-28), and the Messages API for Anthropic. A provider whose page does not document tool use with the credential in hand is not given the capability.
 - **Tool support is per model.** The model list says which models take tools (OpenRouter publishes it in the catalogue as `supported_parameters`); a model with no such mark is refused with the reason `model_no_tools` (SDD-017 section 14.5), not tried.
-- **What the plan grants.** For a sign-in connection of `openai` the capability `chat` is added only when the author has confirmed that a plan token accepts tool use (ADR-0054 question 4). The pages read on 2026-11-28 do not mention tools, so until then `ChatProvider` is not implemented by a connection made by a sign-in, and the refusals of section 12.2 stand.
-- **Google** has no text adapter today (its adapter declares the capability `video` only). A `chat` capability for Gemini needs a text adapter first, which belongs to the provider work of epic 109; the page read for Gemini function calling (<https://aistudio.google.com/docs/function-calling>, 2026-11-28) documents the Interactions API, not `generateContent`.
+- **What the plan grants.** A connection made by Sign in with ChatGPT is **never** used for a chat (D-164): the pages read on 2026-11-28 do not mention tools, and the service refuses a provider session over it (`details.reason` `sign_in_not_supported`) as it refuses an image or a voice (section 12.2). OpenRouter with a sign-in key is used as any key of OpenRouter, since the sign-in only returns the key.
+- **Google** had no text adapter (its adapter declared the capability `video` only). Epic 107 adds a text capability by API key (D-164, no Google OAuth); the wire format it uses is recorded in section 13.5 when the adapter is written, after reading the page of the provider.
 - `Emit` is called with text the model wrote. It is untrusted (section 9) and is scrubbed by the recorder before anything is stored or shown.
 
 ### 13.2 Cost and ledger of a turn

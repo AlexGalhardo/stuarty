@@ -1,8 +1,8 @@
 # ADR-0054: The chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint
 
-- Status: **Proposed** (2026-11-28). Not accepted: the author reviews this text before any code of epic 107 starts. Nothing described here is built, and no other document may say it is.
+- Status: **Accepted** (2026-11-28, author decision D-164: the eight recommendations of the questions below). Accepted, not implemented yet: epic 107 builds it, and a document says a part is built only in the commit that builds it.
 - Deciders: author
-- Amends (when accepted): ADR-0037 item 3 ("Stuarty has no agent loop of its own"), and the sentence of ADR-0037 item 1 that the agent is always a child process over ACP. Items 2, 4, 5 and 6 of ADR-0037 stay as they are for the local agent.
+- Amends: ADR-0037 item 3 ("Stuarty has no agent loop of its own"), and the sentence of ADR-0037 item 1 that the agent is always a child process over ACP. Items 2, 4, 5 and 6 of ADR-0037 stay as they are for the local agent.
 - Keeps intact: ADR-0036 item 3 (what is never done), ADR-0032 (outbound only to connected destinations; publishing and costly generation wait for a person), ADR-0033 (credentials stay in the vault)
 - Links: author decisions D-160 (the product feedback), D-163 (the direction, not this text), D-094 (no sign-in with ChatGPT on a network server); ADR-0015, ADR-0034, ADR-0035, ADR-0043, ADR-0052; SDD-003, SDD-007, SDD-014, SDD-015, SDD-016, SDD-017; epic 107
 
@@ -20,7 +20,7 @@ What the product gains: a person who connected a provider on the Connections pag
 
 ## Decision
 
-All items below are proposed.
+All items below are accepted, with the answers of D-164 recorded in the section "Answers of the author".
 
 1. **A second kind of chat session, a provider session.** A session today runs a local agent (`mode` `local_acp`). A provider session runs a **runner** in `service/agenthost/` over one connection of the providers layer and one model of that connection. Its mode is the credential kind of the connection when the session starts, frozen for the session: `oauth` (a sign-in) or `api_key`. The profile of a provider session names a connection and a model and holds no command, so ADR-0037 item 6 (the process policy) does not apply to it, and the rule of SDD-017 section 3 that only a person with the `admin` scope writes a profile holds for it too. The ACP path is unchanged and stays the way to use the user's own agent.
 2. **The runner has no private channel to the core.** It is a client of Stuarty's own MCP endpoint, `<origin>/mcp`, exactly like a hosted ACP agent: it lists the tools with `tools/list` and runs them with `tools/call`, each over HTTP with `Authorization: Bearer` of the **session token** of SDD-017 section 6.1, behind the same guard (peer, Host, Origin) and the same scope check as any credential. It is not given a constructed `Caller`, and it never calls `service.Service` directly. A rule is therefore enforced by the one place that enforces it, and the operation log shows the runner as an actor, undoable and scoped to it.
@@ -49,7 +49,7 @@ ADR-0036 item 3 stays as it is: no Claude.ai subscription login in Stuarty, no c
 What follows for this ADR:
 
 - **Claude in a provider session: an official API key only.** Never a plan credential. The local Claude path stays what it is today (ACP, signed in inside the agent), subject to the doubt above.
-- **ChatGPT in a provider session: offered only once the author has confirmed, with a real account, that a plan token accepts `tools`**, and that the loop is inside the programme's rules. Until then a ChatGPT connection can be used for the one-shot text generation of SDD-016 as today, and a provider session with it is not offered. OpenAI with an API key is not affected.
+- **ChatGPT in a provider session: not offered** (D-164 question 4). A ChatGPT connection keeps the one-shot text generation of SDD-016 as today; a provider session over it is refused by the service. OpenAI with an API key is not affected.
 - **OpenRouter: both ways**, with the model filter above.
 - **Google: an API key**, which needs a text adapter first (owned with the provider work of epic 109). **Google OAuth is not proposed for this epic** (question 5): it needs the user to create a Cloud project, a consent screen and an OAuth client, the page itself says it is for testing, and "one click" would not be true.
 
@@ -74,9 +74,9 @@ Negative: a model that is injected can still make the runner call the tools it m
 
 Negative: an approval for the session budget before the first message is friction. Question 2 gives the author the choice.
 
-### The threats this adds (proposed)
+### The threats this adds
 
-Not implemented, and not rows of the table of SDD-007 section 2. They are written out in SDD-007 section 16 (proposed) and get their `T-` numbers, rows and tests only when this ADR is accepted and epic 107 builds them.
+They become rows of the table of SDD-007 section 2, numbered from T-200, each with its test, when epic 107 implements them; SDD-007 section 16 keeps the list until then.
 
 | Id | Threat |
 | --- | --- |
@@ -88,7 +88,20 @@ Not implemented, and not rows of the table of SDD-007 section 2. They are writte
 | P54-06 | A turn that approves its own costly job, or that widens its own budget |
 | P54-07 | A provider answer that echoes a credential, or a model that names a project or a tool it was not given |
 
-## Questions for the author
+## Answers of the author (D-164, 2026-11-28)
+
+The author accepted the recommendation of every question below:
+
+1. Accepted, amending ADR-0037 item 3.
+2. One approval request per session with a visible budget, or a rule the person wrote that covers it, for plan connections too. Nothing is sent to a provider before it. An unknown cost follows the existing rule of SDD-015 and SDD-016 section 4.2 (refused, never zero).
+3. The server decides, per tool and action, from the operation catalogue and its scopes, whether a call needs confirmation. Anything not classified as a read does. A title, text or arguments from the model never decide it. The per-session switch is set by a person's session only, and never covers a costly generation or a publication.
+4. ChatGPT sign-in is **not offered** for provider sessions, and the service refuses it as well as the UI. OpenAI by API key and OpenRouter by API key or OAuth are offered.
+5. No Google OAuth. Gemini works by API key, through a new text adapter. Task 4 of the epic is replaced accordingly.
+6. The Claude entry of the local agents keeps saying the person signs in inside the agent. The author takes the adapter question to Anthropic.
+7. The bounds are constants (25 steps, 15 minutes, 32 KiB per tool result); a person may only lower the steps of a session.
+8. Provider sessions run in local mode only; a network server refuses them in the service, not only in the UI.
+
+## Questions that were put to the author
 
 Each has options and a recommendation. Nothing of epic 107 beyond the interface part can start before 1 to 4 are answered.
 
