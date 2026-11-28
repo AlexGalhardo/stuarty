@@ -23,13 +23,15 @@ const (
 	KindState            Kind = "state"
 	// KindSkillLoaded says that the agent of the session read a skill (SDD-017 section 8.1).
 	KindSkillLoaded Kind = "skill_loaded"
+	// KindUsage is the usage and cost of one model request of a provider session (SDD-017 section 14.4).
+	KindUsage Kind = "usage"
 )
 
 // Valid reports whether k is a kind of event.
 func (k Kind) Valid() bool {
 	switch k {
 	case KindUserMessage, KindAgentMessage, KindAgentThought, KindToolCall, KindPermissionAsked,
-		KindPermissionAnswer, KindPlan, KindNotice, KindState, KindSkillLoaded:
+		KindPermissionAnswer, KindPlan, KindNotice, KindState, KindSkillLoaded, KindUsage:
 		return true
 	}
 

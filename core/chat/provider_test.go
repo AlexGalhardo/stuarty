@@ -1,0 +1,133 @@
+package chat
+
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+func TestModeOfCredential(t *testing.T) {
+	t.Parallel()
+
+	for kind, want := range map[string]Mode{"api_key": ModeAPIKey, "oauth": ModeOAuth} {
+		got, ok := ModeOfCredential(kind)
+		if !ok || got != want || !got.Provider() || !got.Valid() {
+			t.Errorf("ModeOfCredential(%q) = %q, %v", kind, got, ok)
+		}
+	}
+
+	for _, kind := range []string{"", "local_acp", "token", "API_KEY"} {
+		if m, ok := ModeOfCredential(kind); ok {
+			t.Errorf("ModeOfCredential(%q) = %q, want none", kind, m)
+		}
+	}
+
+	if ModeLocalACP.Provider() || Mode("x").Valid() {
+		t.Error("local_acp is not a provider mode and x is not a mode")
+	}
+}
+
+func TestStepsForOnlyLowers(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ want, got int }{{0, 25}, {-3, 25}, {1, 1}, {10, 10}, {25, 25}, {26, 25}, {1 << 30, 25}} {
+		if got := StepsFor(tc.want); got != tc.got {
+			t.Errorf("StepsFor(%d) = %d, want %d", tc.want, got, tc.got)
+		}
+	}
+}
+
+func TestClipToolResult(t *testing.T) {
+	t.Parallel()
+
+	short, cut := ClipToolResult("hello")
+	if short != "hello" || cut {
+		t.Fatalf("a short result must pass: %q %v", short, cut)
+	}
+
+	// A multi-byte character that straddles the limit must not be split.
+	long := strings.Repeat("a", MaxToolResultBytes-1) + "é" + strings.Repeat("b", 100)
+
+	out, cut := ClipToolResult(long)
+	if !cut || !utf8.ValidString(out) {
+		t.Fatalf("a long result is cut at a character: cut=%v valid=%v", cut, utf8.ValidString(out))
+	}
+
+	if len(out) > MaxToolResultBytes+200 || !strings.Contains(out, "[cut:") {
+		t.Errorf("the cut is marked and bounded: %d bytes", len(out))
+	}
+}
+
+func TestClassifyCall(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		tool, action string
+		want         CallClass
+	}{
+		{"project_get", "", CallRead},
+		{"project_get", "anything", CallRead},
+		{"library", "get", CallRead},
+		{"library", "write", CallChange},
+		{"library", "", CallChange},
+		{"library", "GET", CallChange},
+		{"history", "undo", CallChange},
+		{"history", "list", CallRead},
+		{"edit", "", CallChange},
+		{"job_start", "text.generate", CallChange},
+		{"publication", "schedule", CallChange},
+		{"a_tool_that_does_not_exist", "list", CallChange},
+		{"", "", CallChange},
+	} {
+		if got := ClassifyCall(tc.tool, tc.action); got != tc.want {
+			t.Errorf("ClassifyCall(%q, %q) = %v, want %v", tc.tool, tc.action, got, tc.want)
+		}
+	}
+}
+
+func TestReasonsAreKnownAndHaveKeys(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+
+	for _, r := range Reasons() {
+		if seen[r] || !ReasonKnown(r) || !strings.HasPrefix(ReasonMessageKey(r), "ui.agent_failure.") {
+			t.Errorf("reason %q is duplicated, unknown or has no key", r)
+		}
+
+		seen[r] = true
+	}
+
+	if ReasonKnown("nope") {
+		t.Error("an unknown reason must not be known")
+	}
+
+	if ReasonEnds(ReasonStepLimit) || ReasonEnds(ReasonTimeLimit) || !ReasonEnds(ReasonNeedsSignIn) {
+		t.Error("a limit ends the turn only; a lost connection ends the session")
+	}
+}
+
+func TestCheckProviderProfile(t *testing.T) {
+	t.Parallel()
+
+	if err := CheckProviderProfile("my-gpt", "con_abc", "gpt-x"); err != nil {
+		t.Fatalf("a valid profile was refused: %v", err)
+	}
+
+	for _, tc := range [][3]string{
+		{"", "con_abc", "m"}, {"Bad Name", "con_abc", "m"}, {"ok", "", "m"}, {"ok", "con_abc", ""},
+		{"ok", "con\n", "m"}, {"ok", "c", strings.Repeat("m", MaxModelLength+1)},
+	} {
+		if err := CheckProviderProfile(tc[0], tc[1], tc[2]); err == nil {
+			t.Errorf("%q was accepted", tc)
+		}
+	}
+}
+
+func TestNewKindsAndReasonsAreValid(t *testing.T) {
+	t.Parallel()
+
+	if !KindUsage.Valid() || !EndBudgetRejected.Valid() || !EndConnection.Valid() {
+		t.Error("the usage kind and the two new end reasons must be valid")
+	}
+}
