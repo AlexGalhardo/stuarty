@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "item.updated",
+    "id": "itm_m1n2p3q4r5",
+    "changes": {
+      "stabilization": [
+        null,
+        {
+          "max_crop_pct": 8,
+          "motion": "AAAAdwAAiAI8APUBbwBmdgB4QQDlATsA5gFyAHdxAHc8AOYBPADlAXEAeHIAeDsA5QE7AOYBcgB3cQB3PADmATwA5QFxAHhyAHg7AOUBOwDmAXIAd3EAdzwA/gFCAOsBdQBmcAB4OwB3AAA",
+          "rate": {
+            "den": 1,
+            "num": 10
+          },
+          "smoothness": 50,
+          "start_ms": 0,
+          "zoom": 1.012
+        }
+      ]
+    }
+  }
+]

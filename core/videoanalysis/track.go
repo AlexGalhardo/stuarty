@@ -3,6 +3,8 @@ package videoanalysis
 import (
 	"errors"
 	"fmt"
+
+	"github.com/AlexGalhardo/stuarty/core/timeline"
 )
 
 // The constants of the artifact (SDD-004 §3.19).
@@ -41,12 +43,14 @@ type CameraSample struct {
 	Rot int `json:"rot"`
 }
 
-// PathSample is the centre of the tracked box at TMS, in ten-thousandths of the source frame. Score is 0 to 1000
-// (how well the patch matched) and Lost says the patch was not found, so the last good position is kept.
+// PathSample is the centre of the tracked box at TMS, in ten-thousandths of the source frame, and Scale its size in
+// thousandths of the box that was drawn. Score is 0 to 1000 (how well the patch matched) and Lost says the patch was
+// not found, so the last good position and size are kept.
 type PathSample struct {
 	TMS   int  `json:"t_ms"`
 	X     int  `json:"x"`
 	Y     int  `json:"y"`
+	Scale int  `json:"scale"`
 	Score int  `json:"score"`
 	Lost  bool `json:"lost,omitempty"`
 }
@@ -74,21 +78,27 @@ type ColorLevels struct {
 	B       Levels `json:"b"`
 }
 
-// Artifact is the content of videoanalysis-1-<variant>.json.
+// Artifact is the content of videoanalysis-1-<variant>.json. Rate is the samples a second.
 type Artifact struct {
-	Version  int            `json:"version"`
-	Analysis string         `json:"analysis"`
-	Provider string         `json:"provider"`
-	Source   Source         `json:"source"`
-	StartMS  int            `json:"start_ms"`
-	EndMS    int            `json:"end_ms"`
-	FPS      int            `json:"fps"`
-	Camera   []CameraSample `json:"camera,omitempty"`
-	Box      *Box           `json:"box,omitempty"`
-	AtMS     int            `json:"at_ms,omitempty"`
-	Path     []PathSample   `json:"path,omitempty"`
-	Levels   *ColorLevels   `json:"levels,omitempty"`
+	Version  int               `json:"version"`
+	Analysis string            `json:"analysis"`
+	Provider string            `json:"provider"`
+	Source   Source            `json:"source"`
+	StartMS  int               `json:"start_ms"`
+	EndMS    int               `json:"end_ms"`
+	Rate     timeline.Rational `json:"rate"`
+	Camera   []CameraSample    `json:"camera,omitempty"`
+	Box      *Box              `json:"box,omitempty"`
+	AtMS     int               `json:"at_ms,omitempty"`
+	Path     []PathSample      `json:"path,omitempty"`
+	Levels   *ColorLevels      `json:"levels,omitempty"`
 }
+
+// MinPathScale and MaxPathScale bound the size of a tracked object, in thousandths of the box that was drawn.
+const (
+	MinPathScale = 250
+	MaxPathScale = 4000
+)
 
 // ErrInvalid is wrapped by every error of Validate.
 var ErrInvalid = errors.New("invalid video analysis")
@@ -105,8 +115,8 @@ func (a *Artifact) Validate() error {
 		return bad("version %d, want %d", a.Version, Version)
 	case a.Source.Width < 1 || a.Source.Height < 1 || a.Source.Width > MaxSide || a.Source.Height > MaxSide:
 		return bad("the source size is outside the limits")
-	case a.FPS < 1 || a.FPS > 30:
-		return bad("fps is from 1 to 30")
+	case !timeline.ValidSampleRate(a.Rate):
+		return bad("rate is above 0 and at most 30")
 	case a.StartMS < 0 || a.EndMS <= a.StartMS:
 		return bad("the range is empty")
 	}
@@ -137,6 +147,11 @@ func (a *Artifact) validateCamera() error {
 			return bad("camera sample %d is outside the range", i)
 		}
 
+		// A correction is found by the position of its sample (Stabilize), so every picture has its sample.
+		if want := a.StartMS + i*1000*a.Rate.Den/a.Rate.Num; abs(s.TMS-want) > 1 {
+			return bad("camera sample %d is at %d ms, not %d", i, s.TMS, want)
+		}
+
 		if abs(s.DX) > 10*Unit || abs(s.DY) > 10*Unit || abs(s.Rot) > 90_000 {
 			return bad("camera sample %d is out of range", i)
 		}
@@ -164,7 +179,8 @@ func (a *Artifact) validatePath() error {
 			return bad("path sample %d is outside the range", i)
 		}
 
-		if s.X < 0 || s.X > Unit || s.Y < 0 || s.Y > Unit || s.Score < 0 || s.Score > 1000 {
+		if s.X < 0 || s.X > Unit || s.Y < 0 || s.Y > Unit || s.Score < 0 || s.Score > 1000 ||
+			s.Scale < MinPathScale || s.Scale > MaxPathScale {
 			return bad("path sample %d is out of range", i)
 		}
 	}

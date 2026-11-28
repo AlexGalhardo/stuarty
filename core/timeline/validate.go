@@ -766,15 +766,8 @@ func (v *validator) clip(path, key string, it Item) {
 	if m := LGGProblem(it.LGG); m != "" {
 		v.add(VShape, path+".lgg", key, "%s", m)
 	}
-	if s := it.Stabilization; s != nil &&
-		(s.Smoothness < 0 || s.Smoothness > 100 || s.MaxCropPct < 0 || s.MaxCropPct > 25 ||
-			!inRange(s.Zoom, 1, 1.25)) {
-		v.add(
-			VShape,
-			path+".stabilization",
-			key,
-			"stabilization smoothness is 0 to 100, max_crop_pct 0 to 25 and zoom 1 to 1.25",
-		)
+	if m := StabilizationProblem(it.Stabilization); m != "" {
+		v.add(VShape, path+".stabilization", key, "%s", m)
 	}
 }
 

@@ -101,6 +101,69 @@ func TestLiftGammaGainReachesTheGrade(t *testing.T) {
 	}
 }
 
+// TestStabilizationMovesEveryFrame is a clip of 40 seconds with another correction at every picture: each frame of
+// the plan, and of the window the preview reads, has the one of the picture it shows, over the keyframes of the
+// clip, after a trim and at another speed.
+func TestStabilizationMovesEveryFrame(t *testing.T) {
+	t.Parallel()
+
+	samples := make([]timeline.MotionSample, 1200)
+	for i := range samples {
+		samples[i] = timeline.MotionSample{DX: (i%7 - 3) * 20, DY: (i%5 - 2) * 10, Rot: (i%3 - 1) * 500}
+	}
+
+	for name, edit := range map[string]func(it *timeline.Item){
+		"plain": func(*timeline.Item) {},
+		"keyframes": func(it *timeline.Item) {
+			it.Keyframes = timeline.Keyframes{"x": {timeline.NewKeyframe(0, 500), timeline.NewKeyframe(900, 600)}}
+		},
+		"trimmed": func(it *timeline.Item) { it.SourceIn, it.Duration = 200, 700 },
+		"ramp": func(it *timeline.Item) {
+			it.SpeedCurve, it.Duration = timeline.SpeedRampCurve("montage"), 600
+			it.Speed = timeline.CurveMean(it.SpeedCurve)
+		},
+		"reverse": func(it *timeline.Item) { it.Reverse = true },
+	} {
+		d := newDoc()
+		it := timeline.NewItem("itm_av", timeline.ItemClip, trkBottom, 0, 900)
+		it.Asset = audioClip(d).Asset
+		a := d.Assets["ast_v"]
+		a.FrameCount = 1200
+		d.Assets["ast_v"] = a
+
+		edit(&it)
+		put(d, it)
+		plain := NewPlanner(d, Options{})
+
+		steady := it
+		steady.Stabilization = &timeline.Stabilization{
+			Zoom: 1.1, Rate: timeline.Rational{Num: 30, Den: 1}, Motion: timeline.EncodeMotion(samples),
+		}
+		after := newDoc()
+		after.Assets = d.Assets
+		put(after, steady)
+		planned, window := NewPlanner(after, Options{}), Window(after, 300, 330)
+
+		for r := range it.Duration {
+			was, now := plain.Frame(r).Layers[0], planned.Frame(r).Layers[0]
+			s := samples[was.SourceFrame]
+			dx, dy := float64(s.DX)*was.W/timeline.MotionUnit, float64(s.DY)*was.W/timeline.MotionUnit
+
+			if math.Abs(now.CX-was.CX-dx) > 0.002 || math.Abs(now.CY-was.CY-dy) > 0.002 ||
+				now.Rotation != float64(s.Rot)/1000 || math.Abs(now.W-was.W*1.1) > 0.002 ||
+				math.Abs(now.H-was.H*1.1) > 0.002 {
+				t.Fatalf("%s, frame %d (source %d): %+v, was %+v", name, r, was.SourceFrame, now, was)
+			}
+
+			if r >= 300 && r < 330 {
+				if l := window.Layers[0]; l.CX[r-300] != now.CX || l.CY[r-300] != now.CY || l.Rotation[r-300] != now.Rotation {
+					t.Fatalf("%s: the window differs from the plan at frame %d", name, r)
+				}
+			}
+		}
+	}
+}
+
 func TestLGGTable(t *testing.T) {
 	t.Parallel()
 

@@ -7433,25 +7433,25 @@ Gives a clip or audio item one of six speed ramps of CapCut and Premiere (epic 1
 
 ### C.99 `clip.set_stabilization`
 
-Steadies a shaky clip by keyframing its position, rotation and scale against the smoothed motion of the camera (epic 115, SDD-004 section 3.19). The motion comes from a `video_analysis` job of kind `stabilize`, supplied by the service in `resolved`; the command never starts a job and the same track and options always give the same keyframes.
+Steadies a shaky clip with a correction for every analysed picture, against the smoothed motion of the camera (epic 115, SDD-004 section 3.19). The motion comes from a `video_analysis` job of analysis `stabilize`, supplied by the service in `resolved`; the command never starts a job and the same track and options always give the same correction.
 
 **Arguments**
 
 | Name | Type | Required | Default | Rule |
 | --- | --- | --- | --- | --- |
-| `item_id` | item id | yes | none | a `clip` of a video asset that plays forward at a constant speed and is not a freeze frame |
-| `smoothness` | integer | no | 50 | 0 to 100; 0 changes nothing but still writes the mark |
+| `item_id` | item id | yes | none | a `clip` of a video asset that is not a freeze frame; a speed, a speed curve and a reverse are kept |
+| `smoothness` | integer | no | 50 | 0 to 100; 0 stores a correction that changes nothing |
 | `max_crop_pct` | integer | no | 8 | 0 to 25: the most the clip may be enlarged to hide its borders, in percent |
-| `enabled` | boolean | no | true | false removes the keyframes of the stabilization and its mark (no `resolved` is needed) |
+| `enabled` | boolean | no | true | false removes the stabilization and nothing else (no `resolved` is needed) |
 | `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `stabilize` analysis of the clip's asset, validated; required unless `enabled` is false (`E_VALIDATION`) |
 
-**Preconditions.** The arguments agree; the item exists and is a clip of a video asset; it plays forward at a constant speed (`E_INVALID_STATE`); it has no keyframes of `x`, `y`, `rotation` or `scale` that the command did not write (`E_INVALID_STATE`, the hint says to remove them first with `keyframe.remove`); the camera path covers the source range the clip plays (a path that ends before the range holds its last value).
+**Preconditions.** The arguments agree; the item exists and is a clip of a video asset; it is not a freeze frame and plays at most 3,700 analysed pictures (`E_INVALID_STATE`); the camera path covers the source range the clip plays (a path that ends before the range holds its last value).
 
-**Postconditions.** As SDD-004 section 3.19: the clip has keyframes of `x`, `y`, `rotation` and `scale` (replacing the ones of an earlier stabilization), the first at frame 0, each property with at most 100, and `stabilization` `{smoothness, max_crop_pct, zoom}`. With `enabled` false the four keyframe lists and the mark are removed. `effective` has `zoom`, `keyframes` (the largest number on a property), `max_error` (pixels) and `track_samples`.
+**Postconditions.** The clip has `stabilization` (SDD-001 section 3.5, replacing an earlier one) with the correction of SDD-004 section 3.19. Its static transform and its keyframes do not change: the planner adds the correction to them. With `enabled` false the field is removed. `clip.replace_media` removes it too, because the new video shakes in its own way. `effective` has `zoom`, `kept_pct` (how much of the correction fits under `max_crop_pct`, 0 to 100), `samples` (the pictures stored) and `track_samples`.
 
 **Errors.** `E_VALIDATION` (`resolved` missing or invalid, an option out of its range), `E_NOT_FOUND`, `E_TYPE_MISMATCH` (not a clip, or the asset is an image), `E_INVALID_STATE`.
 
-**Inverse.** `patch` of `keyframes`, `stabilization`. **Idempotency.** The same result with the same `resolved` and options.
+**Inverse.** `patch` of `stabilization`. **Idempotency.** The same result with the same `resolved` and options.
 
 **Example.**
 
@@ -7465,33 +7465,35 @@ Steadies a shaky clip by keyframing its position, rotation and scale against the
 - `ok_zoom_capped_by_max_crop`
 - `ok_zero_smoothness_writes_the_mark`
 - `ok_replaces_a_previous_stabilization`
-- `ok_disable_removes_keyframes`
+- `ok_disable_keeps_the_keyframes`
+- `ok_keeps_the_keyframes_of_the_clip`
+- `ok_speed_ramp`
 - `err_validation_resolved_missing`
 - `err_validation_resolved_invalid`
 - `err_validation_option_out_of_range`
-- `err_invalid_state_user_keyframes`
-- `err_invalid_state_speed_curve`
+- `err_invalid_state_freeze_frame`
 - `err_not_found`
 - `err_type_mismatch_not_a_clip`
 
 ### C.100 `item.attach_track`
 
-Pins a text, shape, clip or blur region to a moving object of another clip (epic 115, SDD-004 section 3.19): its `x` and `y` follow the path that a `video_analysis` job of kind `track` found. `resolved` carries the path, as for `clip.face_frame`.
+Pins a text, shape, clip or blur region to a moving object of another clip (epic 115, SDD-004 section 3.19): its `x` and `y`, or the mask of a blur region, follow the path that a `video_analysis` job of analysis `track` found. `resolved` carries the path, as for `clip.face_frame`.
 
 **Arguments**
 
 | Name | Type | Required | Default | Rule |
 | --- | --- | --- | --- | --- |
-| `item_id` | item id | yes | none | the visual item that follows: a `clip`, `text`, `shape` or `caption` item |
-| `source_item_id` | item id | yes | none | the `clip` whose picture holds the object; it plays forward at a constant speed |
+| `item_id` | item id | yes | none | the visual item that follows: a `clip`, `text`, `shape`, `composition` or `caption` item (a caption only with the style position `custom`) |
+| `source_item_id` | item id | yes | none | the `clip` whose picture holds the object, at any speed |
 | `offset_x`, `offset_y` | number | no | 0 | project pixels from the object to the centre of the item, -4096 to 4096 |
+| `follow_scale` | boolean | no | false | true also follows the size of the object, from the size of the item at its first frame |
 | `enabled` | boolean | no | true | false removes the keyframes and the mark (`source_item_id` is then not needed) |
 | `track` | string | no | the newest | the `track` a `video_analysis` job answered with, to follow one of several tracked objects of the asset |
 | `resolved` | `{"track": <videoanalysis>}` | filled by the service (A.9) | none | the `track` analysis of the asset of the source clip, validated; required unless `enabled` is false |
 
-**Preconditions.** The arguments agree; both items exist; the item is not the source; the item has no keyframes of `x` or `y` that the command did not write (`E_INVALID_STATE`); the path covers the source range of the clip. An item that does not overlap the source clip in time holds the first or last position of the path.
+**Preconditions.** The arguments agree; both items exist; the item is not the source; a caption has the style position `custom`, because any other one ignores `x` and `y` (`E_INVALID_STATE`); the item has no keyframes that the command did not write of a property it would write (`E_INVALID_STATE`); the path covers the source range of the clip. An item that does not overlap the source clip in time holds the first or last position of the path.
 
-**Postconditions.** The item gets keyframes of `x` and `y`, at most 100 each, the first at frame 0, and `track_attach` `{source}`; the keyframes of an earlier attachment are replaced. With `enabled` false they and the mark are removed and the static `x` and `y` are kept. `effective` has `keyframes`, `max_error` and `track_samples`.
+**Postconditions.** The item gets keyframes of `x` and `y`, and of `scale` with `follow_scale`, at most 100 each, the first at frame 0. A blur region (a `clip` of the asset of the source clip with a `mask` and a `blur`, as `clip.blur_region` makes it) gets keyframes of `mask_x` and `mask_y`, and of `mask_width` and `mask_height` with `follow_scale`, instead: its picture stays on the one of the source clip and the middle of the region follows the object, inside the picture. `track_attach` is `{source, mask?, follow_scale?}`; the keyframes of an earlier attachment are replaced. With `enabled` false the keyframes it names and the mark are removed and the static values are kept. `effective` has `keyframes`, `max_error` and `track_samples`.
 
 **Errors.** `E_VALIDATION`, `E_NOT_FOUND` (the item, the source), `E_TYPE_MISMATCH` (an audio item; a source that is not a clip), `E_INVALID_STATE`.
 
@@ -7509,10 +7511,15 @@ Pins a text, shape, clip or blur region to a moving object of another clip (epic
 - `ok_offset`
 - `ok_holds_outside_the_source_clip`
 - `ok_replaces_a_previous_attachment`
+- `ok_blur_region_moves_its_mask`
+- `ok_blur_region_follows_the_size`
+- `ok_follows_the_size`
+- `ok_source_with_speed_ramp_and_flip`
 - `ok_detach_removes_keyframes`
 - `err_validation_resolved_missing`
 - `err_validation_resolved_invalid`
 - `err_validation_offset_out_of_range`
+- `err_invalid_state_caption_position`
 - `err_invalid_state_user_keyframes`
 - `err_invalid_state_source_is_the_item`
 - `err_not_found`

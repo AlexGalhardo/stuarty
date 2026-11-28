@@ -392,7 +392,8 @@ func (c *Context) blurPiece(src *timeline.Item, start, end int) (timeline.Item, 
 // repeat or fight the source (sound, links, transitions, effects, its own mask and blur) is dropped.
 func makeBlurItem(it *timeline.Item, id, track string, radius float64, mask *timeline.Mask) {
 	it.ID, it.Track, it.Name = id, track, BlurItemName
-	it.Slot, it.Link, it.Markers = nil, "", nil
+	it.Slot, it.Link, it.Markers, it.TrackAttach = nil, "", nil, nil
+	it.AudioLead, it.AudioTail = 0, 0
 	it.TransitionIn, it.TransitionOut, it.FadeIn, it.FadeOut = nil, nil, 0, 0
 	it.AudioMuted, it.Denoise, it.Voice, it.Processors = true, 0, "", nil
 	it.Effects, it.Shadow, it.Outline, it.Blend = nil, nil, nil, ""

@@ -7,21 +7,18 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/videoanalysis"
 )
 
-var stabilizedProps = []string{"x", "y", "rotation", "scale"}
-
 func init() {
 	Register(Define(Spec{
 		Name:    "clip.set_stabilization",
 		Summary: "Steadies shaky footage.",
-		Description: "Writes keyframes of x, y, rotation and scale that move the picture against its own shake, so the camera " +
-			"seems to glide: the shake is the difference between the motion of the camera and its smoothed path " +
-			"(smoothness 0 to 100, default 50), and the clip is enlarged just enough to hide its borders, by at " +
-			"most max_crop_pct percent (0 to 25, default 8; the correction is reduced when it needs more). The " +
-			"motion comes from a video_analysis job of analysis stabilize that the service supplies in resolved; the " +
-			"command never starts one, and the same motion and options always give the same keyframes (at most " +
-			"100 a property; a long shaky clip is steadier when split). enabled false removes them. The clip must play " +
-			"forward at a constant speed and have no keyframes of its own on x, y, rotation or scale: the " +
-			"stabilization would replace them.",
+		Description: "Moves and turns the picture against its own shake at every frame, so the camera seems to glide: the shake " +
+			"is the difference between the motion of the camera and its smoothed path (smoothness 0 to 100, default " +
+			"50), and the clip is enlarged just enough to hide its borders, by at most max_crop_pct percent (0 to " +
+			"25, default 8; the correction is reduced when it needs more, and effective.kept_pct says how much of " +
+			"it was kept). It is added to the position, the scale, the rotation and the keyframes of the clip and " +
+			"follows a trim, a split, a speed ramp and a reverse. The motion comes from a video_analysis job of " +
+			"analysis stabilize that the service supplies in resolved; the command never starts one, and the same " +
+			"motion and options always give the same result. enabled false removes it. A freeze frame has no shake.",
 		Example: `{"item_id": "itm_m1n2p3q4r5", "smoothness": 70, "max_crop_pct": 10}`,
 		Errors:  []string{CodeValidation, CodeNotFound, CodeTypeMismatch, CodeInvalidState},
 		Scope:   ScopeEdit,
@@ -50,7 +47,6 @@ func applyClipSetStabilization(c *Context, a *clipStabilizationArgs) error {
 
 	if a.Enabled != nil && !*a.Enabled {
 		if it.Stabilization != nil {
-			withKeyframes(&it, map[string][]timeline.Keyframe{"x": nil, "y": nil, "rotation": nil, "scale": nil})
 			it.Stabilization = nil
 			c.Doc.Items[a.ItemID] = it
 		}
@@ -74,15 +70,9 @@ func applyClipSetStabilization(c *Context, a *clipStabilizationArgs) error {
 			WithHint("Use for example smoothness 50 and max_crop_pct 8.").WithPath("args")
 	}
 
-	if it.Freeze || it.Reverse || len(it.SpeedCurve) > 0 {
-		return Errorf(CodeInvalidState, "Item %s is a freeze frame, plays backwards or has a speed curve.", a.ItemID).
-			WithHint("Stabilization needs a clip that plays forward at a constant speed.").WithPath("args.item_id")
-	}
-
-	if it.Stabilization == nil && hasKeyframes(&it, stabilizedProps...) {
-		return Errorf(CodeInvalidState, "Item %s already has keyframes of x, y, rotation or scale.", a.ItemID).
-			WithHint("Remove them first with keyframe.clear, or animate the clip after the stabilization is set.").
-			WithPath("args.item_id")
+	if it.Freeze {
+		return Errorf(CodeInvalidState, "Item %s is a freeze frame, which does not shake.", a.ItemID).
+			WithHint("Stabilize the clip it was taken from.").WithPath("args.item_id")
 	}
 
 	track, rerr := analysisOf(a.Resolved, videoanalysis.AnalysisStabilize)
@@ -90,86 +80,55 @@ func applyClipSetStabilization(c *Context, a *clipStabilizationArgs) error {
 		return rerr
 	}
 
-	pose := c.clipPoseAt(&it, &asset, 0)
-	st := c.Doc.Settings
-	ms := make([]int, it.Duration)
+	in := c.stabilizeInput(&it, &asset, track)
+	in.Smoothness, in.MaxCropPct = smoothness, crop
 
-	for r := range ms {
-		ms[r] = c.assetMS(&it, r)
+	plan := videoanalysis.Stabilize(in)
+	if len(plan.Samples) > timeline.MaxMotionSamples {
+		return Errorf(CodeInvalidState, "Item %s plays %d analysed pictures; a stabilized clip has at most %d.",
+			a.ItemID, len(plan.Samples), timeline.MaxMotionSamples).
+			WithHint("Split the clip and stabilize each part.").WithPath("args.item_id")
 	}
 
-	plan := videoanalysis.Stabilize(&videoanalysis.StabilizeInput{
-		Camera:  track.Camera,
-		AssetMS: ms,
-		FPS:     float64(st.FPS.Num) / float64(st.FPS.Den),
-		Layout: videoanalysis.Layout{
-			K: pose.K, SrcW: float64(asset.Width), DrawW: pose.CropW * pose.K, DrawH: pose.CropH * pose.K,
-			FrameW: float64(st.Width), FrameH: float64(st.Height),
-		},
-		Smoothness: smoothness,
-		MaxCropPct: crop,
-	})
-
-	x0, y0 := float64(st.Width)/2, float64(st.Height)/2
-	if it.X != nil {
-		x0 = *it.X
+	it.Stabilization = &timeline.Stabilization{
+		Smoothness: smoothness, MaxCropPct: crop, Zoom: plan.Zoom,
+		StartMS: track.StartMS, First: plan.First, Rate: track.Rate, Motion: timeline.EncodeMotion(plan.Samples),
 	}
-
-	if it.Y != nil {
-		y0 = *it.Y
-	}
-
-	series := func(base float64, comp []float64) []float64 {
-		out := make([]float64, len(comp))
-		for i, v := range comp {
-			out[i] = base + v
-		}
-
-		return out
-	}
-
-	set := map[string][]timeline.Keyframe{}
-	worst := 0.0
-	biggest := 0
-
-	for _, p := range []struct {
-		prop string
-		vals []float64
-		tol  float64
-		px   bool
-	}{
-		{"x", series(x0, plan.DX), 0.05, true},
-		{"y", series(y0, plan.DY), 0.05, true},
-		{"rotation", series(it.Rotation, plan.Rot), 0.005, false},
-	} {
-		kfs, e := keyframesOf(p.vals, p.tol)
-		set[p.prop] = kfs
-		biggest = max(biggest, len(kfs))
-
-		if p.px {
-			worst = max(worst, e)
-		}
-	}
-
-	if plan.Zoom > 1 {
-		z := round3(math.Min(it.Scale*plan.Zoom, timeline.MaxScale))
-		set["scale"] = []timeline.Keyframe{timeline.NewKeyframe(0, z)}
-
-		if it.Duration > 1 {
-			set["scale"] = append(set["scale"], timeline.NewKeyframe(it.Duration-1, z))
-		}
-	} else {
-		set["scale"] = nil
-	}
-
-	withKeyframes(&it, set)
-	it.Stabilization = &timeline.Stabilization{Smoothness: smoothness, MaxCropPct: crop, Zoom: plan.Zoom}
 	c.Doc.Items[a.ItemID] = it
 
 	c.SetEffective("zoom", plan.Zoom)
-	c.SetEffective("keyframes", biggest)
-	c.SetEffective("max_error", round3(worst))
+	c.SetEffective("kept_pct", (plan.Kept*100+512)/1024)
+	c.SetEffective("samples", len(plan.Samples))
 	c.SetEffective("track_samples", len(track.Camera))
 
 	return nil
+}
+
+// stabilizeInput is the range of the asset the clip shows, whatever its speed and its direction, and its place at
+// the frame where it is drawn smallest, which needs the most enlargement.
+func (c *Context) stabilizeInput(
+	it *timeline.Item,
+	asset *timeline.Asset,
+	track *videoanalysis.Artifact,
+) *videoanalysis.StabilizeInput {
+	in := &videoanalysis.StabilizeInput{
+		Camera: track.Camera, StartMS: track.StartMS, Rate: track.Rate, FromUS: math.MaxInt64,
+	}
+	pose := c.clipPoseAt(it, asset, 0)
+
+	for r := range it.Duration {
+		at := it.ShownAt(asset, c.Doc.Settings.FPS, r)
+		in.FromUS, in.ToUS = min(in.FromUS, at), max(in.ToUS, at)
+
+		if p := c.clipPoseAt(it, asset, r); p.K < pose.K {
+			pose = p
+		}
+	}
+
+	in.Layout = videoanalysis.NewLayout(
+		pose.K*float64(asset.Width), pose.CropW*pose.K, pose.CropH*pose.K, pose.CX, pose.CY, pose.Rot,
+		float64(c.Doc.Settings.Width), float64(c.Doc.Settings.Height),
+	)
+
+	return in
 }

@@ -1,6 +1,6 @@
 {
-  "keyframes": 79,
-  "max_error": 0.048,
+  "kept_pct": 100,
+  "samples": 31,
   "track_samples": 31,
   "zoom": 1.015
 }

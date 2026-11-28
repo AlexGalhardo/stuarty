@@ -10590,10 +10590,22 @@
       },
       "Stabilization": {
         "properties": {
+          "first": {
+            "type": "integer"
+          },
           "max_crop_pct": {
             "type": "integer"
           },
+          "motion": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/Rational"
+          },
           "smoothness": {
+            "type": "integer"
+          },
+          "start_ms": {
             "type": "integer"
           },
           "zoom": {
@@ -11597,6 +11609,12 @@
       },
       "TrackAttach": {
         "properties": {
+          "follow_scale": {
+            "type": "boolean"
+          },
+          "mask": {
+            "type": "boolean"
+          },
           "source": {
             "type": "string"
           }
@@ -16046,6 +16064,10 @@
         "properties": {
           "enabled": {
             "description": "false removes the attachment; default true.",
+            "type": "boolean"
+          },
+          "follow_scale": {
+            "description": "true also follows the size of the object; default false.",
             "type": "boolean"
           },
           "item_id": {
