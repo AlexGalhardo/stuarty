@@ -135,11 +135,11 @@ test.describe("standalone editors", () => {
 		const call = await caller(request);
 		// "Keep copy in library" kept the clip of the edit in the library: the library lets go of it on request,
 		// which it refuses for a file it does not keep (epic 106).
-		const edit = page.url().split("/").pop() ?? "";
-		const media = (await call("GET", `/projects/${edit}/media`)) as {
-			assets: { hash: string }[];
+		const library = (await call("GET", "/assets?section=video&limit=500")) as {
+			assets: { hash: string; name: string }[];
 		};
-		const kept = media.assets[0]?.hash ?? "";
+		const kept =
+			library.assets.find((a) => a.name === "gradient10-1.mp4")?.hash ?? "";
 		expect(kept).toMatch(/^sha256:/);
 		await call("POST", `/assets/${kept}/unlink`, {});
 		await call("POST", "/assets/import", { hashes: [kept] });
