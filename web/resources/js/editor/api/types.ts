@@ -2355,6 +2355,13 @@ export interface ChatSession {
 	ended_at?: string;
 	event_count: number;
 	live: boolean;
+	// a provider session (SDD-017 section 14): its mode, model, budget and what is left of it
+	mode?: "local_acp" | "oauth" | "api_key";
+	model?: string;
+	budget_request_id?: string;
+	budget_micros?: number;
+	budget_left_micros?: number;
+	budget_currency?: string;
 }
 
 export interface ChatToolCall {
@@ -2491,6 +2498,10 @@ export interface AgentProfile {
 	name: string;
 	command: string;
 	args: string[];
+	// local_acp for a local agent; oauth or api_key for a provider profile, which names a connection and a model
+	mode?: "local_acp" | "oauth" | "api_key";
+	connection_id?: string;
+	model?: string;
 	created_by: string;
 	created_at: string;
 	updated_at: string;

@@ -2,7 +2,7 @@
 
 - Status: Accepted (2026-11-18)
 - Deciders: author
-- Amended by ADR-0054 (item 3: a bounded provider runner is allowed for a provider session; accepted 2026-11-28, D-164, not implemented yet). The other items stand for the local agent
+- Amended by ADR-0054 (item 3: a bounded provider runner is allowed for a provider session; accepted 2026-11-28, D-164, implemented by epic 107). The other items stand for the local agent
 - Links: author decisions D-060, D-041 (replaced); ADR-0015, ADR-0032, ADR-0036, ADR-0043; PRD-004
 
 ## Context

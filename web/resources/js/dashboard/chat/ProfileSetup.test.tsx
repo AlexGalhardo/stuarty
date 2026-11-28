@@ -48,6 +48,15 @@ function draw(
 					busy={false}
 					failure={null}
 					onSave={async () => true}
+					onSaveProvider={async () => true}
+					listProviders={async () => ({ providers: [], prices: [] })}
+					listModels={async (id: string) => ({
+						connection_id: id,
+						provider: "",
+						models: [],
+						fetched_at: "",
+						cached: false,
+					})}
 					onRemove={() => {}}
 				/>
 			</SessionProvider>
@@ -136,5 +145,18 @@ describe("ProfileSetup", () => {
 			],
 		});
 		expect(html).not.toContain("<img");
+	});
+});
+
+// Epic 107: the provider chat is the first way to connect, and the local agents, with their program and arguments,
+// are inside a collapsed part (acceptance criterion 1).
+describe("the order of the setup", () => {
+	test("the provider chat comes first and the local agents are collapsed", () => {
+		const html = draw({ can_write: true });
+		const provider = html.indexOf('data-testid="chat-provider-setup"');
+		const local = html.indexOf('data-testid="chat-local-advanced"');
+		expect(provider).toBeGreaterThan(-1);
+		expect(local).toBeGreaterThan(provider);
+		expect(html.slice(local - 1, local + 60)).not.toContain(" open");
 	});
 });
