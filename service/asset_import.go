@@ -105,6 +105,17 @@ func (s *svc) libraryCaller(ctx context.Context, method, projectID string) (Call
 	return c, nil
 }
 
+// keepAllowed refuses a library copy to a key limited to one project: its library is that project's files only,
+// so it may use a file in its project but never keep one for the owner (SDD-007 section 7, T-184).
+func keepAllowed(c Caller, plan asset.ImportPlan) error {
+	if plan.KeepInLibrary && c.ProjectID != "" {
+		return newError(CodeForbidden, "the key is limited to one project and cannot keep a copy in the library.").
+			withPath("save_to_library").withHint("send save_to_library false to use the file only in the project")
+	}
+
+	return nil
+}
+
 func checkWait(ms int) error {
 	if ms < 0 || ms > maxWaitMS {
 		return newError(command.CodeValidation, "wait_ms is %d; it must be 0 to %d.", ms, maxWaitMS).withPath("wait_ms")
@@ -125,6 +136,10 @@ func (s *svc) AssetImport(ctx context.Context, req AssetImportRequest) (*AssetIm
 	plan, rerr := asset.PlanImport(req.SaveToLibrary, req.ProjectID)
 	if rerr != nil {
 		return nil, ruleError(rerr)
+	}
+
+	if kerr := keepAllowed(c, plan); kerr != nil {
+		return nil, kerr
 	}
 
 	if n := len(req.Paths) + len(req.Hashes); n < 1 || n > maxImportFiles {
@@ -454,6 +469,10 @@ func (s *svc) AssetUpload(ctx context.Context, req AssetUploadRequest) (*AssetIm
 	plan, rerr := asset.PlanImport(req.SaveToLibrary, req.ProjectID)
 	if rerr != nil {
 		return nil, ruleError(rerr)
+	}
+
+	if kerr := keepAllowed(c, plan); kerr != nil {
+		return nil, kerr
 	}
 
 	if req.Body == nil {

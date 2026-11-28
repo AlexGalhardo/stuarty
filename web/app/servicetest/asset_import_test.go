@@ -267,6 +267,36 @@ func TestAssetImportIsOwnedPerUserAndRefusedForAProjectKey(t *testing.T) {
 		t.Error("a key limited to one project uploaded into the library")
 	}
 
+	// Naming its own project, the key may use a file there, but not keep a copy for the owner (epic 106 review).
+	inProject := upload("p.mp4", clipBytes)
+	inProject.ProjectID = project
+
+	if _, err := m.svc.AssetUpload(key, inProject); serviceErr(err) == nil || serviceErr(err).Code != "E_FORBIDDEN" {
+		t.Errorf("a key limited to one project kept a copy in the library: %v", err)
+	}
+
+	if _, err := m.svc.AssetImport(key, service.AssetImportRequest{
+		Paths: []string{m.write("p2.mp4", clipBytes)}, ProjectID: project,
+	}); serviceErr(err) == nil || serviceErr(err).Code != "E_FORBIDDEN" {
+		t.Errorf("a key limited to one project kept a path in the library: %v", err)
+	}
+
+	no := false
+	inProject = upload("p.mp4", clipBytes)
+	inProject.ProjectID, inProject.SaveToLibrary = project, &no
+
+	if res, err := m.svc.AssetUpload(key, inProject); err != nil || res.SaveToLibrary {
+		t.Errorf("a key limited to one project could not use a file in its project only: %+v, %v", res, err)
+	}
+
+	if kept, _ := m.svc.AssetList(m.as(ui), service.AssetListRequest{}); kept != nil {
+		for _, a := range kept.Assets {
+			if a.Name == "p.mp4" && a.Projects == 0 {
+				t.Errorf("the file of the project key is kept in the library: %+v", a)
+			}
+		}
+	}
+
 	readOnly := service.WithCaller(
 		context.Background(),
 		service.Caller{Actor: "key:r", Scopes: []string{service.ScopeRead}},
