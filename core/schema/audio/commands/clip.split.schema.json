@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "at": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "clip_id": {
+      "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "clip_id",
+    "at"
+  ],
+  "type": "object"
+}

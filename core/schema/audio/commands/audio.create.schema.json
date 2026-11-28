@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "maxLength": 120,
+      "type": "string"
+    },
+    "sample_rate": {
+      "description": "48000 (default) or 44100.",
+      "maximum": 48000,
+      "minimum": 44100,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ceiling_dbtp": {
+      "maximum": 0,
+      "minimum": -12,
+      "type": "number"
+    },
+    "clear": {
+      "type": "boolean"
+    },
+    "gain_db": {
+      "maximum": 24,
+      "minimum": -60,
+      "type": "number"
+    },
+    "target_lufs": {
+      "maximum": 0,
+      "minimum": -70,
+      "type": "number"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

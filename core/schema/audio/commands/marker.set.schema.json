@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "at": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "chapter": {
+      "type": "boolean"
+    },
+    "marker_id": {
+      "pattern": "^amk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 120,
+      "type": "string"
+    }
+  },
+  "required": [
+    "marker_id"
+  ],
+  "type": "object"
+}

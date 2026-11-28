@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "id": "aud_golden0001",
+  "name": "Episode 12",
+  "sample_rate": 48000,
+  "tracks": [
+    {
+      "id": "atk_v000000001",
+      "name": "Host",
+      "kind": "voice",
+      "order": 0,
+      "gain_db": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "fx": [
+        {
+          "id": "afx_g000000001",
+          "kind": "noise_reduction",
+          "enabled": true,
+          "params": {
+            "strength": 0.4
+          }
+        },
+        {
+          "id": "afx_g000000002",
+          "kind": "eq",
+          "enabled": true,
+          "params": {
+            "b2_gain_db": -1.5,
+            "b4_gain_db": 2,
+            "b4_hz": 3500,
+            "hp_hz": 80
+          }
+        },
+        {
+          "id": "afx_g000000003",
+          "kind": "deesser",
+          "enabled": true
+        },
+        {
+          "id": "afx_g000000004",
+          "kind": "compressor",
+          "enabled": true,
+          "params": {
+            "makeup_db": 3,
+            "threshold_db": -20
+          }
+        },
+        {
+          "id": "afx_g000000005",
+          "kind": "limiter",
+          "enabled": true
+        }
+      ],
+      "clips": [
+        {
+          "id": "acl_a000000001",
+          "asset": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "start": 0,
+          "source_in": 0,
+          "length": 240000,
+          "gain_db": 0,
+          "fade_in": 0,
+          "fade_out": 0,
+          "reverse": false,
+          "speed": 1000
+        },
+        {
+          "id": "acl_a000000002",
+          "asset": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "start": 240000,
+          "source_in": 240000,
+          "length": 240000,
+          "gain_db": 0,
+          "fade_in": 0,
+          "fade_out": 4800,
+          "reverse": false,
+          "speed": 1000
+        }
+      ]
+    },
+    {
+      "id": "atk_m000000001",
+      "name": "Bed",
+      "kind": "music",
+      "order": 1,
+      "gain_db": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "locked": false,
+      "volume": [
+        {
+          "at": 0,
+          "value": -6
+        },
+        {
+          "at": 240000,
+          "value": -18
+        }
+      ],
+      "clips": [
+        {
+          "id": "acl_b000000001",
+          "asset": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "start": 0,
+          "source_in": 0,
+          "length": 960000,
+          "gain_db": -18,
+          "fade_in": 0,
+          "fade_out": 0,
+          "reverse": false,
+          "speed": 1000
+        }
+      ]
+    }
+  ],
+  "master": {
+    "fx": [
+      {
+        "id": "afx_r000000001",
+        "kind": "reverb",
+        "enabled": true,
+        "params": {
+          "mix": 0.1
+        }
+      }
+    ],
+    "gain_db": 0,
+    "target_lufs": -16,
+    "ceiling_dbtp": -1
+  },
+  "markers": [
+    {
+      "id": "amk_a000000001",
+      "at": 0,
+      "name": "Intro",
+      "chapter": true
+    }
+  ],
+  "assets": {
+    "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "name": "voice.wav",
+      "samples": 480000,
+      "channels": 2
+    },
+    "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+      "name": "music.wav",
+      "samples": 960000,
+      "channels": 2
+    }
+  }
+}

@@ -1,0 +1,1374 @@
+[
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "sample_rate": {
+          "description": "48000 (default) or 44100.",
+          "maximum": 48000,
+          "minimum": 44100,
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "description": "The service issues it when it makes a document; the rate is 48000 (the default) or 44100 and cannot change once the sound has a clip.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "name": "Episode 12",
+      "sample_rate": 48000
+    },
+    "internal": false,
+    "name": "audio.create",
+    "scope": "edit",
+    "summary": "Sets the name and the sample rate of a new, empty sound."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "description": "Changes the name of the sound, which is also the title of an exported file.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION"
+    ],
+    "example": {
+      "name": "Episode 12, final"
+    },
+    "internal": false,
+    "name": "audio.set",
+    "scope": "edit",
+    "summary": "Renames the sound."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "description": "The content hash of the file, sha256:...",
+          "maxLength": 128,
+          "type": "string"
+        },
+        "gain_db": {
+          "maximum": 24,
+          "minimum": -60,
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "length": {
+          "description": "Samples; the rest of the file by default.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "source_in": {
+          "description": "Where in the file it begins, in samples.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "Where the clip begins on the time line, in samples.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "asset",
+        "start"
+      ],
+      "type": "object"
+    },
+    "description": "asset is the content hash of a ready audio file (or a video, whose audio is used). start is where it begins on the time line and source_in where in the file; length defaults to the rest of the file. Positions are whole samples of the sound's rate. effective.clip_id and effective.end name the result.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_ID_EXISTS",
+      "E_LIMIT",
+      "E_OVERLAP",
+      "E_OUT_OF_SOURCE",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "asset": "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "start": 0,
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "clip.add",
+    "scope": "edit",
+    "summary": "Places a slice of a sound file on a track."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "length": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clip_id",
+        "length"
+      ],
+      "type": "object"
+    },
+    "description": "The next clip moves so that the two overlap by length samples, the clips after it move by the same amount, and the fade out of the clip and the fade in of the next are set to length.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE",
+      "E_OVERLAP"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "length": 2400
+    },
+    "internal": false,
+    "name": "clip.crossfade",
+    "scope": "edit",
+    "summary": "Overlaps a clip and the next one on its track with a crossfade."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "ripple": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "clip_id"
+      ],
+      "type": "object"
+    },
+    "description": "With ripple the clips after it on the track move earlier by its length. Undo puts it back.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "ripple": true
+    },
+    "internal": false,
+    "name": "clip.delete",
+    "scope": "edit",
+    "summary": "Removes a clip."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clip_id"
+      ],
+      "type": "object"
+    },
+    "description": "The copy goes right after the original on the same track, or at start on track_id. effective.clip_id names the copy.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_ID_EXISTS",
+      "E_LIMIT",
+      "E_OVERLAP",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5"
+    },
+    "internal": false,
+    "name": "clip.duplicate",
+    "scope": "edit",
+    "summary": "Copies a clip with a new id."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clip_id",
+        "start"
+      ],
+      "type": "object"
+    },
+    "description": "start is the new position in samples. Clips of one track may overlap only through a crossfade (clip.crossfade); a move that overlaps is E_OVERLAP.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_OVERLAP",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "start": 96000
+    },
+    "internal": false,
+    "name": "clip.move",
+    "scope": "edit",
+    "summary": "Moves a clip on the time line, and to another track if asked."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "keep_ms": {
+          "maximum": 2000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "min_ms": {
+          "maximum": 10000,
+          "minimum": 50,
+          "type": "integer"
+        },
+        "ripple": {
+          "type": "boolean"
+        },
+        "threshold_db": {
+          "maximum": -10,
+          "minimum": -90,
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip_id"
+      ],
+      "type": "object"
+    },
+    "description": "A stretch quieter than threshold_db (default -45) and longer than min_ms (default 400) loses all but keep_ms (default 120) on each side. With ripple (the default) the pieces close up and the clips after move earlier. Only a clip at normal speed and not reversed can be cut. effective.removed_samples and effective.clips report the result.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE",
+      "E_LIMIT",
+      "E_ID_EXISTS"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "min_ms": 400,
+      "threshold_db": -45
+    },
+    "internal": false,
+    "name": "clip.remove_silences",
+    "scope": "edit",
+    "summary": "Cuts out the silent stretches of a clip."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "reverse": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "clip_id"
+      ],
+      "type": "object"
+    },
+    "description": "Without reverse the setting is toggled.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "reverse": true
+    },
+    "internal": false,
+    "name": "clip.reverse",
+    "scope": "edit",
+    "summary": "Plays a clip backwards, or forwards again."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "fade_in": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fade_out": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clip_id"
+      ],
+      "type": "object"
+    },
+    "description": "Lengths are samples, from 0 (no fade) to the length of the clip; the curve is a raised cosine. Give at least one of fade_in and fade_out.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "fade_in": 480,
+      "fade_out": 4800
+    },
+    "internal": false,
+    "name": "clip.set_fade",
+    "scope": "edit",
+    "summary": "Sets the fade in and the fade out of a clip."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "gain_db": {
+          "maximum": 24,
+          "minimum": -60,
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip_id",
+        "gain_db"
+      ],
+      "type": "object"
+    },
+    "description": "gain_db is -60 to 24, rounded to 0.1; it is applied before the effects of the track.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "gain_db": -4.5
+    },
+    "internal": false,
+    "name": "clip.set_gain",
+    "scope": "edit",
+    "summary": "Sets the gain of a clip in dB."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "speed": {
+          "maximum": 2000,
+          "minimum": 500,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clip_id",
+        "speed"
+      ],
+      "type": "object"
+    },
+    "description": "speed is in thousandths, 500 to 2000 (1000 is the speed of the file). The clip keeps the same part of the file, so its length on the time line changes.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_OVERLAP",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "speed": 1250
+    },
+    "internal": false,
+    "name": "clip.set_speed",
+    "scope": "edit",
+    "summary": "Changes the speed of a clip, and its pitch with it."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "maximum": 691200000,
+          "minimum": -691200000,
+          "type": "integer"
+        },
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clip_id",
+        "by"
+      ],
+      "type": "object"
+    },
+    "description": "by is a number of samples, positive to play a later part of the file; the result must stay inside the file.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_OUT_OF_SOURCE",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "by": 4800,
+      "clip_id": "acl_m1n2p3q4r5"
+    },
+    "internal": false,
+    "name": "clip.slip",
+    "scope": "edit",
+    "summary": "Slides the sound under a clip without moving the clip."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clip_id",
+        "at"
+      ],
+      "type": "object"
+    },
+    "description": "at is a sample of the time line strictly inside the clip. The two clips play exactly what the one played; the first keeps the fade in and the second the fade out. effective.clip_id names the second.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_ID_EXISTS",
+      "E_LIMIT",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "at": 120000,
+      "clip_id": "acl_m1n2p3q4r5"
+    },
+    "internal": false,
+    "name": "clip.split",
+    "scope": "edit",
+    "summary": "Cuts a clip in two at a point."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "edge": {
+          "enum": [
+            "start",
+            "end"
+          ],
+          "type": "string"
+        },
+        "ripple": {
+          "type": "boolean"
+        },
+        "to": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clip_id",
+        "edge",
+        "to"
+      ],
+      "type": "object"
+    },
+    "description": "edge is start or end and to is a sample of the time line. Trimming the start keeps the sound under the clip where it was; with ripple the clips after it close the gap. Taking an edge past the file is E_OUT_OF_SOURCE.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_OUT_OF_SOURCE",
+      "E_OVERLAP",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "clip_id": "acl_m1n2p3q4r5",
+      "edge": "end",
+      "to": 240000
+    },
+    "internal": false,
+    "name": "clip.trim",
+    "scope": "edit",
+    "summary": "Moves the start or the end edge of a clip."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lane": {
+          "enum": [
+            "volume",
+            "pan"
+          ],
+          "type": "string"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "lane",
+        "at"
+      ],
+      "type": "object"
+    },
+    "description": "The point must exist; use envelope.set_point to change it.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "at": 96000,
+      "lane": "volume",
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "envelope.remove_point",
+    "scope": "edit",
+    "summary": "Removes the point of an envelope at a sample."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lane": {
+          "enum": [
+            "volume",
+            "pan"
+          ],
+          "type": "string"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "value": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "number"
+        }
+      },
+      "required": [
+        "track_id",
+        "lane",
+        "at",
+        "value"
+      ],
+      "type": "object"
+    },
+    "description": "lane is volume (dB, -60 to 24) or pan (-100 to 100); at is a sample of the time line. A point already at that sample is replaced. Between points the value changes in a straight line; a lane with no point uses the constant gain_db or pan of the track.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_LIMIT",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "at": 96000,
+      "lane": "volume",
+      "track_id": "atk_a1b2c3d4e5",
+      "value": -12
+    },
+    "internal": false,
+    "name": "envelope.set_point",
+    "scope": "edit",
+    "summary": "Sets a point of the volume or pan envelope of a track."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^afx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "index": {
+          "maximum": 11,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "eq",
+            "compressor",
+            "deesser",
+            "gate",
+            "noise_reduction",
+            "limiter",
+            "reverb",
+            "delay"
+          ],
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "target": {
+          "description": "A track id, or master.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "description": "target is a track id or master; kind is eq, compressor, deesser, gate, noise_reduction, limiter, reverb or delay; params holds the values that differ from the defaults (command_help lists them). index is the final position in the chain, absent means last. effective.fx_id names it.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_ID_EXISTS",
+      "E_LIMIT",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "kind": "compressor",
+      "params": {
+        "ratio": 3,
+        "threshold_db": -20
+      },
+      "target": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "fx.add",
+    "scope": "edit",
+    "summary": "Adds an effect to a track or to the master."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "enum": [
+            "voice",
+            "voice_with_music",
+            "podcast",
+            "clean_noisy_room",
+            "studio",
+            "broadcast",
+            "room_rescue",
+            "warm_room",
+            "smooth_deesser"
+          ],
+          "type": "string"
+        },
+        "target": {
+          "description": "A track id, or master.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "preset"
+      ],
+      "type": "object"
+    },
+    "description": "preset is voice, voice_with_music, podcast, clean_noisy_room, studio, broadcast, room_rescue, warm_room or smooth_deesser. effective.fx_ids lists the effects made.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_LIMIT",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "preset": "studio",
+      "target": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "fx.apply_preset",
+    "scope": "edit",
+    "summary": "Replaces the effect chain of a track or of the master by a preset."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "fx_id": {
+          "pattern": "^afx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "index": {
+          "maximum": 11,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fx_id",
+        "index"
+      ],
+      "type": "object"
+    },
+    "description": "index is the final position, 0 is the first to process the sound.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "fx_id": "afx_f6g7h8j9k0",
+      "index": 0
+    },
+    "internal": false,
+    "name": "fx.move",
+    "scope": "edit",
+    "summary": "Changes the position of an effect in its chain."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "fx_id": {
+          "pattern": "^afx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fx_id"
+      ],
+      "type": "object"
+    },
+    "description": "Undo puts it back with its settings.",
+    "domain": "audio",
+    "errors": [
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "fx_id": "afx_f6g7h8j9k0"
+    },
+    "internal": false,
+    "name": "fx.remove",
+    "scope": "edit",
+    "summary": "Removes an effect."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "fx_id": {
+          "pattern": "^afx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "fx_id"
+      ],
+      "type": "object"
+    },
+    "description": "params is merged into the stored ones; a value equal to the default is stored as the default. enabled false bypasses the effect and keeps its settings.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "fx_id": "afx_f6g7h8j9k0",
+      "params": {
+        "ratio": 4
+      }
+    },
+    "internal": false,
+    "name": "fx.set",
+    "scope": "edit",
+    "summary": "Changes the parameters of an effect, or switches it on or off."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "ceiling_dbtp": {
+          "maximum": 0,
+          "minimum": -12,
+          "type": "number"
+        },
+        "preset": {
+          "enum": [
+            "youtube",
+            "podcast_stereo",
+            "podcast_mono",
+            "broadcast"
+          ],
+          "type": "string"
+        },
+        "target_lufs": {
+          "maximum": 0,
+          "minimum": -70,
+          "type": "number"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "description": "Give target_lufs, or preset: youtube (-14), podcast_stereo (-16), podcast_mono (-19) or broadcast (-23). It sets the target of the master and makes sure its ceiling is at most -1 dBTP; the export measures the mix and applies the gain.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION"
+    ],
+    "example": {
+      "preset": "podcast_stereo"
+    },
+    "internal": false,
+    "name": "loudness.normalize",
+    "scope": "edit",
+    "summary": "Normalises the mix to a loudness target or a platform preset."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chapter": {
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^amk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "name"
+      ],
+      "type": "object"
+    },
+    "description": "A chapter marker is written to the chapters of an exported MP3, M4A, FLAC or Opus file. effective.marker_id names it.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_ID_EXISTS",
+      "E_LIMIT"
+    ],
+    "example": {
+      "at": 0,
+      "chapter": true,
+      "name": "Intro"
+    },
+    "internal": false,
+    "name": "marker.add",
+    "scope": "edit",
+    "summary": "Adds a marker, optionally a chapter, at a sample."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "marker_id": {
+          "pattern": "^amk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "marker_id"
+      ],
+      "type": "object"
+    },
+    "description": "Undo puts it back.",
+    "domain": "audio",
+    "errors": [
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "marker_id": "amk_s1t2v3w4x5"
+    },
+    "internal": false,
+    "name": "marker.remove",
+    "scope": "edit",
+    "summary": "Removes a marker."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "chapter": {
+          "type": "boolean"
+        },
+        "marker_id": {
+          "pattern": "^amk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "type": "string"
+        }
+      },
+      "required": [
+        "marker_id"
+      ],
+      "type": "object"
+    },
+    "description": "Give at least one of at, name and chapter.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "marker_id": "amk_s1t2v3w4x5",
+      "name": "Introduction"
+    },
+    "internal": false,
+    "name": "marker.set",
+    "scope": "edit",
+    "summary": "Moves or renames a marker, or makes it a chapter."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "ceiling_dbtp": {
+          "maximum": 0,
+          "minimum": -12,
+          "type": "number"
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "gain_db": {
+          "maximum": 24,
+          "minimum": -60,
+          "type": "number"
+        },
+        "target_lufs": {
+          "maximum": 0,
+          "minimum": -70,
+          "type": "number"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "description": "target_lufs is -70 to 0; clear removes the target. ceiling_dbtp is -12 to 0 (default -1). gain_db trims the master. The render measures the mix and applies the gain that reaches the target.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION"
+    ],
+    "example": {
+      "ceiling_dbtp": -1,
+      "target_lufs": -16
+    },
+    "internal": false,
+    "name": "master.set_target_lufs",
+    "scope": "edit",
+    "summary": "Sets the loudness the mix is rendered to, and its true-peak ceiling."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "gain_db": {
+          "maximum": 24,
+          "minimum": -60,
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "index": {
+          "maximum": 15,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "voice",
+            "music",
+            "sfx",
+            "bus"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "description": "kind is voice, music, sfx or bus (a bus holds no clips); index is the final position, 0 is the top, and absent means at the bottom. effective.track_id names it.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_ID_EXISTS",
+      "E_LIMIT"
+    ],
+    "example": {
+      "kind": "voice",
+      "name": "Host"
+    },
+    "internal": false,
+    "name": "track.add",
+    "scope": "edit",
+    "summary": "Adds a track to the mix."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "maximum": 15,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "index"
+      ],
+      "type": "object"
+    },
+    "description": "index is the final position, 0 is the top.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "index": 0,
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "track.move",
+    "scope": "edit",
+    "summary": "Changes the position of a track in the list."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "mute": {
+          "type": "boolean"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "mute"
+      ],
+      "type": "object"
+    },
+    "description": "A muted track is silent in the preview and in the export.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "mute": true,
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "track.mute",
+    "scope": "edit",
+    "summary": "Mutes or unmutes a track."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id"
+      ],
+      "type": "object"
+    },
+    "description": "Undo puts the track back with everything on it. A locked track cannot be removed.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "track.remove",
+    "scope": "edit",
+    "summary": "Removes a track with its clips and effects."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "solo": {
+          "type": "boolean"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "solo"
+      ],
+      "type": "object"
+    },
+    "description": "While any track is soloed the tracks that are not are silent in the preview and in the export.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "solo": true,
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "track.solo",
+    "scope": "edit",
+    "summary": "Solos or unsolos a track."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "gain_db": {
+          "maximum": 24,
+          "minimum": -60,
+          "type": "number"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "pan": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "track_id": {
+          "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id"
+      ],
+      "type": "object"
+    },
+    "description": "gain_db is -60 to 24, pan is -100 (left) to 100 (right). A locked track refuses edits of its clips and effects until it is unlocked here.",
+    "domain": "audio",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND"
+    ],
+    "example": {
+      "gain_db": -3,
+      "pan": 20,
+      "track_id": "atk_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "track.update",
+    "scope": "edit",
+    "summary": "Changes the name, the gain, the pan or the lock of a track."
+  }
+]
