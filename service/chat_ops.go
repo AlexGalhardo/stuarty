@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -230,7 +229,7 @@ func (s *svc) AgentProfileList(ctx context.Context, _ AgentProfileListRequest) (
 		}
 
 		for _, name := range sg.Executables {
-			if path, lerr := exec.LookPath(name); lerr == nil {
+			if path, lerr := lookProgram(name); lerr == nil {
 				v.Found = true
 
 				if showPaths {
@@ -268,7 +267,7 @@ func resolveProgram(cmd string) (string, error) {
 	path := cmd
 
 	if !strings.ContainsAny(cmd, `/\`) {
-		found, err := exec.LookPath(cmd)
+		found, err := lookProgram(cmd)
 		if err != nil {
 			return "", err
 		}
