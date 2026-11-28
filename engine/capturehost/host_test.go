@@ -608,7 +608,8 @@ func TestMalformedMessagesDiscardTheHelper(t *testing.T) {
 }
 
 func TestTheDeadlineKillsTheHelper(t *testing.T) {
-	h := mustStart(t, "silent", Config{Deadline: 1500 * time.Millisecond, Silence: time.Minute})
+	// The deadline also covers the start of the process, which takes over a second on a loaded macOS runner.
+	h := mustStart(t, "silent", Config{Deadline: 10 * time.Second, Silence: time.Minute})
 
 	_, ev, err := h.Begin(context.Background(), request(t))
 	if err != nil {
@@ -642,7 +643,13 @@ func TestStartFailures(t *testing.T) {
 	for mode, want := range map[string]string{
 		"noready": "no ready message", "badversion": "protocol version 1", "garbageready": "no ready message",
 	} {
-		_, err := newEnv(t, mode).start(t, Config{ReadyTimeout: 700 * time.Millisecond})
+		// The others never send a valid ready message; this one sends it when the process has started.
+		timeout := 700 * time.Millisecond
+		if mode == "badversion" {
+			timeout = defaultReady
+		}
+
+		_, err := newEnv(t, mode).start(t, Config{ReadyTimeout: timeout})
 		if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err = %v", mode, err)
 		}
@@ -730,11 +737,12 @@ func TestSecurity_T120_HelperEnvironmentMinimal(t *testing.T) {
 }
 
 func TestSecurity_T120_HelperDeadlineKillsIt(t *testing.T) {
-	h := mustStart(t, "hang", Config{Deadline: time.Second, StartedTimeout: time.Minute, Silence: time.Minute})
+	// The deadline also covers the start of the process, which takes over a second on a loaded macOS runner.
+	h := mustStart(t, "hang", Config{Deadline: 10 * time.Second, StartedTimeout: time.Minute, Silence: time.Minute})
 
 	_, _, err := h.Begin(context.Background(), request(t))
-	if err == nil {
-		t.Fatal("a helper that never answers must end Begin")
+	if err == nil || strings.Contains(err.Error(), "no message in") {
+		t.Fatalf("err = %v, want the deadline to end the helper, not StartedTimeout", err)
 	}
 
 	select {
