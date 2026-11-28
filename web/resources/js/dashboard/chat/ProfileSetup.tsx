@@ -14,8 +14,11 @@ import type {
 	AgentProfile,
 	AgentProfileListResult,
 	AgentSuggestion,
+	ProviderListResult,
+	ProviderModelsResult,
 } from "../../editor/api/types";
 import { fullCommand, parseArgs } from "./fullCommand";
+import ProviderChatSetup from "./ProviderChatSetup";
 
 // What the panel shows when no agent is connected, and the way to connect one (SDD-017 section 3,
 // RF-382). Stuarty hosts the agent the user already has: it never installs one and never signs in
@@ -26,12 +29,22 @@ export default function ProfileSetup({
 	busy,
 	failure,
 	onSave,
+	onSaveProvider,
+	listProviders,
+	listModels,
 	onRemove,
 }: {
 	profiles: AgentProfileListResult;
 	busy: boolean;
 	failure: Failure | null;
 	onSave(name: string, command: string, args: string[]): Promise<boolean>;
+	onSaveProvider(
+		name: string,
+		connectionId: string,
+		model: string,
+	): Promise<boolean>;
+	listProviders(): Promise<ProviderListResult>;
+	listModels(connectionId: string): Promise<ProviderModelsResult>;
 	onRemove(name: string): void;
 }): ReactNode {
 	const t = useT();
@@ -90,126 +103,142 @@ export default function ProfileSetup({
 					))}
 				</ul>
 			)}
-			<section aria-labelledby="chat-known-title">
-				<h3 id="chat-known-title" className="text-sm font-medium">
-					{t("ui.chat.known_title")}
-				</h3>
-				<ul className="mt-2 flex flex-col gap-2">
-					{profiles.suggestions.map((s) => (
-						<li
-							key={s.name}
-							className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-							data-testid="chat-suggestion"
-						>
-							<p className="flex flex-wrap items-center gap-2 font-medium">
-								{s.title}
-								<StatusBadge status={s.found ? "success" : "neutral"}>
-									{s.found ? t("ui.chat.found") : t("ui.chat.not_found")}
-								</StatusBadge>
-							</p>
-							<p className="text-xs text-text-muted">{s.install}</p>
-							{profiles.can_write && (
-								<Button
-									size="xs"
-									variant="outline"
-									className="mt-2"
-									onClick={() => use(s)}
-								>
-									{t("ui.chat.use_suggestion")}
-								</Button>
-							)}
-						</li>
-					))}
-				</ul>
-			</section>
-			{profiles.can_write ? (
-				<form
-					onSubmit={(event) => void submit(event)}
-					className="flex flex-col gap-3"
-					data-testid="chat-profile-form"
-				>
-					<h3 className="text-sm font-medium">{t("ui.chat.connect_title")}</h3>
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor="chat-profile-name"
-							label={t("ui.chat.profile_name")}
-							help={t("ui.help.g3.chat_profile_name_help")}
-						/>
-						<Input
-							id="chat-profile-name"
-							placeholder={t("ui.help.g3.chat_profile_name_ph")}
-							value={name}
-							maxLength={32}
-							autoComplete="off"
-							onChange={(event) => setName(event.target.value)}
-						/>
-					</div>
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor="chat-profile-command"
-							label={t("ui.chat.profile_command")}
-							help={t("ui.help.g3.chat_profile_cmd_help")}
-						/>
-						<Input
-							id="chat-profile-command"
-							placeholder={t("ui.help.g3.chat_profile_cmd_ph")}
-							value={command}
-							maxLength={1024}
-							autoComplete="off"
-							spellCheck={false}
-							onChange={(event) => setCommand(event.target.value)}
-						/>
-					</div>
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor="chat-profile-args"
-							label={t("ui.chat.profile_args")}
-							help={t("ui.help.g3.chat_profile_args_help")}
-						/>
-						<Textarea
-							id="chat-profile-args"
-							placeholder={t("ui.help.g3.chat_profile_args_ph")}
-							value={args}
-							spellCheck={false}
-							onChange={(event) => setArgs(event.target.value)}
-						/>
-					</div>
-					<div>
-						<p className="text-xs text-text-muted">
-							{t("ui.chat.full_command")}
-						</p>
-						<p
-							className="mt-1 rounded bg-surface-sunken p-2 font-mono text-xs break-all"
-							data-testid="chat-full-command"
-						>
-							<UntrustedText>
-								{command.trim() === ""
-									? ""
-									: fullCommand(command.trim(), parsed)}
-							</UntrustedText>
-						</p>
-						<Notice
-							tone="warning"
-							title={t("ui.chat.profile_warning_title")}
-							className="mt-2"
-						>
-							{t("ui.chat.profile_warning")}
-						</Notice>
-					</div>
-					<Button
-						type="submit"
-						disabled={busy || name.trim() === "" || command.trim() === ""}
-					>
-						{t("ui.chat.save_profile")}
-					</Button>
-				</form>
-			) : privileged ? (
-				<p className="text-sm text-text-muted" data-testid="chat-ask-admin">
-					{t("ui.chat.ask_admin")}
-				</p>
-			) : (
-				<PersonOnlyNote id="chat-profile-person-only" />
+			{profiles.can_write && (
+				<ProviderChatSetup
+					busy={busy}
+					failure={null}
+					listProviders={listProviders}
+					listModels={listModels}
+					onSave={onSaveProvider}
+				/>
 			)}
+			<details data-testid="chat-local-advanced">
+				<summary className="cursor-pointer text-sm font-medium">
+					{t("ui.chat.local_advanced")}
+				</summary>
+				<section aria-labelledby="chat-known-title" className="mt-3">
+					<h3 id="chat-known-title" className="text-sm font-medium">
+						{t("ui.chat.known_title")}
+					</h3>
+					<ul className="mt-2 flex flex-col gap-2">
+						{profiles.suggestions.map((s) => (
+							<li
+								key={s.name}
+								className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+								data-testid="chat-suggestion"
+							>
+								<p className="flex flex-wrap items-center gap-2 font-medium">
+									{s.title}
+									<StatusBadge status={s.found ? "success" : "neutral"}>
+										{s.found ? t("ui.chat.found") : t("ui.chat.not_found")}
+									</StatusBadge>
+								</p>
+								<p className="text-xs text-text-muted">{s.install}</p>
+								{profiles.can_write && (
+									<Button
+										size="xs"
+										variant="outline"
+										className="mt-2"
+										onClick={() => use(s)}
+									>
+										{t("ui.chat.use_suggestion")}
+									</Button>
+								)}
+							</li>
+						))}
+					</ul>
+				</section>
+				{profiles.can_write ? (
+					<form
+						onSubmit={(event) => void submit(event)}
+						className="flex flex-col gap-3"
+						data-testid="chat-profile-form"
+					>
+						<h3 className="text-sm font-medium">
+							{t("ui.chat.connect_title")}
+						</h3>
+						<div className="flex flex-col gap-1">
+							<FieldLabel
+								htmlFor="chat-profile-name"
+								label={t("ui.chat.profile_name")}
+								help={t("ui.help.g3.chat_profile_name_help")}
+							/>
+							<Input
+								id="chat-profile-name"
+								placeholder={t("ui.help.g3.chat_profile_name_ph")}
+								value={name}
+								maxLength={32}
+								autoComplete="off"
+								onChange={(event) => setName(event.target.value)}
+							/>
+						</div>
+						<div className="flex flex-col gap-1">
+							<FieldLabel
+								htmlFor="chat-profile-command"
+								label={t("ui.chat.profile_command")}
+								help={t("ui.help.g3.chat_profile_cmd_help")}
+							/>
+							<Input
+								id="chat-profile-command"
+								placeholder={t("ui.help.g3.chat_profile_cmd_ph")}
+								value={command}
+								maxLength={1024}
+								autoComplete="off"
+								spellCheck={false}
+								onChange={(event) => setCommand(event.target.value)}
+							/>
+						</div>
+						<div className="flex flex-col gap-1">
+							<FieldLabel
+								htmlFor="chat-profile-args"
+								label={t("ui.chat.profile_args")}
+								help={t("ui.help.g3.chat_profile_args_help")}
+							/>
+							<Textarea
+								id="chat-profile-args"
+								placeholder={t("ui.help.g3.chat_profile_args_ph")}
+								value={args}
+								spellCheck={false}
+								onChange={(event) => setArgs(event.target.value)}
+							/>
+						</div>
+						<div>
+							<p className="text-xs text-text-muted">
+								{t("ui.chat.full_command")}
+							</p>
+							<p
+								className="mt-1 rounded bg-surface-sunken p-2 font-mono text-xs break-all"
+								data-testid="chat-full-command"
+							>
+								<UntrustedText>
+									{command.trim() === ""
+										? ""
+										: fullCommand(command.trim(), parsed)}
+								</UntrustedText>
+							</p>
+							<Notice
+								tone="warning"
+								title={t("ui.chat.profile_warning_title")}
+								className="mt-2"
+							>
+								{t("ui.chat.profile_warning")}
+							</Notice>
+						</div>
+						<Button
+							type="submit"
+							disabled={busy || name.trim() === "" || command.trim() === ""}
+						>
+							{t("ui.chat.save_profile")}
+						</Button>
+					</form>
+				) : privileged ? (
+					<p className="text-sm text-text-muted" data-testid="chat-ask-admin">
+						{t("ui.chat.ask_admin")}
+					</p>
+				) : (
+					<PersonOnlyNote id="chat-profile-person-only" />
+				)}
+			</details>
 		</div>
 	);
 }

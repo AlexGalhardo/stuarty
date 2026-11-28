@@ -5538,7 +5538,28 @@
           "next": "What should I do next in this project?",
           "ideas": "Give me three ideas for this project."
         }
-      }
+      },
+      "local_advanced": "Local CLI agent (advanced)",
+      "provider_title": "Chat with a connected provider",
+      "provider_text": "Pick a connection you already made on the Connections page and one of its models. No program to install and no path to type.",
+      "provider_load_failed": "The connected providers could not be read.",
+      "provider_none_title": "No provider that can run a chat is connected",
+      "provider_none": "Connect OpenAI, OpenRouter or Anthropic with a key on the Connections page, then come back.",
+      "provider_connection": "Connection",
+      "provider_pick": "Choose a connection",
+      "provider_model": "Model",
+      "provider_privacy_title": "Where the conversation goes",
+      "provider_privacy": "The messages, and what the tools read of the project (names, notes, transcripts), are sent to the provider of this connection. A publication or a costly generation still waits in Approvals.",
+      "provider_chatgpt_note": "A connection made with Sign in with ChatGPT can generate text, but it cannot run a chat with Stuarty's tools.",
+      "budget_label": "Budget for this chat",
+      "budget_help": "Approve it in Approvals before the first message. The chat stops when it is used up.",
+      "budget_pending": "Waiting for you to approve this chat in Approvals.",
+      "budget_left": "Budget left: {amount}",
+      "open_approvals": "Open Approvals",
+      "provider_name_help": "A short name for this agent: letters, digits and dashes.",
+      "provider_name_ph": "e.g. my-claude",
+      "budget_field_help": "The most this chat may spend, in the currency of the price of the model. You approve it in Approvals before the first message.",
+      "budget_ph": "e.g. 1"
     },
     "keys": {
       "title": "API keys",
@@ -6774,6 +6795,32 @@
       "empty_title": "No standalone video edits yet",
       "empty": "Drop a video above or start a blank timeline. You can export immediately or promote any edit to a full project later.",
       "standalone_badge": "Standalone"
+    },
+    "agent_failure": {
+      "connection_missing": "The connection this agent uses was removed.",
+      "needs_sign_in": "Sign in to this account again.",
+      "provider_auth": "The provider refused the key.",
+      "rate_limited": "The provider asked to wait.",
+      "plan_limit": "Your plan has no usage left for now.",
+      "provider_unavailable": "The provider did not answer.",
+      "model_no_tools": "This model cannot use Stuarty's tools.",
+      "model_unreadable": "The model answered in a way Stuarty could not read.",
+      "price_unknown": "No price is known for this model.",
+      "budget_pending": "Waiting for you to approve this chat in Approvals.",
+      "budget_exhausted": "This chat used its approved budget.",
+      "budget_rejected": "The budget of this chat was not approved.",
+      "cost_ceiling": "A spending ceiling stopped this chat.",
+      "step_limit": "The agent used its 25 steps for this message.",
+      "time_limit": "This message took longer than 15 minutes.",
+      "context_full": "This conversation is too long for the model.",
+      "local_only": "A chat on a connected provider is offered only when Stuarty runs on your own machine.",
+      "sign_in_not_supported": "Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+      "cancelled": "The message was cancelled.",
+      "locked": "Sign in to continue.",
+      "not_found": "The agent is not installed or was moved.",
+      "sign_in_required": "Sign in inside the agent first.",
+      "protocol_version": "This agent does not speak a version Stuarty can use.",
+      "no_http_mcp": "This agent cannot reach Stuarty's tools."
     }
   }
 }

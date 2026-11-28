@@ -18,7 +18,7 @@
 9. Audit
 10. Surfaces
 11. Tests
-12. The budget of a provider chat session (ADR-0054, accepted, not implemented yet)
+12. The budget of a provider chat session (ADR-0054, implemented)
 
 ## 1. Overview
 
@@ -294,7 +294,7 @@ Rows of the table `audit` (SDD-005 section 5.9), written in the transaction of t
 | The surfaces agree | `web/contract` parity and the privileged-operations test over the Service, HTTP and the CLI |
 | The queue in the browser, live, in both languages | `web/e2e/specs/approval.spec.ts` |
 
-## 12. The budget of a provider chat session (ADR-0054, epic 107, accepted, not implemented yet)
+## 12. The budget of a provider chat session (ADR-0054, epic 107, implemented)
 
 A provider session (SDD-017 section 14) spends the user's money one model request at a time. The design adds no table and no column to the ledger:
 

@@ -124,6 +124,9 @@ export default function ChatDock(): ReactNode {
 						busy={chat.busy}
 						failure={chat.failure}
 						onSave={chat.saveProfile}
+						onSaveProvider={chat.saveProviderProfile}
+						listProviders={chat.listProviders}
+						listModels={chat.listModels}
 						onRemove={(name) => void chat.removeProfile(name)}
 					/>
 				</section>

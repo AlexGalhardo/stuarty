@@ -46,6 +46,15 @@ export function fakeChat(over: Partial<ChatPanelState> = {}): ChatPanelState {
 		exportMarkdown: nothing,
 		removeSession: nothing,
 		saveProfile: async () => true,
+		saveProviderProfile: async () => true,
+		listProviders: async () => ({ providers: [], prices: [] }),
+		listModels: async (connectionId: string) => ({
+			connection_id: connectionId,
+			provider: "",
+			models: [],
+			fetched_at: "",
+			cached: false,
+		}),
 		removeProfile: nothing,
 		...over,
 	};

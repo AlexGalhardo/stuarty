@@ -5538,7 +5538,28 @@
           "next": "O que devo fazer em seguida neste projeto?",
           "ideas": "Dê-me três ideias para este projeto."
         }
-      }
+      },
+      "local_advanced": "Agente local de linha de comando (avançado)",
+      "provider_title": "Conversar com um provedor conectado",
+      "provider_text": "Escolha uma conexão que você já fez na página Conexões e um dos modelos dela. Nada para instalar e nenhum caminho para digitar.",
+      "provider_load_failed": "Não foi possível ler os provedores conectados.",
+      "provider_none_title": "Nenhum provedor que rode um chat está conectado",
+      "provider_none": "Conecte OpenAI, OpenRouter ou Anthropic com uma chave na página Conexões e volte aqui.",
+      "provider_connection": "Conexão",
+      "provider_pick": "Escolha uma conexão",
+      "provider_model": "Modelo",
+      "provider_privacy_title": "Para onde vai a conversa",
+      "provider_privacy": "As mensagens, e o que as ferramentas leem do projeto (nomes, notas, transcrições), são enviados ao provedor desta conexão. Uma publicação ou uma geração com custo continua esperando em Aprovações.",
+      "provider_chatgpt_note": "Uma conexão feita com Entrar com o ChatGPT gera texto, mas não roda um chat com as ferramentas do Stuarty.",
+      "budget_label": "Orçamento deste chat",
+      "budget_help": "Aprove em Aprovações antes da primeira mensagem. O chat para quando o orçamento acaba.",
+      "budget_pending": "Esperando você aprovar este chat em Aprovações.",
+      "budget_left": "Orçamento restante: {amount}",
+      "open_approvals": "Abrir Aprovações",
+      "provider_name_help": "Um nome curto para este agente: letras, dígitos e hifens.",
+      "provider_name_ph": "ex.: meu-claude",
+      "budget_field_help": "O máximo que este chat pode gastar, na moeda do preço do modelo. Você aprova em Aprovações antes da primeira mensagem.",
+      "budget_ph": "ex.: 1"
     },
     "keys": {
       "title": "Chaves de API",
@@ -6774,6 +6795,32 @@
       "empty_title": "Nenhuma edição avulsa de vídeo ainda",
       "empty": "Solte um vídeo acima ou comece uma linha do tempo em branco. Você pode exportar imediatamente ou promover para projeto completo depois.",
       "standalone_badge": "Avulso"
+    },
+    "agent_failure": {
+      "connection_missing": "A conexão que este agente usa foi removida.",
+      "needs_sign_in": "Entre de novo nesta conta.",
+      "provider_auth": "O provedor recusou a chave.",
+      "rate_limited": "O provedor pediu para esperar.",
+      "plan_limit": "Seu plano não tem mais uso por agora.",
+      "provider_unavailable": "O provedor não respondeu.",
+      "model_no_tools": "Este modelo não consegue usar as ferramentas do Stuarty.",
+      "model_unreadable": "O modelo respondeu de um jeito que o Stuarty não conseguiu ler.",
+      "price_unknown": "Não há preço conhecido para este modelo.",
+      "budget_pending": "Esperando você aprovar este chat em Aprovações.",
+      "budget_exhausted": "Este chat usou o orçamento aprovado.",
+      "budget_rejected": "O orçamento deste chat não foi aprovado.",
+      "cost_ceiling": "Um teto de gasto parou este chat.",
+      "step_limit": "O agente usou os 25 passos desta mensagem.",
+      "time_limit": "Esta mensagem levou mais de 15 minutos.",
+      "context_full": "Esta conversa é longa demais para o modelo.",
+      "local_only": "O chat com um provedor conectado só existe quando o Stuarty roda na sua própria máquina.",
+      "sign_in_not_supported": "Entrar com o ChatGPT não roda um chat com as ferramentas do Stuarty.",
+      "cancelled": "A mensagem foi cancelada.",
+      "locked": "Entre para continuar.",
+      "not_found": "O agente não está instalado ou foi movido.",
+      "sign_in_required": "Entre primeiro dentro do agente.",
+      "protocol_version": "Este agente não fala uma versão que o Stuarty consiga usar.",
+      "no_http_mcp": "Este agente não alcança as ferramentas do Stuarty."
     }
   }
 }

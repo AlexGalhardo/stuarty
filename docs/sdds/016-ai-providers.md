@@ -4,7 +4,7 @@
 - Depends on: ADR-0036 (one provider layer), ADR-0032 (outbound only to connected destinations; costly generation waits for a person), ADR-0033 (the vault), ADR-0018 (jobs), SDD-000 (names), SDD-007 (threat model, untrusted text), SDD-014 (connections and vault), SDD-015 (approval and cost)
 - Implements: PRD-004 RF-360, RF-361, RF-362, RF-363, RF-364, RF-365; PRD-002 RF-133; NFR-063, NFR-064
 - Owner area: `core/provider/`, `service/providers/` and `service/providers/<name>/`, the provider operations and the job kinds in `service/`, the controllers, commands and the job arguments in `web/app/`, the provider cards of the Connections page
-- Accepted, not implemented yet: section 13 (a chat turn on a provider) is specified under ADR-0054 (accepted 2026-11-28, D-164); the code follows in epic 107.
+- Implemented by epic 107: section 13 (a chat turn on a provider) under ADR-0054 (accepted 2026-11-28, D-164), for OpenRouter, Anthropic and OpenAI; Google has no chat capability yet (section 13.5).
 
 ## Contents
 
@@ -20,7 +20,7 @@
 10. Surfaces
 11. Tests
 12. Sign-in connections (epic 12)
-13. A chat turn on a provider (ADR-0054, accepted, not implemented yet)
+13. A chat turn on a provider (ADR-0054, implemented)
 
 ## 1. Overview
 
@@ -658,9 +658,9 @@ A real sign-in needs an account of the author: it is the manual check below, and
 
 **Manual check (the author).** Run `stuarty serve` and open `http://127.0.0.1:7878`. On the Connections page, choose "Sign in with ChatGPT" (a Plus or Pro plan), name the agent on the page of OpenAI, accept, and expect to land on the sign-in page of Stuarty with "signed in". Open the models of the connection and run `stuarty text:generate` with one of them. For OpenRouter choose "Sign in with OpenRouter" and expect a connection whose models list shows prices. Then revoke access in the provider account and expect the next use (the models with a refresh, or a generation) to answer `needs_sign_in`, and the ChatGPT card to show "needs sign-in" once its token is renewed.
 
-## 13. A chat turn on a provider (ADR-0054, accepted, not implemented yet)
+## 13. A chat turn on a provider (ADR-0054, implemented)
 
-**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and not implemented yet: a marker is removed in the commit that implements the part it marks. Section 1 still says what the product does today: no chat, no agent loop, one request and one answer. The names used here (`chat` as a capability, `chat.session`, `chat.step`) go into SDD-000 before the code.
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107, but for Google. Section 1 still says what the product does today: no chat, no agent loop, one request and one answer. The names used here (`chat` as a capability, `chat.session`, `chat.step`) go into SDD-000 before the code.
 
 ### 13.1 What a provider must offer
 
