@@ -71,7 +71,7 @@ A creator can drag and drop or browse files from their computer straight into Vi
 
 ## Tasks
 
-- [ ] 1. Specify `library_assets`, `POST /api/v1/assets/upload`, `save_to_library`, and `AssetAllocation` in SDD-000, SDD-005, SDD-007 (upload threat checks), and SDD-011 §14. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
+- [x] 1. Specify `library_assets`, `POST /api/v1/assets/upload`, `save_to_library`, and `AssetAllocation` in SDD-000, SDD-005, SDD-007 (upload threat checks), and SDD-011 §14. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
 - [ ] 2. Implement core rules in `core/asset/`, DB migration for `library_assets`, and service operations (`AssetUpload`, `AssetImportStandalone`, `AssetUnlink`, enriched `AssetGet` allocations, auto-library registration for AI-generated assets). Verify: `go test ./core/asset/... ./service/... ./web/database/...` passes.
 - [ ] 3. Expose HTTP multipart upload, CLI `asset:import`, and MCP `asset` tool actions with parity, security, and budget checks. Verify: `go test ./web/app/... ./web/contract/...`, `go test -run TestSecurity_ ./...`, and `go run ./internal/tools/surfacebudget` pass.
 - [ ] 4. Build `AssetDropzone.tsx` and `LibraryCopyModal.tsx`, replace path-only `SoundImport.tsx`, and enable drag-and-drop + file-picker import across Visual Assets, Video Assets, and Sound Assets plus upgraded project allocation details in `AssetDetail`. Verify: `cd web && bun run typecheck && bun run check:thin-client && bunx vitest run resources/js/assetlibrary/`.

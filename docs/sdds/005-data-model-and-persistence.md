@@ -899,6 +899,28 @@ CREATE VIRTUAL TABLE asset_search USING fts5(
 - **The sound kind (epic 99), migration `20261125120000_asset_sound_kind`.** One column of `asset_info`, `sound_kind TEXT NOT NULL DEFAULT ''` with a check for `''`, `music`, `voice` or `effect` (SDD-011 section 14.12): the kind of an audio file, empty when not set. Existing rows keep the empty value; `Down` drops the column. It is not in `asset_search`.
 - **Uses.** The projects that use an asset are computed, never stored: the `project_assets` rows of the hash in state `active` (`pending` is an import not yet added; `trashed` is removed), each timeline mapped to its production by `project_items` (section 5.12). The same hash held by two timelines of one project is one use.
 
+#### 5.5.2 Files kept in the library with no project (`library_assets`)
+
+Migration `20261128100000_library_assets` (epic 106). Until it, a file was in the library only while a project held it. A creator who builds a library first has files no project holds, so the library keeps its own row for them:
+
+```sql
+CREATE TABLE library_assets (
+  owner_user_id TEXT    NOT NULL DEFAULT '',   -- the user in network mode, '' in local mode (SDD-011 DS-22)
+  asset_hash    TEXT    NOT NULL REFERENCES assets (id) ON DELETE CASCADE,
+  name          TEXT    NOT NULL,              -- the display name, cleaned like a project asset name; untrusted
+  kind          TEXT    NOT NULL DEFAULT '',   -- image, video, audio or lut, as the probe says; empty until the ingest ends
+  created_ms    INTEGER NOT NULL,
+  trashed_ms    INTEGER,                       -- NULL while the file is kept; set when the person removes it from the library
+  PRIMARY KEY (owner_user_id, asset_hash)
+);
+CREATE INDEX library_assets_active_index ON library_assets (owner_user_id, created_ms) WHERE trashed_ms IS NULL;
+```
+
+- **A row says "keep this".** An active row (`trashed_ms IS NULL`) lists the file in the library of its owner with no project, and protects its bytes from the emptying of the trash (`Unreferenced` skips a hash that an active row names). Removing the row (`AssetUnlink` with no project) sets `trashed_ms`; the bytes go at the next emptying when nothing else holds them.
+- **It does not replace the other holders.** A file is listed when a project holds it or an owner keeps it; a file kept and held shows both. Unlinking it from a project never touches the row.
+- **The sound kind** stays in `asset_info.sound_kind` (section 5.5.1), so this table does not repeat it.
+- **Migration.** `Up` creates the table and the index; `Down` drops them. No row is written for the files that projects already hold.
+
 ### 5.6 `jobs`
 
 ```sql
