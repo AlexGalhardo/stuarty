@@ -6,6 +6,7 @@ import {
 	ItemKeyframes,
 	ItemVisual,
 } from "./ItemSections";
+import { PinToTrackSection } from "./MotionTrackSection";
 import TextSection from "./TextSection";
 
 // The text panel (SDD-012 sections 6.4 and 12.1): Video, Animation and Text (content and style).
@@ -19,6 +20,7 @@ export default function TextPanel({ itemId }: { itemId: string }): ReactNode {
 						<>
 							<ItemBasics itemId={itemId} />
 							<ItemVisual itemId={itemId} />
+							<PinToTrackSection itemId={itemId} />
 							<ItemKeyframes itemId={itemId} />
 						</>
 					),

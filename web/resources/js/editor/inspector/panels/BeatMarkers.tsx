@@ -90,6 +90,23 @@ export default function BeatMarkers({ itemId }: { itemId: string }): ReactNode {
 			>
 				{t("ui.editor.audio.beats_apply")}
 			</Button>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				disabled={!canEdit || busy || count < 2}
+				data-snap-to-beats
+				onClick={async () => {
+					setBusy(true);
+					try {
+						await actions.snapToBeats(itemId);
+					} finally {
+						setBusy(false);
+					}
+				}}
+			>
+				{t("ui.editor.audio.snap_to_beats")}
+			</Button>
 		</Section>
 	);
 }

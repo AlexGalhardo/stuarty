@@ -10,6 +10,7 @@ import ToggleField from "../fields/ToggleField";
 import Section from "../Section";
 import { useFieldCommit } from "../useFieldCommit";
 import SpeedCurve from "./SpeedCurve";
+import SpeedRampPresets from "./SpeedRampPresets";
 
 // The Speed section of SDD-012 section 12.1, for a clip only: the speed with an
 // `x` suffix and the choice to move the later items of the track with it, the
@@ -59,6 +60,7 @@ export default function SpeedSection({
 						disabled={!canEdit}
 						commit={(next) => send(reverseOperations(itemId, next))}
 					/>
+					<SpeedRampPresets itemId={itemId} ripple={ripple} />
 					<SpeedCurve
 						itemId={itemId}
 						curve={item.speed_curve}
