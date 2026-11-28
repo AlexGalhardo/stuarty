@@ -22,19 +22,28 @@ const secret = "xi-SECRET-0123456789"
 var (
 	auth = map[string]string{"xi-api-key": secret}
 	mp3  = append([]byte("ID3\x04\x00\x00\x00\x00\x00\x00"), bytes.Repeat([]byte{1}, 64)...)
-	req  = provider.VoiceRequest{Model: "eleven_multilingual_v2", Text: "Hello there", Voice: "21m00Tcm4TlvDq8ikWAM", Language: "en", Format: "mp3"}
+	req  = provider.VoiceRequest{
+		Model:    "eleven_multilingual_v2",
+		Text:     "Hello there",
+		Voice:    "21m00Tcm4TlvDq8ikWAM",
+		Language: "en",
+		Format:   "mp3",
+	}
 )
 
 func run(
-	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *elevenlabs.Adapter), xs ...providertest.Exchange,
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *elevenlabs.Adapter),
+	xs ...providertest.Exchange,
 ) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 
-	connectionstest.New(t, elevenlabs.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, elevenlabs.New())
-	})
+	connectionstest.New(t, elevenlabs.ID, rec.Endpoint(""), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, elevenlabs.New())
+		})
 
 	return rec
 }
@@ -50,7 +59,10 @@ func TestGenerateVoiceReturnsTheBytesAndSendsTheModelAndNoLanguage(t *testing.T)
 		AnyBody: true, Status: 200, Body: mp3, ContentType: "audio/mpeg",
 	})
 
-	if b := rec.Body(0); !strings.Contains(b, `"text":"Hello there"`) || !strings.Contains(b, `"model_id":"eleven_multilingual_v2"`) ||
+	if b := rec.Body(
+		0,
+	); !strings.Contains(b, `"text":"Hello there"`) ||
+		!strings.Contains(b, `"model_id":"eleven_multilingual_v2"`) ||
 		strings.Contains(b, "language") {
 		t.Errorf("body = %s", b)
 	}
@@ -106,16 +118,29 @@ func TestAVoiceOrFormatThatIsNotAPathOrAKnownFormatIsRefusedBeforeARequest(t *te
 }
 
 func TestVoicesAreReadPageByPage(t *testing.T) {
-	run(t, func(ctx context.Context, c connections.Credential, a *elevenlabs.Adapter) {
-		vs, err := a.Voices(ctx, c)
-		if err != nil || len(vs) != 2 || vs[0].ID != "v1" || vs[1].Language != "pt" || vs[0].Source != providers.SourceProvider {
-			t.Fatalf("voices = %+v, %v", vs, err)
-		}
-	},
-		providertest.JSON("GET", "/v2/voices?include_total_count=false&page_size=100", auth, 200,
-			`{"voices":[{"voice_id":"v1","name":"Rachel","verified_languages":[]}],"has_more":true,"next_page_token":"tok en&x"}`),
-		providertest.JSON("GET", "/v2/voices?include_total_count=false&next_page_token=tok+en%26x&page_size=100", auth, 200,
-			`{"voices":[{"voice_id":"v2","name":"Ana","verified_languages":[{"language":"pt"}]}],"has_more":false,"next_page_token":null}`),
+	run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *elevenlabs.Adapter) {
+			vs, err := a.Voices(ctx, c)
+			if err != nil || len(vs) != 2 || vs[0].ID != "v1" || vs[1].Language != "pt" ||
+				vs[0].Source != providers.SourceProvider {
+				t.Fatalf("voices = %+v, %v", vs, err)
+			}
+		},
+		providertest.JSON(
+			"GET",
+			"/v2/voices?include_total_count=false&page_size=100",
+			auth,
+			200,
+			`{"voices":[{"voice_id":"v1","name":"Rachel","verified_languages":[]}],"has_more":true,"next_page_token":"tok en&x"}`,
+		),
+		providertest.JSON(
+			"GET",
+			"/v2/voices?include_total_count=false&next_page_token=tok+en%26x&page_size=100",
+			auth,
+			200,
+			`{"voices":[{"voice_id":"v2","name":"Ana","verified_languages":[{"language":"pt"}]}],"has_more":false,"next_page_token":null}`,
+		),
 	)
 }
 
@@ -125,8 +150,13 @@ func TestModelsKeepTheOnesThatDoTextToSpeech(t *testing.T) {
 		if err != nil || len(ms) != 1 || ms[0].ID != "eleven_multilingual_v2" {
 			t.Fatalf("models = %+v, %v", ms, err)
 		}
-	}, providertest.JSON("GET", "/v1/models", auth, 200,
-		`[{"model_id":"eleven_multilingual_v2","name":"Multilingual v2","can_do_text_to_speech":true},{"model_id":"scribe_v1","name":"Scribe","can_do_text_to_speech":false}]`))
+	}, providertest.JSON(
+		"GET",
+		"/v1/models",
+		auth,
+		200,
+		`[{"model_id":"eleven_multilingual_v2","name":"Multilingual v2","can_do_text_to_speech":true},{"model_id":"scribe_v1","name":"Scribe","can_do_text_to_speech":false}]`,
+	))
 }
 
 func TestErrorsNeverCarryTheKeyOrTheBody(t *testing.T) {

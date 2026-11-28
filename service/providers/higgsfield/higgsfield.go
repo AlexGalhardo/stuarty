@@ -159,7 +159,9 @@ func status(ctx context.Context, c connections.Credential, id string) (statusAns
 
 	path := "/requests/" + url.PathEscape(id) + "/status"
 
-	return ans, wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+	err := wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+
+	return ans, err
 }
 
 // Submit implements providers.VideoGenerator.

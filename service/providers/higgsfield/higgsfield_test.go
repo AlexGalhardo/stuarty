@@ -32,15 +32,20 @@ var (
 	status = "/requests/" + rid + "/status"
 )
 
-func run(t *testing.T, fn func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter), xs ...providertest.Exchange) *providertest.Recorder {
+func run(
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter),
+	xs ...providertest.Exchange,
+) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 	a := &higgsfield.Adapter{Interval: 1}
 
-	connectionstest.New(t, higgsfield.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, a)
-	})
+	connectionstest.New(t, higgsfield.ID, rec.Endpoint(""), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, a)
+		})
 
 	return rec
 }
@@ -65,38 +70,59 @@ func TestModelsAreTheDocumentedOnesAndMakeNoRequest(t *testing.T) {
 func TestVideoSubmitPollFetchAndCancel(t *testing.T) {
 	req := provider.VideoRequest{Model: higgsfield.VideoModel, Prompt: "a boat", Seconds: 5, Aspect: "16:9"}
 
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
-		id, err := a.Submit(ctx, c, req, nil)
-		if err != nil || id != rid {
-			t.Fatalf("submit = %q, %v", id, err)
-		}
-
-		for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
-			st, perr := a.Poll(ctx, c, id)
-			if perr != nil || st.State != want {
-				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
+			id, err := a.Submit(ctx, c, req, nil)
+			if err != nil || id != rid {
+				t.Fatalf("submit = %q, %v", id, err)
 			}
-		}
 
-		f, err := a.Fetch(ctx, c, id, 1<<20)
-		if err != nil || !bytes.Equal(f.Data, mp4) {
-			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
-		}
+			for _, want := range []string{providers.VideoPending, providers.VideoPending, providers.VideoDone} {
+				st, perr := a.Poll(ctx, c, id)
+				if perr != nil || st.State != want {
+					t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+				}
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || !ok {
-			t.Fatalf("cancel = %v, %v", ok, cerr)
-		}
+			f, err := a.Fetch(ctx, c, id, 1<<20)
+			if err != nil || !bytes.Equal(f.Data, mp4) {
+				t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
-			t.Fatalf("cancel of a started request = %v, %v; want no confirmation and no error", ok, cerr)
-		}
-	},
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || !ok {
+				t.Fatalf("cancel = %v, %v", ok, cerr)
+			}
+
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
+				t.Fatalf("cancel of a started request = %v, %v; want no confirmation and no error", ok, cerr)
+			}
+		},
 		providertest.JSON("POST", "/kling-video/v3.0/pro/text-to-video", auth, 200, queued()),
 		providertest.JSON("GET", status, auth, 200, `{"status":"queued","request_id":"`+rid+`"}`),
 		providertest.JSON("GET", status, auth, 200, `{"status":"in_progress","request_id":"`+rid+`"}`),
-		providertest.JSON("GET", status, auth, 200, `{"status":"completed","request_id":"`+rid+`","video":{"url":"{{ENDPOINT}}/out/v.mp4"}}`),
-		providertest.JSON("GET", status, auth, 200, `{"status":"completed","request_id":"`+rid+`","video":{"url":"{{ENDPOINT}}/out/v.mp4"}}`),
-		providertest.Exchange{Method: "GET", Path: "/out/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.JSON(
+			"GET",
+			status,
+			auth,
+			200,
+			`{"status":"completed","request_id":"`+rid+`","video":{"url":"{{ENDPOINT}}/out/v.mp4"}}`,
+		),
+		providertest.JSON(
+			"GET",
+			status,
+			auth,
+			200,
+			`{"status":"completed","request_id":"`+rid+`","video":{"url":"{{ENDPOINT}}/out/v.mp4"}}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/out/v.mp4",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        mp4,
+			ContentType: "video/mp4",
+		},
 		providertest.Exchange{Method: "POST", Path: "/requests/" + rid + "/cancel", Header: auth, Status: 202},
 		providertest.JSON("POST", "/requests/"+rid+"/cancel", auth, 400, `{"detail":"started"}`),
 	)
@@ -127,18 +153,33 @@ func TestPollNsfwIsARefusalAndNotCharged(t *testing.T) {
 }
 
 func TestImageSubmitsPollsAndDownloadsWithoutTheKey(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
-		res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
-			Model: higgsfield.ImageModel, Prompt: "a fox", Size: "1280x720", Count: 1,
-		}, 1<<20)
-		if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
+			res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
+				Model: higgsfield.ImageModel, Prompt: "a fox", Size: "1280x720", Count: 1,
+			}, 1<<20)
+			if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
 		providertest.JSON("POST", "/higgsfield-ai/soul/v2/standard", auth, 200, queued()),
 		providertest.JSON("GET", status, auth, 200, `{"status":"in_progress","request_id":"`+rid+`"}`),
-		providertest.JSON("GET", status, auth, 200, `{"status":"completed","request_id":"`+rid+`","images":[{"url":"{{ENDPOINT}}/out/i.png"}]}`),
-		providertest.Exchange{Method: "GET", Path: "/out/i.png", Absent: []string{"Authorization"}, Status: 200, Body: png, ContentType: "image/png"},
+		providertest.JSON(
+			"GET",
+			status,
+			auth,
+			200,
+			`{"status":"completed","request_id":"`+rid+`","images":[{"url":"{{ENDPOINT}}/out/i.png"}]}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/out/i.png",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
 	if b := rec.Body(0); !strings.Contains(b, `"aspect_ratio":"16:9"`) || !strings.Contains(b, `"batch_size":1`) {
@@ -162,17 +203,25 @@ func TestAResultOnAHostTheConnectionDoesNotListIsRefusedAndNothingIsSent(t *test
 func TestAMediaAnswerThatIsNotAFileOrIsTooLongIsRefused(t *testing.T) {
 	done := `{"status":"completed","request_id":"` + rid + `","video":{"url":"{{ENDPOINT}}/out/v.mp4"}}`
 
-	run(t, func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
-		if _, err := a.Fetch(ctx, c, rid, 1<<20); err == nil {
-			t.Fatal("an HTML page was taken as a clip")
-		}
+	run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
+			if _, err := a.Fetch(ctx, c, rid, 1<<20); err == nil {
+				t.Fatal("an HTML page was taken as a clip")
+			}
 
-		if _, err := a.Fetch(ctx, c, rid, 8); err == nil {
-			t.Fatal("a file over the limit was taken")
-		}
-	},
+			if _, err := a.Fetch(ctx, c, rid, 8); err == nil {
+				t.Fatal("a file over the limit was taken")
+			}
+		},
 		providertest.JSON("GET", status, auth, 200, done),
-		providertest.Exchange{Method: "GET", Path: "/out/v.mp4", Status: 200, Body: []byte("<html>"), ContentType: "text/html"},
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/out/v.mp4",
+			Status:      200,
+			Body:        []byte("<html>"),
+			ContentType: "text/html",
+		},
 		providertest.JSON("GET", status, auth, 200, done),
 		providertest.Exchange{Method: "GET", Path: "/out/v.mp4", Status: 200, Body: mp4, ContentType: "video/mp4"},
 	)
@@ -201,7 +250,12 @@ func TestARedirectIsNotFollowed(t *testing.T) {
 func TestErrorsNeverCarryTheKeyOrTheBody(t *testing.T) {
 	for status, kind := range map[int]string{401: providers.KindAuth, 429: providers.KindRateLimited, 500: providers.KindUnavailable, 422: providers.KindBadRequest} {
 		run(t, func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
-			_, err := a.Submit(ctx, c, provider.VideoRequest{Model: higgsfield.VideoModel, Prompt: "x", Seconds: 5, Aspect: "16:9"}, nil)
+			_, err := a.Submit(
+				ctx,
+				c,
+				provider.VideoRequest{Model: higgsfield.VideoModel, Prompt: "x", Seconds: 5, Aspect: "16:9"},
+				nil,
+			)
 
 			pe, ok := providers.AsError(err)
 			if !ok || pe.Kind != kind {
@@ -218,7 +272,12 @@ func TestErrorsNeverCarryTheKeyOrTheBody(t *testing.T) {
 func TestAModelThatIsNotAPathIsRefusedBeforeARequest(t *testing.T) {
 	rec := run(t, func(ctx context.Context, c connections.Credential, a *higgsfield.Adapter) {
 		for _, m := range []string{"../admin", "a//b", "a/./b", "a/b/"} {
-			if _, err := a.Submit(ctx, c, provider.VideoRequest{Model: m, Prompt: "x", Seconds: 5, Aspect: "16:9"}, nil); err == nil {
+			if _, err := a.Submit(
+				ctx,
+				c,
+				provider.VideoRequest{Model: m, Prompt: "x", Seconds: 5, Aspect: "16:9"},
+				nil,
+			); err == nil {
 				t.Errorf("model %q was sent", m)
 			}
 		}

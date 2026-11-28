@@ -53,39 +53,66 @@ func queued(app string) string {
 }
 
 func TestVideoUsesTheOwnerAndTheAppOnlyAndNeverTheAddressesOfTheAnswer(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *fal.Adapter) {
-		id, err := a.Submit(ctx, c, vreq, nil)
-		if err != nil || id != task {
-			t.Fatalf("submit = %q, %v", id, err)
-		}
-
-		for _, want := range []string{providers.VideoPending, providers.VideoDone} {
-			st, perr := a.Poll(ctx, c, id)
-			if perr != nil || st.State != want {
-				t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *fal.Adapter) {
+			id, err := a.Submit(ctx, c, vreq, nil)
+			if err != nil || id != task {
+				t.Fatalf("submit = %q, %v", id, err)
 			}
-		}
 
-		f, err := a.Fetch(ctx, c, id, 1<<20)
-		if err != nil || !bytes.Equal(f.Data, mp4) {
-			t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
-		}
+			for _, want := range []string{providers.VideoPending, providers.VideoDone} {
+				st, perr := a.Poll(ctx, c, id)
+				if perr != nil || st.State != want {
+					t.Fatalf("poll = %+v, %v; want %s", st, perr, want)
+				}
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || !ok {
-			t.Fatalf("cancel = %v, %v", ok, cerr)
-		}
+			f, err := a.Fetch(ctx, c, id, 1<<20)
+			if err != nil || !bytes.Equal(f.Data, mp4) {
+				t.Fatalf("fetch = %d bytes, %v", len(f.Data), err)
+			}
 
-		if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
-			t.Fatalf("cancel of a running request = %v, %v; want no confirmation and no error", ok, cerr)
-		}
-	},
-		providertest.JSON("POST", "/fal-ai/kling-video/v2.5-turbo/pro/text-to-video", auth, 200, queued("fal-ai/kling-video")),
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || !ok {
+				t.Fatalf("cancel = %v, %v", ok, cerr)
+			}
+
+			if ok, cerr := a.Cancel(ctx, c, id); cerr != nil || ok {
+				t.Fatalf("cancel of a running request = %v, %v; want no confirmation and no error", ok, cerr)
+			}
+		},
+		providertest.JSON(
+			"POST",
+			"/fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
+			auth,
+			200,
+			queued("fal-ai/kling-video"),
+		),
 		providertest.JSON("GET", "/fal-ai/kling-video/requests/"+rid+"/status", auth, 200, `{"status":"IN_PROGRESS"}`),
 		providertest.JSON("GET", "/fal-ai/kling-video/requests/"+rid+"/status", auth, 200, `{"status":"COMPLETED"}`),
-		providertest.JSON("GET", "/fal-ai/kling-video/requests/"+rid, auth, 200, `{"video":{"url":"{{ENDPOINT}}/o/v.mp4"}}`),
-		providertest.Exchange{Method: "GET", Path: "/o/v.mp4", Absent: []string{"Authorization"}, Status: 200, Body: mp4, ContentType: "video/mp4"},
+		providertest.JSON(
+			"GET",
+			"/fal-ai/kling-video/requests/"+rid,
+			auth,
+			200,
+			`{"video":{"url":"{{ENDPOINT}}/o/v.mp4"}}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/o/v.mp4",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        mp4,
+			ContentType: "video/mp4",
+		},
 		providertest.JSON("PUT", "/fal-ai/kling-video/requests/"+rid+"/cancel", auth, 200, `{"status":"OK"}`),
-		providertest.JSON("PUT", "/fal-ai/kling-video/requests/"+rid+"/cancel", auth, 202, `{"status":"CANCELLATION_REQUESTED"}`),
+		providertest.JSON(
+			"PUT",
+			"/fal-ai/kling-video/requests/"+rid+"/cancel",
+			auth,
+			202,
+			`{"status":"CANCELLATION_REQUESTED"}`,
+		),
 	)
 
 	for _, want := range []string{`"prompt":"a boat"`, `"duration":"5"`, `"aspect_ratio":"9:16"`} {
@@ -96,23 +123,40 @@ func TestVideoUsesTheOwnerAndTheAppOnlyAndNeverTheAddressesOfTheAnswer(t *testin
 }
 
 func TestImageSubmitsPollsReadsTheResultAndDownloads(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *fal.Adapter) {
-		res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
-			Model: fal.ImageModel, Prompt: "a fox", Size: "1280x720", Count: 1,
-		}, 1<<20)
-		if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *fal.Adapter) {
+			res, err := a.GenerateImages(ctx, c, provider.ImageRequest{
+				Model: fal.ImageModel, Prompt: "a fox", Size: "1280x720", Count: 1,
+			}, 1<<20)
+			if err != nil || len(res.Files) != 1 || !bytes.Equal(res.Files[0].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
 		providertest.JSON("POST", "/fal-ai/flux/schnell", auth, 200, queued("fal-ai/flux")),
 		providertest.JSON("GET", "/fal-ai/flux/requests/"+rid+"/status", auth, 200, `{"status":"IN_QUEUE"}`),
 		providertest.JSON("GET", "/fal-ai/flux/requests/"+rid+"/status", auth, 200, `{"status":"COMPLETED"}`),
-		providertest.JSON("GET", "/fal-ai/flux/requests/"+rid, auth, 200,
-			`{"images":[{"url":"{{ENDPOINT}}/o/i.png","width":1280,"height":720,"content_type":"image/png"}],"seed":1}`),
-		providertest.Exchange{Method: "GET", Path: "/o/i.png", Absent: []string{"Authorization"}, Status: 200, Body: png, ContentType: "image/png"},
+		providertest.JSON(
+			"GET",
+			"/fal-ai/flux/requests/"+rid,
+			auth,
+			200,
+			`{"images":[{"url":"{{ENDPOINT}}/o/i.png","width":1280,"height":720,"content_type":"image/png"}],"seed":1}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/o/i.png",
+			Absent:      []string{"Authorization"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
-	if b := rec.Body(0); !strings.Contains(b, `"image_size":{"height":720,"width":1280}`) || !strings.Contains(b, `"num_images":1`) {
+	if b := rec.Body(
+		0,
+	); !strings.Contains(b, `"image_size":{"height":720,"width":1280}`) ||
+		!strings.Contains(b, `"num_images":1`) {
 		t.Errorf("submit body = %s", b)
 	}
 }

@@ -144,5 +144,5 @@ func gcd(a, b int) int {
 // notSegmentRune is true for a character a path segment of a model id may not hold: only letters, digits, dot,
 // underscore and dash are taken, so no percent sign, colon, query or space can change the address.
 func notSegmentRune(r rune) bool {
-	return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-')
+	return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '.' && r != '_' && r != '-'
 }

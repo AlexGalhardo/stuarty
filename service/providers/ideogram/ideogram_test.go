@@ -28,30 +28,54 @@ var (
 )
 
 func run(
-	t *testing.T, fn func(ctx context.Context, c connections.Credential, a *ideogram.Adapter), xs ...providertest.Exchange,
+	t *testing.T,
+	fn func(ctx context.Context, c connections.Credential, a *ideogram.Adapter),
+	xs ...providertest.Exchange,
 ) *providertest.Recorder {
 	t.Helper()
 
 	rec := providertest.Serve(t, "testdata", xs...)
 
-	connectionstest.New(t, ideogram.ID, rec.Endpoint(""), secret).Do(t, func(ctx context.Context, c connections.Credential) {
-		fn(ctx, c, ideogram.New())
-	})
+	connectionstest.New(t, ideogram.ID, rec.Endpoint(""), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			fn(ctx, c, ideogram.New())
+		})
 
 	return rec
 }
 
 func TestGenerateSendsAFormAndDownloadsEachImageWithoutTheKey(t *testing.T) {
-	rec := run(t, func(ctx context.Context, c connections.Credential, a *ideogram.Adapter) {
-		res, err := a.GenerateImages(ctx, c, req, 1<<20)
-		if err != nil || len(res.Files) != 2 || res.Failed != 0 || !bytes.Equal(res.Files[1].Data, png) {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
-		providertest.JSON("POST", "/v2/image/generate/ideogram-4-5", auth, 200,
-			`{"generation_kind":"sampling","generation_id":"abc","seed":1,"data":[{"url":"{{ENDPOINT}}/e/1.png","is_image_safe":true},{"url":"{{ENDPOINT}}/e/2.png","is_image_safe":true}]}`),
-		providertest.Exchange{Method: "GET", Path: "/e/1.png", Absent: []string{"Api-Key"}, Status: 200, Body: png, ContentType: "image/png"},
-		providertest.Exchange{Method: "GET", Path: "/e/2.png", Absent: []string{"Api-Key"}, Status: 200, Body: png, ContentType: "image/png"},
+	rec := run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *ideogram.Adapter) {
+			res, err := a.GenerateImages(ctx, c, req, 1<<20)
+			if err != nil || len(res.Files) != 2 || res.Failed != 0 || !bytes.Equal(res.Files[1].Data, png) {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
+		providertest.JSON(
+			"POST",
+			"/v2/image/generate/ideogram-4-5",
+			auth,
+			200,
+			`{"generation_kind":"sampling","generation_id":"abc","seed":1,"data":[{"url":"{{ENDPOINT}}/e/1.png","is_image_safe":true},{"url":"{{ENDPOINT}}/e/2.png","is_image_safe":true}]}`,
+		),
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/e/1.png",
+			Absent:      []string{"Api-Key"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
+		providertest.Exchange{
+			Method:      "GET",
+			Path:        "/e/2.png",
+			Absent:      []string{"Api-Key"},
+			Status:      200,
+			Body:        png,
+			ContentType: "image/png",
+		},
 	)
 
 	got := rec.Requests[0]

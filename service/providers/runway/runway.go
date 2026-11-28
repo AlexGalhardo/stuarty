@@ -108,7 +108,9 @@ func read(ctx context.Context, c connections.Credential, id string) (taskAnswer,
 
 	call := wire.Call{Method: http.MethodGet, Path: "/v1/tasks/" + url.PathEscape(id), Header: headers(c)}
 
-	return ans, wire.JSON(ctx, c, call, &ans)
+	err := wire.JSON(ctx, c, call, &ans)
+
+	return ans, err
 }
 
 // Poll implements providers.VideoGenerator: PENDING, THROTTLED and RUNNING are pending, SUCCEEDED is done, FAILED

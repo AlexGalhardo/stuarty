@@ -159,7 +159,12 @@ func submit(ctx context.Context, c connections.Credential, model string, body ma
 
 	var ans submitAnswer
 
-	if err := wire.JSON(ctx, c, wire.Call{Method: http.MethodPost, Path: path, Header: headers(c), Body: body}, &ans); err != nil {
+	if err := wire.JSON(
+		ctx,
+		c,
+		wire.Call{Method: http.MethodPost, Path: path, Header: headers(c), Body: body},
+		&ans,
+	); err != nil {
 		return "", err
 	}
 
@@ -204,7 +209,9 @@ func result(ctx context.Context, c connections.Credential, id string) (resultAns
 		return ans, err
 	}
 
-	return ans, wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+	err = wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+
+	return ans, err
 }
 
 // Submit implements providers.VideoGenerator: the apps the documentation spells out take prompt, duration (a
@@ -281,7 +288,10 @@ func (*Adapter) Cancel(ctx context.Context, c connections.Credential, id string)
 
 	res := wire.JSON(ctx, c, wire.Call{Method: http.MethodPut, Path: path, Header: headers(c)}, &raw)
 	if res != nil {
-		if pe, ok := providers.AsError(res); ok && (pe.Status == http.StatusBadRequest || pe.Status == http.StatusNotFound) {
+		if pe, ok := providers.AsError(
+			res,
+		); ok &&
+			(pe.Status == http.StatusBadRequest || pe.Status == http.StatusNotFound) {
 			return false, nil
 		}
 

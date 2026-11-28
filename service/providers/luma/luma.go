@@ -127,7 +127,9 @@ func read(ctx context.Context, c connections.Credential, id string) (generation,
 
 	call := wire.Call{Method: http.MethodGet, Path: "/v1/generations/" + url.PathEscape(id), Header: headers(c)}
 
-	return ans, wire.JSON(ctx, c, call, &ans)
+	err := wire.JSON(ctx, c, call, &ans)
+
+	return ans, err
 }
 
 // Submit implements providers.VideoGenerator. A first frame is sent inline as base64 with its media type, and the
@@ -168,7 +170,9 @@ func (*Adapter) Poll(ctx context.Context, c connections.Credential, id string) (
 		return providers.VideoStatus{State: providers.VideoDone}, nil
 	case "failed":
 		return providers.VideoStatus{
-			State: providers.VideoFailed, Err: failure(ans.FailureCode), Charged: !slices.Contains(refunded, ans.FailureCode),
+			State:   providers.VideoFailed,
+			Err:     failure(ans.FailureCode),
+			Charged: !slices.Contains(refunded, ans.FailureCode),
 		}, nil
 	}
 
