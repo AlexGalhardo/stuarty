@@ -45,10 +45,14 @@ rm "$iconset/icon_64x64.png"
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/stuarty.icns"
 
 pkg="$out/stuarty_${version}_darwin_${arch}.pkg"
-# The identifier keeps the identity of the former name (ADR-0044), as do the bundle identifiers of the
-# Info.plist files: the package then upgrades an installed Vukem Video instead of sitting next to it.
+# The postinstall script removes what a package of the former name installed (ADR-0044).
 scripts="$work/scripts"
 mkdir -p "$scripts"
 install -m 0755 "$here/postinstall" "$scripts/postinstall"
-pkgbuild --root "$root" --scripts "$scripts" --identifier dev.vukem.vukem-video --version "$version" --install-location / "$pkg"
+# The launcher had another identifier before v0.62.0, and uninstall.sh knows only /Applications.
+components="$work/components.plist"
+pkgbuild --analyze --root "$root" "$components"
+plutil -replace 0.BundleIsRelocatable -bool NO "$components"
+plutil -replace 0.BundleHasStrictIdentifier -bool NO "$components"
+pkgbuild --root "$root" --component-plist "$components" --scripts "$scripts" --identifier com.stuarty.server --version "$version" --install-location / "$pkg"
 echo "$pkg"

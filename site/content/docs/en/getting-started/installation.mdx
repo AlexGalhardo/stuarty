@@ -26,7 +26,7 @@ Each release attaches installers (Windows 11, a macOS package, `.deb`, `.AppImag
 There is no Apple Developer ID, no notarization and no Windows code-signing certificate. Windows and macOS therefore warn before the first run. This is expected; what proves the file is genuine is the checksum and the signature in the release, which you can [verify](/docs/self-hosting/verify-a-release).
 
 - **Windows.** SmartScreen shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
-- **macOS.** Gatekeeper says the app cannot be opened because Apple cannot check it. Control-click (right-click) the app, choose **Open**, then **Open** again.
+- **macOS.** Gatekeeper says the app cannot be opened because Apple cannot check it. Try to open the app once, then allow it in **System Settings**, **Privacy & Security**.
 - **Debian and Ubuntu.** No warning. Install with `sudo apt install ./stuarty-desktop_X.Y.Z_linux_amd64.deb`.
 
 ## From install to a first export

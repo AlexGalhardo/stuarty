@@ -616,6 +616,7 @@ Added after the rename, with no former name: `STUARTY_E2E_BIN`, a server binary 
 | `vukem_video_session` | `stuarty_session` | the session cookie (section 11); a browser signs in again once |
 | `vukem-video-bundle`, `vukem-video-template` | `stuarty-bundle`, `stuarty-template` | the `format` of a bundle and of a template file; a file with the former value is still imported |
 | `<template id>.vukem-template.zip` | `<template id>.stuarty-template.zip` | the file name of a template download |
+| `dev.vukem.vukem-video`, `dev.vukem.vukem-video.launcher`, `dev.vukem.vukem-video.desktop` | `com.stuarty.server`, `com.stuarty.launcher`, `com.stuarty.desktop` | the macOS package and bundle identifiers, from v0.62.0; `uninstall.sh` forgets the former receipt too (SDD-009 §10.6). WebKit keeps its data by bundle identifier, so the preferences kept in `localStorage` (theme, language, shortcuts, layout) start from the defaults once; the workspace does not change |
 | `ghcr.io/alexgalhardo/vukem-video`, `alexgalhardo/vukem-video` | `ghcr.io/alexgalhardo/stuarty`, `alexgalhardo/stuarty` | the container image |
 
 ### 13.4 Names that stay
@@ -627,7 +628,7 @@ These identifiers outlive the rename on purpose, because changing them would bre
 | `vvl_`, `vvk_` (token prefixes), `.vvbundle` (bundle extension) | existing tokens, API keys and bundle files; they carry the initials, not the name |
 | `vukem-video-update-feed-v1`, `vukem-video-update-artifact-v1` (the signing labels of the update feed, SDD-009 §10.5) | an installed Vukem Video verifies the feed with these labels; a feed signed under other labels would be refused, so Stuarty could not be offered to it as its update |
 | `https://vukem-video.dev/schema/timeline.v1.schema.json` (the `$id` of the timeline schema) | an identifier of the first release; the address of the documentation site is a setting of the author, so the identifier does not move with the name |
-| `dev.vukem.vukem-video`, `dev.vukem.vukem-video.launcher` and `dev.vukem.vukem-video.desktop` (the macOS package and bundle identifiers) | the identity macOS upgrades by: a package of Stuarty with them replaces an installed Vukem Video; the Windows `AppId` GUIDs stay for the same reason |
+| the Windows `AppId` GUIDs | the identity the Windows setups upgrade by: a setup of Stuarty with them replaces an installed Vukem Video |
 | `vukem` as the OTIO metadata namespace, `X-Vukem-*` response headers, `window.vukemDesktop` | the short name of the framework era, not the product name; a wire and file format identifier, changed only by a decision of its own |
 
 ## 14. Image documents (SDD-021)
