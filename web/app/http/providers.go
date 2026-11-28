@@ -145,9 +145,9 @@ type imageModelEditIn struct {
 	LayerID      string               `json:"layer_id,omitempty"                     doc:"Every operation but generate: the image layer, required. generate: a layer whose box the new picture must cover; without it, the canvas."`
 	Prompt       string               `json:"prompt,omitempty"                       doc:"generate and inpaint_fill (required), outpaint_expand (optional): what to draw, 1 to 4000 characters."`
 	Size         string               `json:"size,omitempty"                         doc:"generate only: width and height in pixels joined by x; the default is the size nearest to the box to cover."`
-	Strokes      []coreimage.Stroke   `json:"strokes,omitempty"        doc:"inpaint_fill and magic_eraser: the region to change, 1 to 64 brush strokes of layer.mask_set (points in thousandths of the picture)."`
-	Base         string               `json:"base,omitempty"                         doc:"inpaint_fill and magic_eraser: none (default, only the strokes change) or all." enum:"all,none"`
-	Expand       *service.ImageExpand `json:"expand,omitempty"       doc:"outpaint_expand: how far to extend the picture, left, top, right and bottom, 0 to 2048 pixels of the picture."`
+	Strokes      []coreimage.Stroke   `json:"strokes,omitempty"                      doc:"inpaint_fill and magic_eraser: the region to change, 1 to 64 brush strokes of layer.mask_set (points in thousandths of the picture)."`
+	Base         string               `json:"base,omitempty"                         doc:"inpaint_fill and magic_eraser: none (default, only the strokes change) or all."                                                                                       enum:"all,none"`
+	Expand       *service.ImageExpand `json:"expand,omitempty"                       doc:"outpaint_expand: how far to extend the picture, left, top, right and bottom, 0 to 2048 pixels of the picture."`
 	Scale        int                  `json:"scale,omitempty"                        doc:"upscale only: 2 (default) or 4."`
 	WaitMS       int                  `json:"wait_ms,omitempty"                      doc:"Wait up to this many milliseconds for the job to finish."`
 	DryRun       bool                 `json:"dry_run,omitempty"                      doc:"true answers the job it would create, with its estimate, and writes and sends nothing."`

@@ -274,9 +274,21 @@ func TestRetouchRefusesWhatItCannotSend(t *testing.T) {
 			}
 		}
 
-		bad(req, providers.SourceImage{}, nil)                                                               // no picture
-		bad(req, source(t), nil)                                                                             // an eraser needs a mask
-		bad(provider.EditRequest{Model: "m", Operation: provider.OperationRemoveBackground}, source(t), nil) // not its operation
+		bad(
+			req,
+			providers.SourceImage{},
+			nil,
+		) // no picture
+		bad(
+			req,
+			source(t),
+			nil,
+		) // an eraser needs a mask
+		bad(
+			provider.EditRequest{Model: "m", Operation: provider.OperationRemoveBackground},
+			source(t),
+			nil,
+		) // not its operation
 	})
 
 	if _, ok := any(openai.New()).(providers.ImageRetoucher); !ok {

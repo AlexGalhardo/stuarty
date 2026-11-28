@@ -65,7 +65,8 @@ func stamp(img compositor.Image, s plan.HealSpec) {
 
 	for i, p := range patches {
 		for c := range 4 {
-			img.Pix[p.to+c] = byte((int(src[i*4+c])*p.w + int(img.Pix[p.to+c])*(255-p.w) + 127) / 255)
+			mixed := (int(src[i*4+c])*p.w + int(img.Pix[p.to+c])*(255-p.w) + 127) / 255
+			img.Pix[p.to+c] = byte(mixed) //nolint:gosec // G115: a weighted mean of two bytes is a byte
 		}
 	}
 }

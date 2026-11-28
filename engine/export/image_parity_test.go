@@ -76,8 +76,17 @@ func op(name, args string) command.Operation { return lookOp(name, args) }
 
 func TestImageGradientFillsRunAcrossTheBox(t *testing.T) {
 	d := parityBase()
-	img := deterministic(t, d, op("layer.set_gradient", `{"layer_id": "`+lyr('a')+`", "kind": "linear", "angle": 90, "stops": [{"offset": 0, "color": "#FF0000"}, {"offset": 1000, "color": "#0000FF"}]}`),
-		op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`))
+	img := deterministic(
+		t,
+		d,
+		op(
+			"layer.set_gradient",
+			`{"layer_id": "`+lyr(
+				'a',
+			)+`", "kind": "linear", "angle": 90, "stops": [{"offset": 0, "color": "#FF0000"}, {"offset": 1000, "color": "#0000FF"}]}`,
+		),
+		op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`),
+	)
 
 	top, bottom := at(img, 5, 1), at(img, 5, 178)
 	if top[0] < 240 || top[2] > 20 || bottom[0] > 20 || bottom[2] < 240 {
@@ -88,8 +97,17 @@ func TestImageGradientFillsRunAcrossTheBox(t *testing.T) {
 		t.Errorf("middle %v", mid)
 	}
 
-	radial := render(t, d, op("layer.set_gradient", `{"layer_id": "`+lyr('a')+`", "kind": "radial", "stops": [{"offset": 0, "color": "#FFFFFF"}, {"offset": 1000, "color": "#000000"}]}`),
-		op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`))
+	radial := render(
+		t,
+		d,
+		op(
+			"layer.set_gradient",
+			`{"layer_id": "`+lyr(
+				'a',
+			)+`", "kind": "radial", "stops": [{"offset": 0, "color": "#FFFFFF"}, {"offset": 1000, "color": "#000000"}]}`,
+		),
+		op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`),
+	)
 
 	if c, k := at(radial, 160, 90), at(radial, 1, 1); c[0] < 240 || k[0] > 30 {
 		t.Errorf("radial centre %v corner %v", c, k)
@@ -127,7 +145,15 @@ func TestImageVectorShapesAreDrawnInsideTheirBox(t *testing.T) {
 		t.Errorf("the middle of the star is %v", c)
 	}
 
-	if k, bg := at(got, 242, 172), at(render(t, parityBase(), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`)), 242, 172); k != bg {
+	if k, bg := at(
+		got,
+		242,
+		172,
+	), at(
+		render(t, parityBase(), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`)),
+		242,
+		172,
+	); k != bg {
 		t.Errorf("the corner of the star box is %v, the background %v", k, bg)
 	}
 }
@@ -137,9 +163,26 @@ func TestImageCurvedTextAndSpacingChangeTheInk(t *testing.T) {
 	flat := deterministic(t, d)
 	curved := deterministic(t, d, op("layer.set_text", `{"layer_id": "`+lyr('c')+`", "curve_arc": 160}`))
 	spaced := deterministic(t, d, op("layer.set_text", `{"layer_id": "`+lyr('c')+`", "letter_spacing": 20}`))
-	gradient := deterministic(t, d,
-		op("layer.set_gradient", `{"layer_id": "`+lyr('c')+`", "kind": "linear", "stops": [{"offset": 0, "color": "#FF0000"}, {"offset": 1000, "color": "#00FF00"}]}`))
-	pill := deterministic(t, d, op("layer.set_text", `{"layer_id": "`+lyr('c')+`", "curve_arc": -120, "style": {"background_color": "#FF00AA", "background_padding": 10, "background_radius": 12}}`))
+	gradient := deterministic(
+		t,
+		d,
+		op(
+			"layer.set_gradient",
+			`{"layer_id": "`+lyr(
+				'c',
+			)+`", "kind": "linear", "stops": [{"offset": 0, "color": "#FF0000"}, {"offset": 1000, "color": "#00FF00"}]}`,
+		),
+	)
+	pill := deterministic(
+		t,
+		d,
+		op(
+			"layer.set_text",
+			`{"layer_id": "`+lyr(
+				'c',
+			)+`", "curve_arc": -120, "style": {"background_color": "#FF00AA", "background_padding": 10, "background_radius": 12}}`,
+		),
+	)
 
 	for name, img := range map[string]*image.RGBA{"curved": curved, "spaced": spaced, "gradient": gradient, "pill": pill} {
 		if bytes.Equal(img.Pix, flat.Pix) {
@@ -178,11 +221,28 @@ func inkRows(img, bg *image.RGBA) int {
 
 func TestImageFrameAndBrushMasksClipThePhoto(t *testing.T) {
 	d := parityBase()
-	plain := render(t, d, op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`))
+	plain := render(
+		t,
+		d,
+		op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`),
+		op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+	)
 	hidden := func(extra command.Operation) *image.RGBA {
-		return deterministic(t, d, op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`), extra)
+		return deterministic(
+			t,
+			d,
+			op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`),
+			op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+			extra,
+		)
 	}
-	backdrop := render(t, d, op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`))
+	backdrop := render(
+		t,
+		d,
+		op("layer.set", `{"layer_id": "`+lyr('b')+`", "visible": false}`),
+		op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`),
+		op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+	)
 
 	circle := hidden(op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "frame_circle"}`))
 	// the photo is 240 by 160 at 20,10: its corner is outside the circle, its middle inside
@@ -200,21 +260,40 @@ func TestImageFrameAndBrushMasksClipThePhoto(t *testing.T) {
 	}
 
 	// a brush that reveals a stripe on an empty plane, and one that hides a stripe on a full one
-	reveal := hidden(op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "strokes", "base": "none", "strokes": [{"points": [{"x": 100, "y": 500}, {"x": 900, "y": 500}], "radius": 120}]}`))
+	reveal := hidden(
+		op(
+			"layer.mask_set",
+			`{"layer_id": "`+lyr(
+				'b',
+			)+`", "kind": "strokes", "base": "none", "strokes": [{"points": [{"x": 100, "y": 500}, {"x": 900, "y": 500}], "radius": 120}]}`,
+		),
+	)
 	if at(reveal, 140, 90) != at(plain, 140, 90) || at(reveal, 140, 22) != at(backdrop, 140, 22) {
 		t.Errorf("the revealing brush: middle %v top %v", at(reveal, 140, 90), at(reveal, 140, 22))
 	}
 
-	erase := hidden(op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "strokes", "strokes": [{"points": [{"x": 100, "y": 500}, {"x": 900, "y": 500}], "radius": 120, "erase": true}]}`))
+	erase := hidden(
+		op(
+			"layer.mask_set",
+			`{"layer_id": "`+lyr(
+				'b',
+			)+`", "kind": "strokes", "strokes": [{"points": [{"x": 100, "y": 500}, {"x": 900, "y": 500}], "radius": 120, "erase": true}]}`,
+		),
+	)
 	if at(erase, 140, 90) != at(backdrop, 140, 90) || at(erase, 140, 22) != at(plain, 140, 22) {
 		t.Errorf("the erasing brush: middle %v top %v", at(erase, 140, 90), at(erase, 140, 22))
 	}
 
 	// a rotated layer takes its mask along: the same picture turned a quarter, its frame turns with it
 	turned := hidden(op("layer.transform", `{"layer_id": "`+lyr('b')+`", "rotation": 90}`))
-	maskedTurned := deterministic(t, d, op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+	maskedTurned := deterministic(
+		t,
+		d,
+		op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`),
+		op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
 		op("layer.transform", `{"layer_id": "`+lyr('b')+`", "rotation": 90}`),
-		op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "frame_circle"}`))
+		op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "frame_circle"}`),
+	)
 
 	if bytes.Equal(turned.Pix, maskedTurned.Pix) {
 		t.Error("a frame on a turned layer did nothing")
@@ -224,7 +303,11 @@ func TestImageFrameAndBrushMasksClipThePhoto(t *testing.T) {
 func TestImageFlipMirrorsThePhoto(t *testing.T) {
 	d := parityBase()
 	hide := []command.Operation{
-		op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+		op(
+			"layer.set",
+			`{"layer_id": "`+lyr('c')+`", "visible": false}`,
+		),
+		op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
 	}
 	plain := render(t, d, hide...)
 	fx := deterministic(t, d, append(hide, op("layer.set_flip", `{"layer_id": "`+lyr('b')+`", "flip_x": true}`))...)
@@ -234,12 +317,22 @@ func TestImageFlipMirrorsThePhoto(t *testing.T) {
 	for _, p := range [][2]int{{30, 50}, {100, 120}, {200, 30}} {
 		mx := 20 + 259 - p[0]
 		if at(fx, p[0], p[1]) != at(plain, mx, p[1]) {
-			t.Errorf("flip_x at %v: %v, the mirror in the plain picture is %v", p, at(fx, p[0], p[1]), at(plain, mx, p[1]))
+			t.Errorf(
+				"flip_x at %v: %v, the mirror in the plain picture is %v",
+				p,
+				at(fx, p[0], p[1]),
+				at(plain, mx, p[1]),
+			)
 		}
 
 		my := 10 + 169 - p[1]
 		if at(fy, p[0], p[1]) != at(plain, p[0], my) {
-			t.Errorf("flip_y at %v: %v, the mirror in the plain picture is %v", p, at(fy, p[0], p[1]), at(plain, p[0], my))
+			t.Errorf(
+				"flip_y at %v: %v, the mirror in the plain picture is %v",
+				p,
+				at(fy, p[0], p[1]),
+				at(plain, p[0], my),
+			)
 		}
 	}
 }
@@ -247,11 +340,24 @@ func TestImageFlipMirrorsThePhoto(t *testing.T) {
 func TestImageSpotHealCopiesPartOfThePhoto(t *testing.T) {
 	d := parityBase()
 	hide := []command.Operation{
-		op("layer.set", `{"layer_id": "`+lyr('c')+`", "visible": false}`), op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
+		op(
+			"layer.set",
+			`{"layer_id": "`+lyr('c')+`", "visible": false}`,
+		),
+		op("layer.set", `{"layer_id": "`+lyr('d')+`", "visible": false}`),
 	}
 	plain := render(t, d, hide...)
 	// the source is 64 by 48 and the photo 240 by 160: a stamp of radius 6 at 10,10 taken from 50,30
-	healed := deterministic(t, d, append(hide, op("layer.spot_heal", `{"layer_id": "`+lyr('b')+`", "x": 10, "y": 10, "from_x": 50, "from_y": 30, "radius": 6}`))...)
+	healed := deterministic(
+		t,
+		d,
+		append(
+			hide,
+			op(
+				"layer.spot_heal",
+				`{"layer_id": "`+lyr('b')+`", "x": 10, "y": 10, "from_x": 50, "from_y": 30, "radius": 6}`,
+			),
+		)...)
 
 	if bytes.Equal(healed.Pix, plain.Pix) {
 		t.Fatal("the stamp changed nothing")
@@ -268,13 +374,33 @@ func TestImageSpotHealCopiesPartOfThePhoto(t *testing.T) {
 }
 
 func TestImageParityGolden(t *testing.T) {
-	d := applyLook(t, parityBase(),
-		op("layer.set_gradient", `{"layer_id": "`+lyr('a')+`", "kind": "linear", "angle": 45, "stops": [{"offset": 0, "color": "#203040"}, {"offset": 1000, "color": "#802040"}]}`),
+	d := applyLook(
+		t,
+		parityBase(),
+		op(
+			"layer.set_gradient",
+			`{"layer_id": "`+lyr(
+				'a',
+			)+`", "kind": "linear", "angle": 45, "stops": [{"offset": 0, "color": "#203040"}, {"offset": 1000, "color": "#802040"}]}`,
+		),
 		op("layer.mask_set", `{"layer_id": "`+lyr('b')+`", "kind": "frame_arch", "x": 100, "w": 800}`),
-		op("layer.spot_heal", `{"layer_id": "`+lyr('b')+`", "x": 10, "y": 10, "from_x": 50, "from_y": 30, "radius": 6, "feather": 3}`),
+		op(
+			"layer.spot_heal",
+			`{"layer_id": "`+lyr('b')+`", "x": 10, "y": 10, "from_x": 50, "from_y": 30, "radius": 6, "feather": 3}`,
+		),
 		op("layer.set_flip", `{"layer_id": "`+lyr('b')+`", "flip_x": true}`),
-		op("layer.set_text", `{"layer_id": "`+lyr('c')+`", "curve_arc": 120, "letter_spacing": 4, "style": {"background_color": "#00000099", "background_padding": 8, "background_radius": 10}}`),
-		op("layer.set_gradient", `{"layer_id": "`+lyr('c')+`", "kind": "linear", "stops": [{"offset": 0, "color": "#FFE600"}, {"offset": 1000, "color": "#FF6B00"}]}`),
+		op(
+			"layer.set_text",
+			`{"layer_id": "`+lyr(
+				'c',
+			)+`", "curve_arc": 120, "letter_spacing": 4, "style": {"background_color": "#00000099", "background_padding": 8, "background_radius": 10}}`,
+		),
+		op(
+			"layer.set_gradient",
+			`{"layer_id": "`+lyr(
+				'c',
+			)+`", "kind": "linear", "stops": [{"offset": 0, "color": "#FFE600"}, {"offset": 1000, "color": "#FF6B00"}]}`,
+		),
 		op("layer.set_shape", `{"layer_id": "`+lyr('d')+`", "shape": "star", "sides": 6, "inner_ratio": 450}`),
 	)
 

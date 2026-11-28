@@ -126,8 +126,10 @@ func BrushSpec(baseName string, strokes []Stroke, w, h float64) *plan.StrokesSpe
 		}
 
 		out.Strokes[i] = plan.StrokeSpec{
-			Points: pts, Radius: round3(short * float64(s.Radius) / 1000), Feather: round3(short * float64(s.Feather) / 1000),
-			Erase: s.Erase,
+			Points:  pts,
+			Radius:  round3(short * float64(s.Radius) / 1000),
+			Feather: round3(short * float64(s.Feather) / 1000),
+			Erase:   s.Erase,
 		}
 	}
 

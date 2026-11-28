@@ -25,8 +25,8 @@ func init() {
 }
 
 type smartResizeArgs struct {
-	Width  int  `json:"width"            desc:"Pixels, 1 to 4096."                                         min:"1" max:"4096"`
-	Height int  `json:"height"           desc:"Pixels, 1 to 4096."                                         min:"1" max:"4096"`
+	Width  int  `json:"width"            desc:"Pixels, 1 to 4096."                                              min:"1" max:"4096"`
+	Height int  `json:"height"           desc:"Pixels, 1 to 4096."                                              min:"1" max:"4096"`
 	Margin *int `json:"margin,omitempty" desc:"Pixels kept clear at the edges; default 4% of the smaller side." min:"0" max:"2048"`
 }
 

@@ -612,16 +612,16 @@ func applyFilterMove(c *command.Context, d *Document, a *filterMoveArgs) error {
 type maskSetArgs struct {
 	LayerID string   `json:"layer_id"          pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
 	Kind    string   `json:"kind"                                                                     enum:"rect,rounded_rect,ellipse,layer,frame_arch,frame_circle,frame_star,frame_badge,frame_device,strokes"`
-	X       *int     `json:"x,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
-	Y       *int     `json:"y,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
-	W       *int     `json:"w,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
-	H       *int     `json:"h,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
-	Radius  *int     `json:"radius,omitempty"                                                                                                desc:"rounded_rect only, pixels."                min:"0" max:"16384"`
-	Feather *int     `json:"feather,omitempty"                                                                                               desc:"Pixels of soft edge."                      min:"0" max:"200"`
+	X       *int     `json:"x,omitempty"                                                                                                                                                                         desc:"Thousandths of the box, 0 to 999."                                          min:"0" max:"1000"`
+	Y       *int     `json:"y,omitempty"                                                                                                                                                                         desc:"Thousandths of the box, 0 to 999."                                          min:"0" max:"1000"`
+	W       *int     `json:"w,omitempty"                                                                                                                                                                         desc:"Thousandths of the box, 1 to 1000."                                         min:"1" max:"1000"`
+	H       *int     `json:"h,omitempty"                                                                                                                                                                         desc:"Thousandths of the box, 1 to 1000."                                         min:"1" max:"1000"`
+	Radius  *int     `json:"radius,omitempty"                                                                                                                                                                    desc:"rounded_rect only, pixels."                                                 min:"0" max:"16384"`
+	Feather *int     `json:"feather,omitempty"                                                                                                                                                                   desc:"Pixels of soft edge."                                                       min:"0" max:"200"`
 	Invert  bool     `json:"invert,omitempty"`
-	Source  *string  `json:"source,omitempty"  pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"                                        desc:"kind layer only: the id of another layer."`
-	Base    string   `json:"base,omitempty"                                                                                                  desc:"kind strokes only: all (default, shown everywhere) or none (hidden)." enum:"all,none"`
-	Strokes []Stroke `json:"strokes,omitempty"                                                                                              desc:"kind strokes only: 1 to 64 brush strokes; erase false reveals, true hides." maxitems:"64"`
+	Source  *string  `json:"source,omitempty"  pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"                                                                                                            desc:"kind layer only: the id of another layer."`
+	Base    string   `json:"base,omitempty"                                                           enum:"all,none"                                                                                            desc:"kind strokes only: all (default, shown everywhere) or none (hidden)."`
+	Strokes []Stroke `json:"strokes,omitempty"                                                                                                                                                                   desc:"kind strokes only: 1 to 64 brush strokes; erase false reveals, true hides."                     maxitems:"64"`
 }
 
 func applyMaskSet(c *command.Context, d *Document, a *maskSetArgs) error {
@@ -630,88 +630,27 @@ func applyMaskSet(c *command.Context, d *Document, a *maskSetArgs) error {
 		return err
 	}
 
-	m := Mask{Kind: a.Kind, Invert: a.Invert}
-
 	if a.Kind != MaskStrokes && (a.Base != "" || a.Strokes != nil) {
 		return invalid("args.strokes", "Only a mask of kind strokes has base and strokes.").
 			WithHint("Use kind strokes, or remove base and strokes.")
 	}
 
-	if a.Kind == MaskStrokes {
-		for _, g := range []struct {
-			name string
-			v    *int
-		}{{"x", a.X}, {"y", a.Y}, {"w", a.W}, {"h", a.H}, {"radius", a.Radius}, {"feather", a.Feather}} {
-			if g.v != nil {
-				return invalid("args."+g.name, "A mask of kind strokes has no %s.", g.name).
-					WithHint("Give strokes and, if you want, base and invert.")
-			}
-		}
+	var (
+		m    Mask
+		merr *command.Error
+	)
 
-		if a.Source != nil {
-			return invalid("args.source", "Only a mask of kind layer has a source.").
-				WithHint("Use kind layer, or remove source.")
-		}
+	switch a.Kind {
+	case MaskStrokes:
+		m, merr = brushMask(a)
+	case MaskLayer:
+		m, merr = layerMask(d, l, a)
+	default:
+		m, merr = shapeMask(a)
+	}
 
-		m.Base, m.Strokes = a.Base, cloneStrokes(a.Strokes)
-		if m.Base == BaseAll {
-			m.Base = ""
-		}
-	} else if a.Kind == MaskLayer {
-		// A slice, not a map: the error names the first shape member in the order of the arguments, every time.
-		for _, g := range []struct {
-			name string
-			v    *int
-		}{{"x", a.X}, {"y", a.Y}, {"w", a.W}, {"h", a.H}, {"radius", a.Radius}, {"feather", a.Feather}} {
-			if g.v != nil {
-				return invalid("args."+g.name, "A mask of kind layer has no %s.", g.name).
-					WithHint("Give source and, if you want, invert.")
-			}
-		}
-
-		if a.Source == nil {
-			return invalid(
-				"args.source",
-				"A mask of kind layer needs source.",
-			).WithHint("Give the id of another layer.")
-		}
-
-		src, rerr := reference(d, *a.Source, "args.source")
-		if rerr != nil {
-			return rerr
-		}
-
-		switch {
-		case src.ID == l.ID:
-			return invalid("args.source", "A layer cannot be the source of its own mask.").
-				WithHint("Name another layer as the source.")
-		case src.Kind == KindGroup:
-			return command.Errorf(command.CodeTypeMismatch, "Layer %s is a group; a mask takes the alpha of a layer that is not a group.", src.ID).
-				WithHint("Use a layer inside the group as the source.").
-				WithPath("args.source")
-		case src.Mask != nil && src.Mask.Kind == MaskLayer:
-			return command.Errorf(command.CodeInvalidState, "Layer %s has a mask from a layer itself.", src.ID).
-				WithHint("A mask source cannot have a mask from a layer: remove it first.").WithPath("args.source")
-		}
-
-		m.Source = src.ID
-	} else {
-		if a.Source != nil {
-			return invalid(
-				"args.source",
-				"Only a mask of kind layer has a source.",
-			).WithHint("Use kind layer, or remove source.")
-		}
-
-		m.X, m.Y, m.W, m.H = orElse(a.X, 0), orElse(a.Y, 0), orElse(a.W, 1000), orElse(a.H, 1000)
-		m.Feather = orElse(a.Feather, 0)
-
-		if a.Kind == MaskRoundedRect {
-			m.Radius = orElse(a.Radius, 16)
-		} else if a.Radius != nil && *a.Radius != 0 {
-			return invalid("args.radius", "args.radius is only valid for kind %q, got %q.", MaskRoundedRect, a.Kind).
-				WithHint("Use kind rounded_rect with radius.")
-		}
+	if merr != nil {
+		return merr
 	}
 
 	if verr := violations(func(add func(path, format string, a ...any)) {
@@ -735,6 +674,100 @@ func applyMaskSet(c *command.Context, d *Document, a *maskSetArgs) error {
 	c.SetEffective("mask", object(m))
 
 	return nil
+}
+
+// noBox refuses the shape members of an argument list that has none of them, in the order of the arguments, so
+// the error names the same one every time.
+func noBox(a *maskSetArgs, kind, hint string) *command.Error {
+	for _, g := range []struct {
+		name string
+		v    *int
+	}{{"x", a.X}, {"y", a.Y}, {"w", a.W}, {"h", a.H}, {"radius", a.Radius}, {"feather", a.Feather}} {
+		if g.v != nil {
+			return invalid("args."+g.name, "A mask of kind %s has no %s.", kind, g.name).WithHint("%s", hint)
+		}
+	}
+
+	return nil
+}
+
+// brushMask is the mask of kind strokes (SDD-021 section 3.3).
+func brushMask(a *maskSetArgs) (Mask, *command.Error) {
+	m := Mask{Kind: a.Kind, Invert: a.Invert}
+
+	if err := noBox(a, MaskStrokes, "Give strokes and, if you want, base and invert."); err != nil {
+		return m, err
+	}
+
+	if a.Source != nil {
+		return m, invalid("args.source", "Only a mask of kind layer has a source.").
+			WithHint("Use kind layer, or remove source.")
+	}
+
+	m.Base, m.Strokes = a.Base, cloneStrokes(a.Strokes)
+	if m.Base == BaseAll {
+		m.Base = ""
+	}
+
+	return m, nil
+}
+
+// layerMask is the mask of kind layer: the alpha of another layer.
+func layerMask(d *Document, l *Layer, a *maskSetArgs) (Mask, *command.Error) {
+	m := Mask{Kind: a.Kind, Invert: a.Invert}
+
+	if err := noBox(a, MaskLayer, "Give source and, if you want, invert."); err != nil {
+		return m, err
+	}
+
+	if a.Source == nil {
+		return m, invalid("args.source", "A mask of kind layer needs source.").WithHint("Give the id of another layer.")
+	}
+
+	src, rerr := reference(d, *a.Source, "args.source")
+	if rerr != nil {
+		return m, rerr
+	}
+
+	switch {
+	case src.ID == l.ID:
+		return m, invalid("args.source", "A layer cannot be the source of its own mask.").
+			WithHint("Name another layer as the source.")
+	case src.Kind == KindGroup:
+		return m, command.Errorf(command.CodeTypeMismatch, "Layer %s is a group; a mask takes the alpha of a layer that is not a group.", src.ID).
+			WithHint("Use a layer inside the group as the source.").
+			WithPath("args.source")
+	case src.Mask != nil && src.Mask.Kind == MaskLayer:
+		return m, command.Errorf(command.CodeInvalidState, "Layer %s has a mask from a layer itself.", src.ID).
+			WithHint("A mask source cannot have a mask from a layer: remove it first.").WithPath("args.source")
+	}
+
+	m.Source = src.ID
+
+	return m, nil
+}
+
+// shapeMask is a mask of a shape or a frame, in thousandths of the box of the layer.
+func shapeMask(a *maskSetArgs) (Mask, *command.Error) {
+	m := Mask{Kind: a.Kind, Invert: a.Invert}
+
+	if a.Source != nil {
+		return m, invalid("args.source", "Only a mask of kind layer has a source.").
+			WithHint("Use kind layer, or remove source.")
+	}
+
+	m.X, m.Y, m.W, m.H = orElse(a.X, 0), orElse(a.Y, 0), orElse(a.W, 1000), orElse(a.H, 1000)
+	m.Feather = orElse(a.Feather, 0)
+
+	switch {
+	case a.Kind == MaskRoundedRect:
+		m.Radius = orElse(a.Radius, 16)
+	case a.Radius != nil && *a.Radius != 0:
+		return m, invalid("args.radius", "args.radius is only valid for kind %q, got %q.", MaskRoundedRect, a.Kind).
+			WithHint("Use kind rounded_rect with radius.")
+	}
+
+	return m, nil
 }
 
 // usersOfSource lists the layers whose mask takes the alpha of the layer with the id.

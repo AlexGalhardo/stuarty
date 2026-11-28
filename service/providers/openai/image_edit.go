@@ -73,7 +73,12 @@ func dataURL(src providers.SourceImage) imageSource {
 }
 
 // edit sends one request to POST /images/edits and reads the answer as that of GenerateImages.
-func edit(ctx context.Context, c connections.Credential, body editRequest, maxBytes int64) (providers.ImageResult, error) {
+func edit(
+	ctx context.Context,
+	c connections.Credential,
+	body editRequest,
+	maxBytes int64,
+) (providers.ImageResult, error) {
 	var ans imageAnswer
 
 	call := wire.Call{
@@ -125,7 +130,12 @@ func (*Adapter) Retouch(
 	}
 
 	body := editRequest{
-		Model: req.Model, Images: []imageSource{dataURL(src)}, Background: "auto", OutputFormat: "png", N: 1, Size: req.Size,
+		Model:        req.Model,
+		Images:       []imageSource{dataURL(src)},
+		Background:   "auto",
+		OutputFormat: "png",
+		N:            1,
+		Size:         req.Size,
 	}
 
 	needsMask := false

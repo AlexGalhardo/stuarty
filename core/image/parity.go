@@ -80,13 +80,13 @@ func IsFrame(kind string) bool { return slices.Contains(FrameKinds, kind) }
 type Gradient struct {
 	Kind  string         `json:"kind"`
 	Angle int            `json:"angle,omitempty"`
-	Stops []GradientStop `json:"stops" minitems:"2" maxitems:"8"`
+	Stops []GradientStop `json:"stops"           minitems:"2" maxitems:"8"`
 }
 
 // GradientStop is one colour of a gradient at an offset in thousandths.
 type GradientStop struct {
 	Offset int    `json:"offset" min:"0" max:"1000"`
-	Color  string `json:"color"  desc:"#RRGGBB or #RRGGBBAA."`
+	Color  string `json:"color"                     desc:"#RRGGBB or #RRGGBBAA."`
 }
 
 // BrushPoint is a point of a stroke, in thousandths of the box.
@@ -98,7 +98,7 @@ type BrushPoint struct {
 // Stroke is one stroke of a brush mask: points in thousandths of the box, and a radius and a feather in
 // thousandths of its shorter side.
 type Stroke struct {
-	Points  []BrushPoint `json:"points" minitems:"1" maxitems:"256"`
+	Points  []BrushPoint `json:"points"            minitems:"1" maxitems:"256"`
 	Radius  int          `json:"radius"`
 	Feather int          `json:"feather,omitempty"`
 	Erase   bool         `json:"erase,omitempty"`
@@ -232,7 +232,11 @@ func BrushViolations(prefix, base string, strokes []Stroke) []string {
 
 	var out []string
 
-	validateBrush(&m, prefix, func(path, format string, a ...any) { out = append(out, path+": "+fmt.Sprintf(format, a...)) })
+	validateBrush(
+		&m,
+		prefix,
+		func(path, format string, a ...any) { out = append(out, path+": "+fmt.Sprintf(format, a...)) },
+	)
 
 	return out
 }
@@ -295,6 +299,19 @@ func (v *validator) parity(l *Layer, p string) {
 	}
 
 	if isShape {
+		shapeParity(l, p, add)
+	}
+
+	textParity(l, p, add)
+
+	if len(l.Heal) > 0 {
+		v.heal(l, p, add)
+	}
+}
+
+// shapeParity lists what is wrong with the sides, the inner ratio and the line of a shape layer.
+func shapeParity(l *Layer, p string, add func(path, format string, a ...any)) {
+	{
 		switch {
 		case l.Shape == ShapePolygon || l.Shape == ShapeStar:
 			if l.Sides < MinPolygonSides || l.Sides > MaxPolygonSides {
@@ -307,7 +324,13 @@ func (v *validator) parity(l *Layer, p string) {
 		switch {
 		case l.Shape == ShapeStar || l.Shape == ShapeArrow:
 			if l.InnerRatio < MinInnerRatio || l.InnerRatio > MaxInnerRatio {
-				add(p+".inner_ratio", "inner_ratio is %d; it must be %d to %d", l.InnerRatio, MinInnerRatio, MaxInnerRatio)
+				add(
+					p+".inner_ratio",
+					"inner_ratio is %d; it must be %d to %d",
+					l.InnerRatio,
+					MinInnerRatio,
+					MaxInnerRatio,
+				)
 			}
 		case l.InnerRatio != 0:
 			add(p+".inner_ratio", "inner_ratio is only valid for a star or an arrow")
@@ -317,7 +340,10 @@ func (v *validator) parity(l *Layer, p string) {
 			add(p+".stroke_width", "a line is stroke_width thick, 1 to 1000")
 		}
 	}
+}
 
+// textParity lists what is wrong with the curve and the letter spacing of a layer.
+func textParity(l *Layer, p string, add func(path, format string, a ...any)) {
 	if l.Kind != KindText && (l.CurveArc != 0 || l.LetterSpacing != 0) {
 		add(p, "curve_arc and letter_spacing belong to a text")
 	}
@@ -327,11 +353,13 @@ func (v *validator) parity(l *Layer, p string) {
 	}
 
 	if l.LetterSpacing < MinLetterSpacing || l.LetterSpacing > MaxLetterSpacing {
-		add(p+".letter_spacing", "letter_spacing is %d; it must be %d to %d", l.LetterSpacing, MinLetterSpacing, MaxLetterSpacing)
-	}
-
-	if len(l.Heal) > 0 {
-		v.heal(l, p, add)
+		add(
+			p+".letter_spacing",
+			"letter_spacing is %d; it must be %d to %d",
+			l.LetterSpacing,
+			MinLetterSpacing,
+			MaxLetterSpacing,
+		)
 	}
 }
 
@@ -399,12 +427,24 @@ func checkGradient(path string, g *Gradient) (*Gradient, *command.Error) {
 // shapeMembers refuses the members a shape does not take, with the path of the argument.
 func shapeMembers(shape string, sides, inner *int) *command.Error {
 	if sides != nil && shape != ShapePolygon && shape != ShapeStar {
-		return invalid("args.sides", "args.sides is only valid for shape %q or %q, got %q.", ShapePolygon, ShapeStar, shape).
+		return invalid(
+			"args.sides",
+			"args.sides is only valid for shape %q or %q, got %q.",
+			ShapePolygon,
+			ShapeStar,
+			shape,
+		).
 			WithHint("Use shape polygon or star with sides.")
 	}
 
 	if inner != nil && shape != ShapeStar && shape != ShapeArrow {
-		return invalid("args.inner_ratio", "args.inner_ratio is only valid for shape %q or %q, got %q.", ShapeStar, ShapeArrow, shape).
+		return invalid(
+			"args.inner_ratio",
+			"args.inner_ratio is only valid for shape %q or %q, got %q.",
+			ShapeStar,
+			ShapeArrow,
+			shape,
+		).
 			WithHint("Use shape star or arrow with inner_ratio.")
 	}
 

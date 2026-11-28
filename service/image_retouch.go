@@ -9,7 +9,8 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"image/png"
-	"slices"
+
+	"golang.org/x/image/webp"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
 	"github.com/AlexGalhardo/stuarty/core/command"
@@ -19,7 +20,6 @@ import (
 	"github.com/AlexGalhardo/stuarty/engine/rasterize"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/providers"
-	"golang.org/x/image/webp"
 )
 
 // The retouching of a layer with a model (SDD-016 sections 2.4 and 6.5, epic 114): inpaint, erase, outpaint and
@@ -57,8 +57,6 @@ type retouchInput struct {
 	Box [4]int `json:"box"`
 }
 
-func isRetouch(op string) bool { return slices.Contains(provider.Retouches, op) }
-
 func refusedFor(args *ImageModelArgs, op string) *Error {
 	refuse := func(member string) *Error {
 		return newError(command.CodeValidation, "%s takes no %s.", op, member).withPath("args."+member).
@@ -73,7 +71,8 @@ func refusedFor(args *ImageModelArgs, op string) *Error {
 		return refuse("expand")
 	}
 
-	if op != provider.OperationInpaintFill && op != provider.OperationMagicEraser && (args.Strokes != nil || args.Base != "") {
+	if op != provider.OperationInpaintFill && op != provider.OperationMagicEraser &&
+		(args.Strokes != nil || args.Base != "") {
 		return refuse("strokes")
 	}
 
@@ -154,7 +153,13 @@ func (s *svc) prepareRetouch(
 		return Prepared{}, e
 	}
 
-	conn, err := s.editConnection(ctx, args.ConnectionID, provider.CapabilityImageEdit, connections.AcceptImage, members)
+	conn, err := s.editConnection(
+		ctx,
+		args.ConnectionID,
+		provider.CapabilityImageEdit,
+		connections.AcceptImage,
+		members,
+	)
 	if err != nil {
 		return Prepared{}, err
 	}
@@ -189,8 +194,13 @@ func (s *svc) prepareRetouch(
 
 	ar, gerr := s.store.Assets().Get(ctx, layer.Asset)
 	if gerr != nil || ar.Kind != "image" || ar.IngestState != IngestReady {
-		return Prepared{}, newError(command.CodeValidation, "the picture of the layer %s is not a ready image.", layer.ID).
-			withPath("args.layer_id").withHint("wait for its ingest, or import it again")
+		return Prepared{}, newError(
+			command.CodeValidation,
+			"the picture of the layer %s is not a ready image.",
+			layer.ID,
+		).
+			withPath("args.layer_id").
+			withHint("wait for its ingest, or import it again")
 	}
 
 	limits := rt.EditLimits(args.Model)
@@ -209,8 +219,13 @@ func (s *svc) prepareRetouch(
 	}
 
 	re := &retouchInput{
-		Strokes: args.Strokes, Base: args.Base, Expand: args.Expand, Scale: args.Scale, SrcW: ref.Width, SrcH: ref.Height,
-		Box: [4]int{layer.X, layer.Y, layer.W, layer.H},
+		Strokes: args.Strokes,
+		Base:    args.Base,
+		Expand:  args.Expand,
+		Scale:   args.Scale,
+		SrcW:    ref.Width,
+		SrcH:    ref.Height,
+		Box:     [4]int{layer.X, layer.Y, layer.W, layer.H},
 	}
 
 	w, h := ref.Width, ref.Height // the size of the picture the provider is asked for
@@ -229,7 +244,8 @@ func (s *svc) prepareRetouch(
 	if w > maxRetouchSide || h > maxRetouchSide {
 		return Prepared{}, newError(command.CodeValidation,
 			"the picture would be %d by %d; the largest side is %d.", w, h, maxRetouchSide).
-			withPath("args").withHint("extend less, or use a smaller scale").withLimit("picture_side", max(w, h), maxRetouchSide)
+			withPath("args").
+			withHint("extend less, or use a smaller scale").withLimit("picture_side", max(w, h), maxRetouchSide)
 	}
 
 	size := ""
@@ -343,10 +359,18 @@ func brushMask(re *retouchInput) ([]byte, error) {
 
 // outpaintFiles puts the picture in the middle of a transparent PNG of the new size, and makes the mask that is
 // transparent over the new area and opaque over the picture.
-func outpaintFiles(src providers.SourceImage, re *retouchInput, limit int64) (providers.SourceImage, *providers.SourceImage, error) {
+func outpaintFiles(
+	src providers.SourceImage,
+	re *retouchInput,
+	limit int64,
+) (providers.SourceImage, *providers.SourceImage, error) {
 	pic, err := decodeSource(src)
 	if err != nil {
-		return src, nil, newError(command.CodeValidation, "the picture of the layer cannot be extended: %s.", err.Error()).
+		return src, nil, newError(
+			command.CodeValidation,
+			"the picture of the layer cannot be extended: %s.",
+			err.Error(),
+		).
 			withHint("use a PNG, a JPEG or a WebP picture")
 	}
 
@@ -355,7 +379,13 @@ func outpaintFiles(src providers.SourceImage, re *retouchInput, limit int64) (pr
 	w, h := b.Dx()+x.Left+x.Right, b.Dy()+x.Top+x.Bottom
 
 	if w > maxRetouchSide || h > maxRetouchSide {
-		return src, nil, newError(command.CodeValidation, "the picture would be %d by %d; the largest side is %d.", w, h, maxRetouchSide)
+		return src, nil, newError(
+			command.CodeValidation,
+			"the picture would be %d by %d; the largest side is %d.",
+			w,
+			h,
+			maxRetouchSide,
+		)
 	}
 
 	inner := image.Rect(x.Left, x.Top, x.Left+b.Dx(), x.Top+b.Dy())
@@ -380,11 +410,22 @@ func outpaintFiles(src providers.SourceImage, re *retouchInput, limit int64) (pr
 	}
 
 	if int64(pb.Len()) > limit {
-		return src, nil, newError(command.CodeValidation, "the extended picture is %d bytes; the provider takes at most %d.", pb.Len(), limit).
+		return src, nil, newError(
+			command.CodeValidation,
+			"the extended picture is %d bytes; the provider takes at most %d.",
+			pb.Len(),
+			limit,
+		).
 			withLimit("source_bytes", int64(pb.Len()), limit)
 	}
 
-	return providers.SourceImage{Data: pb.Bytes(), Format: "png"}, &providers.SourceImage{Data: mb.Bytes(), Format: "png"}, nil
+	return providers.SourceImage{
+		Data:   pb.Bytes(),
+		Format: "png",
+	}, &providers.SourceImage{
+		Data:   mb.Bytes(),
+		Format: "png",
+	}, nil
 }
 
 // decodeSource decodes a picture the provider takes. Its size is read first and refused above the largest canvas,
