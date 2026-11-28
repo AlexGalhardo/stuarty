@@ -458,8 +458,8 @@ const renderGrace = 10 * time.Second
 // the grace, and again when the grace has passed, so the last renders of an edit do not stay on the disk.
 func (s *svc) dropSoundRenders(id string) {
 	dir := s.soundDir(id)
-	pruneSoundRenders(dir, "", renderGrace)
-	time.AfterFunc(renderGrace+time.Second, func() { pruneSoundRenders(dir, "", renderGrace) })
+	pruneSoundRenders(dir, "")
+	time.AfterFunc(renderGrace+time.Second, func() { pruneSoundRenders(dir, "") })
 }
 
 // removeSoundRender removes the files of one render, a half-written one.
@@ -477,8 +477,8 @@ func removeSoundRender(dir, key string) {
 }
 
 // pruneSoundRenders removes the files of the renders in dir whose name does not start with keep and that nobody
-// wrote to for longer than the grace. A file that cannot be removed now (open elsewhere) goes with the next call.
-func pruneSoundRenders(dir, keep string, grace time.Duration) {
+// wrote to for longer than renderGrace. A file that cannot be removed now (open elsewhere) goes with the next call.
+func pruneSoundRenders(dir, keep string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -489,7 +489,7 @@ func pruneSoundRenders(dir, keep string, grace time.Duration) {
 			continue
 		}
 
-		if info, ierr := e.Info(); ierr == nil && time.Since(info.ModTime()) > grace {
+		if info, ierr := e.Info(); ierr == nil && time.Since(info.ModTime()) > renderGrace {
 			_ = os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
@@ -578,7 +578,7 @@ func (s *svc) renderSound(
 		return nil, internalError()
 	}
 
-	pruneSoundRenders(dir, key, renderGrace)
+	pruneSoundRenders(dir, key)
 
 	r, err := s.writeRender(ctx, doc, src, dir, key)
 	if err != nil {
