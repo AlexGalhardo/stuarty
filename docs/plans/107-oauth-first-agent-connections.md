@@ -10,7 +10,7 @@ Connecting an AI agent in Stuarty no longer fails or forces the user to hunt for
   - **Feedback #6**: Agent connection is still broken/unreliable (observed in v0.60.0: `gemini · long video Failed · it could not start`). Connecting an agent should ideally happen via **OAuth / web authentication** rather than asking the user to paste a binary path, with **API key connection** available as a secondary option.
 - Architecture and policy alignment (CRITICAL — read carefully before task 1):
   - Today, `SDD-017` (`ProfileSetup.tsx` + `service/agenthost/`) requires the user to configure a local CLI executable path and arguments over ACP, which breaks on Windows PATH/shim differences, missing ACP flags, and CLI auth expiry.
-  - Meanwhile, `SDD-016 §12` (epic 12) already implements official OAuth sign-in for **OpenAI ("Sign in with ChatGPT")** and **OpenRouter (OAuth PKCE)**, and `SDD-016` already implements API-key connections for **OpenAI**, **Anthropic**, **Google Gemini**, and **OpenRouter**.
+  - Meanwhile, `SDD-016 §12` (epic 12) already implements official OAuth sign-in for **OpenAI ("Sign in with ChatGPT")** and **OpenRouter (OAuth PKCE)**, and `SDD-016` already implements API-key connections for **OpenAI**, **Anthropic**, **Google** and **OpenRouter**. Corrected on 2026-11-28 against the code: the Google adapter (`service/providers/google/`) declares the capability `video` only and has no text adapter, so a Gemini chat needs one first (epic 109); and no adapter can call a tool today, since `GenerateText` is one request with no `tools` member (SDD-016 section 13, proposed, adds what a chat step needs).
   - **ADR-0037** originally stated "Stuarty has no agent loop of its own" (chat only hosts external ACP binaries). Enabling OAuth-first and API-key-secondary agents directly in the Chat panel requires **ADR-0054 (amending ADR-0037)** to allow a thin, bounded MCP tool-calling chat runner in `service/agenthost/` backed by any connected Stuarty AI provider (OAuth or API key), still invoking Stuarty exclusively through the public MCP/Service surface under the exact same project-scoped token, cost ceilings, and human approval queue (ADR-0032)!
   - **ADR-0036 item 3 MUST stay intact**: never automate or scrape a forbidden subscription login (e.g., Anthropic forbids third-party Claude.ai consumer web login; Claude connects via official Anthropic API key or auto-detected official Claude Code CLI, while OpenAI connects via official Sign in with ChatGPT OAuth or API key, OpenRouter via official OAuth PKCE or API key, and Google via official OAuth 2.0 PKCE with the user's own OAuth client or Gemini API key).
 
@@ -37,6 +37,21 @@ Connecting an AI agent in Stuarty no longer fails or forces the user to hunt for
 
 - Epics 12, 14, 83, 84, and 116 (OAuth sign-ins, hosted agent chat, chat and connections screens, and versioned FigCraft design in `docs/design/final/stuarty-redesign-final-trilha.figcraft` — update FigCraft frames for the OAuth-first agent connection UI).
 
+## Open decisions for the author
+
+Task 1 is written and is **waiting for the author**; it is not ticked. The proposal is [ADR-0054](../adrs/0054-oauth-and-api-agent-chat-sessions.md) (status Proposed), with proposed sections in SDD-017 section 14, SDD-016 section 13 and SDD-007 section 16. Nothing in them is accepted or built. The questions, each with options and a recommendation in the ADR:
+
+1. Accept ADR-0054, amending ADR-0037 item 3 (recommended), or do only the interface part of this epic.
+2. Who authorises the money of a provider session: one approval request per session with a visible budget (recommended), the act of sending a message, or a required rule.
+3. Whether each call that changes something is confirmed by the person (recommended by default, with a per-session switch).
+4. ChatGPT sign-in in a provider session only after you confirm with a real account that a plan token accepts tool use: the official pages read on 2026-11-28 do not mention tools.
+5. Google OAuth: not in this epic (recommended), which would drop task 4 and the Google card; the official page calls the flow appropriate for testing and needs the user's own Cloud project and client.
+6. Claude through the local CLI: the adapters of the suggestion list are separate programs from the Claude Code binary the terms speak of.
+7. The bounds (25 steps, 15 minutes, 32 KiB per tool result) as constants.
+8. Network mode: local mode only for the first release (recommended).
+
+What the answers change in the tasks below: answer 1 "interface only" removes tasks 3 (the runner part) and 6 (the runner security tests); answer 5 "not in this epic" removes task 4; answer 4 decides whether the ChatGPT card starts a chat or only generates text.
+
 ## Technical design
 
 1. **ADR-0054 (Amending ADR-0037)**:
@@ -53,7 +68,7 @@ Connecting an AI agent in Stuarty no longer fails or forces the user to hunt for
 
 3. **Provider-backed MCP runner (`service/agenthost/provider_runner.go`)**:
    - Uses standard-library HTTP through `connections.Manager.With` (zero new Go dependencies!).
-   - Discovers tools dynamically from Stuarty's own in-process MCP handler (`tools/list`), translates them to the provider's tool-calling format (OpenAI Chat/Responses, Anthropic Messages, Google Gemini), streams assistant text and `tool_call` / `tool_call_update` events into the exact same `ChatEvent` SSE pipeline (`SDD-017 §8`), and records real token usage and cost in the cost ledger (`SDD-015`).
+   - Discovers tools dynamically from Stuarty's own MCP endpoint (`tools/list` over HTTP with the session token, never a constructed caller or a direct call of the service; corrected from "in-process MCP handler" on 2026-11-28, ADR-0054 item 2), translates them to the provider's tool-calling format (OpenAI Chat/Responses, Anthropic Messages, Google Gemini), streams assistant text and `tool_call` / `tool_call_update` events into the exact same `ChatEvent` SSE pipeline (`SDD-017 §8`), and records real token usage and cost in the cost ledger (`SDD-015`).
 
 ## Tasks
 
@@ -83,7 +98,7 @@ Connecting an AI agent in Stuarty no longer fails or forces the user to hunt for
 
 - **Contradicts ADR-0037 ("Stuarty has no agent loop of its own").** Mitigation: **STOP** at task 1 until the author approves ADR-0054 amending ADR-0037.
 - **Runaway tool-call spend.** Mitigation: enforce strict per-turn tool-step cap (25), wall-clock cap, and pre-call cost ceiling check (SDD-015) before every model request inside a turn.
-- **Provider OAuth policy changes.** Mitigation: each OAuth adapter is isolated behind `ProviderSignIn` with contract tests, and API key mode always works as an independent fallback.
+- **Provider OAuth policy changes.** Mitigation: each OAuth adapter is isolated behind the `oauth.SignIn` interface (`service/connections/oauth`; `ProviderSignIn` is the row type of `ProviderSignInList`) with contract tests, and API key mode always works as an independent fallback.
 
 ## Size
 
