@@ -39,14 +39,21 @@ const (
 type ImageModelArgs struct {
 	ConnectionID string `json:"connection_id"`
 	ImageID      string `json:"image_id"`
-	// Operation is provider.OperationRemoveBackground or provider.OperationGenerate.
+	// Operation is one of provider.EditOperations or provider.OperationGenerate.
 	Operation string `json:"operation"`
 	Model     string `json:"model"`
-	// LayerID is the layer whose background is removed, or the layer a generated picture must cover.
+	// LayerID is the layer whose background is removed or that is retouched, or the layer a generated picture must
+	// cover.
 	LayerID string `json:"layer_id,omitempty"`
-	// Prompt and Size are for generate only.
+	// Prompt and Size are for generate (and Prompt for inpaint_fill and outpaint_expand).
 	Prompt string `json:"prompt,omitempty"`
 	Size   string `json:"size,omitempty"`
+	// The members of the retouching operations (SDD-016 section 6.5): the brush that marks the region, how far to
+	// extend the picture, and the scale of an upscale.
+	Strokes []coreimage.Stroke `json:"strokes,omitempty"`
+	Base    string             `json:"base,omitempty"`
+	Expand  *ImageExpand       `json:"expand,omitempty"`
+	Scale   int                `json:"scale,omitempty"`
 }
 
 // ImageModelEditRequest starts an image.edit job in a project: the arguments of the job kind, and the wait and
@@ -87,6 +94,7 @@ type imageEditInput struct {
 	// Owner is the user of the request in network mode; the batch is committed as that user.
 	Owner       string                 `json:"owner,omitempty"`
 	Edit        *provider.EditRequest  `json:"edit,omitempty"`
+	Retouch     *retouchInput          `json:"retouch,omitempty"`
 	Image       *provider.ImageRequest `json:"image,omitempty"`
 	Source      *imageEditSource       `json:"source,omitempty"`
 	Price       provider.Price         `json:"price"`
@@ -203,9 +211,12 @@ func (s *svc) prepareImageEdit(ctx context.Context, req JobStartRequest) (Prepar
 		prep, err = s.prepareRemoveBackground(ctx, &args, doc, &in, members)
 	case provider.OperationGenerate:
 		prep, err = s.prepareGenerateInto(ctx, &args, doc, &in, members)
+	case provider.OperationInpaintFill, provider.OperationMagicEraser, provider.OperationOutpaintExpand,
+		provider.OperationUpscale:
+		prep, err = s.prepareRetouch(ctx, &args, doc, &in, members)
 	default:
-		return Prepared{}, newError(command.CodeValidation, "operation must be %s or %s.",
-			provider.OperationRemoveBackground, provider.OperationGenerate).withPath("args.operation")
+		return Prepared{}, newError(command.CodeValidation, "operation must be one of %s or %s.",
+			strings.Join(provider.EditOperations, ", "), provider.OperationGenerate).withPath("args.operation")
 	}
 
 	if err != nil {
@@ -563,6 +574,10 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 func (in *imageEditInput) describe(jobID string) (model, prompt, source string) {
 	source = "job " + jobID
 
+	if in.Edit != nil && in.Retouch != nil {
+		return in.Edit.Model, in.retouchWords(), source + " of " + in.Source.Hash
+	}
+
 	if in.Edit != nil {
 		return in.Edit.Model, removedBackgroundPrompt, source + " of " + in.Source.Hash
 	}
@@ -598,6 +613,36 @@ func (s *svc) askForTheImage(
 			var gerr error
 
 			res, gerr = ed.RemoveBackground(ctx, c, *in.Edit, src, limit)
+			res.Files = echoFree(c, res.Files)
+
+			return gerr
+		})
+		if err != nil {
+			return res, providerError(err)
+		}
+	case provider.OperationInpaintFill, provider.OperationMagicEraser, provider.OperationOutpaintExpand,
+		provider.OperationUpscale:
+		rt, ok := s.providers.Retoucher(in.Provider)
+		if !ok || in.Edit == nil || in.Source == nil {
+			return res, providerGone(in.Provider)
+		}
+
+		src, rerr := s.readEditSource(in.Source, rt.EditLimits(in.Edit.Model).SourceLimit())
+		if rerr != nil {
+			return res, rerr
+		}
+
+		pic, mask, ferr := s.retouchFiles(in, src, rt.EditLimits(in.Edit.Model).SourceLimit())
+		if ferr != nil {
+			return res, ferr
+		}
+
+		run.Report(ctx, 0.1, "sending the picture to the provider")
+
+		err := s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+			var gerr error
+
+			res, gerr = rt.Retouch(ctx, c, *in.Edit, pic, mask, limit)
 			res.Files = echoFree(c, res.Files)
 
 			return gerr
@@ -681,6 +726,9 @@ func (s *svc) applyImageEdit(
 		ops = []command.Operation{
 			operation("layer.replace_source", map[string]any{"layer_id": in.LayerID, "asset": item.Hash}),
 		}
+	case provider.OperationInpaintFill, provider.OperationMagicEraser, provider.OperationOutpaintExpand,
+		provider.OperationUpscale:
+		ops = retouchOps(in, item.Hash)
 	default:
 		id := s.newIDs(coreimage.PrefixLayer)
 		applied.LayerID = id

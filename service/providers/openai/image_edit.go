@@ -23,7 +23,7 @@ const removeBackgroundPrompt = "Remove the background of this picture. Keep the 
 func (*Adapter) EditLimits(model string) provider.EditLimits {
 	if strings.HasPrefix(model, "gpt-image") || strings.HasPrefix(model, "chatgpt-image") {
 		return provider.EditLimits{
-			Operations: []string{provider.OperationRemoveBackground},
+			Operations: provider.EditOperations,
 			Sizes:      []string{"1024x1024", "1536x1024", "1024x1536"},
 		}
 	}
@@ -39,6 +39,7 @@ type editRequest struct {
 	Model        string        `json:"model"`
 	Prompt       string        `json:"prompt"`
 	Images       []imageSource `json:"images"`
+	Mask         *imageSource  `json:"mask,omitempty"`
 	Background   string        `json:"background"`
 	OutputFormat string        `json:"output_format"`
 	N            int           `json:"n"`
@@ -59,15 +60,20 @@ func (*Adapter) RemoveBackground(
 		return providers.ImageResult{}, &providers.Error{Kind: providers.KindBadRequest}
 	}
 
-	body := editRequest{
-		Model:  req.Model,
-		Prompt: removeBackgroundPrompt,
-		Images: []imageSource{{
-			ImageURL: "data:image/" + src.Format + ";base64," + base64.StdEncoding.EncodeToString(src.Data),
-		}},
+	return edit(ctx, c, editRequest{
+		Model:      req.Model,
+		Prompt:     removeBackgroundPrompt,
+		Images:     []imageSource{dataURL(src)},
 		Background: "transparent", OutputFormat: "png", N: 1, Size: req.Size,
-	}
+	}, maxBytes)
+}
 
+func dataURL(src providers.SourceImage) imageSource {
+	return imageSource{ImageURL: "data:image/" + src.Format + ";base64," + base64.StdEncoding.EncodeToString(src.Data)}
+}
+
+// edit sends one request to POST /images/edits and reads the answer as that of GenerateImages.
+func edit(ctx context.Context, c connections.Credential, body editRequest, maxBytes int64) (providers.ImageResult, error) {
 	var ans imageAnswer
 
 	call := wire.Call{
@@ -91,4 +97,64 @@ func (*Adapter) RemoveBackground(
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data, RevisedPrompt: d.RevisedPrompt}}}, nil
+}
+
+// The prompts of the operations of epic 114, which OpenAI has no operation for: the edit of a picture with a
+// prompt (and a mask) is the documented way (SDD-016 section 2.4).
+const (
+	magicEraserPrompt = "Remove the objects inside the masked area and fill it with what is naturally around it: " +
+		"the same background, texture, light and perspective. Leave everything outside the masked area exactly as it is."
+	outpaintPrompt = "Extend this picture into the transparent area around it, continuing the scene naturally in " +
+		"the same style, light and perspective. Leave the existing picture exactly as it is."
+	upscalePrompt = "Reproduce this picture at a higher resolution: the same content, composition and colours, " +
+		"sharper, with fine detail restored and nothing added or removed."
+)
+
+// Retouch implements providers.ImageRetoucher: the same POST /images/edits as RemoveBackground, with a mask for the
+// operations that change a region and the prompt of the person or of the adapter.
+func (*Adapter) Retouch(
+	ctx context.Context,
+	c connections.Credential,
+	req provider.EditRequest,
+	src providers.SourceImage,
+	mask *providers.SourceImage,
+	maxBytes int64,
+) (providers.ImageResult, error) {
+	if len(src.Data) == 0 || src.Format == "" {
+		return providers.ImageResult{}, &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	body := editRequest{
+		Model: req.Model, Images: []imageSource{dataURL(src)}, Background: "auto", OutputFormat: "png", N: 1, Size: req.Size,
+	}
+
+	needsMask := false
+
+	switch req.Operation {
+	case provider.OperationInpaintFill:
+		body.Prompt, needsMask = req.Prompt, true
+	case provider.OperationMagicEraser:
+		body.Prompt, needsMask = magicEraserPrompt, true
+	case provider.OperationOutpaintExpand:
+		body.Prompt, needsMask = outpaintPrompt, true
+
+		if req.Prompt != "" {
+			body.Prompt += " What to add: " + req.Prompt
+		}
+	case provider.OperationUpscale:
+		body.Prompt = upscalePrompt
+	default:
+		return providers.ImageResult{}, &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	if needsMask {
+		if mask == nil || len(mask.Data) == 0 {
+			return providers.ImageResult{}, &providers.Error{Kind: providers.KindBadRequest}
+		}
+
+		m := dataURL(*mask)
+		body.Mask = &m
+	}
+
+	return edit(ctx, c, body, maxBytes)
 }

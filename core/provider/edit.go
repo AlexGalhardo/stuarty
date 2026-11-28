@@ -15,10 +15,24 @@ const (
 	OperationRemoveBackground = "remove_background"
 	// OperationGenerate makes a new image from a prompt, into a document; it uses the capability image.
 	OperationGenerate = "generate"
+
+	// The operations of epic 114 (SDD-016 section 2.4): the first three work on a mask of the region to change.
+	OperationInpaintFill    = "inpaint_fill"
+	OperationMagicEraser    = "magic_eraser"
+	OperationOutpaintExpand = "outpaint_expand"
+	OperationUpscale        = "upscale"
 )
 
 // EditOperations are the operations a provider may do to a picture it is sent.
-var EditOperations = []string{OperationRemoveBackground}
+var EditOperations = []string{
+	OperationRemoveBackground, OperationInpaintFill, OperationMagicEraser, OperationOutpaintExpand, OperationUpscale,
+}
+
+// Retouches are the operations of epic 114: the ones that need an adapter that implements providers.ImageRetoucher.
+var Retouches = []string{OperationInpaintFill, OperationMagicEraser, OperationOutpaintExpand, OperationUpscale}
+
+// MaxEditPromptChars is the longest prompt of an edit.
+const MaxEditPromptChars = 4000
 
 // DefaultMaxSourceBytes is the largest picture sent when the provider documents no limit: 15 MiB, which keeps the
 // base64 form of it inside the 20,971,520 characters OpenAI takes for an image.
@@ -30,6 +44,9 @@ type EditRequest struct {
 	Operation string `json:"operation"`
 	// Size is "<width>x<height>", or empty for the size the provider chooses.
 	Size string `json:"size,omitempty"`
+	// Prompt is what to paint into the region: required for inpaint_fill, optional for outpaint_expand, and not
+	// allowed for the others, whose prompt is the adapter's own.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // EditLimits are what a provider documents for one model; a zero value is "not documented".
@@ -55,6 +72,7 @@ func NormalizeEdit(r EditRequest) EditRequest {
 	r.Model = strings.TrimSpace(r.Model)
 	r.Operation = strings.TrimSpace(r.Operation)
 	r.Size = strings.ToLower(strings.TrimSpace(r.Size))
+	r.Prompt = strings.TrimSpace(r.Prompt)
 
 	return r
 }
@@ -72,6 +90,17 @@ func ValidateEdit(r EditRequest, l EditLimits) *FieldError {
 
 	if len(l.Operations) > 0 && !slices.Contains(l.Operations, r.Operation) {
 		return bad("operation", "the model does only %s", strings.Join(l.Operations, ", "))
+	}
+
+	switch {
+	case r.Operation == OperationInpaintFill && r.Prompt == "":
+		return bad("prompt", "is required for %s", r.Operation)
+	case r.Prompt != "" && r.Operation != OperationInpaintFill && r.Operation != OperationOutpaintExpand:
+		return bad("prompt", "is not taken by %s", r.Operation)
+	case r.Prompt != "":
+		if f := checkText("prompt", r.Prompt, 1, MaxEditPromptChars); f != nil {
+			return f
+		}
 	}
 
 	if r.Size != "" {

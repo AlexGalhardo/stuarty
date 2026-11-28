@@ -1,0 +1,12 @@
+{
+  "model": "gpt-image-1",
+  "prompt": "a red sofa",
+  "images": [
+    { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" }
+  ],
+  "mask": { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" },
+  "background": "auto",
+  "output_format": "png",
+  "n": 1,
+  "size": "1536x1024"
+}

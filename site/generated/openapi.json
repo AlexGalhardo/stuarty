@@ -852,6 +852,17 @@
         },
         "type": "object"
       },
+      "BrushPoint": {
+        "properties": {
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "CalendarSlotDeleteResult": {
         "properties": {
           "deleted": {
@@ -2783,6 +2794,34 @@
         },
         "type": "object"
       },
+      "Gradient": {
+        "properties": {
+          "angle": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/GradientStop"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GradientStop": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "HistoryDiffResult": {
         "properties": {
           "count": {
@@ -3230,6 +3269,23 @@
           },
           "untrusted_notice": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ImageExpand": {
+        "properties": {
+          "bottom": {
+            "type": "integer"
+          },
+          "left": {
+            "type": "integer"
+          },
+          "right": {
+            "type": "integer"
+          },
+          "top": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -4499,6 +4555,9 @@
               }
             ]
           },
+          "curve_arc": {
+            "type": "integer"
+          },
           "fill": {
             "type": "string"
           },
@@ -4508,14 +4567,42 @@
             },
             "type": "array"
           },
+          "flip_x": {
+            "type": "boolean"
+          },
+          "flip_y": {
+            "type": "boolean"
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gradient"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "h": {
             "type": "integer"
+          },
+          "heal": {
+            "items": {
+              "$ref": "#/components/schemas/Stamp"
+            },
+            "type": "array"
           },
           "id": {
             "type": "string"
           },
+          "inner_ratio": {
+            "type": "integer"
+          },
           "kind": {
             "type": "string"
+          },
+          "letter_spacing": {
+            "type": "integer"
           },
           "locked": {
             "type": "boolean"
@@ -4547,6 +4634,9 @@
           },
           "shape": {
             "type": "string"
+          },
+          "sides": {
+            "type": "integer"
           },
           "slot": {
             "type": "string"
@@ -9511,6 +9601,29 @@
         },
         "type": "object"
       },
+      "Stamp": {
+        "properties": {
+          "feather": {
+            "type": "integer"
+          },
+          "from_x": {
+            "type": "integer"
+          },
+          "from_y": {
+            "type": "integer"
+          },
+          "radius": {
+            "type": "integer"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "StandaloneVideoResult": {
         "properties": {
           "asset_hash": {
@@ -9630,6 +9743,26 @@
             "type": "integer"
           },
           "tile_w": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Stroke": {
+        "properties": {
+          "erase": {
+            "type": "boolean"
+          },
+          "feather": {
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/BrushPoint"
+            },
+            "type": "array"
+          },
+          "radius": {
             "type": "integer"
           }
         },
@@ -17025,6 +17158,9 @@
       },
       "image.Mask": {
         "properties": {
+          "base": {
+            "type": "string"
+          },
           "feather": {
             "type": "integer"
           },
@@ -17042,6 +17178,12 @@
           },
           "source": {
             "type": "string"
+          },
+          "strokes": {
+            "items": {
+              "$ref": "#/components/schemas/Stroke"
+            },
+            "type": "array"
           },
           "w": {
             "type": "integer"
@@ -22032,6 +22174,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "base": {
+                    "description": "inpaint_fill and magic_eraser: none (default, only the strokes change) or all.",
+                    "enum": [
+                      "all",
+                      "none"
+                    ],
+                    "type": "string"
+                  },
                   "connection_id": {
                     "description": "The connection to the provider: with the image_edit capability and accepting image for remove_background, with the image capability and accepting text for generate.",
                     "minLength": 1,
@@ -22041,8 +22191,19 @@
                     "description": "true answers the job it would create, with its estimate, and writes and sends nothing.",
                     "type": "boolean"
                   },
+                  "expand": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ImageExpand"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "outpaint_expand: how far to extend the picture, left, top, right and bottom, 0 to 2048 pixels of the picture."
+                  },
                   "layer_id": {
-                    "description": "remove_background: the image layer, required. generate: a layer whose box the new picture must cover; without it, the canvas.",
+                    "description": "Every operation but generate: the image layer, required. generate: a layer whose box the new picture must cover; without it, the canvas.",
                     "type": "string"
                   },
                   "model": {
@@ -22051,7 +22212,7 @@
                     "type": "string"
                   },
                   "operation": {
-                    "description": "remove_background (the picture of the layer is sent to the provider) or generate (only the prompt is sent).",
+                    "description": "remove_background, inpaint_fill, magic_eraser, outpaint_expand or upscale (the picture of the layer is sent to the provider), or generate (only the prompt is sent).",
                     "minLength": 1,
                     "type": "string"
                   },
@@ -22061,12 +22222,23 @@
                     "type": "string"
                   },
                   "prompt": {
-                    "description": "generate only: what to draw, 1 to 4000 characters.",
+                    "description": "generate and inpaint_fill (required), outpaint_expand (optional): what to draw, 1 to 4000 characters.",
                     "type": "string"
+                  },
+                  "scale": {
+                    "description": "upscale only: 2 (default) or 4.",
+                    "type": "integer"
                   },
                   "size": {
                     "description": "generate only: width and height in pixels joined by x; the default is the size nearest to the box to cover.",
                     "type": "string"
+                  },
+                  "strokes": {
+                    "description": "inpaint_fill and magic_eraser: the region to change, 1 to 64 brush strokes of layer.mask_set (points in thousandths of the picture).",
+                    "items": {
+                      "$ref": "#/components/schemas/Stroke"
+                    },
+                    "type": "array"
                   },
                   "wait_ms": {
                     "description": "Wait up to this many milliseconds for the job to finish.",

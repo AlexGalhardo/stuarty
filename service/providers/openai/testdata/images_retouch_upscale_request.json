@@ -1,0 +1,11 @@
+{
+  "model": "gpt-image-1",
+  "prompt": "Reproduce this picture at a higher resolution: the same content, composition and colours, sharper, with fine detail restored and nothing added or removed.",
+  "images": [
+    { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" }
+  ],
+  "background": "auto",
+  "output_format": "png",
+  "n": 1,
+  "size": "1536x1024"
+}
