@@ -311,34 +311,32 @@ func (v *validator) parity(l *Layer, p string) {
 
 // shapeParity lists what is wrong with the sides, the inner ratio and the line of a shape layer.
 func shapeParity(l *Layer, p string, add func(path, format string, a ...any)) {
-	{
-		switch {
-		case l.Shape == ShapePolygon || l.Shape == ShapeStar:
-			if l.Sides < MinPolygonSides || l.Sides > MaxPolygonSides {
-				add(p+".sides", "sides is %d; it must be %d to %d", l.Sides, MinPolygonSides, MaxPolygonSides)
-			}
-		case l.Sides != 0:
-			add(p+".sides", "sides is only valid for a polygon or a star")
+	switch {
+	case l.Shape == ShapePolygon || l.Shape == ShapeStar:
+		if l.Sides < MinPolygonSides || l.Sides > MaxPolygonSides {
+			add(p+".sides", "sides is %d; it must be %d to %d", l.Sides, MinPolygonSides, MaxPolygonSides)
 		}
+	case l.Sides != 0:
+		add(p+".sides", "sides is only valid for a polygon or a star")
+	}
 
-		switch {
-		case l.Shape == ShapeStar || l.Shape == ShapeArrow:
-			if l.InnerRatio < MinInnerRatio || l.InnerRatio > MaxInnerRatio {
-				add(
-					p+".inner_ratio",
-					"inner_ratio is %d; it must be %d to %d",
-					l.InnerRatio,
-					MinInnerRatio,
-					MaxInnerRatio,
-				)
-			}
-		case l.InnerRatio != 0:
-			add(p+".inner_ratio", "inner_ratio is only valid for a star or an arrow")
+	switch {
+	case l.Shape == ShapeStar || l.Shape == ShapeArrow:
+		if l.InnerRatio < MinInnerRatio || l.InnerRatio > MaxInnerRatio {
+			add(
+				p+".inner_ratio",
+				"inner_ratio is %d; it must be %d to %d",
+				l.InnerRatio,
+				MinInnerRatio,
+				MaxInnerRatio,
+			)
 		}
+	case l.InnerRatio != 0:
+		add(p+".inner_ratio", "inner_ratio is only valid for a star or an arrow")
+	}
 
-		if l.Shape == ShapeLine && (l.StrokeWidth < 1 || l.StrokeWidth > 1000) {
-			add(p+".stroke_width", "a line is stroke_width thick, 1 to 1000")
-		}
+	if l.Shape == ShapeLine && (l.StrokeWidth < 1 || l.StrokeWidth > 1000) {
+		add(p+".stroke_width", "a line is stroke_width thick, 1 to 1000")
 	}
 }
 
