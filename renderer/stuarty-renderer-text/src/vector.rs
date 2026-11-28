@@ -36,8 +36,8 @@ const ARCH_STEPS: u32 = 32;
 pub fn outline(kind: VectorKind, x: f64, y: f64, w: f64, h: f64, p: &VectorParams) -> Polyline {
 	let (cx, cy) = (x + w / 2.0, y + h / 2.0);
 	match kind {
-		VectorKind::Polygon => star_points(cx, cy, w / 2.0, h / 2.0, p.sides.max(3), 1.0),
-		VectorKind::Star => star_points(cx, cy, w / 2.0, h / 2.0, p.sides.max(3), ratio(p.inner)),
+		VectorKind::Polygon => star_points(cx, cy, w / 2.0, h / 2.0, sides(p), 1.0),
+		VectorKind::Star => star_points(cx, cy, w / 2.0, h / 2.0, sides(p), ratio(p.inner)),
 		VectorKind::Arrow => arrow(x, y, w, h, ratio(p.inner)),
 		VectorKind::Line => {
 			let t = p.thickness.max(0.0);
@@ -58,6 +58,11 @@ pub fn outline(kind: VectorKind, x: f64, y: f64, w: f64, h: f64, p: &VectorParam
 		}
 		VectorKind::FrameDevice => rounded_rect(x, y, w, h, mul(0.14, w.min(h))),
 	}
+}
+
+/// The sides held to 3 to 12, so that a shape that was not validated still cannot ask for a huge polygon.
+fn sides(p: &VectorParams) -> u32 {
+	p.sides.clamp(3, 12)
 }
 
 fn ratio(thousandths: u32) -> f64 {

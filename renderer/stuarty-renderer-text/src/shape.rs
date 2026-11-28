@@ -36,6 +36,33 @@ pub struct Shape {
 	pub gradient: Option<Gradient>,
 }
 
+impl Shape {
+	/// Refuses the members of a shape the rasterizer cannot draw: the sides, the inner ratio and the
+	/// thickness of a vector shape outside the ranges of SDD-021 section 3.3, and a gradient that is not one.
+	pub fn validate(&self) -> Result<(), InvalidSpec> {
+		let bad = |m: String| Err(InvalidSpec(m));
+		if let ShapeKind::Vector(k) = self.kind {
+			if matches!(k, VectorKind::Polygon | VectorKind::Star)
+				&& !(3..=12).contains(&self.sides)
+			{
+				return bad(format!("{} sides", self.sides));
+			}
+			if matches!(k, VectorKind::Star | VectorKind::Arrow)
+				&& !(100..=900).contains(&self.inner)
+			{
+				return bad(format!("inner ratio {}", self.inner));
+			}
+			if k == VectorKind::Line && !(self.thickness >= 0.0 && self.thickness <= 4096.0) {
+				return bad(format!("thickness {}", self.thickness));
+			}
+		}
+		if let Some(g) = &self.gradient {
+			g.validate()?;
+		}
+		Ok(())
+	}
+}
+
 /// The canvas of a shape and the box of the shape in it, in pixels.
 #[derive(Clone, Copy, Debug)]
 pub struct ShapeBox {
@@ -73,6 +100,7 @@ pub fn shape_geometry(sh: &Shape, s: f64) -> ShapeBox {
 /// Draws a shape at the pixel scale `s`. The caller refuses a pixel scale outside `(0, 8]` and a
 /// non-positive size, as `validate` does in Go.
 pub fn render_shape(sh: &Shape, s: f64) -> Result<Bitmap, InvalidSpec> {
+	sh.validate()?;
 	let g = shape_geometry(sh, s);
 	let mut cv = Canvas::new(g.cw, g.ch)?;
 	let shape_outline: Polyline = match sh.kind {
@@ -97,7 +125,6 @@ pub fn render_shape(sh: &Shape, s: f64) -> Result<Bitmap, InvalidSpec> {
 	let fill_mask = pt.fill(origin, &[&shape_outline.pts]);
 	match &sh.gradient {
 		Some(gr) => {
-			gr.validate()?;
 			cv.over_gradient(fill_mask, &GradientPaint::new(gr, g.x, g.y, g.w, g.h));
 		}
 		None => cv.over(fill_mask, sh.fill),
