@@ -772,11 +772,8 @@ export default function ProviderCards({
 				title={t("ui.providers.title")}
 				description={t("ui.providers.intro")}
 			/>
-			<div
-				role="group"
-				aria-label={t("ui.providers.filter")}
-				className="flex flex-wrap gap-2"
-			>
+			<fieldset className="flex flex-wrap gap-2">
+				<legend className="sr-only">{t("ui.providers.filter")}</legend>
 				{(["all", ...CAPABILITIES] as const).map((value) => (
 					<Button
 						key={value}
@@ -790,7 +787,7 @@ export default function ProviderCards({
 						{t(`ui.providers.filter_${value}`)}
 					</Button>
 				))}
-			</div>
+			</fieldset>
 			<ul className="grid items-start gap-4 lg:grid-cols-2">
 				{shown.map((provider) => (
 					<ProviderCard
