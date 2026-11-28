@@ -105,7 +105,7 @@ func ModelPath(model string) (string, bool) {
 	}
 
 	for seg := range strings.SplitSeq(model, "/") {
-		if seg == "" || seg == "." || seg == ".." || strings.Contains(seg, ":") || strings.Contains(seg, "@") {
+		if seg == "" || seg == "." || seg == ".." || strings.IndexFunc(seg, notSegmentRune) >= 0 {
 			return "", false
 		}
 	}
@@ -139,4 +139,10 @@ func gcd(a, b int) int {
 	}
 
 	return a
+}
+
+// notSegmentRune is true for a character a path segment of a model id may not hold: only letters, digits, dot,
+// underscore and dash are taken, so no percent sign, colon, query or space can change the address.
+func notSegmentRune(r rune) bool {
+	return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-')
 }
