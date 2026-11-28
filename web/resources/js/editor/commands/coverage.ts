@@ -127,6 +127,8 @@ export const ACTIONS: Readonly<Record<string, readonly string[]>> = {
 	"timeline.track_update": ["track.update"],
 	"timeline.toggle_magnet": ["track.update"],
 	"timeline.freeze_frame": ["item.freeze_frame"],
+	"timeline.audio_offset": ["item.set_audio_offset"],
+	"timeline.snap_to_beats": ["timeline.snap_to_beats"],
 	"timeline.paste_attributes": ["item.paste_attributes"],
 	"inspector.track_update": ["track.update"],
 	"timeline.track_move": ["track.move"],
@@ -211,6 +213,7 @@ export const COVERAGE: Readonly<Record<string, readonly EntryPoint[]>> = {
 		palette,
 	],
 	"item.set_audio_offset": [
+		{ kind: "gesture", action: "timeline.audio_offset" },
 		{ kind: "inspector", action: "inspector.audio_offset" },
 		palette,
 	],
@@ -223,6 +226,7 @@ export const COVERAGE: Readonly<Record<string, readonly EntryPoint[]>> = {
 		palette,
 	],
 	"timeline.snap_to_beats": [
+		{ kind: "toolbar", action: "timeline.snap_to_beats" },
 		{ kind: "inspector", action: "inspector.snap_to_beats" },
 		palette,
 	],

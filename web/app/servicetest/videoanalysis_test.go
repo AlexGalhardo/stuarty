@@ -10,6 +10,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/videoanalysis"
 	"github.com/AlexGalhardo/stuarty/engine/analysis"
+	"github.com/AlexGalhardo/stuarty/engine/ingest"
 	"github.com/AlexGalhardo/stuarty/service"
 )
 
@@ -161,6 +162,57 @@ func TestVideoAnalysisSamplesThePicturesOfTheVideo(t *testing.T) {
 
 	if d := fmt.Sprint(res.Diff); !strings.Contains(d, "mask_x") {
 		t.Errorf("the region does not follow the object: %s", d)
+	}
+}
+
+// TestVideoAnalysisReadsTheLevelsOfAPicture: a still picture has levels, whatever the range, and no motion.
+func TestVideoAnalysisReadsTheLevelsOfAPicture(t *testing.T) {
+	an := &stubAnalyzer{}
+
+	var m *mediaEnv
+
+	m = newMediaEnv(
+		t,
+		mediaCfg{analyzer: an, ingest: func(ctx context.Context, in ingest.Input) (*ingest.Result, error) {
+			res, err := m.fakeIngest(ctx, in)
+			if err != nil {
+				return nil, err
+			}
+
+			res.Kind, res.Facts = ingest.KindImage, ingest.Facts{Width: 64, Height: 48}
+			res.Summary = &ingest.Summary{Version: 1, Kind: ingest.KindImage}
+
+			return res, nil
+		}},
+	)
+	project, track := m.withTrack()
+	asset := m.importOne(project, m.write("photo.png", string(editPNG(64, 48, false)))).Assets[0].AssetID
+
+	if _, err := m.analysisJob(project, asset, `"analysis":"stabilize"`); code(err) != "E_INVALID_STATE" {
+		t.Errorf("the motion of a picture = %v, want E_INVALID_STATE", err)
+	}
+
+	if job, err := m.analysisJob(project, asset, `"analysis":"color","start_ms":4000,"end_ms":9000`); err != nil ||
+		job.State != service.JobSucceeded {
+		t.Fatalf("job = %+v, %v", job, err)
+	}
+
+	if in := an.last.Load(); in.StartMS != 0 || in.Rate != analysis.StillRate {
+		t.Errorf("analysed from %d ms at %v", in.StartMS, in.Rate)
+	}
+
+	added := m.mustEdit(ui, project, m.head(project).Revision, op(
+		"clip.add", fmt.Sprintf(`{"track_id":%q,"asset_id":%q,"start":"0s","duration":"2s"}`, track, asset),
+	))
+
+	res := m.mustEdit(
+		ui,
+		project,
+		added.Revision,
+		op("clip.auto_color", fmt.Sprintf(`{"item_id":%q}`, added.Created[0])),
+	)
+	if len(res.Diff) == 0 {
+		t.Errorf("the auto colour changed nothing: %+v", res)
 	}
 }
 
