@@ -160,6 +160,20 @@ command skill:write
 command social:account:list
 command social:connect
 command social:network:list
+command sound:analyze
+command sound:checkpoint:create
+command sound:checkpoint:list
+command sound:checkpoint:remove
+command sound:checkpoint:rename
+command sound:create
+command sound:diff
+command sound:edit
+command sound:export
+command sound:list
+command sound:redo
+command sound:revert
+command sound:show
+command sound:undo
 command template:export
 command template:import
 command template:list
@@ -198,6 +212,7 @@ command webhook:test
 command webhook:update
 route DELETE /agents/profiles/{}
 route DELETE /approval-rules/{}
+route DELETE /audio-docs/{}/checkpoints/{}
 route DELETE /calendar/slots/{}
 route DELETE /chat/sessions/{}
 route DELETE /connections/{}
@@ -217,6 +232,16 @@ route GET /assets/{}/peaks
 route GET /assets/{}/proxy
 route GET /assets/{}/thumbnail
 route GET /assets/{}/uses
+route GET /audio-docs
+route GET /audio-docs/{}
+route GET /audio-docs/{}/checkpoints
+route GET /audio-docs/{}/diff
+route GET /audio-docs/{}/exports/{}
+route GET /audio-docs/{}/history
+route GET /audio-docs/{}/loudness
+route GET /audio-docs/{}/preview
+route GET /audio-docs/{}/spectrogram
+route GET /audio-docs/{}/waveform
 route GET /audit
 route GET /brand-kit
 route GET /briefing/questions
@@ -323,6 +348,7 @@ route GET /webhook-events
 route GET /webhooks
 route GET /webhooks/{}
 route GET /webhooks/{}/deliveries
+route PATCH /audio-docs/{}/checkpoints/{}
 route PATCH /images/{}/checkpoints/{}
 route PATCH /projects/{}
 route PATCH /projects/{}/checkpoints/{}
@@ -336,6 +362,14 @@ route POST /assets/{}/rename
 route POST /assets/{}/reveal
 route POST /assets/{}/tags
 route POST /assets/{}/unlink
+route POST /audio-docs
+route POST /audio-docs/import/file
+route POST /audio-docs/{}/checkpoints
+route POST /audio-docs/{}/edit
+route POST /audio-docs/{}/export
+route POST /audio-docs/{}/redo
+route POST /audio-docs/{}/revert
+route POST /audio-docs/{}/undo
 route POST /captions/validate
 route POST /chat/sessions/{}/cancel
 route POST /chat/sessions/{}/messages
