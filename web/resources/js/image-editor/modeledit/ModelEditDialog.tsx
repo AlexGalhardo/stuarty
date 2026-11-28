@@ -32,6 +32,7 @@ import {
 	startModelEdit,
 } from "../api/modelEdit";
 import type { Stroke } from "../api/types";
+import { retouchRegion } from "../canvas/brush";
 import { useImage, useImageStore } from "../state/context";
 import { choicesOf, modelJobStore, orderedModels } from "./state";
 
@@ -100,10 +101,7 @@ export function ModelEditDialog({
 	})(doc?.layers ?? []);
 
 	// The region of a retouch is what was painted with the brush mask of the layer: every stroke marks it.
-	const region: Stroke[] =
-		layer?.mask?.kind === "strokes"
-			? (layer.mask.strokes ?? []).map((s) => ({ ...s, erase: false }))
-			: [];
+	const region: Stroke[] = retouchRegion(layer);
 	const grows = expand.left + expand.top + expand.right + expand.bottom > 0;
 
 	useEffect(() => {

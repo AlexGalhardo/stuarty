@@ -112,18 +112,46 @@ export function addStrokeOp(
 	return { op: "layer.mask_set", args };
 }
 
+interface Flip {
+	flip_x?: boolean;
+	flip_y?: boolean;
+}
+
+// A point of the box in thousandths of the picture the layer draws: a flip mirrors the drawn picture inside the box
+// (SDD-021 section 3.3), so the same place of the box is the mirrored place of the picture.
+function unflip(p: BrushPoint, flip: Flip): BrushPoint {
+	return {
+		x: flip.flip_x === true ? 1000 - p.x : p.x,
+		y: flip.flip_y === true ? 1000 - p.y : p.y,
+	};
+}
+
 // The point of the canvas in the pixels of the source of the layer. `crop` is the part of the source the layer
-// shows (the whole source when it has none) and `box` where the layer is drawn.
+// shows (the whole source when it has none), `box` where the layer is drawn and `flip` its flips: the stamps are
+// drawn on the source before the flip.
 export function toSource(
 	point: Point,
 	box: Box,
 	crop: { x: number; y: number; w: number; h: number },
+	flip: Flip = {},
 ): { x: number; y: number } {
-	const p = toBoxThousandths(point, box);
+	const p = unflip(toBoxThousandths(point, box), flip);
 	return {
 		x: Math.round(crop.x + (p.x / 1000) * crop.w),
 		y: Math.round(crop.y + (p.y / 1000) * crop.h),
 	};
+}
+
+// The region of a retouch (SDD-016 section 6.5): every stroke of the brush mask of the layer marks it, in
+// thousandths of the picture. The mask lies on the box and is not flipped with the layer, so a flipped layer
+// mirrors the points back onto the picture the provider is sent.
+export function retouchRegion(layer: Layer | undefined): Stroke[] {
+	if (layer?.mask?.kind !== "strokes") return [];
+	return (layer.mask.strokes ?? []).map((s) => ({
+		...s,
+		points: s.points.map((p) => unflip(p, layer)),
+		erase: false,
+	}));
 }
 
 // The radius of a stamp held so that both discs lie inside the source: the largest radius, at most the one asked,
