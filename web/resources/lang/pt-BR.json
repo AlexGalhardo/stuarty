@@ -1548,6 +1548,7 @@
       "markers": {
         "add": "Adicionar no cursor",
         "chapter": "Capítulo",
+        "default_name": "Marcador em {time}",
         "name": "Nome do marcador",
         "name_help": "Um nome para este ponto do som. Um capítulo também é gravado no arquivo exportado.",
         "name_ph": "Abertura",
@@ -1583,6 +1584,7 @@
         "title": "Normalizar a mixagem"
       },
       "record": {
+        "count_in": "Gravando em {n}",
         "denied": "O microfone não está disponível. Permita no navegador e tente de novo.",
         "start": "Gravar",
         "stop": "Parar"
