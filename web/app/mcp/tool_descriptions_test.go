@@ -134,3 +134,43 @@ func TestEveryDescriptionKeyIsInBothLanguages(t *testing.T) {
 		}
 	}
 }
+
+// Epic 107 (ADR-0054, SDD-017 section 14.4): the server decides which calls of a provider session need the
+// confirmation of a person, so every tool and every action of the definitions is classified on purpose, as a read
+// or as a change, and nothing is classified twice or twice differently.
+func TestEveryToolAndActionIsClassifiedAsAReadOrAChange(t *testing.T) {
+	t.Parallel()
+
+	reads, changes := chat.CallTables()
+	listed := func(table map[string][]string, tool, action string) bool {
+		have := table[tool]
+
+		return slices.Contains(have, "*") || (action != "" && slices.Contains(have, action))
+	}
+
+	for name, actions := range definedActions(t) {
+		if len(actions) == 0 {
+			r, c := listed(reads, name, ""), listed(changes, name, "")
+			if r == c {
+				t.Errorf("the tool %s must be classified exactly once as a read or a change (read %v, change %v)", name, r, c)
+			}
+
+			continue
+		}
+
+		for _, a := range actions {
+			r, c := listed(reads, name, a), listed(changes, name, a)
+			if r == c {
+				t.Errorf("the action %s of %s must be classified exactly once (read %v, change %v)", a, name, r, c)
+			}
+		}
+	}
+
+	for _, table := range []map[string][]string{reads, changes} {
+		for name := range table {
+			if _, ok := definedActions(t)[name]; !ok {
+				t.Errorf("the classification of core/chat names %s, which is not a tool of the server", name)
+			}
+		}
+	}
+}
