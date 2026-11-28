@@ -1,7 +1,7 @@
 # SDD-002: Command catalogue of the core
 
 - Amended (2026-11-18) for Stuarty: this is the catalogue of the video domain. Other domains get their own catalogue (ADR-0031, ADR-0038).
-- Amended (2026-11-28, epic 115): seven commands, `clip.set_speed_ramp`, `clip.set_stabilization`, `item.attach_track`, `item.set_audio_offset`, `clip.set_color_wheels`, `clip.auto_color` and `timeline.snap_to_beats` (C.98 to C.104), and six transition kinds in C.18; names in SDD-000 section 21, the design in SDD-004 sections 3.17 to 3.21.
+- Amended (2026-11-28, epic 115): seven commands, `clip.set_speed_ramp`, `clip.set_stabilization`, `item.attach_track`, `item.set_audio_offset`, `clip.set_color_wheels`, `clip.auto_color` and `timeline.snap_to_beats` (C.98 to C.104), and six transition kinds in C.18; names in SDD-000 section 22, the design in SDD-004 sections 3.17 to 3.21.
 - Amended (2026-11-25, epic 66): two commands, `recording.apply_layout` and `recording.set_background` (C.96, C.97); names in SDD-000 section 19, the design in SDD-025 section 20.
 - Amended (2026-11-24, epic 65): three commands, `recording.auto_zoom`, `recording.set_cursor` and `recording.set_click_highlight` (C.93 to C.95); names in SDD-000 section 18, the design in SDD-025 section 17.
 - Amended (2026-11-24, epic 71): four commands, `caption.apply_style` and `caption.list_styles` (C.88, C.89), `clip.blur_region` (C.90) and `audio.apply_voice_preset` (C.91); names in SDD-000 section 17.
