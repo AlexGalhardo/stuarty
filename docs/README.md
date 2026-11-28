@@ -98,7 +98,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0048 | the release train: linear release pull requests of about 90 commits, rebase-merged by the orchestrator |
 | 0052 | a local account with a password opens the studio, and its key encrypts the user's content |
 | 0053 | the library files, the documents, the edit log and the asset notes are sealed too (amends 0052 and 0040) |
-| 0054 | the chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint (amends 0037 item 3; accepted, not implemented yet) |
+| 0054 | the chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint (amends 0037 item 3; accepted; implemented by epic 107 except Gemini) |
 
 ## Specifications (`sdds/`)
 

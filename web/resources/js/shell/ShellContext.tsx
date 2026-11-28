@@ -53,6 +53,15 @@ const EMPTY_CHAT: ChatPanelState = {
 	exportMarkdown: async () => undefined,
 	removeSession: async () => undefined,
 	saveProfile: async () => false,
+	saveProviderProfile: async () => false,
+	listProviders: async () => ({ providers: [], prices: [] }),
+	listModels: async (connectionId: string) => ({
+		connection_id: connectionId,
+		provider: "",
+		models: [],
+		fetched_at: "",
+		cached: false,
+	}),
 	removeProfile: async () => undefined,
 };
 

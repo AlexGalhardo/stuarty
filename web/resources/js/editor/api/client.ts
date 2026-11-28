@@ -481,7 +481,18 @@ export interface ApiClient {
 		args: string[],
 	): Promise<AgentProfile>;
 	removeAgentProfile(name: string): Promise<AgentProfile>;
-	startChatSession(projectId: string, profile: string): Promise<ChatSession>;
+	// A profile of a provider: a connection and a model, no command (SDD-017 section 14.1).
+	setProviderProfile(
+		name: string,
+		connectionId: string,
+		model: string,
+	): Promise<AgentProfile>;
+	// budgetMicros is the budget of a provider session; 0 is the default of the service.
+	startChatSession(
+		projectId: string,
+		profile: string,
+		budgetMicros?: number,
+	): Promise<ChatSession>;
 	sendChatMessage(sessionId: string, text: string): Promise<ChatSession>;
 	cancelChat(sessionId: string, end: boolean): Promise<ChatSession>;
 	answerChatPermission(
@@ -1092,12 +1103,21 @@ export function createClient(
 				`/agents/profiles/${encodeURIComponent(name)}`,
 				EDIT_TIMEOUT_MS,
 			),
-		startChatSession: (projectId, profile) =>
+		setProviderProfile: (name, connectionId, model) =>
+			call(
+				"PUT",
+				`/agents/profiles/${encodeURIComponent(name)}`,
+				EDIT_TIMEOUT_MS,
+				{ connection_id: connectionId, model },
+			),
+		startChatSession: (projectId, profile, budgetMicros) =>
 			call(
 				"POST",
 				`${project(projectId)}/chat/sessions`,
 				CHAT_START_TIMEOUT_MS,
-				{ profile },
+				budgetMicros !== undefined && budgetMicros > 0
+					? { profile, budget_micros: budgetMicros }
+					: { profile },
 			),
 		sendChatMessage: (sessionId, text) =>
 			call(

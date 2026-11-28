@@ -3,7 +3,7 @@
 - Status: Draft (2026-11-19). Written by epic 14; the code follows in the same epic.
 - Depends on: ADR-0037 (Stuarty hosts the user's agent over the Agent Client Protocol), ADR-0036 (the user's own access), ADR-0032 (approval), ADR-0020 (untrusted text), ADR-0033 (no credential leaves the vault), SDD-000 (names), SDD-003 (surfaces and the MCP server), SDD-005 (persistence), SDD-007 (threats T-70 to T-74, scopes, process policy, untrusted text), SDD-015 (the approval queue)
 - Implements: PRD-004 RF-313, RF-380, RF-381, RF-382, RF-383 (the context part is the briefing and Memory the agent reads through its tools, section 6.3), RF-360 (the local agent as a way to connect)
-- Accepted, not implemented yet: section 14 (provider sessions) is specified under ADR-0054 (accepted 2026-11-28, D-164); sections 1 to 13 are the specification of what is built.
+- Implemented by epic 107: section 14 (provider sessions) under ADR-0054 (accepted 2026-11-28, D-164); sections 1 to 13 describe the local agent.
 - Owner area: `core/chat/`, `service/agenthost/`, the chat operations in `service/`, the controllers, the stream and the read commands in `web/app/`, the panel in `web/resources/js/dashboard/chat/`
 
 ## Contents
@@ -21,7 +21,7 @@
 11. Errors and limits
 12. Network deployments
 13. Tests
-14. Provider sessions (ADR-0054, accepted, not implemented yet)
+14. Provider sessions (ADR-0054, implemented)
 
 ## 1. Overview
 
@@ -267,9 +267,9 @@ The agent runs **where the server runs**: it is a child of the server process, w
 - End to end: `web/e2e/specs/agent-chat.spec.ts` with the fake agent as the profile: open the panel from any section, start a session, see the messages arrive, answer a permission request, see the edit on the timeline, cancel, export the transcript.
 - A run with a real agent installed is a manual check recorded in the hand-off, never a CI test, and never a paid call made by a test.
 
-## 14. Provider sessions (ADR-0054, accepted, not implemented yet)
+## 14. Provider sessions (ADR-0054, implemented)
 
-**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and not implemented yet. Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_VALIDATION` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107 (the notes of section 14.6 say where the code differs from the first proposal). Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_VALIDATION` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
 
 ### 14.1 Session modes
 
@@ -352,7 +352,7 @@ For a local agent the start reasons of section 11 get sentences in the same tabl
 
 ### 14.6 Operations
 
-No new operation is proposed, only members. `AgentProfileSet` takes `connection_id` and `model` in place of `command` and `args` for a provider profile. `ChatSessionStart` creates the approval request of the budget (SDD-015) and leaves the session `starting` with the reason `budget_pending` until it is decided; the exact shape is for the epic to specify in SDD-003, SDD-015 and SDD-000 when ADR-0054 is accepted. `ChatSend` and `ChatCancel` are as in section 10. The same rules hold: a person only, the session token is refused (section 10), and a hosted provider session cannot start, steer, cancel, answer or delete a chat, nor write a profile.
+As built: no new operation, only members of the requests. `AgentProfileSet` takes `connection_id` and `model` in place of `command` and `args` for a provider profile (HTTP `PUT /agents/profiles/{name}`). `ChatSessionStart` takes `budget_micros` (0 is one unit of the currency of the price of the model) and `max_steps` (a lowering only), makes the approval request of the budget (SDD-015 section 12) and leaves the session `starting`, with the notice `budget_pending`, until it is decided; a rule that covers the kind opens it at once. `ChatSend` takes `edits_without_asking` (a person only). The `usage` event is a line of text the product wrote (step, tokens, cost, reserved), and a notice of a failure is the message key `ui.agent_failure.<reason>`, translated by the panel. The session view carries `mode`, `connection_id`, `model` and the budget with what is left of it. `ChatSend` and `ChatCancel` are as in section 10. The same rules hold: a person only, the session token is refused (section 10), and a hosted provider session cannot start, steer, cancel, answer or delete a chat, nor write a profile.
 
 ### 14.7 Tests (to be written by epic 107 when ADR-0054 is accepted)
 

@@ -1,6 +1,6 @@
 # ADR-0054: The chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint
 
-- Status: **Accepted** (2026-11-28, author decision D-164: the eight recommendations of the questions below). Accepted, not implemented yet: epic 107 builds it, and a document says a part is built only in the commit that builds it.
+- Status: **Accepted** (2026-11-28, author decision D-164: the eight recommendations of the questions below). Implemented by epic 107 for OpenRouter, Anthropic and OpenAI; the Gemini text adapter and the Connections page agent section are not done (see the epic).
 - Deciders: author
 - Amends: ADR-0037 item 3 ("Stuarty has no agent loop of its own"), and the sentence of ADR-0037 item 1 that the agent is always a child process over ACP. Items 2, 4, 5 and 6 of ADR-0037 stay as they are for the local agent.
 - Keeps intact: ADR-0036 item 3 (what is never done), ADR-0032 (outbound only to connected destinations; publishing and costly generation wait for a person), ADR-0033 (credentials stay in the vault)

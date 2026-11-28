@@ -236,3 +236,28 @@ describe("ChatEventView: the card of a request that waits shows what the scene b
 		expect(html).not.toContain("chat-permission-agent");
 	});
 });
+
+// A notice the product wrote for a provider session is a message key and is shown in plain words; text of the
+// model that only looks like one is shown as the untrusted text it is (SDD-017 section 14.5).
+describe("a notice of a provider session", () => {
+	test("an exact failure key is translated", () => {
+		const html = draw({
+			seq: 1,
+			kind: "notice",
+			at,
+			text: "ui.agent_failure.step_limit",
+		});
+		expect(html).toContain("The agent used its 25 steps for this message.");
+		expect(html).not.toContain("ui.agent_failure");
+	});
+
+	test("anything else is shown as text, never translated", () => {
+		const html = draw({
+			seq: 2,
+			kind: "notice",
+			at,
+			text: "ui.agent_failure.step_limit and more",
+		});
+		expect(html).toContain("ui.agent_failure.step_limit and more");
+	});
+});

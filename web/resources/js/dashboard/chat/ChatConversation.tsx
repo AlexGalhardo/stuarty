@@ -1,3 +1,4 @@
+import { Link } from "@inertiajs/react";
 import {
 	type FormEvent,
 	type KeyboardEvent,
@@ -7,10 +8,12 @@ import {
 	useRef,
 	useState,
 } from "react";
-
 import { FailureNote } from "@/components/Failure";
+import { FieldLabel } from "@/components/FieldHelp";
+import { Notice } from "@/components/Notice";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
@@ -41,6 +44,7 @@ export default function ChatConversation({
 	const ids = useId();
 	const [text, setText] = useState("");
 	const [profile, setProfile] = useState("");
+	const [budget, setBudget] = useState("1");
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const log = useRef<HTMLDivElement | null>(null);
 	const stuck = useRef(true);
@@ -55,6 +59,13 @@ export default function ChatConversation({
 	const chosen =
 		profile !== "" && names.includes(profile) ? profile : (names[0] ?? "");
 	const live = session?.live === true;
+	// a provider profile starts a session that waits for the approval of its budget (SDD-015 section 12)
+	const providerChosen =
+		profiles?.profiles.some(
+			(p) => p.name === chosen && (p.mode === "api_key" || p.mode === "oauth"),
+		) === true;
+	const budgetMicros =
+		Math.max(0, Math.round(Number.parseFloat(budget) * 1_000_000)) || 0;
 	// What drives a chat is refused to a session that is not a person's; reading and exporting it are not.
 	const personOnly = privileged ? undefined : `${ids}-person-only`;
 
@@ -123,6 +134,37 @@ export default function ChatConversation({
 					</select>
 				</div>
 			</div>
+			{providerChosen && (
+				<div className="flex flex-col gap-1" data-testid="chat-budget">
+					<FieldLabel
+						htmlFor={`${ids}-budget`}
+						label={t("ui.chat.budget_label")}
+						help={t("ui.chat.budget_field_help")}
+					/>
+					<Input
+						id={`${ids}-budget`}
+						placeholder={t("ui.chat.budget_ph")}
+						inputMode="decimal"
+						value={budget}
+						onChange={(event) => setBudget(event.target.value)}
+					/>
+					<p className="text-xs text-text-muted">{t("ui.chat.budget_help")}</p>
+				</div>
+			)}
+			{session !== null &&
+				session.mode !== undefined &&
+				session.mode !== "local_acp" &&
+				state === "starting" && (
+					<Notice
+						tone="info"
+						title={t("ui.chat.budget_pending")}
+						data-testid="chat-budget-pending"
+					>
+						<Link href="/approvals" className="underline">
+							{t("ui.chat.open_approvals")}
+						</Link>
+					</Notice>
+				)}
 			<div className="flex flex-wrap items-center gap-2">
 				<Button
 					size="sm"
@@ -130,7 +172,9 @@ export default function ChatConversation({
 						!privileged || chat.busy || chat.projectId === null || chosen === ""
 					}
 					aria-describedby={personOnly}
-					onClick={() => void chat.start(chosen)}
+					onClick={() =>
+						void chat.start(chosen, providerChosen ? budgetMicros : undefined)
+					}
 				>
 					{live ? t("ui.chat.new_session") : t("ui.chat.start")}
 				</Button>

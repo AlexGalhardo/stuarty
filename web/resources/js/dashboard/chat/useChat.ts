@@ -10,6 +10,8 @@ import type {
 	ChatActivity,
 	ChatEvent,
 	ChatSession,
+	ProviderListResult,
+	ProviderModelsResult,
 } from "../../editor/api/types";
 import {
 	activityStamp,
@@ -35,7 +37,7 @@ export interface ChatPanelState {
 	selectProject(id: string): void;
 	// asks for the list of agent profiles, which is slow to build: read when the panel opens, not on every page
 	needProfiles(): void;
-	start(profile: string): Promise<void>;
+	start(profile: string, budgetMicros?: number): Promise<void>;
 	send(text: string): Promise<void>;
 	cancel(end: boolean): Promise<void>;
 	answer(
@@ -45,6 +47,14 @@ export interface ChatPanelState {
 	exportMarkdown(): Promise<void>;
 	removeSession(): Promise<void>;
 	saveProfile(name: string, command: string, args: string[]): Promise<boolean>;
+	// a provider profile (SDD-017 section 14.1) and what the form of one needs
+	saveProviderProfile(
+		name: string,
+		connectionId: string,
+		model: string,
+	): Promise<boolean>;
+	listProviders(): Promise<ProviderListResult>;
+	listModels(connectionId: string): Promise<ProviderModelsResult>;
 	removeProfile(name: string): Promise<void>;
 }
 
@@ -328,12 +338,12 @@ export function useChat(
 	}, []);
 
 	const start = useCallback(
-		async (profile: string): Promise<void> => {
+		async (profile: string, budgetMicros?: number): Promise<void> => {
 			if (projectId === null) return;
 			const targetProject = projectId;
 			actions.current++;
 			const s = await guard(() =>
-				api().startChatSession(targetProject, profile),
+				api().startChatSession(targetProject, profile, budgetMicros),
 			);
 			if (
 				s !== undefined &&
@@ -421,6 +431,28 @@ export function useChat(
 		[api, guard, reloadProfiles],
 	);
 
+	const saveProviderProfile = useCallback(
+		async (
+			name: string,
+			connectionId: string,
+			model: string,
+		): Promise<boolean> => {
+			const saved = await guard(async () => {
+				const p = await api().setProviderProfile(name, connectionId, model);
+				await reloadProfiles();
+				return p;
+			});
+			return saved !== undefined;
+		},
+		[api, guard, reloadProfiles],
+	);
+
+	const listProviders = useCallback(() => api().listProviders(), [api]);
+	const listModels = useCallback(
+		(connectionId: string) => api().listProviderModels(connectionId),
+		[api],
+	);
+
 	const removeProfile = useCallback(
 		async (name: string): Promise<void> => {
 			await guard(async () => {
@@ -457,6 +489,9 @@ export function useChat(
 		exportMarkdown,
 		removeSession,
 		saveProfile,
+		saveProviderProfile,
+		listProviders,
+		listModels,
 		removeProfile,
 	};
 }
