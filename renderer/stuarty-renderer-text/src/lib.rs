@@ -9,12 +9,15 @@
 pub mod canvas;
 pub mod fonts;
 pub mod geom;
+pub mod gradient;
 pub mod layout;
 pub mod math;
 pub mod scan;
 pub mod shape;
+pub mod strokes;
 pub mod text;
 pub mod validate;
+pub mod vector;
 
 /// A straight (non-premultiplied) RGBA colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

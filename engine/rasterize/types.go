@@ -14,6 +14,7 @@ const (
 	KindText    = "text"
 	KindCaption = "caption"
 	KindShape   = "shape"
+	KindStrokes = "strokes"
 )
 
 // Shapes of plan.ShapeSpec (SDD-001 section 3.6).
@@ -21,6 +22,17 @@ const (
 	ShapeRect        = "rect"
 	ShapeRoundedRect = "rounded_rect"
 	ShapeEllipse     = "ellipse"
+
+	// The shapes of an image document (SDD-021 section 3.3), numbered 3 to 11 in the request (SDD-013 section 4.2.1).
+	ShapePolygon     = "polygon"
+	ShapeStar        = "star"
+	ShapeArrow       = "arrow"
+	ShapeLine        = "line"
+	ShapeFrameArch   = "frame_arch"
+	ShapeFrameCircle = "frame_circle"
+	ShapeFrameStar   = "frame_star"
+	ShapeFrameBadge  = "frame_badge"
+	ShapeFrameDevice = "frame_device"
 )
 
 // Alignments of plan.ResolvedStyle.

@@ -94,6 +94,8 @@ pub fn layout_text(
 	scale: f64,
 ) -> Layout {
 	let size = mul(st.size, scale);
+	// The letter spacing in 26.6 pixels, added to the advance of every glyph (SDD-013 section 3.11.5).
+	let spacing = (mul(st.letter_spacing, scale) * 64.0).round() as i32;
 	let line_h = mul(size, st.line_height);
 	let (asc, desc) = vertical_extents(face, size);
 	let baseline = (line_h - (asc - desc)) / 2.0 + asc;
@@ -106,6 +108,7 @@ pub fn layout_text(
 			face,
 			size,
 			mul(st.max_width, scale),
+			spacing,
 		));
 	}
 
@@ -218,6 +221,7 @@ fn wrap_paragraph(
 	face: &Face,
 	size: f64,
 	max_width: f64,
+	spacing: i32,
 ) -> Vec<TextLine> {
 	if par.is_empty() {
 		return vec![TextLine {
@@ -260,7 +264,7 @@ fn wrap_paragraph(
 				rtl,
 				offset: s,
 				count: e - s,
-				glyphs: shape_piece(face, par, s, e, rtl, script, ppem),
+				glyphs: shape_piece(face, par, s, e, rtl, script, (ppem, spacing)),
 				visual: 0,
 			});
 		}
@@ -322,7 +326,7 @@ fn shape_piece(
 	end: usize,
 	rtl: bool,
 	script: UScript,
-	ppem: i32,
+	(ppem, spacing): (i32, i32),
 ) -> Vec<Glyph> {
 	let mut buf = Buffer::new();
 	for (i, &c) in text.iter().enumerate().take(end).skip(start) {
@@ -369,6 +373,12 @@ fn shape_piece(
 			}
 		})
 		.collect();
+
+	if spacing != 0 {
+		for g in &mut glyphs {
+			g.advance += spacing;
+		}
+	}
 
 	let counts = count_clusters(&glyphs, end, rtl);
 	for (g, (glyph_count, rune_count)) in glyphs.iter_mut().zip(counts) {

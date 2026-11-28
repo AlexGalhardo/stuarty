@@ -46,6 +46,10 @@ impl Canvas {
 	}
 
 	/// Composites the colour with alpha `sa` (0 to 255) onto the pixel at offset `o`, straight alpha.
+	pub(crate) fn blend_pixel(&mut self, o: usize, col: Colour, sa: u32) {
+		self.blend(o, col, sa);
+	}
+
 	fn blend(&mut self, o: usize, col: Colour, sa: u32) {
 		if sa == 0 {
 			return;

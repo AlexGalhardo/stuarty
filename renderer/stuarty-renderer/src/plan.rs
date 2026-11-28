@@ -804,7 +804,8 @@ fn decode_layer(v: Value) -> Result<LayerSpec, Error> {
 			};
 			let mut spec = Fields::of(spec, "bitmap")?;
 			match spec.take("kind") {
-				Some(Value::Str(k)) if matches!(k.as_str(), "text" | "caption" | "shape") => {}
+				Some(Value::Str(k))
+					if matches!(k.as_str(), "text" | "caption" | "shape" | "strokes") => {}
 				_ => {
 					return Err(Error::new(
 						Reason::UnsupportedLayer,

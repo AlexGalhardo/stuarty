@@ -47,6 +47,9 @@ fn style(family: &str, weight: u32) -> Style {
 		highlight: true,
 		highlight_color: white,
 		highlight_background: None,
+		curve_arc: 0.0,
+		letter_spacing: 0.0,
+		gradient: None,
 	}
 }
 

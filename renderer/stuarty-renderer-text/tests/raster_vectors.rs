@@ -162,6 +162,9 @@ fn text_style(r: &mut Reader<'_>) -> Style {
 		highlight: r.flag(),
 		highlight_color: r.colour(),
 		highlight_background: r.opt_colour(),
+		curve_arc: 0.0,
+		letter_spacing: 0.0,
+		gradient: None,
 	}
 }
 
@@ -245,6 +248,10 @@ fn every_vector_is_what_the_rasterizer_draws() {
 				fill,
 				stroke_color,
 				stroke_width,
+				sides: 0,
+				inner: 0,
+				thickness: 0.0,
+				gradient: None,
 			};
 			let spec_end = VECTORS.len() - r.0.len();
 			let want = expected(&mut r, false);
