@@ -11,12 +11,17 @@ import (
 // Profile is an agent a person may host: a name, an executable and its arguments (SDD-017
 // section 3). Command is an absolute path.
 type Profile struct {
-	Name      string    `json:"name"`
-	Command   string    `json:"command"`
-	Args      []string  `json:"args"`
-	CreatedBy string    `json:"created_by"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Name    string   `json:"name"`
+	Command string   `json:"command"`
+	Args    []string `json:"args"`
+	// Mode is local_acp for an agent started from Command, and oauth or api_key for a provider profile, which names
+	// ConnectionID and Model and has no command (SDD-017 section 14.1).
+	Mode         chat.Mode `json:"mode"`
+	ConnectionID string    `json:"connection_id,omitempty"`
+	Model        string    `json:"model,omitempty"`
+	CreatedBy    string    `json:"created_by"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // Session is a chat session as the store keeps it (SDD-017 section 9).
@@ -33,6 +38,14 @@ type Session struct {
 	UpdatedAt   time.Time      `json:"updated_at"`
 	EndedAt     *time.Time     `json:"ended_at,omitempty"`
 	EventCount  int            `json:"event_count"`
+	// The provider session members (SDD-017 section 14, SDD-005 section 5.19); empty for a local agent.
+	Mode           chat.Mode `json:"mode"`
+	ConnectionID   string    `json:"connection_id,omitempty"`
+	Model          string    `json:"model,omitempty"`
+	BudgetRequest  string    `json:"budget_request_id,omitempty"`
+	BudgetMicros   int64     `json:"budget_micros,omitempty"`
+	BudgetCurrency string    `json:"budget_currency,omitempty"`
+	MaxSteps       int       `json:"max_steps,omitempty"`
 }
 
 // Permission is a permission request of a live session, as the unified read of what waits for a

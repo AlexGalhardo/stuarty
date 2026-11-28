@@ -670,7 +670,8 @@ A new capability, `chat`, and one interface, in the style of section 2:
 type ChatProvider interface {
 	Provider
 	// ChatStep makes one model request of a conversation: the history, the tools the model may call, and the
-	// largest answer it may write. It streams the answer; the result is complete when the stream is.
+	// largest answer it may write. It reads the answer as one answer: the panel gets the text of a step when
+	// the step ends (no token streaming in this version).
 	ChatStep(ctx context.Context, c connections.Credential, req ChatStepRequest) (ChatStepResult, error)
 }
 
@@ -680,7 +681,6 @@ type ChatStepRequest struct {
 	History   []ChatMessage // text, tool calls the model made, and the results of those calls
 	Tools     []ChatTool    // name, description and the JSON schema of the arguments, as the MCP server lists them
 	MaxTokens int           // as in section 5
-	Emit      func(text string) // each chunk of the answer text, for the panel; called from the request's goroutine only
 }
 
 type ChatStepResult struct {
@@ -688,6 +688,7 @@ type ChatStepResult struct {
 	ToolCalls []ChatToolCall // the id the provider gave, the tool name and the arguments as raw JSON
 	Finish    string         // stop, length, tool_calls or another short token
 	Usage     provider.Usage // input and output tokens, as section 5 records them
+	Raw       json.RawMessage // the assistant turn as the provider wrote it, for a provider that wants it back unchanged
 }
 ```
 
@@ -696,7 +697,7 @@ type ChatStepResult struct {
 - **Tool support is per model.** The model list says which models take tools (OpenRouter publishes it in the catalogue as `supported_parameters`); a model with no such mark is refused with the reason `model_no_tools` (SDD-017 section 14.5), not tried.
 - **What the plan grants.** A connection made by Sign in with ChatGPT is **never** used for a chat (D-164): the pages read on 2026-11-28 do not mention tools, and the service refuses a provider session over it (`details.reason` `sign_in_not_supported`) as it refuses an image or a voice (section 12.2). OpenRouter with a sign-in key is used as any key of OpenRouter, since the sign-in only returns the key.
 - **Google** had no text adapter (its adapter declared the capability `video` only). Epic 107 adds a text capability by API key (D-164, no Google OAuth); the wire format it uses is recorded in section 13.5 when the adapter is written, after reading the page of the provider.
-- `Emit` is called with text the model wrote. It is untrusted (section 9) and is scrubbed by the recorder before anything is stored or shown.
+- The text of a step is untrusted (section 9) and is scrubbed by the recorder before anything is stored or shown.
 
 ### 13.2 Cost and ledger of a turn
 
@@ -716,3 +717,16 @@ type ChatStepResult struct {
 ### 13.4 Tests (to be written when ADR-0054 is accepted)
 
 A fake server per wire format with recorded exchanges and no network: one step, several steps with tool calls, a stream cut short, a refusal, a rate limit, a plan usage limit, an answer that echoes the key, an estimate above a ceiling, a step that fits the budget and one that does not, and a ledger entry per step. No test makes a paid call.
+
+### 13.5 The wire formats read for the chat step (2026-11-28)
+
+Each adapter is written after its page was read, and its test fixtures are **built from the documented format, not recorded**: no real call, account or key was used. The step is non-streaming for every provider (the panel shows the text of a step when it ends).
+
+| Provider | Pages read | What they confirm | What they do not |
+| --- | --- | --- | --- |
+| OpenRouter (API key or sign-in key) | <https://openrouter.ai/docs/guides/features/tool-calling>, <https://openrouter.ai/docs/api-reference/overview> | Chat Completions `tools`, `tool_calls` on the assistant message, results as `role: tool` with `tool_call_id`, the `tools` array on every request of the loop, `finish_reason` `tool_calls`, `usage.prompt_tokens` and `completion_tokens` | which models take tools (per model: filter `supported_parameters=tools`) |
+| Anthropic (API key) | <https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools>, <https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls> | `tools` (name, description, input_schema), `tool_use` blocks, `stop_reason` `tool_use`, `tool_result` blocks first in the next user message with `tool_use_id`, `content`, `is_error`, the assistant content added back unchanged | the usage names on these pages (the adapter already reads `input_tokens` and `output_tokens` for text) |
+| OpenAI (API key, Responses API) | <https://developers.openai.com/api/docs/guides/function-calling> | function `tools` (type, name, description, parameters), `function_call` output items (call_id, name, arguments as a JSON string), `function_call_output` items (call_id, output), the output items kept in the next input (reasoning items travel with their calls) | the usage field names on that page (taken from the sign-in code of the adapter) |
+| Google (API key) | <https://aistudio.google.com/api-reference/generate-content> | `functionDeclarations`, a `functionCall` part (name, args), a `functionResponse` part (name, response), `finishReason`, `usageMetadata` `promptTokenCount` and `candidatesTokenCount` | the request role of a `functionResponse` part and the authentication header were not on the part of the page read (it was cut at 100,000 characters) |
+
+**Left out of provider sessions:** Google. The pages read do not confirm the whole exchange (the role of a function response, the header), so no `chat` capability is declared for it and no text adapter was written in this pass; the Gemini text adapter that D-164 asks for stays to be done after the author or a later read confirms the format. Anthropic and OpenAI were read as above; the Chat Completions form of OpenAI was not confirmed by the official page read, which recommends the Responses API, so it is not used.

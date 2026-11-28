@@ -685,3 +685,93 @@ func TestJobsRebuildKeepsTheRowsOfAnExistingWorkspace(t *testing.T) {
 		t.Fatalf("jobs after Down = %d, %v; want the 2 the old table can hold", n, err)
 	}
 }
+
+// Epic 107 task 4: the migration of the provider chat sessions keeps every row of a workspace that already has
+// chat profiles, sessions and a cost ledger, and reads each as a local agent with its totals unchanged.
+func TestChatProviderSessionsKeepsTheRowsAndTheTotalsOfAnExistingWorkspace(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, "file:"+filepath.ToSlash(filepath.Join(testfs.TempDir(t), "db.sqlite")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	all := All()
+	at := slices.IndexFunc(all, func(m schema.Migration) bool { return m.ID == "20261128200000_chat_provider_sessions" })
+	if at < 0 {
+		t.Fatal("the migration is not registered: update this test")
+	}
+
+	qopts := queue.DatabaseOptions{Table: "queue_jobs", FailedTable: "queue_failed_jobs"}
+	old, err := schema.NewMigrator(db, slices.Concat(queue.Migrations(qopts), all[:at]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, q := range []string{
+		`INSERT INTO timelines (id, name, schema_version, document, doc_sha256, width, height, fps_num, fps_den, created_ms, updated_ms, created_by)
+ VALUES ('prj_a', 'a', 1, '{}', 'x', 1, 1, 30, 1, 1, 1, 'local:ui')`,
+		`INSERT INTO agent_profiles (name, command, args_json, created_by, created_ms, updated_ms)
+ VALUES ('claude-code', '/bin/agent', '["--acp"]', 'local:ui', 1, 2)`,
+		`INSERT INTO cost_ledger (id, request_id, job_id, connection_id, project_id, kind, currency, estimate_micros, actual_micros, state, day, created_ms, settled_ms)
+ VALUES ('led_a', 'apr_a', 'job_a', 'con_a', 'prj_a', 'text.generate', 'USD', 500, 420, 'settled', '2026-11-28', 1, 2),
+        ('led_b', 'apr_b', 'job_b', 'con_a', 'prj_a', 'image.generate', 'USD', 900, NULL, 'reserved', '2026-11-28', 3, NULL),
+        ('led_c', 'apr_c', 'job_c', 'con_a', 'prj_a', 'text.generate', 'USD', 300, NULL, 'released', '2026-11-28', 4, 5)`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	spent := func() (n int64) {
+		err := db.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_micros, 0)
+ ELSE estimate_micros END), 0) FROM cost_ledger WHERE day = '2026-11-28' AND currency = 'USD' AND state IN ('reserved','settled')`).
+			Scan(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return n
+	}
+
+	before := spent()
+
+	full, err := schema.NewMigrator(db, slices.Concat(queue.Migrations(qopts), all[:at+1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ran, err := full.Up(ctx); err != nil || len(ran) != 1 {
+		t.Fatalf("Up = %v, %v; want the one migration", ran, err)
+	}
+
+	if after := spent(); after != before || after != 420+900 {
+		t.Fatalf("spent today = %d, was %d; want 1320 both times", after, before)
+	}
+
+	var mode, connection, model string
+	if err := db.QueryRowContext(ctx, `SELECT mode, connection_id, model FROM agent_profiles WHERE name = 'claude-code'`).
+		Scan(&mode, &connection, &model); err != nil || mode != "local_acp" || connection != "" || model != "" {
+		t.Fatalf("the old profile = %q %q %q, %v; want a local agent", mode, connection, model, err)
+	}
+
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM cost_ledger`).Scan(&n); err != nil || n != 3 {
+		t.Fatalf("ledger rows = %d, %v; want 3", n, err)
+	}
+
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE name = 'cost_ledger_request_id_index'`).
+		Scan(&n); err != nil || n != 1 {
+		t.Fatalf("the index of the ledger by request is missing: %d, %v", n, err)
+	}
+
+	if _, err := full.Rollback(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	if after := spent(); after != before {
+		t.Fatalf("after Down the spent today = %d, want %d", after, before)
+	}
+}

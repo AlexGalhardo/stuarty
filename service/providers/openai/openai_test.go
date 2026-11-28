@@ -45,7 +45,8 @@ func TestDescriptor(t *testing.T) {
 	if !slices.Equal(
 		d.Capabilities,
 		[]string{
-			provider.CapabilityText, provider.CapabilityImage, provider.CapabilityVoice, provider.CapabilityImageEdit,
+			provider.CapabilityText, provider.CapabilityChat, provider.CapabilityImage, provider.CapabilityVoice,
+			provider.CapabilityImageEdit,
 		},
 	) ||
 		!slices.Equal(d.CredentialKinds, []string{provider.CredentialAPIKey, provider.CredentialOAuth}) ||
