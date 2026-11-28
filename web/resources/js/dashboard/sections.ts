@@ -1,5 +1,6 @@
 import {
 	AudioLines,
+	AudioWaveform,
 	Brain,
 	Clapperboard,
 	Film,
@@ -27,6 +28,7 @@ export const SECTION_KEYS = [
 	"projects",
 	"edit-video",
 	"edit-image",
+	"edit-sound",
 	"write",
 	"record",
 	"visual-assets",
@@ -52,6 +54,7 @@ const ICONS: Record<SectionKey, LucideIcon> = {
 	projects: Folder,
 	"edit-video": Clapperboard,
 	"edit-image": ImagePlus,
+	"edit-sound": AudioWaveform,
 	write: PenLine,
 	record: Video,
 	"visual-assets": Images,
@@ -135,6 +138,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 			sectionItem("record"),
 			sectionItem("edit-video"),
 			sectionItem("edit-image"),
+			sectionItem("edit-sound"),
 			{
 				id: "history",
 				href: "/history",

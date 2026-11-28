@@ -50,6 +50,7 @@ const GENERATED_VALUE_IMPORTS = new Set([
 	"@/generated/limits",
 	"@/generated/commands.json",
 	"@/generated/errors",
+	"@/generated/audio-fx",
 ]);
 const R2_PREFIXES = [
 	"interpolate",
@@ -79,6 +80,7 @@ const TIME_PROPS = new Set([
 ]);
 const R5_ALLOWLIST = [
 	"timeline/geometry.ts",
+	"sound-editor/timeline/geometry.ts",
 	"timeline/gestures/",
 	"timeline/snapping.ts",
 	"timeline/items/stripTiles.ts",
@@ -156,6 +158,9 @@ function editorRelative(file: string): string | null {
 	// "image-editor/<folder>/<file>", and only its api/ folder may call the network.
 	const image = file.lastIndexOf("/image-editor/");
 	if (image >= 0) return file.slice(image + 1);
+	// The Sound Editor (SDD-012 section 26) is checked by the same rules, and only its api/ folder may call the network.
+	const sound = file.lastIndexOf("/sound-editor/");
+	if (sound >= 0) return file.slice(sound + 1);
 	const marker = "/editor/";
 	const at = file.lastIndexOf(marker);
 	return at < 0 ? null : file.slice(at + marker.length);
@@ -224,7 +229,8 @@ function checkFile(sf: SourceFile, rel: string, fileLabel: string): Finding[] {
 		folder === "api" ||
 		folder === "boot" ||
 		isDecodeWorker ||
-		rel.startsWith("image-editor/api/");
+		rel.startsWith("image-editor/api/") ||
+		rel.startsWith("sound-editor/api/");
 	const isSync = rel === "state/sync.ts";
 	const isPrefs = rel === "state/prefs.ts";
 	const r5Allowed = R5_ALLOWLIST.some((entry) => rel === entry || rel.startsWith(entry));

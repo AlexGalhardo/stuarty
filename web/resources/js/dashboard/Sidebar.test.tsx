@@ -65,6 +65,7 @@ describe("Sidebar", () => {
 			"Record",
 			"Video editor",
 			"Image editor",
+			"Sound editor",
 			"History",
 			"Videos",
 			"Images",

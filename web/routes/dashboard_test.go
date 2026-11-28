@@ -28,9 +28,9 @@ func TestDashboardSectionsMatchTheSidebar(t *testing.T) {
 		keys = append(keys, string(m[1]))
 	}
 
-	if len(keys) != 14 {
+	if len(keys) != 15 {
 		t.Fatalf(
-			"the sidebar lists %d sections, want 14: %v",
+			"the sidebar lists %d sections, want 15: %v",
 			len(keys),
 			keys,
 		)
@@ -38,7 +38,7 @@ func TestDashboardSectionsMatchTheSidebar(t *testing.T) {
 
 	// The sections with a page of their own, served by Pages.
 	own := []string{
-		"projects", "connections", "skills", "prompts", "memory", "edit-video", "edit-image", "visual-assets",
+		"projects", "connections", "skills", "prompts", "memory", "edit-video", "edit-image", "edit-sound", "visual-assets",
 		"video-assets", "sound-assets", "publish", "write", "webhooks", "record",
 	}
 
