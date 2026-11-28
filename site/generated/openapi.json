@@ -2862,6 +2862,16 @@
             },
             "type": "array"
           },
+          "lgg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiftGammaGain"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "wheels": {
             "anyOf": [
               {
@@ -3903,8 +3913,14 @@
           "asset": {
             "type": "string"
           },
+          "audio_lead": {
+            "type": "integer"
+          },
           "audio_muted": {
             "type": "boolean"
+          },
+          "audio_tail": {
+            "type": "integer"
           },
           "blend": {
             "enum": [
@@ -4047,6 +4063,16 @@
             },
             "type": "object"
           },
+          "lgg": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiftGammaGain"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "link": {
             "type": "string"
           },
@@ -4161,6 +4187,16 @@
             },
             "type": "array"
           },
+          "stabilization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stabilization"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "start": {
             "type": "integer"
           },
@@ -4197,6 +4233,16 @@
           },
           "track": {
             "type": "string"
+          },
+          "track_attach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackAttach"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "transition_in": {
             "anyOf": [
@@ -4482,6 +4528,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TranscribeResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "video_analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoAnalysisResult"
               },
               {
                 "type": "null"
@@ -5095,6 +5151,41 @@
           },
           "untrusted_notice": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LiftGammaGain": {
+        "properties": {
+          "gain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RGB"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gamma": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RGB"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RGB"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object"
@@ -6103,6 +6194,7 @@
               "caption.split",
               "clip.add",
               "clip.add_composition",
+              "clip.auto_color",
               "clip.blur_region",
               "clip.face_frame",
               "clip.remove_silences",
@@ -6111,6 +6203,7 @@
               "clip.set_blur",
               "clip.set_chroma_key",
               "clip.set_color",
+              "clip.set_color_wheels",
               "clip.set_effects",
               "clip.set_filter",
               "clip.set_flip",
@@ -6119,10 +6212,13 @@
               "clip.set_outline",
               "clip.set_shadow",
               "clip.set_speed",
+              "clip.set_speed_ramp",
+              "clip.set_stabilization",
               "composition.create_from_selection",
               "composition.expand",
               "font.add",
               "font.remove",
+              "item.attach_track",
               "item.crossfade",
               "item.delete",
               "item.duplicate",
@@ -6134,6 +6230,7 @@
               "item.rename",
               "item.repeat",
               "item.set_audio",
+              "item.set_audio_offset",
               "item.set_enabled",
               "item.set_transform",
               "item.set_transition",
@@ -6167,6 +6264,7 @@
               "text.apply_preset",
               "text.set",
               "timeline.close_gap",
+              "timeline.snap_to_beats",
               "track.add",
               "track.move",
               "track.remove",
@@ -6261,6 +6359,9 @@
           "clip.add_composition": {
             "$ref": "#/components/schemas/args.clip.add_composition"
           },
+          "clip.auto_color": {
+            "$ref": "#/components/schemas/args.clip.auto_color"
+          },
           "clip.blur_region": {
             "$ref": "#/components/schemas/args.clip.blur_region"
           },
@@ -6284,6 +6385,9 @@
           },
           "clip.set_color": {
             "$ref": "#/components/schemas/args.clip.set_color"
+          },
+          "clip.set_color_wheels": {
+            "$ref": "#/components/schemas/args.clip.set_color_wheels"
           },
           "clip.set_effects": {
             "$ref": "#/components/schemas/args.clip.set_effects"
@@ -6309,6 +6413,12 @@
           "clip.set_speed": {
             "$ref": "#/components/schemas/args.clip.set_speed"
           },
+          "clip.set_speed_ramp": {
+            "$ref": "#/components/schemas/args.clip.set_speed_ramp"
+          },
+          "clip.set_stabilization": {
+            "$ref": "#/components/schemas/args.clip.set_stabilization"
+          },
           "composition.create_from_selection": {
             "$ref": "#/components/schemas/args.composition.create_from_selection"
           },
@@ -6320,6 +6430,9 @@
           },
           "font.remove": {
             "$ref": "#/components/schemas/args.font.remove"
+          },
+          "item.attach_track": {
+            "$ref": "#/components/schemas/args.item.attach_track"
           },
           "item.crossfade": {
             "$ref": "#/components/schemas/args.item.crossfade"
@@ -6353,6 +6466,9 @@
           },
           "item.set_audio": {
             "$ref": "#/components/schemas/args.item.set_audio"
+          },
+          "item.set_audio_offset": {
+            "$ref": "#/components/schemas/args.item.set_audio_offset"
           },
           "item.set_enabled": {
             "$ref": "#/components/schemas/args.item.set_enabled"
@@ -6452,6 +6568,9 @@
           },
           "timeline.close_gap": {
             "$ref": "#/components/schemas/args.timeline.close_gap"
+          },
+          "timeline.snap_to_beats": {
+            "$ref": "#/components/schemas/args.timeline.snap_to_beats"
           },
           "track.add": {
             "$ref": "#/components/schemas/args.track.add"
@@ -8186,6 +8305,20 @@
           "updated_at": {
             "format": "date-time",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RGB": {
+        "properties": {
+          "b": {
+            "type": "integer"
+          },
+          "g": {
+            "type": "integer"
+          },
+          "r": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -10455,6 +10588,21 @@
         },
         "type": "object"
       },
+      "Stabilization": {
+        "properties": {
+          "max_crop_pct": {
+            "type": "integer"
+          },
+          "smoothness": {
+            "type": "integer"
+          },
+          "zoom": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "Stamp": {
         "properties": {
           "feather": {
@@ -11447,6 +11595,14 @@
         },
         "type": "object"
       },
+      "TrackAttach": {
+        "properties": {
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TrackInfo": {
         "properties": {
           "id": {
@@ -11647,7 +11803,13 @@
               "wipe",
               "spin",
               "shrink",
-              "grow"
+              "grow",
+              "whip_pan",
+              "zoom_in",
+              "zoom_out",
+              "slide_push",
+              "glitch",
+              "light_leak"
             ],
             "type": "string"
           }
@@ -11877,6 +12039,26 @@
           },
           "ok": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "VideoAnalysisResult": {
+        "properties": {
+          "analysis": {
+            "type": "string"
+          },
+          "asset_id": {
+            "type": "string"
+          },
+          "fps": {
+            "type": "integer"
+          },
+          "samples": {
+            "type": "integer"
+          },
+          "track": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -14517,6 +14699,26 @@
         ],
         "type": "object"
       },
+      "args.clip.auto_color": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "description": "A clip.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "strength": {
+            "description": "How much of the correction is kept, 0 to 100; default 100.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "type": "object"
+      },
       "args.clip.blur_region": {
         "additionalProperties": false,
         "properties": {
@@ -15115,6 +15317,98 @@
         ],
         "type": "object"
       },
+      "args.clip.set_color_wheels": {
+        "additionalProperties": false,
+        "properties": {
+          "gain": {
+            "additionalProperties": false,
+            "description": "The whites; {} removes the group.",
+            "properties": {
+              "b": {
+                "description": "Blue, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "g": {
+                "description": "Green, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "r": {
+                "description": "Red, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
+          "gamma": {
+            "additionalProperties": false,
+            "description": "The middle; {} removes the group.",
+            "properties": {
+              "b": {
+                "description": "Blue, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "g": {
+                "description": "Green, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "r": {
+                "description": "Red, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
+          "item_id": {
+            "description": "A clip.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "lift": {
+            "additionalProperties": false,
+            "description": "The blacks; {} removes the group.",
+            "properties": {
+              "b": {
+                "description": "Blue, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "g": {
+                "description": "Green, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              },
+              "r": {
+                "description": "Red, -100 to 100; default 0.",
+                "maximum": 100,
+                "minimum": -100,
+                "type": "integer"
+              }
+            },
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "type": "object"
+      },
       "args.clip.set_effects": {
         "additionalProperties": false,
         "properties": {
@@ -15578,6 +15872,71 @@
         ],
         "type": "object"
       },
+      "args.clip.set_speed_ramp": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "description": "A clip of a video asset, or an audio item.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "preset": {
+            "description": "montage, hero, bullet, jump_cut, flash_in or flash_out.",
+            "enum": [
+              "montage",
+              "hero",
+              "bullet",
+              "jump_cut",
+              "flash_in",
+              "flash_out"
+            ],
+            "type": "string"
+          },
+          "ripple": {
+            "description": "none (default) or track: shift the later items of the track.",
+            "enum": [
+              "none",
+              "track"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "preset"
+        ],
+        "type": "object"
+      },
+      "args.clip.set_stabilization": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "false removes the stabilization; default true.",
+            "type": "boolean"
+          },
+          "item_id": {
+            "description": "A clip of a video asset.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "max_crop_pct": {
+            "description": "The most the clip is enlarged to hide its borders, in percent, 0 to 25; default 8.",
+            "maximum": 25,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "smoothness": {
+            "description": "How smooth the camera becomes, 0 to 100; default 50.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "type": "object"
+      },
       "args.composition.create_from_selection": {
         "additionalProperties": false,
         "properties": {
@@ -15679,6 +16038,45 @@
         },
         "required": [
           "family"
+        ],
+        "type": "object"
+      },
+      "args.item.attach_track": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "description": "false removes the attachment; default true.",
+            "type": "boolean"
+          },
+          "item_id": {
+            "description": "The item that follows: a clip, text, caption, shape or composition.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "offset_x": {
+            "description": "Project pixels from the object to the centre of the item, -4096 to 4096; default 0.",
+            "maximum": 4096,
+            "minimum": -4096,
+            "type": "number"
+          },
+          "offset_y": {
+            "description": "As offset_x, downwards; default 0.",
+            "maximum": 4096,
+            "minimum": -4096,
+            "type": "number"
+          },
+          "source_item_id": {
+            "description": "The clip that holds the moving object; not needed with enabled false.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "track": {
+            "description": "The track of the job result to follow, when the asset has several; default the newest.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id"
         ],
         "type": "object"
       },
@@ -16027,6 +16425,30 @@
         ],
         "type": "object"
       },
+      "args.item.set_audio_offset": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "description": "A clip of a video asset with audio.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "lead": {
+            "description": "How long before the picture the audio starts (J cut); 0s removes it.",
+            "type": "string",
+            "x-vv-kind": "time"
+          },
+          "tail": {
+            "description": "How long after the picture the audio ends (L cut); 0s removes it.",
+            "type": "string",
+            "x-vv-kind": "time"
+          }
+        },
+        "required": [
+          "item_id"
+        ],
+        "type": "object"
+      },
       "args.item.set_enabled": {
         "additionalProperties": false,
         "properties": {
@@ -16092,7 +16514,7 @@
             "type": "string"
           },
           "direction": {
-            "description": "whip and wipe only: left (default), right, up or down.",
+            "description": "whip, wipe, whip_pan and slide_push only: left (default), right, up or down.",
             "enum": [
               "left",
               "right",
@@ -16120,7 +16542,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, or null to remove.",
+            "description": "fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak, or null to remove.",
             "enum": [
               "fade",
               "slide_left",
@@ -16134,6 +16556,12 @@
               "spin",
               "shrink",
               "grow",
+              "whip_pan",
+              "zoom_in",
+              "zoom_out",
+              "slide_push",
+              "glitch",
+              "light_leak",
               null
             ],
             "type": [
@@ -17516,6 +17944,74 @@
         "required": [
           "track_id",
           "at"
+        ],
+        "type": "object"
+      },
+      "args.timeline.snap_to_beats": {
+        "additionalProperties": false,
+        "properties": {
+          "every": {
+            "description": "Beats per clip: 1, 2 or 4; default 1.",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "item_ids": {
+            "description": "The clips, in the order they play.",
+            "items": {
+              "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reference_id": {
+            "description": "The music item whose markers are the beats.",
+            "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "transition": {
+            "additionalProperties": false,
+            "description": "A transition for the start of every clip but the first.",
+            "properties": {
+              "duration": {
+                "description": "Length of the transition; default 0.25s, shortened to fit the clip.",
+                "type": "string",
+                "x-vv-kind": "time"
+              },
+              "kind": {
+                "description": "A transition kind of item.set_transition.",
+                "enum": [
+                  "fade",
+                  "slide_left",
+                  "slide_right",
+                  "slide_up",
+                  "slide_down",
+                  "zoom",
+                  "whip",
+                  "dip",
+                  "wipe",
+                  "spin",
+                  "shrink",
+                  "grow",
+                  "whip_pan",
+                  "zoom_in",
+                  "zoom_out",
+                  "slide_push",
+                  "glitch",
+                  "light_leak"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "reference_id",
+          "item_ids"
         ],
         "type": "object"
       },
