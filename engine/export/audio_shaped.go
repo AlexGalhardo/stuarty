@@ -207,27 +207,7 @@ func stretch(pcm []byte, pos []int64) []byte {
 		return out
 	}
 
-	have := int64(len(pcm) / bytesPerFrame)
-	sample := func(i int64, ch int) int64 {
-		if i < 0 || i >= have {
-			return 0
-		}
-
-		return le16(pcm[int(i)*bytesPerFrame+2*ch:])
-	}
-
-	// How much the hop from a goes with the one from b, every step samples: their correlation. After a silence
-	// every place is as good, so the one that is on time stays and a short sound is not stepped over.
-	alike := func(a, b, step int64) int64 {
-		var sum int64
-
-		for x := int64(0); x < stretchHop; x += step {
-			sum += (sample(a+x, 0) + sample(a+x, 1)) * (sample(b+x, 0) + sample(b+x, 1))
-		}
-
-		return sum
-	}
-
+	src := stereo(pcm)
 	n := int64(len(pos))
 	next := pos[0] // where the piece before goes on
 
@@ -235,31 +215,18 @@ func stretch(pcm []byte, pos []int64) []byte {
 		// The piece is heard whole one hop later, so that is where it must be on time.
 		end := min(at+stretchHop, n-1)
 		want := pos[end] - (end - at)
-		best, score := want, int64(0)
-
-		search := func(centre, reach, step, every int64) {
-			score = alike(next, centre, every)
-			best = centre
-
-			for d := step; d <= reach; d += step {
-				for _, b := range [2]int64{centre - d, centre + d} {
-					if s := alike(next, b, every); s > score {
-						best, score = b, s
-					}
-				}
-			}
-		}
+		best := want
 
 		if next != want { // at the speed of the source there is nothing to look for
-			search(want, stretchSearch, stretchCoarse, stretchCoarse)
-			search(best, stretchCoarse-1, 1, stretchCoarse/2)
+			best = src.match(next, want, stretchSearch, stretchCoarse, stretchCoarse)
+			best = src.match(next, best, stretchCoarse-1, 1, stretchCoarse/2)
 		}
 
 		for x := int64(0); x < stretchHop && at+x < n; x++ {
 			for ch := range audio.Channels {
-				v := (sample(next+x, ch)*(stretchHop-x) + sample(best+x, ch)*x + stretchHop/2) / stretchHop
+				v := (src.sample(next+x, ch)*(stretchHop-x) + src.sample(best+x, ch)*x + stretchHop/2) / stretchHop
 				if next == best {
-					v = sample(best+x, ch)
+					v = src.sample(best+x, ch)
 				}
 
 				putLE16(out[int(at+x)*bytesPerFrame+2*ch:], v)
@@ -270,6 +237,44 @@ func stretch(pcm []byte, pos []int64) []byte {
 	}
 
 	return out
+}
+
+// stereo is 16-bit sound with silence outside it.
+type stereo []byte
+
+func (s stereo) sample(i int64, ch int) int64 {
+	if i < 0 || i >= int64(len(s)/bytesPerFrame) {
+		return 0
+	}
+
+	return le16(s[int(i)*bytesPerFrame+2*ch:])
+}
+
+// alike is how much the hop from a goes with the one from b, every step samples: their correlation.
+func (s stereo) alike(a, b, step int64) int64 {
+	var sum int64
+
+	for x := int64(0); x < stretchHop; x += step {
+		sum += (s.sample(a+x, 0) + s.sample(a+x, 1)) * (s.sample(b+x, 0) + s.sample(b+x, 1))
+	}
+
+	return sum
+}
+
+// match is the place within reach of centre, in steps, whose hop goes best with the one from a. After a silence
+// every place is as good, so centre, which is on time, stays and a short sound is not stepped over.
+func (s stereo) match(a, centre, reach, step, every int64) int64 {
+	best, score := centre, s.alike(a, centre, every)
+
+	for d := step; d <= reach; d += step {
+		for _, b := range [2]int64{centre - d, centre + d} {
+			if v := s.alike(a, b, every); v > score {
+				best, score = b, v
+			}
+		}
+	}
+
+	return best
 }
 
 // le16 is the signed 16-bit little-endian sample at the start of b.

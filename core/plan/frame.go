@@ -330,7 +330,8 @@ func (p *planner) mediaLayer(l Layer, it *timeline.Item, r int, a animated) (Lay
 			Rot: a.rotation, FlipX: it.FlipX, FlipY: it.FlipY,
 		})
 		a.x, a.y, a.scale = a.x+dx, a.y+dy, a.scale*s.Zoom
-		l.Rotation = round3(a.rotation + turn) // Scale stays the one of the item, which a drag of the editor starts from
+		// Scale stays the one of the item, which a drag of the editor starts from.
+		l.Rotation = round3(a.rotation + turn)
 	}
 
 	l.CX, l.CY = round3(a.x), round3(a.y)

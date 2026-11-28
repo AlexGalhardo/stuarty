@@ -24,7 +24,6 @@ const (
 )
 
 // at is the pixel (x, y); the caller keeps both inside the picture.
-func (g *Gray) at(x, y int) int { return int(g.Pix[y*g.W+x]) }
 
 // shrink averages squares of f by f pixels.
 func (g *Gray) shrink(f int) *Gray {

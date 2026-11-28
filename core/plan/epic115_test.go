@@ -130,7 +130,12 @@ func TestSpeedMappingIsExactAtEveryFrameRate(t *testing.T) {
 				it.Asset, it.SourceIn = "ast_v", 7
 				it.SpeedCurve, it.Speed = curve, timeline.CurveMean(curve)
 				d.Assets["ast_v"] = timeline.Asset{
-					ID: "ast_v", Kind: timeline.AssetVideo, FrameRate: source, FrameCount: 100000, Width: 1080, Height: 1920,
+					ID:         "ast_v",
+					Kind:       timeline.AssetVideo,
+					FrameRate:  source,
+					FrameCount: 100000,
+					Width:      1080,
+					Height:     1920,
 				}
 				put(d, it)
 
@@ -149,8 +154,17 @@ func TestSpeedMappingIsExactAtEveryFrameRate(t *testing.T) {
 						}
 					}
 
-					if s := window.Layers[0].SourceSeconds[r]; math.Abs(s*float64(source.Num)/float64(source.Den)-float64(got)) > 0.6 {
-						t.Fatalf("%s at %d fps: the window shows %v s at frame %d, the plan source frame %d", name, fps, s, r, got)
+					if s := window.Layers[0].SourceSeconds[r]; math.Abs(
+						s*float64(source.Num)/float64(source.Den)-float64(got),
+					) > 0.6 {
+						t.Fatalf(
+							"%s at %d fps: the window shows %v s at frame %d, the plan source frame %d",
+							name,
+							fps,
+							s,
+							r,
+							got,
+						)
 					}
 
 					for k := range steps {
@@ -234,7 +248,8 @@ func TestStabilizationMovesEveryFrame(t *testing.T) {
 			}
 
 			if r >= 300 && r < 330 {
-				if l := window.Layers[0]; l.CX[r-300] != now.CX || l.CY[r-300] != now.CY || l.Rotation[r-300] != now.Rotation {
+				if l := window.Layers[0]; l.CX[r-300] != now.CX || l.CY[r-300] != now.CY ||
+					l.Rotation[r-300] != now.Rotation {
 					t.Fatalf("%s: the window differs from the plan at frame %d", name, r)
 				}
 			}

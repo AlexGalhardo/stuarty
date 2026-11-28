@@ -88,7 +88,15 @@ func TestAttachFollowsThePath(t *testing.T) {
 
 	for i := range want {
 		if math.Abs(x[i]-want[i]) > 1e-9 || math.Abs(y[i]-860) > 1e-9 || math.Abs(size[i]-wantSize[i]) > 1e-9 {
-			t.Errorf("frame %d = (%v, %v) size %v, want (%v, 860) size %v", i, x[i], y[i], size[i], want[i], wantSize[i])
+			t.Errorf(
+				"frame %d = (%v, %v) size %v, want (%v, 860) size %v",
+				i,
+				x[i],
+				y[i],
+				size[i],
+				want[i],
+				wantSize[i],
+			)
 		}
 	}
 

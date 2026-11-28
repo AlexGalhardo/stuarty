@@ -30,14 +30,14 @@ func init() {
 }
 
 type itemAttachTrackArgs struct {
-	ItemID       string            `json:"item_id"                  desc:"The item that follows: a clip, text, caption, shape or composition."                         pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	SourceItemID string            `json:"source_item_id,omitempty" desc:"The clip that holds the moving object; not needed with enabled false."                       pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	OffsetX      *float64          `json:"offset_x,omitempty"       desc:"Project pixels from the object to the centre of the item, -4096 to 4096; default 0."                                                                min:"-4096" max:"4096"`
-	OffsetY      *float64          `json:"offset_y,omitempty"       desc:"As offset_x, downwards; default 0."                                                                                                                 min:"-4096" max:"4096"`
+	ItemID       string            `json:"item_id"                  desc:"The item that follows: a clip, text, caption, shape or composition."                    pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	SourceItemID string            `json:"source_item_id,omitempty" desc:"The clip that holds the moving object; not needed with enabled false."                  pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	OffsetX      *float64          `json:"offset_x,omitempty"       desc:"Project pixels from the object to the centre of the item, -4096 to 4096; default 0."                                                           min:"-4096" max:"4096"`
+	OffsetY      *float64          `json:"offset_y,omitempty"       desc:"As offset_x, downwards; default 0."                                                                                                            min:"-4096" max:"4096"`
 	FollowScale  *bool             `json:"follow_scale,omitempty"   desc:"true also follows the size of the object; default false."`
 	Enabled      *bool             `json:"enabled,omitempty"        desc:"false removes the attachment; default true."`
 	Track        string            `json:"track,omitempty"          desc:"The track of the job result to follow, when the asset has several; default the newest."`
-	Resolved     *ResolvedAnalysis `json:"resolved,omitempty"       desc:"Filled by the service from the track analysis of the asset; never sent by a caller."                                                                                       internal:"true"`
+	Resolved     *ResolvedAnalysis `json:"resolved,omitempty"       desc:"Filled by the service from the track analysis of the asset; never sent by a caller."                                                                                  internal:"true"`
 }
 
 // attachedProps are the properties an attachment writes.
@@ -102,7 +102,12 @@ func applyItemAttachTrack(c *Context, a *itemAttachTrackArgs) error {
 	}
 
 	if position := c.captionPosition(&it); position != "custom" {
-		return Errorf(CodeInvalidState, "Caption %s is placed by its style position, %s, not by x and y.", it.ID, position).
+		return Errorf(
+			CodeInvalidState,
+			"Caption %s is placed by its style position, %s, not by x and y.",
+			it.ID,
+			position,
+		).
 			WithHint("Set position custom first, with caption.set_style or track.set_caption_style.").
 			WithPath("args.item_id")
 	}
@@ -150,8 +155,8 @@ func (c *Context) trackedClip(a *itemAttachTrackArgs) (src timeline.Item, asset 
 			WithHint("Name the clip that holds the moving object.").WithPath("args.source_item_id")
 	}
 
-	if err = idForm("args.source_item_id", timeline.PrefixItem, a.SourceItemID); err != nil {
-		return src, asset, err
+	if e := idForm("args.source_item_id", timeline.PrefixItem, a.SourceItemID); e != nil {
+		return src, asset, e
 	}
 
 	if src, err = c.item(a.SourceItemID); err != nil {
@@ -159,8 +164,14 @@ func (c *Context) trackedClip(a *itemAttachTrackArgs) (src timeline.Item, asset 
 	}
 
 	if src.Type != timeline.ItemClip {
-		return src, asset, Errorf(CodeTypeMismatch, "Item %s is %s item, not a clip.", a.SourceItemID, article(src.Type)).
-			WithHint("Name the clip of the video that holds the object.").WithPath("args.source_item_id")
+		return src, asset, Errorf(
+			CodeTypeMismatch,
+			"Item %s is %s item, not a clip.",
+			a.SourceItemID,
+			article(src.Type),
+		).
+			WithHint("Name the clip of the video that holds the object.").
+			WithPath("args.source_item_id")
 	}
 
 	asset, ok := c.Doc.Assets[src.Asset]

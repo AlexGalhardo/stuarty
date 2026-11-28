@@ -26,10 +26,10 @@ func init() {
 }
 
 type clipSpeedRampArgs struct {
-	ItemID string          `json:"item_id"          desc:"A clip of a video asset, or an audio item."                                           pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Preset string          `json:"preset,omitempty" desc:"montage, hero, bullet, jump_cut, flash_in or flash_out. Not with points."                                                                    enum:"montage,hero,bullet,jump_cut,flash_in,flash_out"`
-	Points []rampPointArgs `json:"points,omitempty" desc:"Your own ramp: first pos_permille 0, last 1000, increasing. Not with preset."                                                                                                                       minitems:"2" maxitems:"8"`
-	Ripple string          `json:"ripple,omitempty" desc:"none (default) or track: shift the later items of the track."                                                                                enum:"none,track"`
+	ItemID string          `json:"item_id"          desc:"A clip of a video asset, or an audio item."                                   pattern:"^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Preset string          `json:"preset,omitempty" desc:"montage, hero, bullet, jump_cut, flash_in or flash_out. Not with points."                                                            enum:"montage,hero,bullet,jump_cut,flash_in,flash_out"`
+	Points []rampPointArgs `json:"points,omitempty" desc:"Your own ramp: first pos_permille 0, last 1000, increasing. Not with preset."                                                                                                               minitems:"2" maxitems:"8"`
+	Ripple string          `json:"ripple,omitempty" desc:"none (default) or track: shift the later items of the track."                                                                        enum:"none,track"`
 }
 
 type rampPointArgs struct {
@@ -59,7 +59,11 @@ func applyClipSetSpeedRamp(c *Context, a *clipSpeedRampArgs) error {
 
 		g := int(gcd(int64(p.SpeedPct), 100))
 		pt := timeline.SpeedPoint{
-			T: float64(p.PosPermille) / 1000, Speed: timeline.Rational{Num: p.SpeedPct / g, Den: 100 / g}, Easing: p.Easing,
+			T: float64(
+				p.PosPermille,
+			) / 1000,
+			Speed:  timeline.Rational{Num: p.SpeedPct / g, Den: 100 / g},
+			Easing: p.Easing,
 		}
 
 		if p.Easing == "linear" {
@@ -71,7 +75,8 @@ func applyClipSetSpeedRamp(c *Context, a *clipSpeedRampArgs) error {
 
 	if msg := timeline.CurveError(curve); msg != "" {
 		return Errorf(CodeValidation, "args.points is not a speed ramp: %s.", msg).
-			WithHint("Use 2 to 8 points from pos_permille 0 to 1000, each after the one before.").WithPath("args.points")
+			WithHint("Use 2 to 8 points from pos_permille 0 to 1000, each after the one before.").
+			WithPath("args.points")
 	}
 
 	points := make([]speedPointArgs, len(curve))
