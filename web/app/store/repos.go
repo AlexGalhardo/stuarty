@@ -38,6 +38,8 @@ func (r repos) BrandKit() service.BrandKitRepo           { return brandKitRepo(r
 func (r repos) Connections() connections.Store           { return connectionRepo(r) }
 func (r repos) Approvals() approval.Store                { return approvalRepo(r) }
 func (r repos) Images() service.ImageRepo                { return imageRepo(r) }
+func (r repos) Sounds() service.SoundRepo                { return soundRepo(r) }
+func (r repos) SoundCheckpoints() service.CheckpointRepo { return soundCheckpoints(r.ex) }
 func (r repos) AssetLibrary() assets.Store               { return assetLibraryRepo(r) }
 func (r repos) Publications() publish.Store              { return publicationRepo(r) }
 func (r repos) Blog() destinations.Store                 { return blogRepo(r) }

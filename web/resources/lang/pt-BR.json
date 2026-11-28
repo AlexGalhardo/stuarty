@@ -609,6 +609,7 @@
         "image_redo": "Refaz uma alteração de uma imagem.",
         "image_export": "Exporta uma imagem para um arquivo.",
         "image_import": "Importa um arquivo de imagem.",
+        "image_analyze": "Mede a sonoridade de um som.",
         "library_search": "Busca nas suas notas de memória, skills e prompts.",
         "library_list": "Lista as suas notas, skills ou prompts.",
         "library_get": "Lê uma nota, uma skill ou um prompt.",

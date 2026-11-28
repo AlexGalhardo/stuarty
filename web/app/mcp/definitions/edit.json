@@ -1,15 +1,15 @@
 {
  "name": "edit",
- "description": "Change a project (project_id) or image (domain=image, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.",
+ "description": "Change a project (project_id), image or sound (domain, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.",
  "inputSchema": {
   "type": "object",
   "properties": {
    "domain": {
     "enum": [
      "video",
-     "image"
-    ],
-    "default": "video"
+     "image",
+     "audio"
+    ]
    },
    "project_id": {
     "type": "string",
@@ -21,7 +21,7 @@
    },
    "image_id": {
     "type": "string",
-    "pattern": "^img_[0-9a-hjkmnp-tv-z]{10}$"
+    "pattern": "^(img|aud)_[0-9a-hjkmnp-tv-z]{10}$"
    },
    "base_revision": {
     "type": "integer",

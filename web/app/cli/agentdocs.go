@@ -92,6 +92,8 @@ func AgentDocsInputs() agentdocs.Inputs {
 		revertCmd, diffCmd, checkpointCreateCmd, checkpointListCmd, checkpointRenameCmd, checkpointRemoveCmd, agentDocs,
 		imageImport, imageRevert, imageDiff, imageCheckpointCreate, imageCheckpointList, imageCheckpointRename,
 		imageCheckpointRemove, assetRenameCmd, assetPathCmd, assetImportCmd, assetUnlinkCmd,
+		soundCreate, soundList, soundShow, soundEdit, soundUndo, soundRedo, soundExport,
+		soundAnalyze, soundRevert, soundDiff, soundCheckpointCreate, soundCheckpointList, soundCheckpointRename, soundCheckpointRemove,
 	} {
 		inLibrary[s.name] = true
 	}

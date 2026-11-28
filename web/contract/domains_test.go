@@ -200,6 +200,7 @@ func TestCommandHelpFindsAnImageOperationWithNoDomain(t *testing.T) {
 var batchPaths = map[string]struct{ tool, command, route string }{
 	command.DomainVideo: {"edit", "edit", "POST /projects/{}/edit"},
 	command.DomainImage: {"edit", "image:edit", "POST /images/{}/edit"},
+	command.DomainAudio: {"edit", "sound:edit", "POST /audio-docs/{}/edit"},
 }
 
 // TestEveryRegistryHasABatchPathOnEverySurface iterates the domains of the registry, not a table of this test: a

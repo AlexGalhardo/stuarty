@@ -79,7 +79,7 @@ func voice(seconds int) [2][]float32 {
 }
 
 // decodeMeasure decodes a file with the FFmpeg of the tests and measures it as a listener would.
-func decodeMeasure(t *testing.T, path string) audio.Loudness {
+func decodeMeasure(t *testing.T, path string) audio.MixLoudness {
 	t.Helper()
 
 	bin := filepath.Join(os.Getenv(envTestFFmpegDir), exe("ffmpeg"))
@@ -98,7 +98,7 @@ func decodeMeasure(t *testing.T, path string) audio.Loudness {
 
 	m.Write(samples)
 
-	return audio.Loudness{Measurement: m.Result(), LRA: m.LRA()}
+	return audio.MixLoudness{Measurement: m.Result(), LRA: m.LRA()}
 }
 
 func TestSoundExportEveryFormat(t *testing.T) {
@@ -287,6 +287,62 @@ func TestSoundMetadataEscapesAndNumbersChapters(t *testing.T) {
 	long := SoundMetadata(SoundTags{Title: strings.Repeat("é", 600)}, nil, 1)
 	if len(long) > 600 {
 		t.Errorf("a title of %d bytes was written whole", len(long))
+	}
+}
+
+// logicalLines reads an ffmetadata file as FFmpeg does: a line break after an odd run of backslashes continues the
+// value of the line.
+func logicalLines(text string) []string {
+	var (
+		lines []string
+		cur   strings.Builder
+	)
+
+	for line := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+		trailing := len(line) - len(strings.TrimRight(line, "\\"))
+		cur.WriteString(line)
+
+		if trailing%2 == 1 {
+			cur.WriteString("\n")
+
+			continue
+		}
+
+		lines = append(lines, cur.String())
+		cur.Reset()
+	}
+
+	return lines
+}
+
+// TestSecurity_T187_SoundTagsCannotInjectMetadataSections: a title or a comment that carries a line break and the
+// head of a section stays inside its own tag: the file has the sections and the tags that the job wrote, no more.
+func TestSecurity_T187_SoundTagsCannotInjectMetadataSections(t *testing.T) {
+	hostile := "x\n[CHAPTER]\nSTART=0\nEND=1\ntitle=forged\nartist=forged"
+	chapters := []SoundChapter{{0, "Intro"}, {5000, hostile}}
+
+	for _, comments := range []bool{false, true} {
+		got := soundMetadata(SoundTags{Title: hostile, Comment: hostile}, chapters, 9000, comments)
+
+		var sections, artists int
+
+		for _, line := range logicalLines(got) {
+			switch {
+			case line == "[CHAPTER]":
+				sections++
+			case strings.HasPrefix(line, "artist="):
+				artists++
+			}
+		}
+
+		want := 2
+		if comments {
+			want = 0
+		}
+
+		if sections != want || artists != 0 {
+			t.Errorf("comments=%v: %d sections, %d artists, want %d and 0:\n%s", comments, sections, artists, want, got)
+		}
 	}
 }
 

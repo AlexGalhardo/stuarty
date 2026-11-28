@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	coreaudio "github.com/AlexGalhardo/stuarty/core/audio"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	coreimage "github.com/AlexGalhardo/stuarty/core/image"
 )
@@ -84,6 +85,8 @@ func TestDiscoveryListsTheRegistry(t *testing.T) {
 			want = len(publicNames(command.Default()))
 		case "image":
 			want = len(publicNames(coreimage.Registry()))
+		case "audio":
+			want = len(publicNames(coreaudio.Registry()))
 		}
 
 		if d.Operations != want {

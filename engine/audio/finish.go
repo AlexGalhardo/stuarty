@@ -21,19 +21,19 @@ type FinishOptions struct {
 	Seed uint64
 }
 
-// Loudness is the measurement of a mix.
-type Loudness struct {
+// MixLoudness is the measurement of a mix.
+type MixLoudness struct {
 	Measurement
 	LRA float64 `json:"lra"`
 }
 
 // FinishResult is what the loudness stage did.
 type FinishResult struct {
-	Measured Loudness `json:"measured"` // the mix as it came, before the stage
-	Final    Loudness `json:"final"`    // the mix as written
-	GainDB   float64  `json:"gain_db"`  // the gain applied before the limiter
-	Passes   int      `json:"passes"`
-	Limited  bool     `json:"limited"` // the limiter took anything off
+	Measured MixLoudness `json:"measured"` // the mix as it came, before the stage
+	Final    MixLoudness `json:"final"`    // the mix as written
+	GainDB   float64     `json:"gain_db"`  // the gain applied before the limiter
+	Passes   int         `json:"passes"`
+	Limited  bool        `json:"limited"` // the limiter took anything off
 }
 
 // The limits of the search of the loudness stage.
@@ -126,7 +126,7 @@ type passParams struct {
 }
 
 type passOut struct {
-	l       Loudness
+	l       MixLoudness
 	limited bool
 }
 
@@ -245,7 +245,7 @@ func finishPass(src io.ReadSeeker, frames int64, dst io.Writer, p passParams) (p
 	}
 
 	return passOut{
-		l:       Loudness{Measurement: run.meter.Result(), LRA: run.meter.LRA()},
+		l:       MixLoudness{Measurement: run.meter.Result(), LRA: run.meter.LRA()},
 		limited: run.lim != nil && run.lim.reduced,
 	}, nil
 }

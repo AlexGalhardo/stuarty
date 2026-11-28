@@ -5,10 +5,34 @@ Sound documents: tracks, clips, effects, loudness, export to WAV, FLAC, MP3, AAC
 
 ## How to reach it
 
-MCP tools: `command_help`. Tools that take `domain=audio`: `command_help`.
+MCP tools: `edit`, `command_help`, `history`, `image`. Tools that take `domain=audio`: `edit`, `command_help`, `history`, `image`.
 
-CLI: no command yet.
+CLI: `stuarty audio` lists the commands of the domain and `stuarty audio <verb>` runs one; the full names stay valid.
+
+- `sound:create`: create an audio document, blank or with one clip of a sound or video file
+- `sound:list`: list the audio documents
+- `sound:show`: describe an audio document: its tracks, clips, effects, findings and its revision
+- `sound:edit`: apply a batch of sound operations (stuarty command:help --domain audio lists them)
+- `sound:undo`: undo the last step of the caller on a sound
+- `sound:redo`: redo the last undone step of the caller on a sound
+- `sound:export`: export an audio document to a WAV, FLAC, MP3, AAC or Opus file at its loudness target
+- `sound:analyze`: measure the mix of an audio document: loudness, true peak, range, and the response of an equaliser
+- `sound:revert`: go back to the document of an earlier revision of a sound, as a new step that sound:undo takes back
+- `sound:diff`: list what changed between two revisions of a sound, most significant first
+- `sound:checkpoint:create`: name a revision of a sound so that it can be gone back to
+- `sound:checkpoint:list`: list the checkpoints of a sound, newest revision first
+- `sound:checkpoint:rename`: rename a checkpoint of a sound, and change its note
+- `sound:checkpoint:remove`: remove a checkpoint of a sound; no revision is removed
 
 ## Operations
 
-No edit operations yet. The domain is reached through the tools and commands above; operations that a later epic registers in it appear here, and `command_help domain=audio` lists them.
+These 33 operations go in the `operations` of `edit` with `domain=audio`, grouped by namespace; `command_help domain=audio` lists them with their summaries and `command_help name=<operation> domain=audio` gives the arguments of one.
+
+- `audio`: create, set
+- `clip`: add, crossfade, delete, duplicate, move, remove_silences, reverse, set_fade, set_gain, set_speed, slip, split, trim
+- `envelope`: remove_point, set_point
+- `fx`: add, apply_preset, move, remove, set
+- `loudness`: normalize
+- `marker`: add, remove, set
+- `master`: set_target_lufs
+- `track`: add, move, mute, remove, solo, update

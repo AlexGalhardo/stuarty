@@ -1,6 +1,6 @@
 ---
 title: "image"
-description: "Images. Images."
+description: "Images. Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Images. action=create (preset or width+height; or from_template+values), list, show, edit (operations: command_help domain=image), undo, redo, export, import (path or hash of an image file; image_id adds a layer).
+Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).
 
 ## Behaviour
 
@@ -27,8 +27,9 @@ These are the annotations of the tool definition, the hints a client uses to dec
 
 | Argument | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | `string`, one of 8 values | yes |  |
-| `image_id` | `string` | no | pattern `^img_[0-9a-hjkmnp-tv-z]{10}$` |
+| `action` | `string`, one of 9 values | yes |  |
+| `domain` | `image`, `audio` | no |  |
+| `image_id` | `string` | no | pattern `^(img\|aud)_[0-9a-hjkmnp-tv-z]{10}$` |
 | `base_revision` | `integer` | no |  |
 | `operations` | array of `object` | no |  |
 | `operations[].op` | `string` | no |  |

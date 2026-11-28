@@ -1,6 +1,6 @@
 ---
 title: "edit"
-description: "Edit project. Change a project (project_id) or image (domain=image, image_id)."
+description: "Edit project. Change a project (project_id), image or sound (domain, image_id)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Change a project (project_id) or image (domain=image, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.
+Change a project (project_id), image or sound (domain, image_id). Atomic batch, one undo step. base_revision: last revision read. Times need a unit. Operation names, args: command_help. dry_run: check only. idempotency_key: safe retries.
 
 ## Behaviour
 
@@ -27,10 +27,10 @@ These are the annotations of the tool definition, the hints a client uses to dec
 
 | Argument | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `domain` | `video`, `image` | no | default `"video"` |
+| `domain` | `video`, `image`, `audio` | no |  |
 | `project_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
 | `timeline_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
-| `image_id` | `string` | no | pattern `^img_[0-9a-hjkmnp-tv-z]{10}$` |
+| `image_id` | `string` | no | pattern `^(img\|aud)_[0-9a-hjkmnp-tv-z]{10}$` |
 | `base_revision` | `integer` | yes | min 0 |
 | `operations` | array of `object` | yes | at least 1 items; at most 200 items |
 | `operations[].op` | `string` | yes |  |
@@ -77,7 +77,7 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 | [`caption.from_transcript`](/docs/mcp/tools/edit/caption.from_transcript) | Creates captions for the speech of a clip from its transcript. | `edit` |
 | [`caption.import_subtitles`](/docs/mcp/tools/edit/caption.import_subtitles) | Creates one caption per cue of an SRT or WebVTT text. | `edit` |
 | [`caption.list_styles`](/docs/mcp/tools/edit/caption.list_styles) | Describes the named caption styles. | `edit` |
-| [`caption.merge`](/docs/mcp/tools/edit/caption.merge) | Joins two captions of one track into one that spans both. | `edit` |
+| [`caption.merge`](/docs/mcp/tools/edit/caption.merge) | Joins two captions of a track into one. | `edit` |
 | [`caption.retime_from_clip`](/docs/mcp/tools/edit/caption.retime_from_clip) | Retimes captions linked to a clip after it is moved, trimmed or sped up. | `edit` |
 | [`caption.set_breaks`](/docs/mcp/tools/edit/caption.set_breaks) | Sets the forced line breaks of a caption. | `edit` |
 | [`caption.set_style`](/docs/mcp/tools/edit/caption.set_style) | Sets, changes or clears the style override of one caption. | `edit` |
@@ -93,7 +93,7 @@ Each member of `operations` is `{ op, args }`. Every operation has its own page 
 | [`clip.set_blur`](/docs/mcp/tools/edit/clip.set_blur) | Sets the blur radius of a visual item. | `edit` |
 | [`clip.set_chroma_key`](/docs/mcp/tools/edit/clip.set_chroma_key) | Keys out one colour of a clip, such as a green screen. | `edit` |
 | [`clip.set_color`](/docs/mcp/tools/edit/clip.set_color) | Grades a clip: basic colour, LUT, HSL, wheels and curves. | `edit` |
-| [`clip.set_effects`](/docs/mcp/tools/edit/clip.set_effects) | Sets a clip's effects: motion blur, glow, vignette, grain, RGB split, shake. | `edit` |
+| [`clip.set_effects`](/docs/mcp/tools/edit/clip.set_effects) | Sets a clip's effects: blur, glow, vignette, grain, RGB split, shake. | `edit` |
 | [`clip.set_filter`](/docs/mcp/tools/edit/clip.set_filter) | Sets the colour filter of a visual item and its strength. | `edit` |
 | [`clip.set_flip`](/docs/mcp/tools/edit/clip.set_flip) | Mirrors a visual item horizontally, vertically or both. | `edit` |
 | [`clip.set_framing`](/docs/mcp/tools/edit/clip.set_framing) | Sets how a clip fits the frame and how much of each side is cropped. | `edit` |

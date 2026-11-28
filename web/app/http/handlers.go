@@ -283,6 +283,7 @@ func (h *apiHandler) registerAll() {
 	})
 	h.registerHistoryOps()
 	h.registerImageHistoryOps()
+	h.registerSounds()
 	register(h, "projects.lint", func(c *web.Ctx, in lintIn) (service.LintResult, error) {
 		// The fit check of a preset is its own route; a query that asks for it here is refused, not ignored.
 		for _, name := range []string{"preset", "start", "end"} {

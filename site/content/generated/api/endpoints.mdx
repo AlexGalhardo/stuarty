@@ -247,6 +247,31 @@ Every operation has its own page with the parameters, the body, the responses an
 | `POST` | `/api/v1/images/import` | [`images.import`](/docs/api/images.import) | Import an image file into a new image document, or as a layer of one |
 | `POST` | `/api/v1/images/import/file` | [`images.import_file`](/docs/api/images.import_file) | Import an image file sent as the body of the request into a new image document, or as a layer of one |
 
+## Sound
+
+| Method | Path | Operation | Summary |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/audio-docs` | [`audio_docs.list`](/docs/api/audio_docs.list) | List the audio documents |
+| `POST` | `/api/v1/audio-docs` | [`audio_docs.create`](/docs/api/audio_docs.create) | Create an audio document, blank or from a sound or video file |
+| `GET` | `/api/v1/audio-docs/{id}` | [`audio_docs.get`](/docs/api/audio_docs.get) | Describe an audio document: tracks, clips, findings and text view |
+| `GET` | `/api/v1/audio-docs/{id}/checkpoints` | [`audio_docs.checkpoints.list`](/docs/api/audio_docs.checkpoints.list) | List the checkpoints of an audio document |
+| `POST` | `/api/v1/audio-docs/{id}/checkpoints` | [`audio_docs.checkpoints.create`](/docs/api/audio_docs.checkpoints.create) | Name a revision of an audio document |
+| `PATCH` | `/api/v1/audio-docs/{id}/checkpoints/{name}` | [`audio_docs.checkpoints.rename`](/docs/api/audio_docs.checkpoints.rename) | Rename a checkpoint of an audio document |
+| `DELETE` | `/api/v1/audio-docs/{id}/checkpoints/{name}` | [`audio_docs.checkpoints.remove`](/docs/api/audio_docs.checkpoints.remove) | Remove a checkpoint of an audio document, never a revision |
+| `GET` | `/api/v1/audio-docs/{id}/diff` | [`audio_docs.diff`](/docs/api/audio_docs.diff) | List what changed between two revisions of an audio document |
+| `POST` | `/api/v1/audio-docs/{id}/edit` | [`audio_docs.edit`](/docs/api/audio_docs.edit) | Apply a batch of audio operations |
+| `POST` | `/api/v1/audio-docs/{id}/export` | [`audio_docs.export`](/docs/api/audio_docs.export) | Export an audio document to a WAV, FLAC, MP3, AAC or Opus file at its loudness target |
+| `GET` | `/api/v1/audio-docs/{id}/exports/{name}` | [`audio_docs.exports.get`](/docs/api/audio_docs.exports.get) | Download a file that a sound export wrote |
+| `GET` | `/api/v1/audio-docs/{id}/history` | [`audio_docs.history`](/docs/api/audio_docs.history) | List the latest batches of an audio document |
+| `GET` | `/api/v1/audio-docs/{id}/loudness` | [`audio_docs.loudness`](/docs/api/audio_docs.loudness) | Measure the mix of an audio document: loudness, true peak, series and equaliser response |
+| `GET` | `/api/v1/audio-docs/{id}/preview` | [`audio_docs.preview`](/docs/api/audio_docs.preview) | The rendered mix of an audio document as a 16-bit WAV, with range requests |
+| `POST` | `/api/v1/audio-docs/{id}/redo` | [`audio_docs.redo`](/docs/api/audio_docs.redo) | Redo the latest undone step of the caller on an audio document |
+| `POST` | `/api/v1/audio-docs/{id}/revert` | [`audio_docs.revert`](/docs/api/audio_docs.revert) | Go back to an earlier revision of an audio document as a new step |
+| `GET` | `/api/v1/audio-docs/{id}/spectrogram` | [`audio_docs.spectrogram`](/docs/api/audio_docs.spectrogram) | The spectrogram of the mix of an audio document over a range |
+| `POST` | `/api/v1/audio-docs/{id}/undo` | [`audio_docs.undo`](/docs/api/audio_docs.undo) | Undo the latest step of the caller on an audio document |
+| `GET` | `/api/v1/audio-docs/{id}/waveform` | [`audio_docs.waveform`](/docs/api/audio_docs.waveform) | The peaks of the mix of an audio document, or of a clip, over a range |
+| `POST` | `/api/v1/audio-docs/import/file` | [`audio_docs.import_file`](/docs/api/audio_docs.import_file) | Import a sound file or a microphone take sent as the body of the request into a new audio document, or onto a track of one |
+
 ## Approvals
 
 | Method | Path | Operation | Summary |

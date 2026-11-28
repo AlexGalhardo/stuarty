@@ -128,6 +128,24 @@ func TestPages(t *testing.T) {
 		}
 	}
 
+	// Edit Sound has its own pages (epic 118): the list, and the editor of a document whose id has the shape of one.
+	if res := page("/edit-sound"); res.status != http.StatusOK ||
+		!strings.Contains(string(res.body), `EditSound\/Index`) {
+		t.Errorf("/edit-sound = %d, want the sound list page", res.status)
+	}
+
+	if res := page("/edit-sound/aud_0123456789"); res.status != http.StatusOK ||
+		!strings.Contains(string(res.body), `EditSound\/Show`) ||
+		!strings.Contains(string(res.body), `"audioId":"aud_0123456789"`) {
+		t.Errorf("/edit-sound/aud_0123456789 = %d, want the editor page", res.status)
+	}
+
+	for _, p := range []string{"/edit-sound/not-an-id", "/edit-sound/aud_0123", "/edit-sound/AUD_0123456789"} {
+		if res := page(p); res.status != http.StatusNotFound {
+			t.Errorf("%s = %d, want 404", p, res.status)
+		}
+	}
+
 	// The teleprompter of a project has its own page (epic 66): the id has the shape of a project's.
 	if res := page("/projects/prj_7k2m9x4q1b/teleprompter"); res.status != http.StatusOK ||
 		!strings.Contains(string(res.body), `Teleprompter\/Show`) ||

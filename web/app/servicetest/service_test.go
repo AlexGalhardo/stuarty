@@ -22,6 +22,8 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 
+	const id = "aud_0000000001"
+
 	checks := map[string]func() error{
 		"ProjectList":   func() error { _, err := e.svc.ProjectList(ctx, service.ProjectListRequest{}); return err },
 		"ProjectCreate": func() error { _, err := testproject.CreateWithTimeline(ctx, e.svc, "x"); return err },
@@ -921,6 +923,87 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			_, err := e.svc.RecordingProposalDecide(ctx, service.RecordingProposalDecideRequest{
 				ID: "rec_0000000001", ProposalID: "prp_0000000001",
 			})
+			return err
+		},
+		"SoundCreate": func() error {
+			_, err := e.svc.SoundCreate(ctx, service.SoundCreateRequest{})
+			return err
+		},
+		"SoundList": func() error {
+			_, err := e.svc.SoundList(ctx, service.SoundListRequest{})
+			return err
+		},
+		"SoundDescribe": func() error {
+			_, err := e.svc.SoundDescribe(ctx, service.SoundDescribeRequest{SoundID: id})
+			return err
+		},
+		"SoundEdit": func() error {
+			_, err := e.svc.SoundEdit(ctx, service.SoundEditRequest{SoundID: id})
+			return err
+		},
+		"SoundUndo": func() error {
+			_, err := e.svc.SoundUndo(ctx, service.SoundStepRequest{SoundID: id})
+			return err
+		},
+		"SoundRedo": func() error {
+			_, err := e.svc.SoundRedo(ctx, service.SoundStepRequest{SoundID: id})
+			return err
+		},
+		"SoundRevert": func() error {
+			_, err := e.svc.SoundRevert(ctx, service.SoundRevertRequest{SoundID: id})
+			return err
+		},
+		"SoundDiff": func() error {
+			_, err := e.svc.SoundDiff(ctx, service.SoundDiffRequest{SoundID: id})
+			return err
+		},
+		"SoundCheckpointCreate": func() error {
+			_, err := e.svc.SoundCheckpointCreate(ctx, service.SoundCheckpointCreateRequest{SoundID: id, Name: "x"})
+			return err
+		},
+		"SoundCheckpointList": func() error {
+			_, err := e.svc.SoundCheckpointList(ctx, service.SoundCheckpointListRequest{SoundID: id})
+			return err
+		},
+		"SoundCheckpointRename": func() error {
+			_, err := e.svc.SoundCheckpointRename(ctx, service.SoundCheckpointRenameRequest{SoundID: id, Name: "x", NewName: "y"})
+			return err
+		},
+		"SoundCheckpointRemove": func() error {
+			_, err := e.svc.SoundCheckpointRemove(ctx, service.SoundCheckpointRemoveRequest{SoundID: id, Name: "x"})
+			return err
+		},
+		"SoundExport": func() error {
+			_, err := e.svc.SoundExport(ctx, service.SoundExportRequest{SoundID: id})
+			return err
+		},
+		"SoundAnalyze": func() error {
+			_, err := e.svc.SoundAnalyze(ctx, service.SoundAnalyzeRequest{SoundID: id})
+			return err
+		},
+		"SoundImportFile": func() error {
+			_, err := e.svc.SoundImportFile(ctx, service.SoundImportFileRequest{Body: strings.NewReader("x"), Size: 1})
+			return err
+		},
+		"SoundWaveform": func() error {
+			_, err := e.svc.SoundWaveform(ctx, service.SoundWaveformRequest{SoundID: id})
+			return err
+		},
+		"SoundSpectrogram": func() error {
+			_, err := e.svc.SoundSpectrogram(ctx, service.SoundSpectrogramRequest{SoundID: id})
+			return err
+		},
+		"SoundHistory": func() error {
+			_, err := e.svc.SoundHistory(ctx, service.SoundHistoryRequest{SoundID: id})
+			return err
+		},
+		"SoundFile": func() error {
+			_, err := e.svc.SoundFile(ctx, service.SoundFileRequest{SoundID: id, Name: "1-000000000000.wav"})
+			return err
+		},
+		"SoundPreview": func() error {
+			_, err := e.svc.SoundPreview(ctx, service.SoundPreviewRequest{SoundID: id})
+
 			return err
 		},
 		"RecordingUploadBegin": func() error {

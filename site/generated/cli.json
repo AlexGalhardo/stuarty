@@ -4138,6 +4138,434 @@
       ]
     },
     {
+      "name": "sound:create",
+      "domain": "audio",
+      "summary": "create an audio document, blank or with one clip of a sound or video file",
+      "usage": [
+        "stuarty sound:create [--hash h | --path file] [--name n]"
+      ],
+      "example": "stuarty sound:create --path /home/ana/voice/take-1.wav --name \"Episode 12\"",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "name of the sound (default: the name of the file)"
+        },
+        {
+          "name": "rate",
+          "type": "integer",
+          "usage": "sample rate, 48000 (default) or 44100"
+        },
+        {
+          "name": "hash",
+          "type": "string",
+          "usage": "a sound or video already in the workspace (asset:list shows its hash)"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "usage": "an absolute path to an audio or video file on the machine of the server"
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "link the sound to this project"
+        },
+        {
+          "name": "wait-ms",
+          "type": "integer",
+          "usage": "how long to wait for a file to be ingested, 0 to 25000 (default 10000)"
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "usage": "identifier for the sound (omit it in network mode: the server chooses)"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:list",
+      "domain": "audio",
+      "summary": "list the audio documents",
+      "usage": [
+        "stuarty sound:list [--project p]"
+      ],
+      "example": "stuarty sound:list --json",
+      "flags": [
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "only the sounds linked to this project"
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "usage": "continue a list from this cursor"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "default": "20",
+          "usage": "items per page"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:show",
+      "domain": "audio",
+      "summary": "describe an audio document: its tracks, clips, effects, findings and its revision",
+      "usage": [
+        "stuarty sound:show <id>"
+      ],
+      "example": "stuarty sound:show aud_7k2m9x4q1b",
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:edit",
+      "domain": "audio",
+      "summary": "apply a batch of sound operations (stuarty command:help --domain audio lists them)",
+      "usage": [
+        "stuarty sound:edit <id> <op> k=v..."
+      ],
+      "example": "stuarty sound:edit aud_7k2m9x4q1b loudness.normalize preset=podcast_stereo",
+      "flags": [
+        {
+          "name": "ops",
+          "type": "string",
+          "usage": "a JSON file with the batch, or - for standard input: {\"operations\":[{\"op\":\"item.move\",\"args\":{\"item_id\":\"itm_m1n2p3q4r5\",\"start\":\"2s\"}}]}, or only the array of {op, args}; base_revision, idempotency_key and dry_run may sit beside operations"
+        },
+        {
+          "name": "base",
+          "type": "integer",
+          "usage": "the revision the batch was planned against (default: the current one)"
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "usage": "idempotency key"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "sound:undo",
+      "domain": "audio",
+      "summary": "undo the last step of the caller on a sound",
+      "usage": [
+        "stuarty sound:undo <id>"
+      ],
+      "example": "stuarty sound:undo aud_7k2m9x4q1b",
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "sound:redo",
+      "domain": "audio",
+      "summary": "redo the last undone step of the caller on a sound",
+      "usage": [
+        "stuarty sound:redo <id>"
+      ],
+      "example": "stuarty sound:redo aud_7k2m9x4q1b",
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "sound:export",
+      "domain": "audio",
+      "summary": "export an audio document to a WAV, FLAC, MP3, AAC or Opus file at its loudness target",
+      "usage": [
+        "stuarty sound:export <id> [--format f]"
+      ],
+      "example": "stuarty sound:export aud_7k2m9x4q1b --format mp3 --bitrate 192 --title \"Episode 12\"",
+      "flags": [
+        {
+          "name": "format",
+          "type": "string",
+          "default": "wav",
+          "usage": "wav, flac, mp3, aac or opus"
+        },
+        {
+          "name": "depth",
+          "type": "integer",
+          "usage": "16, 24 or 32 for a wav; 16 or 24 for a flac (default 24)"
+        },
+        {
+          "name": "bitrate",
+          "type": "integer",
+          "usage": "24 to 320 kbps, for mp3, aac and opus"
+        },
+        {
+          "name": "vbr",
+          "type": "integer",
+          "usage": "0 (best) to 9, for mp3, instead of a bit rate"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "usage": "the title tag (default: the name of the sound)"
+        },
+        {
+          "name": "artist",
+          "type": "string",
+          "usage": "the artist tag"
+        },
+        {
+          "name": "album",
+          "type": "string",
+          "usage": "the album tag"
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "usage": "the date tag"
+        },
+        {
+          "name": "comment",
+          "type": "string",
+          "usage": "the comment tag"
+        },
+        {
+          "name": "to-library",
+          "type": "boolean",
+          "default": "false",
+          "usage": "also keep the file as a Sound Asset"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:analyze",
+      "domain": "audio",
+      "summary": "measure the mix of an audio document: loudness, true peak, range, and the response of an equaliser",
+      "usage": [
+        "stuarty sound:analyze <id> [--fx afx_...] [--series]"
+      ],
+      "example": "stuarty sound:analyze aud_7k2m9x4q1b --json",
+      "flags": [
+        {
+          "name": "fx",
+          "type": "string",
+          "usage": "the id of an eq effect: its response is returned"
+        },
+        {
+          "name": "series",
+          "type": "boolean",
+          "default": "false",
+          "usage": "one point per 100 ms of the meters and the spectrum"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:revert",
+      "domain": "audio",
+      "summary": "go back to the document of an earlier revision of a sound, as a new step that sound:undo takes back",
+      "usage": [
+        "stuarty sound:revert <id> (--revision n | --checkpoint name) [--base n] [--dry-run]"
+      ],
+      "example": "stuarty sound:revert aud_7k2m9x4q1b --checkpoint \"before the agent\" --dry-run",
+      "flags": [
+        {
+          "name": "revision",
+          "type": "integer",
+          "usage": "the revision to go back to"
+        },
+        {
+          "name": "checkpoint",
+          "type": "string",
+          "usage": "the name of a checkpoint to go back to"
+        },
+        {
+          "name": "base",
+          "type": "integer",
+          "usage": "the revision you read (default the current one); an older one conflicts with other actors' changes"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file",
+        "dry-run"
+      ]
+    },
+    {
+      "name": "sound:diff",
+      "domain": "audio",
+      "summary": "list what changed between two revisions of a sound, most significant first",
+      "usage": [
+        "stuarty sound:diff <id> (--from n | --from-checkpoint name) [--until n]"
+      ],
+      "example": "stuarty sound:diff aud_7k2m9x4q1b --from 12",
+      "flags": [
+        {
+          "name": "from",
+          "type": "integer",
+          "usage": "the revision the diff starts from"
+        },
+        {
+          "name": "from-checkpoint",
+          "type": "string",
+          "usage": "the name of a checkpoint the diff starts from"
+        },
+        {
+          "name": "until",
+          "type": "integer",
+          "usage": "the revision the diff ends at (default the current one)"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:checkpoint:create",
+      "domain": "audio",
+      "summary": "name a revision of a sound so that it can be gone back to",
+      "usage": [
+        "stuarty sound:checkpoint:create <id> --name <name> [--note t] [--revision n]"
+      ],
+      "example": "stuarty sound:checkpoint:create aud_7k2m9x4q1b --name \"before the agent\"",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "1 to 60 characters, no slash"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "usage": "up to 300 characters"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "usage": "the revision to name (default the current one)"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:checkpoint:list",
+      "domain": "audio",
+      "summary": "list the checkpoints of a sound, newest revision first",
+      "usage": [
+        "stuarty sound:checkpoint:list <id>"
+      ],
+      "example": "stuarty sound:checkpoint:list aud_7k2m9x4q1b --json",
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:checkpoint:rename",
+      "domain": "audio",
+      "summary": "rename a checkpoint of a sound, and change its note",
+      "usage": [
+        "stuarty sound:checkpoint:rename <id> --name <name> --new-name <name> [--note t]"
+      ],
+      "example": "stuarty sound:checkpoint:rename aud_7k2m9x4q1b --name draft --new-name \"first cut\"",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "the checkpoint to rename"
+        },
+        {
+          "name": "new-name",
+          "type": "string",
+          "usage": "the new name"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "usage": "replaces the note when given"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
+      "name": "sound:checkpoint:remove",
+      "domain": "audio",
+      "summary": "remove a checkpoint of a sound; no revision is removed",
+      "usage": [
+        "stuarty sound:checkpoint:remove <id> --name <name>"
+      ],
+      "example": "stuarty sound:checkpoint:remove aud_7k2m9x4q1b --name draft",
+      "flags": [
+        {
+          "name": "name",
+          "type": "string",
+          "usage": "the checkpoint to remove"
+        }
+      ],
+      "globals": [
+        "json",
+        "workspace",
+        "actor",
+        "key-file"
+      ]
+    },
+    {
       "name": "asset:list",
       "domain": "asset",
       "summary": "list the files of the library, with origin, tags and reuse",

@@ -119,6 +119,8 @@ func (p *projectTx) BrandKit() service.BrandKitRepo           { return p.tx.Bran
 func (p *projectTx) Connections() connections.Store           { return p.tx.Connections() }
 func (p *projectTx) Approvals() approval.Store                { return p.tx.Approvals() }
 func (p *projectTx) Images() service.ImageRepo                { return p.tx.Images() }
+func (p *projectTx) Sounds() service.SoundRepo                { return p.tx.Sounds() }
+func (p *projectTx) SoundCheckpoints() service.CheckpointRepo { return p.tx.SoundCheckpoints() }
 func (p *projectTx) AssetLibrary() assets.Store               { return p.tx.AssetLibrary() }
 func (p *projectTx) Publications() publish.Store              { return p.tx.Publications() }
 func (p *projectTx) Blog() destinations.Store                 { return p.tx.Blog() }

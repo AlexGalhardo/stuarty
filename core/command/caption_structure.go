@@ -22,7 +22,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "caption.merge",
-		Summary: "Joins two captions of one track into one that spans both.",
+		Summary: "Joins two captions of a track into one.",
 		Description: "The caption that starts first keeps its identifier, style and position and takes the words of " +
 			"the other; the other is removed. Captions with keyframes cannot be merged.",
 		Example: `{"item_ids": ["itm_s6t7v8w9x0", "itm_c3d4e5f6g7"]}`,

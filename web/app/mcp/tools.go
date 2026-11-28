@@ -257,6 +257,15 @@ func edit(ctx context.Context, svc service.Service, raw json.RawMessage) (*toolO
 		return nil, err
 	}
 
+	if domain == command.DomainAudio {
+		if err := checkMembers("edit", domain, raw, []string{"image_id"},
+			[]string{"project_id", "timeline_id"}); err != nil {
+			return nil, err
+		}
+
+		return soundEdit(ctx, svc, in.ImageID, in.BaseRevision, in.Operations, in.IdempotencyKey, in.DryRun)
+	}
+
 	if domain == command.DomainImage {
 		if err := checkMembers(
 			"edit",
@@ -351,6 +360,10 @@ func history(ctx context.Context, svc service.Service, raw json.RawMessage) (*to
 
 	if domain == command.DomainImage {
 		return imageHistory(ctx, svc, raw, &in)
+	}
+
+	if domain == command.DomainAudio {
+		return soundHistory(ctx, svc, raw, &in)
 	}
 
 	if err := checkMembers("history", domain, raw, []string{"project_id"}, []string{"image_id"}); err != nil {

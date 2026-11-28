@@ -1460,6 +1460,116 @@ var Endpoints = []Endpoint{
 		ID: "images.events", Method: http.MethodGet, Path: "/images/{id}/events", Scope: service.ScopeRead,
 		Uncounted: true, Status: 200, Summary: "Stream the events of an image document",
 	},
+	// The audio documents and the Sound Editor of SDD-026.
+	{
+		ID: "audio_docs.create", Method: http.MethodPost, Path: "/audio-docs", Scope: service.ScopeEdit,
+		Service: "SoundCreate", Status: 200, Summary: "Create an audio document, blank or from a sound or video file",
+	},
+	{
+		ID: "audio_docs.list", Method: http.MethodGet, Path: "/audio-docs", Scope: service.ScopeRead,
+		Service: "SoundList", Status: 200, Summary: "List the audio documents",
+	},
+	{
+		ID:      "audio_docs.get",
+		Method:  http.MethodGet,
+		Path:    "/audio-docs/{id}",
+		Scope:   service.ScopeRead,
+		Service: "SoundDescribe",
+		Status:  200,
+		Summary: "Describe an audio document: tracks, clips, findings and text view",
+	},
+	{
+		ID: "audio_docs.edit", Method: http.MethodPost, Path: "/audio-docs/{id}/edit", Scope: service.ScopeEdit,
+		Service: "SoundEdit", Status: 200, Summary: "Apply a batch of audio operations",
+	},
+	{
+		ID: "audio_docs.undo", Method: http.MethodPost, Path: "/audio-docs/{id}/undo", Scope: service.ScopeEdit,
+		Service: "SoundUndo", Status: 200, Summary: "Undo the latest step of the caller on an audio document",
+	},
+	{
+		ID: "audio_docs.redo", Method: http.MethodPost, Path: "/audio-docs/{id}/redo", Scope: service.ScopeEdit,
+		Service: "SoundRedo", Status: 200, Summary: "Redo the latest undone step of the caller on an audio document",
+	},
+	{
+		ID:      "audio_docs.revert",
+		Method:  http.MethodPost,
+		Path:    "/audio-docs/{id}/revert",
+		Scope:   service.ScopeEdit,
+		Service: "SoundRevert",
+		Status:  200,
+		Summary: "Go back to an earlier revision of an audio document as a new step",
+	},
+	{
+		ID: "audio_docs.diff", Method: http.MethodGet, Path: "/audio-docs/{id}/diff", Scope: service.ScopeRead,
+		Service: "SoundDiff", Status: 200, Summary: "List what changed between two revisions of an audio document",
+	},
+	{
+		ID: "audio_docs.checkpoints.list", Method: http.MethodGet, Path: "/audio-docs/{id}/checkpoints",
+		Scope: service.ScopeRead, Service: "SoundCheckpointList", Status: 200,
+		Summary: "List the checkpoints of an audio document",
+	},
+	{
+		ID: "audio_docs.checkpoints.create", Method: http.MethodPost, Path: "/audio-docs/{id}/checkpoints",
+		Scope: service.ScopeEdit, Service: "SoundCheckpointCreate", Status: 201,
+		Summary: "Name a revision of an audio document",
+	},
+	{
+		ID: "audio_docs.checkpoints.rename", Method: http.MethodPatch, Path: "/audio-docs/{id}/checkpoints/{name}",
+		Scope: service.ScopeEdit, Service: "SoundCheckpointRename", Status: 200,
+		Summary: "Rename a checkpoint of an audio document",
+	},
+	{
+		ID: "audio_docs.checkpoints.remove", Method: http.MethodDelete, Path: "/audio-docs/{id}/checkpoints/{name}",
+		Scope: service.ScopeEdit, Service: "SoundCheckpointRemove", Status: 200,
+		Summary: "Remove a checkpoint of an audio document, never a revision",
+	},
+	{
+		ID: "audio_docs.export", Method: http.MethodPost, Path: "/audio-docs/{id}/export", Scope: service.ScopeEdit,
+		Service: "SoundExport", Status: 200,
+		Summary: "Export an audio document to a WAV, FLAC, MP3, AAC or Opus file at its loudness target",
+	},
+	{
+		ID: "audio_docs.loudness", Method: http.MethodGet, Path: "/audio-docs/{id}/loudness", Scope: service.ScopeRead,
+		Service: "SoundAnalyze", Status: 200, MaxInFlight: 2,
+		Summary: "Measure the mix of an audio document: loudness, true peak, series and equaliser response",
+	},
+	{
+		ID:      "audio_docs.import_file",
+		Method:  http.MethodPost,
+		Path:    "/audio-docs/import/file",
+		Scope:   service.ScopeEdit,
+		Service: "SoundImportFile",
+		Status:  200,
+		Summary: "Import a sound file or a microphone take sent as the body of the request into a new audio document, or onto a track of one",
+	},
+	{
+		ID: "audio_docs.waveform", Method: http.MethodGet, Path: "/audio-docs/{id}/waveform", Scope: service.ScopeRead,
+		Service: "SoundWaveform", Uncounted: true, MaxInFlight: 4, Status: 200,
+		Summary: "The peaks of the mix of an audio document, or of a clip, over a range",
+	},
+	{
+		ID: "audio_docs.spectrogram", Method: http.MethodGet, Path: "/audio-docs/{id}/spectrogram",
+		Scope: service.ScopeRead, Service: "SoundSpectrogram", Uncounted: true, MaxInFlight: 2, Status: 200,
+		Summary: "The spectrogram of the mix of an audio document over a range",
+	},
+	{
+		ID: "audio_docs.preview", Method: http.MethodGet, Path: "/audio-docs/{id}/preview", Scope: service.ScopeRead,
+		Service: "SoundPreview", Uncounted: true, MaxInFlight: 2, Status: 200,
+		Summary: "The rendered mix of an audio document as a 16-bit WAV, with range requests",
+	},
+	{
+		ID: "audio_docs.history", Method: http.MethodGet, Path: "/audio-docs/{id}/history", Scope: service.ScopeRead,
+		Service: "SoundHistory", Status: 200, Summary: "List the latest batches of an audio document",
+	},
+	{
+		ID:      "audio_docs.exports.get",
+		Method:  http.MethodGet,
+		Path:    "/audio-docs/{id}/exports/{name}",
+		Scope:   service.ScopeRead,
+		Service: "SoundFile",
+		Status:  200,
+		Summary: "Download a file that a sound export wrote",
+	},
 	{
 		ID: "agents.profiles.list", Method: http.MethodGet, Path: "/agents/profiles", Scope: service.ScopeRead,
 		Service: "AgentProfileList", Status: 200, Summary: "List the agents the chat may host and the suggestions",

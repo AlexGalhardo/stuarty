@@ -241,6 +241,31 @@
       ]
     },
     {
+      "tag": "Sound",
+      "pages": [
+        "audio_docs.list",
+        "audio_docs.create",
+        "audio_docs.get",
+        "audio_docs.checkpoints.list",
+        "audio_docs.checkpoints.create",
+        "audio_docs.checkpoints.rename",
+        "audio_docs.checkpoints.remove",
+        "audio_docs.diff",
+        "audio_docs.edit",
+        "audio_docs.export",
+        "audio_docs.exports.get",
+        "audio_docs.history",
+        "audio_docs.loudness",
+        "audio_docs.preview",
+        "audio_docs.redo",
+        "audio_docs.revert",
+        "audio_docs.spectrogram",
+        "audio_docs.undo",
+        "audio_docs.waveform",
+        "audio_docs.import_file"
+      ]
+    },
+    {
       "tag": "Approvals",
       "pages": [
         "approval-rules.list",

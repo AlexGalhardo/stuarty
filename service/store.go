@@ -80,6 +80,10 @@ type Repos interface {
 	Fonts() FontRepo
 	BrandKit() BrandKitRepo
 	Images() ImageRepo
+	// Sounds is the audio documents (SDD-005 section 5.13.1) and SoundCheckpoints their checkpoints, the same
+	// repository over `audio_checkpoints` with the id of the document in the ProjectID of a row.
+	Sounds() SoundRepo
+	SoundCheckpoints() CheckpointRepo
 	Connections() connections.Store
 	Approvals() approval.Store
 	// Accounts is the one local account of the workspace (SDD-005 section 5.17).

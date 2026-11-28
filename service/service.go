@@ -227,6 +227,30 @@ type Service interface {
 	ImageFrame(ctx context.Context, req ImageFrameRequest) (*ImageFrameResult, error)
 	ImageHistory(ctx context.Context, req ImageHistoryRequest) (*ImageHistoryResult, error)
 	ImageFile(ctx context.Context, req ImageFileRequest) (*File, error)
+
+	// The audio documents and the Sound Editor (SDD-026 section 9).
+	SoundCreate(ctx context.Context, req SoundCreateRequest) (*SoundCreateResult, error)
+	SoundList(ctx context.Context, req SoundListRequest) (*SoundListResult, error)
+	SoundDescribe(ctx context.Context, req SoundDescribeRequest) (*SoundDescribeResult, error)
+	SoundEdit(ctx context.Context, req SoundEditRequest) (*SoundEditResult, error)
+	SoundUndo(ctx context.Context, req SoundStepRequest) (*SoundStepResult, error)
+	SoundRedo(ctx context.Context, req SoundStepRequest) (*SoundStepResult, error)
+	SoundRevert(ctx context.Context, req SoundRevertRequest) (*SoundRevertResult, error)
+	SoundDiff(ctx context.Context, req SoundDiffRequest) (*SoundDiffResult, error)
+	SoundCheckpointCreate(ctx context.Context, req SoundCheckpointCreateRequest) (*Checkpoint, error)
+	SoundCheckpointList(ctx context.Context, req SoundCheckpointListRequest) (*SoundCheckpointListResult, error)
+	SoundCheckpointRename(ctx context.Context, req SoundCheckpointRenameRequest) (*Checkpoint, error)
+	SoundCheckpointRemove(ctx context.Context, req SoundCheckpointRemoveRequest) (*Checkpoint, error)
+	SoundExport(ctx context.Context, req SoundExportRequest) (*SoundExportResult, error)
+	SoundAnalyze(ctx context.Context, req SoundAnalyzeRequest) (*SoundAnalyzeResult, error)
+	// SoundImportFile, SoundWaveform, SoundSpectrogram, SoundPreview, SoundHistory and SoundFile are the bytes of a
+	// request and the reads of the Sound Editor screen (SDD-012 section 26); HTTP only.
+	SoundImportFile(ctx context.Context, req SoundImportFileRequest) (*SoundCreateResult, error)
+	SoundWaveform(ctx context.Context, req SoundWaveformRequest) (*SoundWaveformResult, error)
+	SoundSpectrogram(ctx context.Context, req SoundSpectrogramRequest) (*SoundSpectrogramResult, error)
+	SoundPreview(ctx context.Context, req SoundPreviewRequest) (*File, error)
+	SoundHistory(ctx context.Context, req SoundHistoryRequest) (*SoundHistoryResult, error)
+	SoundFile(ctx context.Context, req SoundFileRequest) (*File, error)
 	// ConnectionList and ConnectionGet read the destinations the user connected; ConnectionCreate,
 	// ConnectionRemove and ConnectionTest are for an administrator. No result carries a credential
 	// (SDD-014 section 5).
@@ -449,6 +473,9 @@ type Options struct {
 	Log *slog.Logger
 	// WebP encodes the WebP export of an image; without one that format answers webp_unavailable (SDD-021 section 6).
 	WebP export.WebPEncoder
+	// SoundRunner runs the FFmpeg of the sound operations: the decoding of the sound of a video and the encoding of an
+	// export (SDD-026 section 7); without one they answer that FFmpeg is not available.
+	SoundRunner *ffmpeg.Runner
 	// JobWait is how long TrashEmpty waits for the jobs of a trashed project to stop; zero is 15 s.
 	JobWait time.Duration
 	// SchedulerClock is the clock the publication scheduler sleeps on; tests move it. Default: the service
@@ -510,8 +537,11 @@ type svc struct {
 	jobWait     time.Duration
 	agents      *agenthost.Host // the hosted agent chat; nil without a host (SDD-017)
 	webp        export.WebPEncoder
-	doctorMu    sync.Mutex
-	doctorCaps  *ffmpeg.Capabilities
+	// soundRunner is Options.SoundRunner; soundRenders serializes the renders of one document.
+	soundRunner  *ffmpeg.Runner
+	soundRenders soundLocks
+	doctorMu     sync.Mutex
+	doctorCaps   *ffmpeg.Capabilities
 
 	// The screen recordings of this process (SDD-025): the helper, the reason it is missing, the longest recording
 	// and the sessions that are running.
@@ -596,6 +626,7 @@ func New(o Options) (Service, error) {
 		jobWait:     o.JobWait,
 		agents:      o.Agents,
 		webp:        o.WebP,
+		soundRunner: o.SoundRunner,
 		startedAt:   time.Now(),
 
 		capture: o.Capture, captureReason: o.CaptureReason, recMaxSeconds: o.RecordingMaxSeconds,

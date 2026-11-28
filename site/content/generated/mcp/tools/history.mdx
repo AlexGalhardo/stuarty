@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Timeline revisions and checkpoints. Undo skips later changes by others. For images use domain=image and image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.
+Timeline revisions and checkpoints. Undo skips later changes by others. For images or sound: domain=image\|audio, image_id. action=activity lists workspace or project activity; actor filters by kind, area by domain.
 
 ## Behaviour
 
@@ -27,8 +27,8 @@ These are the annotations of the tool definition, the hints a client uses to dec
 
 | Argument | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `domain` | `video`, `image` | no | default `"video"` |
-| `image_id` | `string` | no | pattern `^img_[0-9a-hjkmnp-tv-z]{10}$` |
+| `domain` | `video`, `image`, `audio` | no |  |
+| `image_id` | `string` | no | pattern `^(img\|aud)_[0-9a-hjkmnp-tv-z]{10}$` |
 | `project_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
 | `timeline_id` | `string` | no | pattern `^prj_[0-9a-hjkmnp-tv-z]{10}$` |
 | `action` | `string`, one of 10 values | no | default `"list"` |

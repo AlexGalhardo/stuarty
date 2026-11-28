@@ -98,6 +98,7 @@ func (h *apiHandler) completeOpenAPI(doc *openapi.Document) {
 	describeHeavyOperations(doc)
 	describeStepBodies(doc)
 	describeImageFileImport(doc)
+	describeSoundFileImport(doc)
 	describeStandaloneVideoUpload(doc)
 	describeAssetUpload(doc)
 
@@ -509,6 +510,55 @@ func describeAssetUpload(doc *openapi.Document) {
 				param("timeline_id", "string", "The timeline of the project; required when it has several."),
 				param("wait_ms", "integer", "Wait up to this many milliseconds for ingest to finish."),
 				param("dry_run", "boolean", "Validate and report, change nothing."),
+			}
+		}
+	}
+}
+
+// describeSoundFileImport documents what the handler reads: the file or the take is the whole body, with any content
+// type, and every other member is a query parameter (SDD-026 section 9).
+func describeSoundFileImport(doc *openapi.Document) {
+	for _, item := range doc.Paths {
+		for _, op := range item {
+			if op == nil || op.OperationID != "audio_docs.import_file" {
+				continue
+			}
+
+			op.RequestBody = &openapi.RequestBody{
+				Required: true,
+				Content: map[string]openapi.MediaType{
+					"application/octet-stream": {Schema: openapi.Schema{"type": "string", "format": "binary"}},
+				},
+			}
+
+			str := func(name, desc string) openapi.Parameter {
+				return openapi.Parameter{
+					Name:        name,
+					In:          "query",
+					Description: desc,
+					Schema:      openapi.Schema{"type": "string"},
+				}
+			}
+			num := func(name, desc string) openapi.Parameter {
+				return openapi.Parameter{
+					Name: name, In: "query", Description: desc, Schema: openapi.Schema{"type": "integer", "minimum": 0},
+				}
+			}
+
+			op.Parameters = []openapi.Parameter{
+				str("file_name", "File name of the upload, used for the name of the document when name is not sent."),
+				str("name", "Name of the new audio document."),
+				str("sound_id", "Put the take on a track of this audio document instead of making a new one."),
+				str("track_id", "The track of the take; default a new voice track."),
+				str("project_id", "Link a new document to this project."),
+				num("sample_rate", "44100 or 48000 for a new document."),
+				num("start", "Where the take begins on the time line, in samples of the document."),
+				num("base_revision", "The revision of the document the take is added to."),
+				num("wait_ms", "Wait up to this many milliseconds for the ingest of the file."),
+				str(
+					"idempotency_key",
+					"Makes a retry return the first answer; the Idempotency-Key header does the same.",
+				),
 			}
 		}
 	}

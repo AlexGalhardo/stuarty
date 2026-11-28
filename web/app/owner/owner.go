@@ -132,6 +132,8 @@ type Owner struct {
 	child       service.ChildPolicy
 	// webp is the WebP encoder of the image export; nil when FFmpeg is missing.
 	webp export.WebPEncoder
+	// soundRunner runs the FFmpeg of the Sound Editor; nil when FFmpeg is missing.
+	soundRunner *ffmpeg.Runner
 	// gpuRenderer is the GPU renderer request and the stuarty-render found for it.
 	gpuRenderer service.GPURenderer
 	version     string
@@ -407,6 +409,7 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 		CaptureReason:       o.capture.reason,
 		RecordingMaxSeconds: recMax,
 		WebP:                o.webp,
+		SoundRunner:         o.soundRunner,
 		Heavy:               middleware.ServiceLimiter{L: ratelimit.NewMemory(heavy, time.Minute)},
 		Store:               st,
 		Registry:            command.Default(),
@@ -596,6 +599,7 @@ func (o *Owner) media(ctx context.Context, cfg Config) (service.Media, service.E
 		ffmpeg.DetectOptions{Forced: cfg.Getenv("STUARTY_ENCODER"), AllowUserX264: false}, fc.ExecDir,
 	)
 	o.webp = export.FFmpegWebP{Runner: child.Export, MaxBytes: o.limits.MaxExportBytes}
+	o.soundRunner = child.Export
 	runner := child.Ingest
 	media.Runner = runner
 

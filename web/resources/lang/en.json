@@ -609,6 +609,7 @@
         "image_redo": "Redoes a change to an image.",
         "image_export": "Exports an image to a file.",
         "image_import": "Imports an image file.",
+        "image_analyze": "Measures the loudness of a sound.",
         "library_search": "Searches your memory notes, skills and prompts.",
         "library_list": "Lists your notes, skills or prompts.",
         "library_get": "Reads one note, skill or prompt.",

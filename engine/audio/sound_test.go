@@ -166,7 +166,7 @@ func finish(t *testing.T, raw []byte, frames int64, o FinishOptions) (FinishResu
 	return res, out.Bytes()
 }
 
-func measureRaw(raw []byte) Loudness {
+func measureRaw(raw []byte) MixLoudness {
 	m := NewMeter()
 
 	l, r := floats(raw)
@@ -178,7 +178,7 @@ func measureRaw(raw []byte) Loudness {
 
 	m.Write(inter)
 
-	return Loudness{Measurement: m.Result(), LRA: m.LRA()}
+	return MixLoudness{Measurement: m.Result(), LRA: m.LRA()}
 }
 
 func TestOneSineClipIsRenderedWithNoChange(t *testing.T) {
