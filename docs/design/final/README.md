@@ -27,6 +27,7 @@ Bulk exported PNG captures are intentionally omitted from version control to kee
 - **States (133 frames)**: empty, loading, error, and all five agent states (`working`, `waiting`, `denied`, `done`, `failed`).
 - **Responsive (`1280x800` and `390x844`)**: Home, Chat, Approvals, Publishing, Notification center, drawer navigation, and mobile Screen Recording notice.
 - **Activity History (`34a` and `34b`)**: global and per-project views at `1440x900` and mobile `390x844`, in English and Brazilian Portuguese, in both themes. The editable frames use the shared color tokens.
+- **Asset imports without a project (`35a` and `35b`, epic 106)**: on `02 Telas` at `1440x900` in both themes, `35a Ativos: importar sem projeto` (the `AssetDropzone` above the filters of Visual Assets, the server path link, the import status, and the `Allocations` list of the asset detail: projects, time lines, publications and images) and `35b Ativos: guardar cópia na biblioteca` (the `LibraryCopyModal` of the library, with Cancel and Keep copy in library, over the drag-over dropzone and the library-only detail). On `04 Responsivo` at `390x844` in both themes: `35a Ativos 390: importar` and `35b Ativos 390: guardar cópia` (the dialog as a bottom sheet with full-width stacked buttons).
 - **Landing & docs frames**: English marketing and documentation shells at `1440` and `390` in both themes.
 
 The 390 px screens use the top bar for Chat and Notifications. The agent scene bar appears on desktop and wider layouts.
