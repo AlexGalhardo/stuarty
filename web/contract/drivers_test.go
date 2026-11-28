@@ -419,6 +419,10 @@ func callService(ctx context.Context, svc service.Service, s step) (any, error) 
 		return res, err
 	}
 
+	if res, ok, err := soundCall(ctx, svc, s); ok {
+		return res, err
+	}
+
 	if res, ok, err := libraryCall(ctx, svc, s); ok {
 		return res, err
 	}
@@ -996,6 +1000,10 @@ func toolCall(s step) (tool string, args map[string]any, err error) {
 		return tool, args, err
 	}
 
+	if tool, args, ok, err := soundTool(s); ok {
+		return tool, args, err
+	}
+
 	if tool, args, ok, err := libraryTool(s); ok {
 		return tool, args, err
 	}
@@ -1124,6 +1132,10 @@ func commandOf(s step) (name string, argv []string, stdin string, err error) {
 
 	if name, argv, ok, err := imageHistoryCommand(s); ok {
 		return name, argv, "", err
+	}
+
+	if name, argv, stdin, ok, err := soundCommand(s); ok {
+		return name, argv, stdin, err
 	}
 
 	var a struct {
