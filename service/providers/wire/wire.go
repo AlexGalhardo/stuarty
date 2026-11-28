@@ -43,6 +43,9 @@ type Call struct {
 	// MaxAnswer is the most read of a successful answer of JSON; zero is the package MaxAnswer. An answer
 	// that holds images as base64 needs more than that.
 	MaxAnswer int64
+	// URL is the whole address of the request, for the one provider whose documentation says to use the address
+	// its answer names (Black Forest Labs); the caller has checked it. Empty means Path on the endpoint.
+	URL string
 }
 
 // URL joins the endpoint of the connection and a path.
