@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-11-18)
 - Deciders: author
+- Amendment proposed by ADR-0054 (item 3, a bounded provider runner), not accepted: this ADR stands as written until the author accepts it
 - Links: author decisions D-060, D-041 (replaced); ADR-0015, ADR-0032, ADR-0036, ADR-0043; PRD-004
 
 ## Context
