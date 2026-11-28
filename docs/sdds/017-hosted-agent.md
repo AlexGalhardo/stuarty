@@ -3,6 +3,7 @@
 - Status: Draft (2026-11-19). Written by epic 14; the code follows in the same epic.
 - Depends on: ADR-0037 (Stuarty hosts the user's agent over the Agent Client Protocol), ADR-0036 (the user's own access), ADR-0032 (approval), ADR-0020 (untrusted text), ADR-0033 (no credential leaves the vault), SDD-000 (names), SDD-003 (surfaces and the MCP server), SDD-005 (persistence), SDD-007 (threats T-70 to T-74, scopes, process policy, untrusted text), SDD-015 (the approval queue)
 - Implements: PRD-004 RF-313, RF-380, RF-381, RF-382, RF-383 (the context part is the briefing and Memory the agent reads through its tools, section 6.3), RF-360 (the local agent as a way to connect)
+- Proposed, not implemented: section 14 (provider sessions) is a proposal under ADR-0054, which the author has not accepted; sections 1 to 13 are the specification of what is built.
 - Owner area: `core/chat/`, `service/agenthost/`, the chat operations in `service/`, the controllers, the stream and the read commands in `web/app/`, the panel in `web/resources/js/dashboard/chat/`
 
 ## Contents
@@ -20,6 +21,7 @@
 11. Errors and limits
 12. Network deployments
 13. Tests
+14. Provider sessions (proposed under ADR-0054, not implemented)
 
 ## 1. Overview
 
@@ -264,3 +266,94 @@ The agent runs **where the server runs**: it is a child of the server process, w
 - Security, one test per row of SDD-007 that this SDD adds: `TestSecurity_T70_*` to `TestSecurity_T74_*`.
 - End to end: `web/e2e/specs/agent-chat.spec.ts` with the fake agent as the profile: open the panel from any section, start a session, see the messages arrive, answer a permission request, see the edit on the timeline, cancel, export the transcript.
 - A run with a real agent installed is a manual check recorded in the hand-off, never a CI test, and never a paid call made by a test.
+
+## 14. Provider sessions (proposed under ADR-0054, not implemented)
+
+**Status of this section.** Proposed by task 1 of epic 107 for the author to review. ADR-0054 is not accepted. Nothing in this section is built, no name in it is in SDD-000, and sections 1 to 13 describe what the product does today and stay true: until ADR-0054 is accepted, Stuarty has no agent loop (section 1 rule 1, ADR-0037 item 3). If the author changes or refuses ADR-0054, this section changes or is removed with it.
+
+### 14.1 Session modes
+
+A session has a `mode`, fixed when it starts:
+
+| `mode` | What runs | Credential |
+| --- | --- | --- |
+| `local_acp` | the child process of a profile, over ACP (sections 2 to 8). The only mode today | the user's own, inside the agent |
+| `oauth` | the runner of section 14.2, over a connection whose credential is a sign-in (SDD-016 section 12) | the vault, kind `oauth` |
+| `api_key` | the same runner, over a connection whose credential is an API key | the vault, kind `api_key` |
+
+The mode of a provider session is read from the credential kind of the connection at the start and does not change if the connection is signed in again or replaced; a connection that is removed, or that needs a sign-in, ends the turn (section 14.5). A provider profile names a `connection_id` and a `model` and has no `command` and no `args`; it is written under the rule of section 3 (a person, the `admin` scope), is validated against the connection (it exists, its kind is a provider with the capability `chat`, SDD-016 section 13) and counts toward the 16 profiles.
+
+### 14.2 The runner
+
+The runner (`service/agenthost/`, proposed file `provider_runner.go`) drives one conversation:
+
+1. It reads the tools with `tools/list` of Stuarty's own MCP endpoint, `<origin>/mcp`, with the session token of section 6.1 (never a constructed caller, never a call to the service in process), and offers the model exactly those tools in the provider's own format.
+2. For each turn it sends the history and the person's message to the model of the connection through `connections.Manager.With` (SDD-016 section 13), reads the answer as a stream, turns the text into `agent_message` events and each tool call into a `tool_call` event.
+3. It runs a tool call only through `tools/call` of the same endpoint with the same token, so the guard, the scopes, the project binding, the operation log and the approval queue are those of any caller. A result is passed back to the model as a tool result; the text of a result is untrusted (SDD-007 section 8) and is never promoted to an instruction.
+4. A call that the person must confirm (section 14.4) waits as a `permission_request` before it is run.
+5. It stops when the model answers with no tool call, when a limit of section 14.3 is hit, or when the person cancels.
+
+The runner has no tool of its own: no file, no shell, no browser, no web fetch, no URL taken from model output, and it reaches no host but the hosts of the one connection. The fixed first message of section 6.2 is sent as the first block of the first turn, so the model reads the briefing and the relevant Memory with its tools, as an ACP agent does.
+
+The token, the credential of the connection and the session secrets are scrubbed from everything the model wrote and from every error, by the recorder of section 6.1. The provider key is never part of a prompt, a tool result or an event.
+
+### 14.3 Limits
+
+Constants of the code, like those of section 4; none is a variable. Proposed values, for the author to confirm (ADR-0054 question 7):
+
+| Limit | Value | When it is hit |
+| --- | --- | --- |
+| tool steps per turn | 25 (a step is one model request that returns tool calls; the person may lower it for a session, never raise it) | the turn ends, reason `step_limit` |
+| wall time of a turn | 15 minutes, as section 4 | the request in flight is cancelled and the turn ends, reason `time_limit` |
+| a tool result sent to the model | 32 KiB, the rest cut and marked | the cut is marked in the result |
+| history sent to the model | within the context of the model (the catalogue says, SDD-016 section 3); older tool results are dropped first | when the history cannot fit even with no old result, the turn ends, reason `context_full` |
+| model requests in flight | one per session | a message while a turn runs is `E_INVALID_STATE` `busy`, as section 5 |
+| the cost of a request | estimated before, checked against the ceilings (SDD-015 section 6) and against what remains of the session budget | the turn ends, reason `cost_ceiling` or `budget_exhausted` |
+
+The limits of section 4 about flood, idle time, the life of a session, 4 live sessions and one per project apply as they are. A provider session starts no process, so the limits of the process and of the start (30 seconds) are replaced by the time limit of the first request.
+
+A cancel (`ChatCancel`) cancels the request in flight. A `tools/call` already in flight is left to finish or fail on the server, since an operation cannot be interrupted half way; no further call is made.
+
+### 14.4 Events and consent
+
+The events are those of section 8; the stream, the activity (section 8.1), the transcript and the Markdown export read a provider session as they read an ACP one. Proposed additions:
+
+- `usage` (a new kind): after each model request, `step`, `input_tokens`, `output_tokens`, `cost` (`micros`, `currency`, with `micros` 0 for a plan) and `estimate`. It is text the product wrote, never from the body of a provider.
+- `tool_call`: the `title` is the name the runner knows, not one the model chose, so `from_agent` of section 8.1 is false for a tool of Stuarty's server and the recognition of that section is exact.
+- `permission_request` and `permission_answer`: for a call that is not a read. The options are fixed by Stuarty (`allow_once`, `reject_once`) and the card is the one of section 7, with the same sentence about Approvals. `undo` stays `not_verified` (section 7.1, D-140). A person may switch the session to "run edits without asking"; the switch is for one session, is recorded as a `notice`, never applies to a costly generation or a publication (they wait in Approvals regardless), and is refused to the session token.
+- `notice`: every end of a turn by a limit, with its `reason` and the sentence of section 14.5.
+
+Which calls are reads is decided by `core/chat`, by a catalogue keyed on the tool and its `action` (the table `chat.ToolDescriptions` keeps for section 8.1 is the model, with a test that fails for a tool with no entry). A tool or an action with no entry is not a read.
+
+### 14.5 Failure reasons, in plain language
+
+Every end of a turn and every failed start carries a `reason`, and the panel shows the sentence, never a status code, the body of a provider or "it could not start". Start failures are `details.reason` of `E_AGENT_UNAVAILABLE` (section 11); the end of a turn is the `reason` of a `notice`.
+
+| `reason` | Sentence the panel shows (the wording is the product's, in both languages) | What to do |
+| --- | --- | --- |
+| `connection_missing` | "The connection this agent uses was removed." | choose another on the Connections page |
+| `needs_sign_in` | "Sign in to this account again." (`E_PROVIDER` `needs_sign_in`) | sign in again on the Connections page |
+| `provider_auth` | "The provider refused the key." | replace the key |
+| `rate_limited` | "The provider asked to wait." | wait and send again |
+| `plan_limit` | "Your plan has no usage left for now." (the usage-limit codes of SDD-016 section 12.1) | wait, or use a key |
+| `provider_unavailable` | "The provider did not answer." | try again |
+| `model_no_tools` | "This model cannot use Stuarty's tools." | choose another model |
+| `model_unreadable` | "The model answered in a way Stuarty could not read." | send again, or choose another model |
+| `price_unknown` | "No price is known for this model." (`E_PRICE_UNKNOWN`) | set a price, or choose another model |
+| `budget_pending` | "Waiting for you to approve this chat in Approvals." | open Approvals |
+| `budget_exhausted` | "This chat used its approved budget." | approve a new budget |
+| `cost_ceiling` | "A spending ceiling stopped this chat." (`E_COST_CEILING`) | the hint of that error |
+| `step_limit` | "The agent used its 25 steps for this message." | send "continue", or a new message |
+| `time_limit` | "This message took longer than 15 minutes." | send again |
+| `context_full` | "This conversation is too long for the model." | start a new chat |
+| `locked` | as section 5 | sign in |
+
+For a local agent the start reasons of section 11 get sentences in the same table, so that the panel never shows an opaque failure: `not_found` ("the agent is not installed or was moved"), `sign_in_required` ("sign in inside the agent first"), `protocol_version` and `no_http_mcp` ("this agent does not speak a version Stuarty can use"). The detection of the executables on Windows is part of epic 107 and changes section 3 only for the search (a `.cmd` or `.exe` shim is resolved as `exec.LookPath` does with `PATHEXT`), not the rule that the person sees the full command.
+
+### 14.6 Operations
+
+No new operation is proposed, only members. `AgentProfileSet` takes `connection_id` and `model` in place of `command` and `args` for a provider profile. `ChatSessionStart` creates the approval request of the budget (SDD-015) and leaves the session `starting` with the reason `budget_pending` until it is decided; the exact shape is for the epic to specify in SDD-003, SDD-015 and SDD-000 when ADR-0054 is accepted. `ChatSend` and `ChatCancel` are as in section 10. The same rules hold: a person only, the session token is refused (section 10), and a hosted provider session cannot start, steer, cancel, answer or delete a chat, nor write a profile.
+
+### 14.7 Tests (to be written by epic 107 when ADR-0054 is accepted)
+
+Contract tests with a fake provider server per wire format and no network; the runner against a fake MCP endpoint and against the real one, with a token for another project; the limits of steps, time, cost and context; a cancel in flight; the permission flow with a call that is a read and one that is not; the reasons of section 14.5 one by one; and the security tests of SDD-007 section 16 once they have threat numbers. No test makes a paid call.
