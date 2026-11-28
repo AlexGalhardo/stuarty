@@ -1,0 +1,7 @@
+{
+  "code": "E_VALIDATION",
+  "message": "The value of args.points[0].speed_pct is 24, outside the accepted range.",
+  "hint": "Use a value between 25 and 1600.",
+  "retryable": false,
+  "path": "args.points[0].speed_pct"
+}

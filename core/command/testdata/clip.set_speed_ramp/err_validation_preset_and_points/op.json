@@ -1,0 +1,17 @@
+{
+  "op": "clip.set_speed_ramp",
+  "args": {
+    "item_id": "itm_m1n2p3q4r5",
+    "preset": "hero",
+    "points": [
+      {
+        "pos_permille": 0,
+        "speed_pct": 100
+      },
+      {
+        "pos_permille": 1000,
+        "speed_pct": 100
+      }
+    ]
+  }
+}

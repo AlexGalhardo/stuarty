@@ -1,5 +1,5 @@
 import type { CaptionStyle, Item, Word } from "@/generated/timeline";
-import type { EditRequest } from "../api/types";
+import type { EditRequest, SpeedEasing } from "../api/types";
 
 // Builds the operations of the gestures of SDD-012 section 8.2 from values the
 // user chose. It requests; the core decides (rules T5 and T6). On the
@@ -1412,6 +1412,8 @@ export function speedOperations(
 export interface CurvePoint {
 	t: number;
 	speed: number;
+	// How the speed goes to the next point; absent is linear.
+	easing?: SpeedEasing;
 }
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
@@ -1444,9 +1446,12 @@ export function speedCurveOperations(
 			op: "clip.set_speed",
 			args: {
 				item_id: itemId,
-				curve: points.map((point) => ({
+				curve: points.map((point, index) => ({
 					t: round3(point.t),
 					speed: `${round3(point.speed)}x`,
+					...(point.easing === undefined || index === points.length - 1
+						? {}
+						: { easing: point.easing }),
 				})),
 				...(ripple ? { ripple: "track" } : {}),
 			},

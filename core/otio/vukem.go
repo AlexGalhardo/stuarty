@@ -436,7 +436,11 @@ func speedCurve(p *propReader) []timeline.SpeedPoint {
 			return nil
 		}
 
-		pts = append(pts, timeline.SpeedPoint{T: t, Speed: timeline.Rational{Num: int(num), Den: int(den)}})
+		easing, _ := obj["easing"].(string) // CurveError refuses one that is not an easing
+		pts = append(
+			pts,
+			timeline.SpeedPoint{T: t, Speed: timeline.Rational{Num: int(num), Den: int(den)}, Easing: easing},
+		)
 	}
 
 	if timeline.CurveError(pts) != "" {

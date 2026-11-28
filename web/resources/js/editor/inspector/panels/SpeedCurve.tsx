@@ -3,43 +3,52 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
+import type { SpeedEasing } from "../../api/types";
 import {
 	type CurvePoint,
 	constantSpeedOperations,
 	insertCurvePoint,
 	speedCurveOperations,
 } from "../../commands/builders";
-import { ratioValue } from "../../commands/units";
+import { rampLevel, rampSpeed, ratioValue } from "../../commands/units";
 import { useCanEdit } from "../../commands/useActions";
 import type { CommitResult } from "../fields/commitField";
 import { FieldMessage } from "../fields/FieldFrame";
 import NumberField from "../fields/NumberField";
+import SelectField from "../fields/SelectField";
 import { useFieldCommit } from "../useFieldCommit";
 
 const MIN_POINTS = 2;
 const MAX_POINTS = 8;
 const MIN_SPEED = 0.25;
-const MAX_SPEED = 4;
-const CHART = { width: 160, height: 48 } as const;
+const MAX_SPEED = 16;
+const CHART = { width: 160, height: 48, steps: 12 } as const;
+const EASINGS = ["linear", "ease_in", "ease_out", "ease_in_out"] as const;
 
 interface Ratio {
 	readonly num: number;
 	readonly den: number;
 }
 
-type StoredCurve = readonly { readonly t: number; readonly speed: Ratio }[];
+type StoredCurve = readonly {
+	readonly t: number;
+	readonly speed: Ratio;
+	readonly easing?: SpeedEasing;
+}[];
 
 export function storedCurve(curve: StoredCurve | undefined): CurvePoint[] {
 	return (curve ?? []).map((point) => ({
 		t: point.t,
 		speed: ratioValue(point.speed),
+		...(point.easing === undefined ? {} : { easing: point.easing }),
 	}));
 }
 
 const text = (value: number): string => String(Number(value.toFixed(3)));
 
-// The shape of the ramp: the points joined by straight lines, as the core ramps
-// the speed between them (SDD-004 section 3.11). Drawn from the points only.
+// The shape of the ramp: the speed between the points by their easing, as the
+// core ramps it (SDD-004 section 3.11), on a logarithmic scale, so half and
+// double are as far from 1x. Drawn from the points only.
 function Chart({
 	points,
 	label,
@@ -47,13 +56,21 @@ function Chart({
 	points: CurvePoint[];
 	label: string;
 }): ReactNode {
-	const y = (speed: number): number =>
-		CHART.height -
-		((Math.min(Math.max(speed, MIN_SPEED), MAX_SPEED) - MIN_SPEED) /
-			(MAX_SPEED - MIN_SPEED)) *
-			CHART.height;
 	const path = points
-		.map((p) => `${(p.t * CHART.width).toFixed(1)},${y(p.speed).toFixed(1)}`)
+		.slice(0, -1)
+		.flatMap((point, index) => {
+			const next = points[index + 1] ?? point;
+			return Array.from({ length: CHART.steps + 1 }, (_, step) => {
+				const x = step / CHART.steps;
+				const level = rampLevel(
+					rampSpeed(point, next, x),
+					MIN_SPEED,
+					MAX_SPEED,
+				);
+				const at = point.t + (next.t - point.t) * x;
+				return `${(at * CHART.width).toFixed(1)},${((1 - level) * CHART.height).toFixed(1)}`;
+			});
+		})
 		.join(" ");
 	return (
 		<svg
@@ -178,6 +195,24 @@ export default function SpeedCurve({
 									return { ok: true };
 								}}
 							/>
+							{index < points.length - 1 && (
+								<SelectField
+									label={t("ui.editor.clip.curve_easing", { n: index + 1 })}
+									stored={point.easing ?? "linear"}
+									disabled={!canEdit}
+									options={EASINGS.map((easing) => ({
+										value: easing,
+										label: t(`ui.editor.keyframes.easing_name.${easing}`),
+									}))}
+									commit={async (value) => {
+										const easing = EASINGS.find((known) => known === value);
+										setPoint(index, {
+											easing: easing === "linear" ? undefined : easing,
+										});
+										return { ok: true };
+									}}
+								/>
+							)}
 						</div>
 						<Button
 							type="button"
@@ -218,7 +253,10 @@ export default function SpeedCurve({
 					disabled={!canEdit}
 					onClick={() => {
 						if (hasCurve && speed !== undefined) {
-							void send(constantSpeedOperations(itemId, speed));
+							// A mean above 4x is not a constant speed: the refusal is shown.
+							void send(constantSpeedOperations(itemId, speed)).then(
+								setFailure,
+							);
 						} else {
 							setDraft(null);
 						}

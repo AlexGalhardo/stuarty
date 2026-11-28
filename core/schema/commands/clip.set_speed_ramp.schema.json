@@ -7,8 +7,44 @@
       "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"
     },
+    "points": {
+      "description": "Your own ramp: first pos_permille 0, last 1000, increasing. Not with preset.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "easing": {
+            "description": "How the speed goes to the next point; default linear.",
+            "enum": [
+              "linear",
+              "ease_in",
+              "ease_out",
+              "ease_in_out"
+            ],
+            "type": "string"
+          },
+          "pos_permille": {
+            "description": "Place in the item, in thousandths.",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "speed_pct": {
+            "description": "The speed there, in percent.",
+            "maximum": 1600,
+            "minimum": 25,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pos_permille",
+          "speed_pct"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
     "preset": {
-      "description": "montage, hero, bullet, jump_cut, flash_in or flash_out.",
+      "description": "montage, hero, bullet, jump_cut, flash_in or flash_out. Not with points.",
       "enum": [
         "montage",
         "hero",
@@ -29,8 +65,7 @@
     }
   },
   "required": [
-    "item_id",
-    "preset"
+    "item_id"
   ],
   "type": "object"
 }
