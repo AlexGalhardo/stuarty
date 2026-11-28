@@ -12,16 +12,28 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections/connectionstest"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 	"github.com/AlexGalhardo/stuarty/service/providers/anthropic"
+	"github.com/AlexGalhardo/stuarty/service/providers/bfl"
+	"github.com/AlexGalhardo/stuarty/service/providers/elevenlabs"
+	"github.com/AlexGalhardo/stuarty/service/providers/fal"
 	"github.com/AlexGalhardo/stuarty/service/providers/google"
+	"github.com/AlexGalhardo/stuarty/service/providers/higgsfield"
+	"github.com/AlexGalhardo/stuarty/service/providers/ideogram"
+	"github.com/AlexGalhardo/stuarty/service/providers/luma"
 	"github.com/AlexGalhardo/stuarty/service/providers/openai"
 	"github.com/AlexGalhardo/stuarty/service/providers/openrouter"
 	"github.com/AlexGalhardo/stuarty/service/providers/providertest"
+	"github.com/AlexGalhardo/stuarty/service/providers/recraft"
+	"github.com/AlexGalhardo/stuarty/service/providers/replicate"
+	"github.com/AlexGalhardo/stuarty/service/providers/runway"
 )
 
 // adapters is the one list of the adapters of a build: a provider is added with one line here, the
 // same line the owner has (web/app/owner).
 func adapters() []providers.Provider {
-	return []providers.Provider{openai.New(), anthropic.New(), openrouter.New(), google.New()}
+	return []providers.Provider{
+		openai.New(), anthropic.New(), openrouter.New(), google.New(), higgsfield.New(), fal.New(), replicate.New(),
+		runway.New(), luma.New(), bfl.New(), ideogram.New(), recraft.New(), elevenlabs.New(),
+	}
 }
 
 func TestBothAdaptersServeThroughTheRegistry(t *testing.T) {
@@ -49,7 +61,10 @@ func TestBothAdaptersServeThroughTheRegistry(t *testing.T) {
 		ids = append(ids, d.ID)
 	}
 
-	if !slices.Equal(ids, []string{"anthropic", "google", "openai", "openrouter"}) {
+	if !slices.Equal(ids, []string{
+		"anthropic", "bfl", "elevenlabs", "fal", "google", "higgsfield", "ideogram", "luma", "openai", "openrouter",
+		"recraft", "replicate", "runway",
+	}) {
 		t.Fatalf("got %v", ids)
 	}
 

@@ -577,6 +577,10 @@ A result URL on a host outside the destinations of the connection is `E_CONNECTI
 | A video job: approval by default and no outbound call before it, a rule that lifts it, the task id stored before the first poll, a restart that makes one submission, a cancel (also of a job queued again after a restart), a refused prompt, a clip with a complete origin, a first frame of another project refused, a real clip probed, placed on a timeline and exported on the pinned FFmpeg | `TestVideoGenerate_*` over the Service (epic 11) |
 | The adapter of the approved provider: submit, pending, done, failed and refused against answers written from the documentation (section 2.3) | `service/providers/google` contract tests (epic 11) |
 
+| Each native adapter (section 2.5) against answers written from the documentation: submit, poll in every state, fetch, cancel, a result on a host the connection does not list, a file that is not a file, the error statuses with an echoed key, a model or task id that is a path (epic 109) | `service/providers/<name>` contract tests |
+| The nine adapters through Prepare: no price refused, an estimate in the unit of the capability, no outbound call (epic 109) | `TestNativeProviders_*` over the Service |
+| The threats of the native providers (epic 109) | `TestSecurity_T189_*` to `TestSecurity_T193_*` |
+
 No test calls a real provider. The recorded responses are written by hand from the public documentation of each API and kept in `testdata/` next to the adapter; the manual check with a real key of the author (task 8) is not part of the suite.
 
 ## 12. Sign-in connections (epic 12)
