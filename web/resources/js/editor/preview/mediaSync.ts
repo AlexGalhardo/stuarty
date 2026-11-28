@@ -4,8 +4,8 @@ import type {
 	PlanSpeedRamp,
 	SpeedEasing,
 } from "../api/types";
-import { speedEase } from "../commands/units";
 import type { FrameRate } from "../state/selectors";
+import { speedEase } from "../ui/speedEase";
 
 export const MAX_VIDEO_LAYERS = 4;
 const MIN_RATE = 0.25;
