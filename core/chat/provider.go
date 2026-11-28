@@ -226,11 +226,13 @@ func CallTables() (reads, changes map[string][]string) {
 const MaxModelLength = 128
 
 // ErrProviderProfile is a provider profile that breaks the rules of SDD-017 section 14.1.
-var ErrProviderProfile = errorString("a provider profile names a connection and a model, and has no command and no arguments")
+var ErrProviderProfile = providerProfileError(
+	"a provider profile names a connection and a model, and has no command and no arguments",
+)
 
-type errorString string
+type providerProfileError string
 
-func (e errorString) Error() string { return string(e) }
+func (e providerProfileError) Error() string { return string(e) }
 
 // CheckProviderProfile applies the syntactic rules to a provider profile as a person typed it: a valid name, a
 // connection id and a model of printable text. That the connection exists and offers a chat is the service's.
