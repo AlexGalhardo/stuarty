@@ -253,7 +253,7 @@ func (s *svc) prepareRetouch(
 		size = provider.ClosestSize(w, h, limits.Sizes)
 
 		if args.Operation == provider.OperationUpscale {
-			size = largestSize(limits.Sizes)
+			size = upscaleSize(w, h, limits.Sizes)
 		}
 	}
 
@@ -293,18 +293,33 @@ func (s *svc) prepareRetouch(
 	return Prepared{Summary: head, ConnectionID: conn.ID, Estimate: estimate}, nil
 }
 
-// largestSize is the documented size with the most pixels; the first of the list wins a tie.
-func largestSize(sizes []string) string {
-	best, area := "", 0
+// upscaleSize is the size an upscale asks for: among the documented sizes with the most pixels, the one whose
+// proportions are nearest to those of the picture (the first of the list wins a tie). Taking the largest alone
+// asked a portrait picture for a landscape one, which the box then letterboxed.
+func upscaleSize(width, height int, sizes []string) string {
+	var largest []string
+
+	area := 0
 
 	for _, sz := range sizes {
 		var w, h int
-		if _, err := fmt.Sscanf(sz, "%dx%d", &w, &h); err == nil && w*h > area {
-			best, area = sz, w*h
+		if _, err := fmt.Sscanf(sz, "%dx%d", &w, &h); err != nil || w < 1 || h < 1 {
+			continue
+		}
+
+		switch {
+		case w*h > area:
+			largest, area = []string{sz}, w*h
+		case w*h == area:
+			largest = append(largest, sz)
 		}
 	}
 
-	return best
+	if len(largest) == 0 {
+		return ""
+	}
+
+	return provider.ClosestSize(width, height, largest)
 }
 
 // retouchFiles are what goes to the provider: the picture, as it was or extended, and the mask when the operation
