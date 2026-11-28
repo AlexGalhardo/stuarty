@@ -154,7 +154,7 @@ function ClipView({
 			/>
 			<span
 				className="pointer-events-none absolute top-0.5 max-w-[80%] truncate text-xs font-medium"
-				style={{ left: Math.max(8, fadeIn) }}
+				style={{ left: Math.max(EDGE_PX, fadeIn) + 16 }}
 			>
 				<UntrustedText>{name}</UntrustedText>
 			</span>

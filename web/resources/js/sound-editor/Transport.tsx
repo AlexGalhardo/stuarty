@@ -68,7 +68,7 @@ function LevelBar({
 			{label}
 			<span
 				aria-hidden="true"
-				className="relative h-2 w-20 overflow-hidden rounded-full bg-surface-sunken"
+				className="relative h-2 w-20 overflow-hidden rounded-full bg-border"
 			>
 				<span
 					ref={bar}
@@ -332,7 +332,7 @@ function RecordButton({ engine }: { engine: AudioEngine }): ReactNode {
 				/>
 				<label htmlFor={micId}>{t("ui.sound.record.hear_mic")}</label>
 			</span>
-			{(hearMix || hearMic) && (
+			{(hearMic || (active && hearMix)) && (
 				<span className="text-xs text-muted-foreground">
 					{t("ui.sound.record.headphones")}
 				</span>
