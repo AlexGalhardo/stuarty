@@ -571,6 +571,14 @@ describe("command coverage (SDD-012 section 9.3)", () => {
 			"timeline.paste_attributes": pasteAttributesOperations("itm_a", [
 				"itm_b",
 			]).map((o) => o.op),
+			"timeline.audio_offset": audioOffsetOperations("itm_a", {
+				tail: "10f",
+			}).map((o) => o.op),
+			"timeline.snap_to_beats": snapToBeatsOperations({
+				referenceId: "itm_a",
+				itemIds: ["itm_b", "itm_c"],
+				every: 1,
+			}).map((o) => o.op),
 			"timeline.freeze_frame": freezeFrameOperations(
 				[{ id: "itm_a", start: 0, duration: 30 }],
 				10,
