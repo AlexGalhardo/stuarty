@@ -37,6 +37,9 @@ type Call struct {
 	Header map[string]string
 	// Body is encoded as JSON; nil sends none.
 	Body any
+	// Form is sent as multipart/form-data, text fields only, for a provider whose endpoint takes no JSON
+	// (Ideogram). Body and Form are not given together.
+	Form map[string]string
 	// MaxAnswer is the most read of a successful answer of JSON; zero is the package MaxAnswer. An answer
 	// that holds images as base64 needs more than that.
 	MaxAnswer int64

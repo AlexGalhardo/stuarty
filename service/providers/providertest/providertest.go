@@ -122,7 +122,12 @@ func Serve(t *testing.T, dir string, exchanges ...Exchange) *Recorder {
 		}
 
 		if x.Body != nil {
-			_, _ = w.Write(x.Body)
+			out := x.Body
+			if x.ContentType == "application/json" {
+				out = []byte(strings.ReplaceAll(string(out), "{{ENDPOINT}}", r.Server.URL))
+			}
+
+			_, _ = w.Write(out)
 		}
 	}))
 
@@ -232,4 +237,27 @@ func allowLoopback(_ outbound.Purpose, address string) error {
 		"providertest: a test dialled %s, and no test of the provider layer may reach the network",
 		address,
 	)
+}
+
+// JSON is an exchange whose answer is the literal JSON text body, for the contract tests of the adapters of
+// epic 109, whose fixtures are short and written by hand from the documented formats (nothing here was recorded
+// from a real service). The request body is not compared: the test reads it from Recorder.Requests.
+func JSON(method, path string, header map[string]string, status int, body string) Exchange {
+	return Exchange{
+		Method: method, Path: path, Header: header, AnyBody: true, Status: status,
+		Body: []byte(body), ContentType: "application/json",
+	}
+}
+
+// File is an exchange whose answer is a file of the given content type.
+func File(path, contentType string, body []byte) Exchange {
+	return Exchange{Method: http.MethodGet, Path: path, Status: http.StatusOK, Body: body, ContentType: contentType}
+}
+
+// Body returns the body of the request at index i, as JSON text.
+func (r *Recorder) Body(i int) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return string(r.Requests[i].Body)
 }
