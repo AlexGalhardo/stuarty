@@ -629,7 +629,14 @@ The operations of the registry of domain `image` (`core/command` registry built 
 | `layer.filter_add`, `layer.filter_set`, `layer.filter_remove`, `layer.filter_move` | operation | the ordered filters of a layer |
 | `layer.mask_set`, `layer.mask_clear` | operation | the mask of a layer: a shape, or the alpha of another layer |
 | `grayscale`, `sepia`, `invert`, `warm`, `cool`, `blur`, `sharpen`, `vignette`, `grain`, `shadow`, `glow`, `stroke` | image filter kind | the `kind` of a filter of a layer, each at most once per layer (SDD-021 section 3.1) |
-| `rect`, `rounded_rect`, `ellipse`, `layer` | image mask kind | the `kind` of the mask of a layer |
+| `rect`, `rounded_rect`, `ellipse`, `layer`, `frame_arch`, `frame_circle`, `frame_star`, `frame_badge`, `frame_device`, `strokes` | image mask kind | the `kind` of the mask of a layer; the frames and the brush `strokes` are epic 114 (SDD-021 section 3.3) |
+| `canvas.smart_resize` | operation | change the canvas and reflow every layer, Magic Resize (SDD-021 section 3.3, epic 114) |
+| `layer.distribute`, `layer.set_flip`, `layer.set_gradient`, `layer.spot_heal` | operation | equal spacing of three or more layers; flip of a layer; a linear or radial gradient on a shape, fill or text; non-destructive stamps that copy a part of an image layer onto another (SDD-021 section 3.3, epic 114) |
+| `rect`, `rounded_rect`, `ellipse`, `polygon`, `star`, `arrow`, `line`, `frame_arch`, `frame_circle`, `frame_star`, `frame_badge`, `frame_device` | image shape kind | the `shape` of a shape layer (SDD-021 section 3.3); the bitmap `shape` of the plan takes the same names (SDD-013 section 4.2.1) |
+| `linear`, `radial` | image gradient kind | the `kind` of a `gradient` (SDD-021 section 3.3) |
+| `all`, `none` | image brush base | the `base` of a `strokes` mask (SDD-021 section 3.3) |
+| `strokes` | bitmap kind | the plan bitmap of a brush mask, kind 3 of the text request (SDD-013 section 4.2.1) |
+| `inpaint_fill`, `magic_eraser`, `outpaint_expand`, `upscale` | image edit operation | the operations of the job `image.edit` besides `remove_background` and `generate`, done by an adapter that implements `providers.ImageRetoucher` (SDD-016 sections 2.4 and 6.5, epic 114) |
 | `normal`, `multiply`, `screen`, `overlay`, `soft_light`, `hard_light`, `darken`, `lighten`, `color_dodge`, `color_burn`, `difference` | image blend mode | the `mode` of `layer.blend`; the renderer also reads `add` (SDD-013 section 3.11) |
 | `video_thumbnail`, `square_post`, `vertical_cover` | preset | 1280 x 720, 1080 x 1080, 1080 x 1920 |
 | `L_IMAGE_EMPTY_SLOT`, `L_IMAGE_TEXT_OUTSIDE`, `L_IMAGE_TEXT_SMALL`, `L_IMAGE_LOW_CONTRAST`, `L_IMAGE_UPSCALED`, `L_IMAGE_TEXT_NO_GLYPH` | lint code | the rules of SDD-021 section 8; the first blocks an export |

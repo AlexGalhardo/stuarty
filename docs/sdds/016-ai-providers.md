@@ -176,6 +176,22 @@ type ImageEditor interface {
 - A connection that removes a background must accept `image` (SDD-014 section 2), because the picture leaves the machine: a connection that accepts text only is refused with `E_VALIDATION` on `connection_id`. Generating into a document sends a prompt only, so it needs the capability `image` and `accepts` `text`, as `image.generate` does. A connection made by a sign-in (section 12) is refused for both operations with `E_VALIDATION` on `connection_id` and the hint to connect with an API key: a sign-in grants text only, so its token never carries a picture or reaches the image endpoints (section 12.2).
 - **Terms.** The usage policies of section 2.2 apply to the output and also to the input: the person must have the right to send the picture. The dialog and the approval summary say that the image will be sent to the provider, and to which one (section 6.5).
 
+**Retouching (epic 114, author decision D-160).** The same capability does four more operations of `provider.EditOperations`, and a model lists in `EditLimits.Operations` the ones it can do: `inpaint_fill` (replace a region the person painted with what a prompt describes), `magic_eraser` (remove what is painted and fill it with what is around it), `outpaint_expand` (extend the picture past its borders and fill the new area) and `upscale` (the same picture with more pixels). An adapter that does them implements a second interface, `providers.ImageRetoucher`, which embeds `ImageEditor`, so an adapter that only removes backgrounds is unchanged:
+
+```go
+type ImageRetoucher interface {
+	ImageEditor
+	// Retouch sends one picture and, for the operations that have a region, a mask of the same size: a PNG whose
+	// fully transparent pixels are the region to change. The file that comes back is no larger than maxBytes.
+	Retouch(ctx context.Context, c connections.Credential, req provider.EditRequest,
+		src providers.SourceImage, mask *providers.SourceImage, maxBytes int64) (providers.ImageResult, error)
+}
+```
+
+- The mask is made by the service from the strokes the person or the agent gave (the `strokes` of SDD-021 section 3.3, in the box of the layer), drawn by the one renderer (SDD-013 section 4.2.1, kind 3) at the size of the source and turned into the alpha of a PNG (`255 - coverage`). The prompt, when the operation takes one, is the person's; for `magic_eraser` and `upscale` the adapter writes it, as for `remove_background`.
+- Wire of OpenAI: the same `POST {endpoint}/images/edits` as `remove_background`, with `mask` (`{image_url}`, a PNG data URL) for `inpaint_fill`, `magic_eraser` and `outpaint_expand`, the prompt of the person or of the adapter, `background` `auto` and the documented `size` nearest to the source (`ClosestSize`); for `upscale` the largest documented size, with the prompt that asks for the same picture, sharper, with nothing added. The provider is the judge of how well it does each; an operation that is not in the list of the model is `E_VALIDATION` on `operation`.
+- The estimate is one image at the price per image of the model, as for `remove_background`, and every operation goes through the approval and the ceilings (SDD-015 section 5). A picture and a mask leave the machine, and the summary says so (section 6.5).
+
 ## 3. The model catalogue
 
 ```go
@@ -330,10 +346,13 @@ type VideoRequest struct {
 ```go
 type EditRequest struct {
 	Model     string // required
-	Operation string // "remove_background"
+	Operation string // "remove_background", and since epic 114 "inpaint_fill", "magic_eraser", "outpaint_expand" and "upscale"
 	Size      string // "<width>x<height>", or empty
+	Prompt    string // "inpaint_fill" (required) and "outpaint_expand" (optional), 1 to 4000 characters; refused for the others
 }
 ```
+
+`ValidateEdit` also checks `prompt` (the rule of section 5.1 for a prompt, and its presence by operation as the comment says).
 
 `ValidateEdit(req, limits)` checks, with `E_VALIDATION` and the path of the member: `model` (the pattern of section 3); `operation` (one of `EditOperations`, and one of `limits.Operations` when the provider documents them); `size` (empty, or as in section 5.1 and one of `limits.Sizes` when documented). `EditLimits` (`Operations`, `Sizes`, `MaxSourceBytes`) is what the adapter documents for the model; zero means not documented, and `MaxSourceBytes` is then 15 MiB, which keeps the base64 form of the picture inside the 20,971,520 characters OpenAI takes. `ClosestSize(width, height, sizes)` chooses, among the documented sizes, the one whose proportions are nearest to those of a box, by whole-number arithmetic (the first of the list wins a tie), and is `DefaultImageSize` when none is documented: it is how a request for a picture that must cover a box asks the provider for a shape that crops little.
 
@@ -407,6 +426,17 @@ An approvable kind of scope `edit`, registered like `image.generate` and passing
 - **Run** reads the source from the content store (for `remove_background`; nothing is read for `generate`), checks the disk, reads the credential with `connections.Manager.With` (a timeout of 180 seconds), calls the adapter and checks the file as in section 5.3: a file that is not a PNG, a JPEG or a WebP is `E_PROVIDER` `unreadable`. The file is stored as an asset of the project with the origin `generated`: `provider`, `model`, `prompt` (the prompt, or for `remove_background` the words `remove background`), `cost_micros`, and `source` `job <id>` followed, for `remove_background`, by ` of <hash of the source>`. So the origin names the operation, the provider, the model, the source asset and the cost. The job waits for the ingest as `image.generate` does. A result of `remove_background` is applied only when it is a PNG with at least one pixel that is not opaque: the service reads the size of the picture first and refuses to decode one above 4,096 by 4,096 pixels, then decodes it and looks at the alpha of its pixels. A picture with no transparency is not what was asked for, so it is kept as an asset, paid for, and said in a note.
 - **Into the document.** With the file ready, one batch is committed with `ImageEdit` as the actor that submitted the job, against the revision that Prepare read and with the idempotency key `imgedit-<job id>`: a job that runs twice changes the document once, a change that touched the layer meanwhile is a conflict by the rules of SDD-002 section A.7, and the person's own Undo takes the step back (SDD-021 section 4). For `remove_background` the batch is `layer.replace_source` (SDD-021 section 3): the layer, its id, its name, its slot, its effects and its place stay, and the original file is never changed. For `generate` it is `layer.add_image` with `fit` `cover` and, when `layer_id` was given, `layer.fit` of the new layer to that layer. A batch the document refuses (the layer was removed, the document is gone, a conflict) does not fail the job: the file is already stored and paid for, so the job succeeds with `result.generated.image.applied` false, a note that says why, and the asset in the library.
 - **The result** (`result.generated`): as section 6.1 with one item, and `image`: `image_id`, `layer_id` (the layer that was replaced or added), `revision` (of the batch) and `applied`. The ledger records the estimate at approval and the price of one image at the end when an image arrived; a failure before an image arrives records no cost.
+
+**Retouching (epic 114).** `operation` also takes `inpaint_fill`, `magic_eraser`, `outpaint_expand` and `upscale`. They need a connection with the capability `image_edit` whose adapter implements `ImageRetoucher` and whose model lists the operation, and `accepts` `image`; `layer_id` is required (an unlocked image layer with a ready file, and with no crop for the first three: the mask is drawn over the whole source, so `layer.crop` `reset` comes first, `E_INVALID_STATE` otherwise). New arguments:
+
+| Argument | Rule |
+| --- | --- |
+| `strokes`, `base` | `inpaint_fill` and `magic_eraser`: required, the brush of SDD-021 section 3.3 (1 to 64 strokes, with `erase` false marking what to change; `base` `none` is the default for this use); refused for the others |
+| `expand` | `outpaint_expand`: required, `{left, top, right, bottom}` pixels of the box of the layer, each 0 to 2048, at least one above 0, and the new picture at most 4,096 on a side; refused for the others |
+| `prompt` | `inpaint_fill` required, `outpaint_expand` optional, refused for the others |
+| `scale` | `upscale`: 2 or 4, default 2; the picture asked is at most 4,096 on a side, else `E_VALIDATION`; refused for the others |
+
+Prepare reads the source as for `remove_background` and, for `outpaint_expand`, builds the padded picture (the source in the middle of a transparent PNG of the new size) and the mask (the padding), and for the others draws the mask; neither is stored. The summary says what leaves the machine: `Retouch the layer "L" of the image "I" with P, model M (operation). The picture of the layer, W by H px, and a mask will be sent to P.` (`upscale`: no mask). The result is stored as an asset with the origin `generated` (`prompt` the person's prompt, or the operation name) and applied with one batch: `layer.replace_source` for `inpaint_fill`, `magic_eraser` and `upscale` (the box stays, so an upscaled file shows the same picture with more pixels), and for `outpaint_expand` `layer.replace_source` followed by `layer.transform` to the grown box (each side by the same ratio of the box to the source, rounded half up) so the old picture does not move. A result with no pixel changed is not an error: the provider is the judge. `result.generated.image` is as for `remove_background`.
 
 ### 6.6 A generation belongs to the project (VV-330)
 

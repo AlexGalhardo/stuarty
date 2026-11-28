@@ -61,7 +61,7 @@ Creators using Stuarty's Image Editor get the everyday high-impact features they
 
 ## Tasks
 
-- [ ] 1. Specify all new image operations, gradient/curved-text/mask schemas, `ImageEditor` extensions, and renderer pixel contracts in SDD-000, SDD-013, SDD-016 §2.4, and SDD-021. Verify: `task lint:md` exits 0.
+- [x] 1. Specify all new image operations, gradient/curved-text/mask schemas, `ImageEditor` extensions, and renderer pixel contracts in SDD-000, SDD-013, SDD-016 §2.4, and SDD-021. Verify: `task lint:md` exits 0.
 - [ ] 2. Implement core operations (`canvas.smart_resize`, `layer.distribute`, `layer.set_flip`, gradients, curved text & text pills, expanded vector shapes/frames, brush stroke masks) in `core/image/` with full golden cases and `task codegen`. Verify: `go test ./core/image/... ./core/schema/...` passes.
 - [ ] 3. Implement gradients, curved text, new vector shapes/frames, flip, and brush masks in `renderer/`, rebuild WASM reproducibly (`bash scripts/build-renderer.sh`), and verify renderer parity + golden frames (`.agents/skills/renderer-parity/`). Verify: `cd renderer && cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo deny check` and `go test ./engine/export/... -run "Image"` pass.
 - [ ] 4. Extend `service/` and `providers.ImageEditor` with `inpaint_fill`, `magic_eraser`, `outpaint_expand`, and `upscale` (behind approval queue & cost ceilings) with contract tests and HTTP/CLI/MCP parity. Verify: `go test ./service/... ./web/app/... ./web/contract/...` and `go run ./internal/tools/surfacebudget` pass.
