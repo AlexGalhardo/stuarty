@@ -181,6 +181,28 @@ export function ratioValue(ratio: { num: number; den: number }): number {
 	return ratio.num / ratio.den;
 }
 
+// The range of the asset that a clip plays, in milliseconds, with half a second of slack on both sides: what a
+// video analysis of the clip reads (SDD-004 section 3.19). The service clamps the end to the asset.
+export function sourceRangeMs(
+	item: {
+		source_in?: number;
+		duration: number;
+		speed?: { num: number; den: number };
+	},
+	rate: unknown,
+): { start_ms: number; end_ms: number; at_ms: number } {
+	const fps = fpsOf(rate);
+	const speed = item.speed === undefined ? 1 : ratioValue(item.speed);
+	const ms = (frames: number): number =>
+		Math.round((frames * 1000 * fps.den) / fps.num);
+	const from = item.source_in ?? 0;
+	return {
+		start_ms: Math.max(ms(from) - 500, 0),
+		end_ms: ms(from + Math.ceil(item.duration * speed)) + 500,
+		at_ms: ms(from),
+	};
+}
+
 // The speed as the number the field shows: "1.5", "1" at normal speed.
 export function speedText(speed?: { num: number; den: number }): string {
 	if (speed === undefined) return "1";
@@ -195,3 +217,7 @@ export function speedLabel(speed?: {
 	if (speed === undefined || speed.num === speed.den) return null;
 	return `${Number((speed.num / speed.den).toFixed(2))}x`;
 }
+
+// The order of items on the timeline: earlier start first.
+export const byStart = (a: { start: number }, b: { start: number }): number =>
+	a.start - b.start;

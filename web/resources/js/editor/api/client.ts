@@ -136,6 +136,7 @@ import type {
 	TranscriptFillersResult,
 	TranscriptViewResult,
 	UserListResult,
+	VideoAnalysisArgs,
 	VideoGenerateRequest,
 	VoiceGenerateRequest,
 	VoiceListResult,
@@ -209,6 +210,7 @@ export interface ApiClient {
 	// A face track of one asset (SDD-024 section 6); E_TRANSCRIBE_UNAVAILABLE with tool "face" answers at once
 	// when the face set is not installed, and nothing is downloaded.
 	startFaceTrack(projectId: string, assetId: string): Promise<Job>;
+	startVideoAnalysis(projectId: string, args: VideoAnalysisArgs): Promise<Job>;
 	// The vertical cuts the service proposes for an asset (SDD-024 section 8). It changes nothing.
 	getCuts(projectId: string, assetId: string): Promise<CutsProposeResult>;
 	// Places the asset of a cut proposal in a new timeline under the id its batch uses (SDD-024 section 8): the
@@ -708,6 +710,12 @@ export function createClient(
 			call("POST", `${project(id)}/jobs`, READ_TIMEOUT_MS, {
 				kind: "face_track",
 				args: { asset_id: assetId },
+			}),
+		startVideoAnalysis: (id, args) =>
+			call("POST", `${project(id)}/jobs`, READ_TIMEOUT_MS, {
+				kind: "video_analysis",
+				args,
+				wait_ms: 20000,
 			}),
 		getCuts: (id, assetId) =>
 			call(

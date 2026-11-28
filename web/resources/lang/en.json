@@ -2509,7 +2509,14 @@
         "mute": "Mute preview",
         "unmute": "Unmute preview",
         "fullscreen": "Full screen preview",
-        "exit_fullscreen": "Exit full screen"
+        "exit_fullscreen": "Exit full screen",
+        "scopes": "Scopes",
+        "scope": {
+          "waveform": "Waveform",
+          "vectorscope": "Vectorscope",
+          "parade": "RGB Parade"
+        },
+        "scopes_unreadable": "This preview cannot be read back for the scopes."
       },
       "errors": {
         "E_FONT_UNKNOWN": "Unknown font",
@@ -2847,7 +2854,8 @@
         "link_needs_two": "Select at least two items to link them",
         "gesture_cancelled": "{actor} changed what you were dragging, so the drag was cancelled",
         "another_actor": "another actor",
-        "open_words": "Show the words"
+        "open_words": "Show the words",
+        "snap_needs_beats": "Select clips and mark the beats of a music item first."
       },
       "conflict": {
         "message": "{actor} changed {item} while you were editing it (revision {revision}). Your change was not applied.",
@@ -3087,6 +3095,18 @@
           },
           "set_speed": {
             "title": "Set clip speed"
+          },
+          "set_speed_ramp": {
+            "title": "Apply a speed ramp"
+          },
+          "set_stabilization": {
+            "title": "Stabilize the clip"
+          },
+          "set_color_wheels": {
+            "title": "Set the color wheels"
+          },
+          "auto_color": {
+            "title": "Balance the color automatically"
           }
         },
         "composition": {
@@ -3159,6 +3179,12 @@
           },
           "trim": {
             "title": "Trim item"
+          },
+          "attach_track": {
+            "title": "Pin to a tracked object"
+          },
+          "set_audio_offset": {
+            "title": "Set a J or L cut"
           }
         },
         "keyframe": {
@@ -3246,6 +3272,9 @@
         "timeline": {
           "close_gap": {
             "title": "Close gap"
+          },
+          "snap_to_beats": {
+            "title": "Sync clips to beats"
           }
         },
         "track": {
@@ -3515,7 +3544,11 @@
           "one": "1 marker",
           "other": "{count} markers"
         },
-        "beats_apply": "Mark beats"
+        "beats_apply": "Mark beats",
+        "offset_title": "J and L cuts",
+        "offset_lead": "Audio starts before the picture",
+        "offset_tail": "Audio ends after the picture",
+        "snap_to_beats": "Sync clips to beats"
       },
       "caption_gallery": {
         "hint": "Pick a look for every caption of this track. You can still change any field below.",
@@ -3876,7 +3909,51 @@
         "outline_on": "Outline",
         "outline_color": "Outline colour",
         "outline_width": "Outline width",
-        "framing_keyframed": "{property} has keyframes"
+        "framing_keyframed": "{property} has keyframes",
+        "speed_ramp_presets": "Speed ramp presets",
+        "speed_ramp": {
+          "montage": "Montage",
+          "hero": "Hero",
+          "bullet": "Bullet",
+          "jump_cut": "Jump cut",
+          "flash_in": "Flash in",
+          "flash_out": "Flash out"
+        },
+        "analysing": "Analysing the video, {percent}%",
+        "stabilization_title": "Stabilization",
+        "stabilization_on": "Stabilize",
+        "stabilization_smoothness": "Smoothness",
+        "stabilization_crop": "Most zoom (%)",
+        "stabilization_zoom": "Enlarged {zoom} times to hide the borders",
+        "stabilization_start": "Analyse and stabilize",
+        "track_title": "Motion tracking",
+        "track_x": "Box left (%)",
+        "track_y": "Box top (%)",
+        "track_width": "Box width (%)",
+        "track_height": "Box height (%)",
+        "track_start": "Track the box",
+        "track_done": "Tracked. Pin an item to it from its own panel.",
+        "pin_title": "Pin to a tracked object",
+        "pin_source": "Follow the object in",
+        "pin_none": "None",
+        "pin_offset_x": "Offset across (px)",
+        "pin_offset_y": "Offset down (px)",
+        "pin_attach": "Attach to track",
+        "pin_detach": "Detach",
+        "lgg_title": "Color wheels",
+        "lgg_lift": "Lift (blacks)",
+        "lgg_gamma": "Gamma (middle)",
+        "lgg_gain": "Gain (whites)",
+        "lgg_lift_r": "Lift red",
+        "lgg_lift_g": "Lift green",
+        "lgg_lift_b": "Lift blue",
+        "lgg_gamma_r": "Gamma red",
+        "lgg_gamma_g": "Gamma green",
+        "lgg_gamma_b": "Gamma blue",
+        "lgg_gain_r": "Gain red",
+        "lgg_gain_g": "Gain green",
+        "lgg_gain_b": "Gain blue",
+        "auto_color": "Auto-Color"
       },
       "inspector": {
         "name": "Name",
@@ -4257,7 +4334,13 @@
           "wipe": "Wipe",
           "spin": "Spin",
           "shrink": "Shrink",
-          "grow": "Grow"
+          "grow": "Grow",
+          "whip_pan": "Whip pan",
+          "zoom_in": "Zoom in",
+          "zoom_out": "Zoom out",
+          "slide_push": "Slide push",
+          "glitch": "Glitch",
+          "light_leak": "Light leak"
         }
       },
       "animation": {

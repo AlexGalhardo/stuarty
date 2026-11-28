@@ -2509,7 +2509,14 @@
         "mute": "Silenciar a prévia",
         "unmute": "Reativar o som da prévia",
         "fullscreen": "Prévia em tela cheia",
-        "exit_fullscreen": "Sair da tela cheia"
+        "exit_fullscreen": "Sair da tela cheia",
+        "scopes": "Escopos",
+        "scope": {
+          "waveform": "Forma de onda",
+          "vectorscope": "Vetorscópio",
+          "parade": "Parada RGB"
+        },
+        "scopes_unreadable": "Esta prévia não pode ser lida de volta para os escopos."
       },
       "errors": {
         "E_FONT_UNKNOWN": "Fonte desconhecida",
@@ -2847,7 +2854,8 @@
         "link_needs_two": "Selecione pelo menos dois itens para vinculá-los",
         "gesture_cancelled": "{actor} alterou o item que você estava arrastando. O arrasto foi cancelado.",
         "another_actor": "alguém",
-        "open_words": "Mostrar as palavras"
+        "open_words": "Mostrar as palavras",
+        "snap_needs_beats": "Selecione clipes e marque as batidas de um item de música primeiro."
       },
       "conflict": {
         "message": "{actor} alterou {item} enquanto você editava (revisão {revision}). Sua alteração não foi aplicada.",
@@ -3087,6 +3095,18 @@
           },
           "set_speed": {
             "title": "Definir velocidade do clipe"
+          },
+          "set_speed_ramp": {
+            "title": "Aplicar uma rampa de velocidade"
+          },
+          "set_stabilization": {
+            "title": "Estabilizar o clipe"
+          },
+          "set_color_wheels": {
+            "title": "Definir as rodas de cor"
+          },
+          "auto_color": {
+            "title": "Equilibrar a cor automaticamente"
           }
         },
         "composition": {
@@ -3159,6 +3179,12 @@
           },
           "trim": {
             "title": "Aparar item"
+          },
+          "attach_track": {
+            "title": "Prender a um objeto rastreado"
+          },
+          "set_audio_offset": {
+            "title": "Definir um corte J ou L"
           }
         },
         "keyframe": {
@@ -3246,6 +3272,9 @@
         "timeline": {
           "close_gap": {
             "title": "Fechar espaço vazio"
+          },
+          "snap_to_beats": {
+            "title": "Sincronizar clipes com as batidas"
           }
         },
         "track": {
@@ -3515,7 +3544,11 @@
           "one": "1 marcador",
           "other": "{count} marcadores"
         },
-        "beats_apply": "Marcar batidas"
+        "beats_apply": "Marcar batidas",
+        "offset_title": "Cortes J e L",
+        "offset_lead": "O áudio começa antes da imagem",
+        "offset_tail": "O áudio termina depois da imagem",
+        "snap_to_beats": "Sincronizar clipes com as batidas"
       },
       "caption_gallery": {
         "hint": "Escolha um visual para todas as legendas desta faixa. Você ainda pode mudar qualquer campo abaixo.",
@@ -3876,7 +3909,51 @@
         "outline_on": "Contorno",
         "outline_color": "Cor do contorno",
         "outline_width": "Espessura do contorno",
-        "framing_keyframed": "{property} tem quadros-chave"
+        "framing_keyframed": "{property} tem quadros-chave",
+        "speed_ramp_presets": "Predefinições de rampa de velocidade",
+        "speed_ramp": {
+          "montage": "Montagem",
+          "hero": "Herói",
+          "bullet": "Bala",
+          "jump_cut": "Corte seco",
+          "flash_in": "Rajada na entrada",
+          "flash_out": "Rajada na saída"
+        },
+        "analysing": "Analisando o vídeo, {percent}%",
+        "stabilization_title": "Estabilização",
+        "stabilization_on": "Estabilizar",
+        "stabilization_smoothness": "Suavidade",
+        "stabilization_crop": "Zoom máximo (%)",
+        "stabilization_zoom": "Ampliado {zoom} vez(es) para esconder as bordas",
+        "stabilization_start": "Analisar e estabilizar",
+        "track_title": "Rastreamento de movimento",
+        "track_x": "Esquerda da caixa (%)",
+        "track_y": "Topo da caixa (%)",
+        "track_width": "Largura da caixa (%)",
+        "track_height": "Altura da caixa (%)",
+        "track_start": "Rastrear a caixa",
+        "track_done": "Rastreado. Prenda um item a ele no painel do próprio item.",
+        "pin_title": "Prender a um objeto rastreado",
+        "pin_source": "Seguir o objeto em",
+        "pin_none": "Nenhum",
+        "pin_offset_x": "Deslocamento horizontal (px)",
+        "pin_offset_y": "Deslocamento vertical (px)",
+        "pin_attach": "Prender ao rastreamento",
+        "pin_detach": "Soltar",
+        "lgg_title": "Rodas de cor",
+        "lgg_lift": "Lift (pretos)",
+        "lgg_gamma": "Gamma (meios-tons)",
+        "lgg_gain": "Gain (brancos)",
+        "lgg_lift_r": "Lift vermelho",
+        "lgg_lift_g": "Lift verde",
+        "lgg_lift_b": "Lift azul",
+        "lgg_gamma_r": "Gamma vermelho",
+        "lgg_gamma_g": "Gamma verde",
+        "lgg_gamma_b": "Gamma azul",
+        "lgg_gain_r": "Gain vermelho",
+        "lgg_gain_g": "Gain verde",
+        "lgg_gain_b": "Gain azul",
+        "auto_color": "Cor automática"
       },
       "inspector": {
         "name": "Nome",
@@ -4257,7 +4334,13 @@
           "wipe": "Cortina",
           "spin": "Girar",
           "shrink": "Encolher",
-          "grow": "Crescer"
+          "grow": "Crescer",
+          "whip_pan": "Panorâmica rápida",
+          "zoom_in": "Aproximar",
+          "zoom_out": "Afastar",
+          "slide_push": "Empurrar",
+          "glitch": "Falha digital",
+          "light_leak": "Vazamento de luz"
         }
       },
       "animation": {

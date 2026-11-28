@@ -103,6 +103,13 @@ export const ACTIONS: Readonly<Record<string, readonly string[]>> = {
 	"inspector.blur": ["clip.set_blur"],
 	"inspector.duck": ["audio.duck"],
 	"inspector.mark_beats": ["audio.mark_beats"],
+	"inspector.speed_ramp": ["clip.set_speed_ramp"],
+	"inspector.stabilization": ["clip.set_stabilization"],
+	"inspector.pin_track": ["item.attach_track"],
+	"inspector.audio_offset": ["item.set_audio_offset"],
+	"inspector.color_wheels": ["clip.set_color_wheels"],
+	"inspector.auto_color": ["clip.auto_color"],
+	"inspector.snap_to_beats": ["timeline.snap_to_beats"],
 	"inspector.audio_processors": [
 		"audio.processor_add",
 		"audio.processor_set",
@@ -189,6 +196,34 @@ export const COVERAGE: Readonly<Record<string, readonly EntryPoint[]>> = {
 	],
 	"audio.mark_beats": [
 		{ kind: "inspector", action: "inspector.mark_beats" },
+		palette,
+	],
+	"clip.set_speed_ramp": [
+		{ kind: "inspector", action: "inspector.speed_ramp" },
+		palette,
+	],
+	"clip.set_stabilization": [
+		{ kind: "inspector", action: "inspector.stabilization" },
+		palette,
+	],
+	"item.attach_track": [
+		{ kind: "inspector", action: "inspector.pin_track" },
+		palette,
+	],
+	"item.set_audio_offset": [
+		{ kind: "inspector", action: "inspector.audio_offset" },
+		palette,
+	],
+	"clip.set_color_wheels": [
+		{ kind: "inspector", action: "inspector.color_wheels" },
+		palette,
+	],
+	"clip.auto_color": [
+		{ kind: "inspector", action: "inspector.auto_color" },
+		palette,
+	],
+	"timeline.snap_to_beats": [
+		{ kind: "inspector", action: "inspector.snap_to_beats" },
 		palette,
 	],
 	"caption.add": [{ kind: "toolbar", action: "caption.add" }, palette],
