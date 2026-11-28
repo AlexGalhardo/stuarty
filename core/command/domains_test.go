@@ -77,7 +77,9 @@ func TestEveryCommandOfTheDefaultRegistryIsVideo(t *testing.T) {
 func TestDomainTable(t *testing.T) {
 	t.Parallel()
 
-	want := []string{"project", "video", "image", "writing", "asset", "publish", "provider", "memory", "workspace"}
+	want := []string{
+		"project", "video", "image", "audio", "writing", "asset", "publish", "provider", "memory", "workspace",
+	}
 	if got := DomainNames(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("domains %v, want %v", got, want)
 	}

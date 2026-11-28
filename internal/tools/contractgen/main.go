@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	coreaudio "github.com/AlexGalhardo/stuarty/core/audio"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	coreimage "github.com/AlexGalhardo/stuarty/core/image"
 	"github.com/AlexGalhardo/stuarty/core/lint"
@@ -63,6 +64,10 @@ func run(out string) error {
 	if err := writeImageCommands(out); err != nil {
 		return err
 	}
+
+	if err := writeAudioCommands(out); err != nil {
+		return err
+	}
 	var errs []map[string]any
 	for _, code := range command.Codes() {
 		errs = append(
@@ -108,6 +113,12 @@ func lintRules() []map[string]any {
 // core/schema/image/commands and the snapshot core/schema/image/commands.json.
 func writeImageCommands(out string) error {
 	return writeRegistry(coreimage.Registry(), filepath.Join(out, "image"))
+}
+
+// writeAudioCommands writes the registry of the audio domain (SDD-026 section 3): one schema per operation under
+// core/schema/audio/commands and the snapshot core/schema/audio/commands.json.
+func writeAudioCommands(out string) error {
+	return writeRegistry(coreaudio.Registry(), filepath.Join(out, "audio"))
 }
 
 func writeCommands(out string) error {

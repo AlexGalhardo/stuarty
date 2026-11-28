@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ceiling_dbtp": {
+      "maximum": 0,
+      "minimum": -12,
+      "type": "number"
+    },
+    "preset": {
+      "enum": [
+        "youtube",
+        "podcast_stereo",
+        "podcast_mono",
+        "broadcast"
+      ],
+      "type": "string"
+    },
+    "target_lufs": {
+      "maximum": 0,
+      "minimum": -70,
+      "type": "number"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

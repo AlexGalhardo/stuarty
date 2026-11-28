@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clip_id": {
+      "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "ripple": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "clip_id"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "gain_db": {
+      "maximum": 24,
+      "minimum": -60,
+      "type": "number"
+    },
+    "locked": {
+      "type": "boolean"
+    },
+    "name": {
+      "maxLength": 120,
+      "type": "string"
+    },
+    "pan": {
+      "maximum": 100,
+      "minimum": -100,
+      "type": "integer"
+    },
+    "track_id": {
+      "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "track_id"
+  ],
+  "type": "object"
+}

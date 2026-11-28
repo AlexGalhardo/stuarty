@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "preset": {
+      "enum": [
+        "voice",
+        "voice_with_music",
+        "podcast",
+        "clean_noisy_room",
+        "studio",
+        "broadcast",
+        "room_rescue",
+        "warm_room",
+        "smooth_deesser"
+      ],
+      "type": "string"
+    },
+    "target": {
+      "description": "A track id, or master.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target",
+    "preset"
+  ],
+  "type": "object"
+}

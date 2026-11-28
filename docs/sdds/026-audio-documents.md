@@ -70,7 +70,7 @@ The canonical form (struct field order, no zero values that have a default) is t
 
 ## 3. The catalogue
 
-The registry of domain `audio` (`core/audio`, schemas in `core/schema/audio/`). Every command has scope `edit`; the arguments are structs with the tags of SDD-002 section A.2. 34 commands:
+The registry of domain `audio` (`core/audio`, schemas in `core/schema/audio/`). Every command has scope `edit`; the arguments are structs with the tags of SDD-002 section A.2. 33 commands:
 
 | Group | Commands |
 | --- | --- |

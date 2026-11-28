@@ -8,6 +8,7 @@ const (
 	DomainProject   = "project"
 	DomainVideo     = "video"
 	DomainImage     = "image"
+	DomainAudio     = "audio"
 	DomainWriting   = "writing"
 	DomainAsset     = "asset"
 	DomainPublish   = "publish"
@@ -35,6 +36,7 @@ var domains = []DomainInfo{
 		"The timeline: edit operations, history, lint, frames and sheets, export and transcribe jobs, templates.",
 	},
 	{DomainImage, "Image documents: layers, text, shapes, templates with slots, export to PNG, JPEG or WebP."},
+	{DomainAudio, "Sound documents: tracks, clips, effects, loudness, export to WAV, FLAC, MP3, AAC or Opus."},
 	{
 		DomainWriting,
 		"Scripts, copy and captions of a production: revisions, network limits, duration estimate, drafts by a model.",

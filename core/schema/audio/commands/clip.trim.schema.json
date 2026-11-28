@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clip_id": {
+      "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "edge": {
+      "enum": [
+        "start",
+        "end"
+      ],
+      "type": "string"
+    },
+    "ripple": {
+      "type": "boolean"
+    },
+    "to": {
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "clip_id",
+    "edge",
+    "to"
+  ],
+  "type": "object"
+}

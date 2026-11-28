@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "at": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "lane": {
+      "enum": [
+        "volume",
+        "pan"
+      ],
+      "type": "string"
+    },
+    "track_id": {
+      "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "value": {
+      "maximum": 100,
+      "minimum": -100,
+      "type": "number"
+    }
+  },
+  "required": [
+    "track_id",
+    "lane",
+    "at",
+    "value"
+  ],
+  "type": "object"
+}

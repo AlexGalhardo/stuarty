@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "description": "The content hash of the file, sha256:...",
+      "maxLength": 128,
+      "type": "string"
+    },
+    "gain_db": {
+      "maximum": 24,
+      "minimum": -60,
+      "type": "number"
+    },
+    "id": {
+      "pattern": "^acl_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "length": {
+      "description": "Samples; the rest of the file by default.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "source_in": {
+      "description": "Where in the file it begins, in samples.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "start": {
+      "description": "Where the clip begins on the time line, in samples.",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "track_id": {
+      "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "track_id",
+    "asset",
+    "start"
+  ],
+  "type": "object"
+}

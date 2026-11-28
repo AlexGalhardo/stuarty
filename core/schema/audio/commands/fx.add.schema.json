@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "id": {
+      "pattern": "^afx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "index": {
+      "maximum": 11,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "kind": {
+      "enum": [
+        "eq",
+        "compressor",
+        "deesser",
+        "gate",
+        "noise_reduction",
+        "limiter",
+        "reverb",
+        "delay"
+      ],
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "type": "object"
+    },
+    "target": {
+      "description": "A track id, or master.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target",
+    "kind"
+  ],
+  "type": "object"
+}

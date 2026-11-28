@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "index": {
+      "maximum": 15,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "track_id": {
+      "pattern": "^atk_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "track_id",
+    "index"
+  ],
+  "type": "object"
+}
