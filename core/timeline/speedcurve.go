@@ -197,7 +197,7 @@ type SpeedRampPreset struct {
 	Points [][2]int // {t, speed}, both in thousandths
 }
 
-// SpeedRampPresets are the presets of clip.set_speed_ramp, in the order of SDD-000 §21.
+// SpeedRampPresets are the presets of clip.set_speed_ramp, in the order of SDD-000 §22.
 var SpeedRampPresets = []SpeedRampPreset{
 	{"montage", [][2]int{{0, 1000}, {200, 500}, {500, 3000}, {800, 500}, {1000, 1000}}},
 	{"hero", [][2]int{{0, 1000}, {350, 350}, {650, 350}, {1000, 1000}}},
