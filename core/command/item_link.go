@@ -233,17 +233,26 @@ func applyItemExtractAudio(c *Context, a *itemExtractAudioArgs) error {
 	if err := c.limit("items", len(c.Doc.Items), timeline.MaxItems); err != nil {
 		return err
 	}
-	if err := c.checkOverlap(id, a.TrackID, it.Start, it.Duration); err != nil {
+	// A J or an L cut becomes the edges of the audio item, which sounds where the clip did.
+	lead, sourceIn := it.AudioLead, it.SourceIn-timeline.LeadSourceFrames(&it)
+	start := it.Start - lead
+	duration := min(it.Duration+lead+it.AudioTail, timeline.MaxFrames-start)
+	it.AudioLead, it.AudioTail = 0, 0
+	if err := c.checkOverlap(id, a.TrackID, start, duration); err != nil {
 		return err.WithPath("args.track_id")
 	}
 
-	au := timeline.NewItem(id, timeline.ItemAudio, a.TrackID, it.Start, it.Duration)
-	au.Asset, au.SourceIn, au.Speed, au.Reverse = it.Asset, it.SourceIn, it.Speed, it.Reverse
+	au := timeline.NewItem(id, timeline.ItemAudio, a.TrackID, start, duration)
+	au.Asset, au.SourceIn, au.Speed, au.Reverse = it.Asset, sourceIn, it.Speed, it.Reverse
 	au.SpeedCurve = slices.Clone(it.SpeedCurve)
 	au.Volume, au.FadeIn, au.FadeOut, au.Denoise, au.Voice = it.Volume, it.FadeIn, it.FadeOut, it.Denoise, it.Voice
 	au.Processors, it.Processors = it.Processors, nil
 	if kfs, ok := it.Keyframes["volume"]; ok {
-		au.Keyframes = timeline.Keyframes{"volume": slices.Clone(kfs)}
+		volume := slices.Clone(kfs)
+		for i := range volume {
+			volume[i].T += lead
+		}
+		au.Keyframes = timeline.Keyframes{"volume": volume}
 	}
 	link := it.Link
 	if link == "" {
