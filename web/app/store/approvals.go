@@ -540,3 +540,19 @@ func (r approvalRepo) Reserved(ctx context.Context, jobID string) (bool, error) 
 
 	return n > 0, err
 }
+
+func (r approvalRepo) Committed(ctx context.Context, requestID string) (int64, error) {
+	var n int64
+
+	err := r.ex.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN state = 'settled' THEN COALESCE(actual_micros, 0)
+ ELSE estimate_micros END), 0) FROM cost_ledger WHERE request_id = ? AND state IN ('reserved','settled')`, requestID).Scan(&n)
+
+	return n, err
+}
+
+func (r approvalRepo) SettleReservedAtEstimate(ctx context.Context, kind string, atMs int64) (int, error) {
+	n, err := rowsAffected(r.ex.ExecContext(ctx, `UPDATE cost_ledger SET state = 'settled',
+ actual_micros = estimate_micros, settled_ms = ? WHERE kind = ? AND state = 'reserved'`, atMs, kind))
+
+	return int(n), err
+}

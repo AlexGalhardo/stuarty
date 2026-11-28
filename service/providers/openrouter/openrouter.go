@@ -31,7 +31,7 @@ func New() *Adapter { return &Adapter{} }
 func (*Adapter) Descriptor() providers.Descriptor {
 	return providers.Descriptor{
 		ID: ID, Name: "OpenRouter",
-		Capabilities:    []string{provider.CapabilityText},
+		Capabilities:    []string{provider.CapabilityText, provider.CapabilityChat},
 		CredentialKinds: []string{provider.CredentialAPIKey, provider.CredentialOAuth},
 		DefaultEndpoint: DefaultEndpoint,
 		DocsURL:         "https://openrouter.ai/keys",

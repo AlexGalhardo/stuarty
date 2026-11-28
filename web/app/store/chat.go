@@ -30,7 +30,7 @@ type chatBody struct {
 
 func (r chatRepo) ProfileList(ctx context.Context) ([]agenthost.Profile, error) {
 	rows, err := r.ex.QueryContext(ctx,
-		`SELECT name, command, args_json, created_by, created_ms, updated_ms FROM agent_profiles ORDER BY name`)
+		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +56,10 @@ func scanProfile(sc interface{ Scan(...any) error }) (agenthost.Profile, error) 
 		args    string
 		created int64
 		updated int64
+		mode    string
 	)
 
-	if err := sc.Scan(&p.Name, &p.Command, &args, &p.CreatedBy, &created, &updated); err != nil {
+	if err := sc.Scan(&p.Name, &p.Command, &args, &p.CreatedBy, &created, &updated, &mode, &p.ConnectionID, &p.Model); err != nil {
 		return p, err
 	}
 
@@ -70,6 +71,7 @@ func scanProfile(sc interface{ Scan(...any) error }) (agenthost.Profile, error) 
 		p.Args = []string{}
 	}
 
+	p.Mode = chat.Mode(mode)
 	p.CreatedAt, p.UpdatedAt = time.UnixMilli(created).UTC(), time.UnixMilli(updated).UTC()
 
 	return p, nil
@@ -77,7 +79,7 @@ func scanProfile(sc interface{ Scan(...any) error }) (agenthost.Profile, error) 
 
 func (r chatRepo) ProfileGet(ctx context.Context, name string) (*agenthost.Profile, error) {
 	p, err := scanProfile(r.ex.QueryRowContext(ctx,
-		`SELECT name, command, args_json, created_by, created_ms, updated_ms FROM agent_profiles WHERE name = ?`, name))
+		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles WHERE name = ?`, name))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, agenthost.ErrNotFound
 	}
@@ -96,11 +98,13 @@ func (r chatRepo) ProfileSet(ctx context.Context, p agenthost.Profile) error {
 	}
 
 	_, err = r.ex.ExecContext(ctx,
-		`INSERT INTO agent_profiles (name, command, args_json, created_by, created_ms, updated_ms)
- VALUES (?, ?, ?, ?, ?, ?)
+		`INSERT INTO agent_profiles (name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model)
+ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
  ON CONFLICT (name) DO UPDATE SET command = excluded.command, args_json = excluded.args_json,
-   updated_ms = excluded.updated_ms`,
-		p.Name, p.Command, string(args), p.CreatedBy, p.CreatedAt.UnixMilli(), p.UpdatedAt.UnixMilli())
+   updated_ms = excluded.updated_ms, mode = excluded.mode, connection_id = excluded.connection_id,
+   model = excluded.model`,
+		p.Name, p.Command, string(args), p.CreatedBy, p.CreatedAt.UnixMilli(), p.UpdatedAt.UnixMilli(),
+		modeOrLocal(p.Mode), p.ConnectionID, p.Model)
 
 	return err
 }
@@ -130,7 +134,8 @@ func affected(res sql.Result, err error) error {
 }
 
 const chatSessionColumns = `id, project_id, profile, owner_user_id, started_by, state, end_reason, title,
- created_ms, updated_ms, ended_ms, event_count`
+ created_ms, updated_ms, ended_ms, event_count, mode, connection_id, model, budget_request_id, budget_micros,
+ budget_currency, max_steps`
 
 // openChatTitle opens the title of a session, which is the first message of the person (SDD-005 section 5.17.2).
 // While the studio is locked it reads as empty: the host ends its sessions with no key, and no surface can show it.
@@ -156,10 +161,12 @@ func scanChatSession(sc interface{ Scan(...any) error }, sl account.Sealer) (age
 		created int64
 		updated int64
 		ended   sql.NullInt64
+		mode    string
 	)
 
 	if err := sc.Scan(&s.ID, &s.ProjectID, &s.Profile, &owner, &s.StartedBy, &state, &reason, &s.Title,
-		&created, &updated, &ended, &s.EventCount); err != nil {
+		&created, &updated, &ended, &s.EventCount, &mode, &s.ConnectionID, &s.Model, &s.BudgetRequest,
+		&s.BudgetMicros, &s.BudgetCurrency, &s.MaxSteps); err != nil {
 		return s, err
 	}
 
@@ -169,6 +176,7 @@ func scanChatSession(sc interface{ Scan(...any) error }, sl account.Sealer) (age
 	}
 
 	s.OwnerUserID = owner.String
+	s.Mode = chat.Mode(mode)
 	s.State, s.EndReason = chat.State(state), chat.EndReason(reason)
 	s.CreatedAt, s.UpdatedAt = time.UnixMilli(created).UTC(), time.UnixMilli(updated).UTC()
 
@@ -187,11 +195,20 @@ func (r chatRepo) SessionCreate(ctx context.Context, s agenthost.Session) error 
 	}
 
 	_, err = r.ex.ExecContext(ctx,
-		`INSERT INTO chat_sessions (`+chatSessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO chat_sessions (`+chatSessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.ID, s.ProjectID, s.Profile, nullString(s.OwnerUserID), s.StartedBy, string(s.State), string(s.EndReason),
-		title, s.CreatedAt.UnixMilli(), s.UpdatedAt.UnixMilli(), endedMs(s.EndedAt), s.EventCount)
+		title, s.CreatedAt.UnixMilli(), s.UpdatedAt.UnixMilli(), endedMs(s.EndedAt), s.EventCount,
+		modeOrLocal(s.Mode), s.ConnectionID, s.Model, s.BudgetRequest, s.BudgetMicros, s.BudgetCurrency, s.MaxSteps)
 
 	return err
+}
+
+func modeOrLocal(m chat.Mode) string {
+	if m == "" {
+		return string(chat.ModeLocalACP)
+	}
+
+	return string(m)
 }
 
 func endedMs(t *time.Time) any {

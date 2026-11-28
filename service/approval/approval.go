@@ -309,6 +309,12 @@ type Store interface {
 	PendingApprovedCosts(ctx context.Context, projectID string) ([]CurrencySum, error)
 	// Reserved reports whether a job has a ledger entry that still counts as reserved.
 	Reserved(ctx context.Context, jobID string) (bool, error)
+	// Committed is what the entries of one request count for: the real cost of settled ones and the estimate of
+	// reserved ones. It is what a session budget has used (SDD-015 section 12).
+	Committed(ctx context.Context, requestID string) (int64, error)
+	// SettleReservedAtEstimate settles every reserved entry of a kind at its estimate and returns how many: the
+	// steps a dead server left in flight, which the provider may have billed (SDD-015 section 12).
+	SettleReservedAtEstimate(ctx context.Context, kind string, atMs int64) (int, error)
 }
 
 // CurrencySum is a summed amount in one currency.

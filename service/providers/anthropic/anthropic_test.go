@@ -33,7 +33,8 @@ func TestDescriptor(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 
-	if len(d.Capabilities) != 1 || d.Capabilities[0] != provider.CapabilityText ||
+	if len(d.Capabilities) != 2 || d.Capabilities[0] != provider.CapabilityText ||
+		d.Capabilities[1] != provider.CapabilityChat ||
 		len(d.CredentialKinds) != 1 || d.CredentialKinds[0] != provider.CredentialAPIKey {
 		t.Fatalf("Anthropic is reached with an API key only (ADR-0036 item 3): %+v", d)
 	}
