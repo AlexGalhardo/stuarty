@@ -120,6 +120,9 @@ var OperationDomains = map[string]string{
 	"AssetTag":     command.DomainAsset,
 	"AssetRename":  command.DomainAsset,
 	"AssetReveal":  command.DomainAsset,
+	"AssetImport":  command.DomainAsset,
+	"AssetUpload":  command.DomainAsset,
+	"AssetUnlink":  command.DomainAsset,
 
 	"MemoryList":        command.DomainMemory,
 	"MemoryGet":         command.DomainMemory,

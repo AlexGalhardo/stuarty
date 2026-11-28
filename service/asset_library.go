@@ -103,7 +103,9 @@ func (s *svc) libraryScan(ctx context.Context, c Caller) (map[string]*libraryEnt
 				}
 
 				e.projects++
-				e.holdings = append(e.holdings, asset.Holding{TimelineID: items[i].ID, AssetID: rows[j].AssetID})
+				e.holdings = append(e.holdings, asset.Holding{
+					TimelineID: items[i].ID, AssetID: rows[j].AssetID, Pending: rows[j].State == ProjectAssetPending,
+				})
 			}
 		}
 
@@ -114,7 +116,33 @@ func (s *svc) libraryScan(ctx context.Context, c Caller) (map[string]*libraryEnt
 		after = next
 	}
 
-	return s.libraryScanProjectsWithNoTimeline(ctx, c, byHash)
+	byHash, err := s.libraryScanProjectsWithNoTimeline(ctx, c, byHash)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.libraryScanKept(ctx, c, byHash)
+}
+
+// libraryScanKept adds the files the caller keeps in the library with no project (SDD-005 section 5.5.2). A key
+// limited to one project sees that project's files only, so it sees none of these.
+func (s *svc) libraryScanKept(ctx context.Context, c Caller, byHash map[string]*libraryEntry) (map[string]*libraryEntry, error) {
+	if c.ProjectID != "" {
+		return byHash, nil
+	}
+
+	kept, err := s.store.AssetLibrary().ListLoose(ctx, c.OwnerUserID)
+	if err != nil {
+		return nil, asError(err)
+	}
+
+	for _, l := range kept {
+		if _, ok := byHash[l.Hash]; !ok {
+			byHash[l.Hash] = &libraryEntry{name: l.Name}
+		}
+	}
+
+	return byHash, nil
 }
 
 // libraryScanProjectsWithNoTimeline adds the files that a generation attached to a project that has no timeline
@@ -152,7 +180,9 @@ func (s *svc) libraryScanProjectsWithNoTimeline(
 				}
 
 				e.projects++
-				e.holdings = append(e.holdings, asset.Holding{TimelineID: heads[i].ID, AssetID: rows[j].AssetID})
+				e.holdings = append(e.holdings, asset.Holding{
+					TimelineID: heads[i].ID, AssetID: rows[j].AssetID, Pending: rows[j].State == ProjectAssetPending,
+				})
 			}
 		}
 

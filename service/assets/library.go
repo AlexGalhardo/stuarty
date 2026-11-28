@@ -35,6 +35,9 @@ type Use struct {
 	Name      string   `json:"name"       untrusted:"true"`
 	Timelines []string `json:"timelines"`
 	AssetID   string   `json:"asset_id"`
+	// Allocations is where the project uses the file: its timelines and its pending imports (SDD-011 section
+	// 14.13). The service fills it for AssetGet and AssetUses.
+	Allocations []asset.Allocation `json:"allocations"`
 }
 
 // Poster says where a picture of the file is served from: the timeline that holds it and its identifier there
@@ -336,7 +339,10 @@ func UsesOf(h *Held, names map[string]string) []Use {
 	for _, u := range asset.Uses(h.Holdings) {
 		out = append(
 			out,
-			Use{ProjectID: u.ProjectID, Name: names[u.ProjectID], Timelines: u.Timelines, AssetID: u.AssetID},
+			Use{
+				ProjectID: u.ProjectID, Name: names[u.ProjectID], Timelines: u.Timelines, AssetID: u.AssetID,
+				Allocations: []asset.Allocation{},
+			},
 		)
 	}
 

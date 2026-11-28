@@ -250,6 +250,9 @@ func (m memLibrary) Get(_ context.Context, owner, hash string) (assetlib.Row, er
 	return r, nil
 }
 
+// ListLoose keeps no file apart from the projects: the image tests do not use the library with no project.
+func (memLibrary) ListLoose(context.Context, string) ([]assetlib.Loose, error) { return nil, nil }
+
 // imageJobs is memJobs with the ingest lookup the image tests need: none is ever active.
 type imageJobs struct{ memJobs }
 

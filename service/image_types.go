@@ -212,6 +212,9 @@ type ImageImportRequest struct {
 	BaseRevision   int64  `json:"base_revision,omitempty"`   // with ImageID
 	IdempotencyKey string `json:"idempotency_key,omitempty"` // with ImageID
 	DryRun         bool   `json:"dry_run,omitempty"`
+	// SaveToLibrary keeps the file in the library as well (SDD-011 section 14.13); nil and false keep it with the
+	// image only.
+	SaveToLibrary *bool `json:"save_to_library,omitempty"`
 }
 
 // The states of an ImageImportResult.

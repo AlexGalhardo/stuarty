@@ -504,6 +504,12 @@ func (s *svc) storeGenerated(
 		return GeneratedItem{}, got.Error
 	}
 
+	// A generated file is always kept in the library of the owner, so it stays when the project lets go of it
+	// (SDD-011 section 14.13).
+	if kerr := s.keepInLibrary(ctx, Caller{OwnerUserID: owner}, got.Hash, got.Name, kind); kerr != nil {
+		return GeneratedItem{}, asErr(kerr)
+	}
+
 	// The ingest may have run already (the queue runs it after the commit), or the bytes may be a file the
 	// workspace had: the state and the kind are read back, and the kind we checked stands until the probe says.
 	item := GeneratedItem{AssetID: got.AssetID, Hash: got.Hash, Kind: kind, Bytes: int64(len(data)), State: got.State}

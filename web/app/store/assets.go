@@ -354,7 +354,9 @@ func (r assetRepo) DeleteTrashedProjectAssets(ctx context.Context, projectID str
 
 func (r assetRepo) Unreferenced(ctx context.Context) ([]service.AssetRow, error) {
 	rows, err := r.ex.QueryContext(ctx, `SELECT `+assetColumns+` FROM assets
- WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE project_assets.asset_hash = assets.id) ORDER BY id`)
+ WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE project_assets.asset_hash = assets.id)
+   AND NOT EXISTS (SELECT 1 FROM library_assets WHERE library_assets.asset_hash = assets.id
+                   AND library_assets.trashed_ms IS NULL) ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
