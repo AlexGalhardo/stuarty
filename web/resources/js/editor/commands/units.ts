@@ -6,6 +6,7 @@
 import type { Word as CaptionWord } from "@/generated/timeline";
 
 import type { SpeedEasing } from "../api/types";
+import { speedEase } from "../ui/speedEase";
 
 export type TimeUnit = "s" | "f";
 
@@ -203,20 +204,6 @@ export function sourceRangeMs(
 		end_ms: ms(from + Math.ceil(item.duration * speed)) + 500,
 		at_ms: ms(from),
 	};
-}
-
-// The easing of a segment of a speed ramp at `x`, 0 to 1 (SDD-004 section 3.11).
-export function speedEase(easing: SpeedEasing | undefined, x: number): number {
-	switch (easing) {
-		case "ease_in":
-			return x ** 3;
-		case "ease_out":
-			return 1 - (1 - x) ** 3;
-		case "ease_in_out":
-			return x <= 0.5 ? 4 * x ** 3 : 1 - 4 * (1 - x) ** 3;
-		default:
-			return x;
-	}
 }
 
 // The speed a ramp draft shows at `x` (0 to 1) of the way from one point to the
