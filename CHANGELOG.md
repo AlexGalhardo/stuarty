@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-11-28
+
+### Added
+
+- **core:** Speed ramps, stabilization, tracking, J/L cuts, wheels and beat snap ([d450b27](https://github.com/AlexGalhardo/stuarty/commit/d450b274cec1e411eab4d2f037925990c0799bab))
+- **engine:** Own camera motion, box tracking and colour levels analysis ([f9c3ea6](https://github.com/AlexGalhardo/stuarty/commit/f9c3ea66209f07f1be5442bf2dd6da0e9a8bd9da))
+- **renderer:** Creator transitions and lift gamma gain wheels, equal in Go, Rust and the preview ([2930106](https://github.com/AlexGalhardo/stuarty/commit/2930106cf9b4d31c76a70f92730eeb8bf10f1219))
+- **service:** The video_analysis job, resolved analyses and the new commands on every surface ([fbb0dda](https://github.com/AlexGalhardo/stuarty/commit/fbb0dda08416dd802e20127a4dce4cf0cfb904d2))
+- **web:** Video editor controls for speed ramps, stabilization, tracking, wheels, J/L cuts and scopes ([b8685fc](https://github.com/AlexGalhardo/stuarty/commit/b8685fc3b09331f5206c41b2f01ac65239f2b417))
+- **web:** The handles, the gallery, the wheels and the drawn box the epic asks for ([4d4f357](https://github.com/AlexGalhardo/stuarty/commit/4d4f35753bdc82c3f7468127a74ac531b907374a))
+- **mcp:** Give the sound tools the options of HTTP and the CLI ([13cc5d6](https://github.com/AlexGalhardo/stuarty/commit/13cc5d6a5be3b667b99311636a20a4a94a920bd8))
+- **sound-editor:** Play the render through a Web Audio graph ([2eb5ab9](https://github.com/AlexGalhardo/stuarty/commit/2eb5ab93008644d534ceaf037585ad73bf17064f))
+- **providers:** Add the Higgsfield adapter for images and video ([f5bbdd7](https://github.com/AlexGalhardo/stuarty/commit/f5bbdd7443ffbc8b155f8999a3e76bfbccea11b5))
+- **providers:** Add the fal.ai and Replicate adapters for images and video ([91b7ede](https://github.com/AlexGalhardo/stuarty/commit/91b7ede41ac48dba80bdfe259b2261d357ca1ce4))
+- **providers:** Add the Runway and Luma adapters ([3b69d84](https://github.com/AlexGalhardo/stuarty/commit/3b69d845b8a55119c6a53979eede6d74fc020e25))
+- **providers:** Add the Black Forest Labs, Ideogram, Recraft and ElevenLabs adapters ([f87aae6](https://github.com/AlexGalhardo/stuarty/commit/f87aae6081697c600b8d028eebc42adfa51de940))
+- **providers:** Register the native providers and test their threats ([689f791](https://github.com/AlexGalhardo/stuarty/commit/689f7918bf72d650e65868de5d05aecbdbde824b))
+- **web:** Filter and brand the provider cards, with the hosts of the generated files ([363be3c](https://github.com/AlexGalhardo/stuarty/commit/363be3c3d66ff13998619e8e2eedce6fb951b08d))
+- **chat:** Add the session mode, the limits, the read classification and the failure reasons ([faec2b4](https://github.com/AlexGalhardo/stuarty/commit/faec2b45f77c6487d60b9debed06dad3c23c6fb3))
+- **providers:** Add the chat step with tools for OpenRouter, Anthropic and OpenAI ([ce43a9a](https://github.com/AlexGalhardo/stuarty/commit/ce43a9a327d3b3fcd123c5982bc5c6031a53e7ce))
+- **chat:** Run a chat on a connected provider through Stuarty's own MCP endpoint ([a82975d](https://github.com/AlexGalhardo/stuarty/commit/a82975d3719e5aa844eecb906c7aa5e0ca88a4ef))
+- **chat:** Find the local agents outside the path and refuse a ChatGPT sign-in chat ([a79e779](https://github.com/AlexGalhardo/stuarty/commit/a79e779a3a88c60a742bc9265b43e16586b281ef))
+- **web:** Connect a chat to a provider first and keep the local agents collapsed ([f5f422b](https://github.com/AlexGalhardo/stuarty/commit/f5f422baa134eee76ad736f31c1a6ec90038f95c))
+
+### Fixed
+
+- **service:** Keep the unknown operation error inside the envelope cap as commands grow ([2c8e2c8](https://github.com/AlexGalhardo/stuarty/commit/2c8e2c87e4fc5577460a5e969267cb5b9d5deddd))
+- **database:** Move the video analysis migration after the ones of the release line ([aee49b8](https://github.com/AlexGalhardo/stuarty/commit/aee49b8634e5c69d435d3927845b47c6f13c7877))
+- **web:** Draw the lift, gamma and gain wheels in the preview ([ceec7b8](https://github.com/AlexGalhardo/stuarty/commit/ceec7b8531680842d238d6727eb29e46ad972c0b))
+- **core:** Steady every picture, follow the size of an object and move the mask of a blur region ([2885e69](https://github.com/AlexGalhardo/stuarty/commit/2885e69a1e43efc9d9c5e6f16bc18661edd66c8e))
+- **core:** Give speed ramps an easing, points up to 16x and a sound that keeps its pitch ([e2061ac](https://github.com/AlexGalhardo/stuarty/commit/e2061ac6f37af95ec3cbdbf3cc8a4c39d34d496e))
+- **web:** Keep the ramp shape free of the api types ([40fb026](https://github.com/AlexGalhardo/stuarty/commit/40fb026086c7769ae3b5a6124b502ca695082066))
+- **core:** Keep the scale of a stabilized layer the one of its clip ([fde64d1](https://github.com/AlexGalhardo/stuarty/commit/fde64d153a30a61a184d37e2e683495862fd4438))
+- **core:** Keep the split sound at one edge of a cut, rescale it and extract it ([4eb689c](https://github.com/AlexGalhardo/stuarty/commit/4eb689c4b9839514971fb56a5cc6569e8ec6f490))
+- **engine:** Read the levels of a still picture ([b3b2986](https://github.com/AlexGalhardo/stuarty/commit/b3b2986dc021408cdae33ea7e78e5df6351e81f6))
+- **web:** Float the scopes over the stage so they do not crush the preview ([c105b90](https://github.com/AlexGalhardo/stuarty/commit/c105b90d5677cf1ebfc71de8f835b4a527ac6b35))
+- **service:** Keep a sound render for a grace after the edit that obsoletes it ([7b81609](https://github.com/AlexGalhardo/stuarty/commit/7b81609a9d31e7c8434ce49d696992d799e01128))
+- **sound-editor:** Meet WCAG 2.2 target size and add axe checks of both themes ([3b738ed](https://github.com/AlexGalhardo/stuarty/commit/3b738edf48412dc86d477165176bdf5495151967))
+- **web:** Use a fieldset for the provider filter ([f39d673](https://github.com/AlexGalhardo/stuarty/commit/f39d6730283e31456a80a13d7fc6bb9235b0bda7))
+
 ## [0.62.0] - 2026-11-28
 
 ### Added
@@ -3020,7 +3060,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...HEAD
+[0.63.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.59.0...v0.60.0
