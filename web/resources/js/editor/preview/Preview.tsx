@@ -39,6 +39,7 @@ import { hitTest } from "./overlays/hitTest";
 import InlineTextEditor from "./overlays/InlineTextEditor";
 import SafeArea from "./overlays/SafeArea";
 import SelectionBox from "./overlays/SelectionBox";
+import TrackBoxOverlay from "./overlays/TrackBoxOverlay";
 import { clampToLastFrame, PausedFrame } from "./pausedFrame";
 import Timecode, { LiveTimecode } from "./Timecode";
 import type {
@@ -533,10 +534,13 @@ export default function Preview({
 									</Fragment>
 								);
 							})}
+						<TrackBoxOverlay layers={layers} scale={scale} />
 					</div>
 				</div>
 			</div>
-			<VideoScopes host={host} />
+			<VideoScopes
+				read={(side) => executor.current?.readPicture(side) ?? null}
+			/>
 			{unsupported && (
 				<p role="status" className="text-xs text-warning">
 					{t("ui.editor.preview.unsupported")}

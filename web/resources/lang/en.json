@@ -2427,6 +2427,11 @@
         "select_hint": "Select tool: click to select items",
         "link": "Link",
         "link_hint": "Link or unlink the selected audio and video",
+        "sync_beats_hint": "Cut the selected clips to the beats of the music, or the fullest video track when none is selected",
+        "sound_handle": {
+          "lead": "Drag to start the sound before the picture (J cut)",
+          "tail": "Drag to end the sound after the picture (L cut)"
+        },
         "zoom": "Zoom",
         "blade": "Blade",
         "blade_hint": "Blade tool: click an item to cut it there. Esc goes back to select.",
@@ -3548,7 +3553,9 @@
         "offset_title": "J and L cuts",
         "offset_lead": "Audio starts before the picture",
         "offset_tail": "Audio ends after the picture",
-        "snap_to_beats": "Sync clips to beats"
+        "snap_to_beats": "Sync clips to beats",
+        "snap_every": "Beats each clip lasts",
+        "snap_transition": "Transition between the clips"
       },
       "caption_gallery": {
         "hint": "Pick a look for every caption of this track. You can still change any field below.",
@@ -3928,6 +3935,9 @@
         "stabilization_zoom": "Enlarged {zoom} times to hide the borders",
         "stabilization_start": "Analyse and stabilize",
         "track_title": "Motion tracking",
+        "track_draw": "Draw the box on the preview",
+        "track_draw_hint": "Go to a picture where the object is clear, then drag around it. The numbers below are the same box.",
+        "track_overlay": "Tracked box",
         "track_x": "Box left (%)",
         "track_y": "Box top (%)",
         "track_width": "Box width (%)",
@@ -3939,6 +3949,7 @@
         "pin_none": "None",
         "pin_offset_x": "Offset across (px)",
         "pin_offset_y": "Offset down (px)",
+        "pin_follow_scale": "Follow the size too",
         "pin_attach": "Attach to track",
         "pin_detach": "Detach",
         "lgg_title": "Color wheels",
@@ -4308,6 +4319,7 @@
       },
       "transitions": {
         "title": "Transitions",
+        "gallery": "Gallery",
         "in": "In transition",
         "out": "Out transition",
         "in_duration": "In duration",

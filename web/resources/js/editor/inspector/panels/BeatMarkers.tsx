@@ -4,11 +4,18 @@ import { FieldLabel } from "@/components/FieldHelp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n";
-import { markBeatsOperations } from "../../commands/builders";
+import {
+	BEATS_PER_CLIP,
+	type BeatsPerClip,
+	markBeatsOperations,
+	TRANSITION_KINDS,
+	type TransitionKind,
+} from "../../commands/builders";
 import { useActions, useCanEdit } from "../../commands/useActions";
 import { useCommandsExposed } from "../../commands/useExposedCommands";
 import { useDocumentState } from "../../state/EditorContext";
 import NumberField from "../fields/NumberField";
+import SelectField from "../fields/SelectField";
 import ToggleField from "../fields/ToggleField";
 import Section from "../Section";
 
@@ -28,6 +35,8 @@ export default function BeatMarkers({ itemId }: { itemId: string }): ReactNode {
 	const [label, setLabel] = useState("");
 	const [replace, setReplace] = useState(true);
 	const [busy, setBusy] = useState(false);
+	const [perClip, setPerClip] = useState<BeatsPerClip>(1);
+	const [transition, setTransition] = useState<TransitionKind>();
 	if (!exposed) return null;
 	return (
 		<Section title={t("ui.editor.audio.beats_title")}>
@@ -90,6 +99,37 @@ export default function BeatMarkers({ itemId }: { itemId: string }): ReactNode {
 			>
 				{t("ui.editor.audio.beats_apply")}
 			</Button>
+			<SelectField
+				label={t("ui.editor.audio.snap_every")}
+				stored={String(perClip)}
+				disabled={!canEdit}
+				options={BEATS_PER_CLIP.map((beats) => ({
+					value: String(beats),
+					label: String(beats),
+				}))}
+				commit={async (value) => {
+					setPerClip(
+						BEATS_PER_CLIP.find((beats) => String(beats) === value) ?? 1,
+					);
+					return { ok: true };
+				}}
+			/>
+			<SelectField
+				label={t("ui.editor.audio.snap_transition")}
+				stored={transition ?? ""}
+				disabled={!canEdit}
+				options={[
+					{ value: "", label: t("ui.editor.transitions.none") },
+					...TRANSITION_KINDS.map((kind) => ({
+						value: kind,
+						label: t(`ui.editor.transitions.kind.${kind}`),
+					})),
+				]}
+				commit={async (value) => {
+					setTransition(TRANSITION_KINDS.find((kind) => kind === value));
+					return { ok: true };
+				}}
+			/>
 			<Button
 				type="button"
 				variant="outline"
@@ -99,7 +139,11 @@ export default function BeatMarkers({ itemId }: { itemId: string }): ReactNode {
 				onClick={async () => {
 					setBusy(true);
 					try {
-						await actions.snapToBeats(itemId);
+						await actions.snapToBeats({
+							referenceId: itemId,
+							every: perClip,
+							transition,
+						});
 					} finally {
 						setBusy(false);
 					}

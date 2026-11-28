@@ -2427,6 +2427,11 @@
         "select_hint": "Ferramenta de seleção: clique para selecionar itens",
         "link": "Vincular",
         "link_hint": "Vincular ou desvincular o áudio e o vídeo selecionados",
+        "sync_beats_hint": "Corta os clipes selecionados nas batidas da música, ou a faixa de vídeo mais cheia quando nenhum está selecionado",
+        "sound_handle": {
+          "lead": "Arraste para o som começar antes da imagem (corte em J)",
+          "tail": "Arraste para o som terminar depois da imagem (corte em L)"
+        },
         "zoom": "Escala",
         "blade": "Lâmina",
         "blade_hint": "Ferramenta lâmina: clique num item para cortá-lo ali. Esc volta à seleção.",
@@ -3548,7 +3553,9 @@
         "offset_title": "Cortes J e L",
         "offset_lead": "O áudio começa antes da imagem",
         "offset_tail": "O áudio termina depois da imagem",
-        "snap_to_beats": "Sincronizar clipes com as batidas"
+        "snap_to_beats": "Sincronizar clipes com as batidas",
+        "snap_every": "Batidas que cada clipe dura",
+        "snap_transition": "Transição entre os clipes"
       },
       "caption_gallery": {
         "hint": "Escolha um visual para todas as legendas desta faixa. Você ainda pode mudar qualquer campo abaixo.",
@@ -3928,6 +3935,9 @@
         "stabilization_zoom": "Ampliado {zoom} vez(es) para esconder as bordas",
         "stabilization_start": "Analisar e estabilizar",
         "track_title": "Rastreamento de movimento",
+        "track_draw": "Desenhar a caixa na prévia",
+        "track_draw_hint": "Vá até uma imagem em que o objeto esteja nítido e arraste em volta dele. Os números abaixo são a mesma caixa.",
+        "track_overlay": "Caixa rastreada",
         "track_x": "Esquerda da caixa (%)",
         "track_y": "Topo da caixa (%)",
         "track_width": "Largura da caixa (%)",
@@ -3939,6 +3949,7 @@
         "pin_none": "Nenhum",
         "pin_offset_x": "Deslocamento horizontal (px)",
         "pin_offset_y": "Deslocamento vertical (px)",
+        "pin_follow_scale": "Seguir também o tamanho",
         "pin_attach": "Prender ao rastreamento",
         "pin_detach": "Soltar",
         "lgg_title": "Rodas de cor",
@@ -4308,6 +4319,7 @@
       },
       "transitions": {
         "title": "Transições",
+        "gallery": "Galeria",
         "in": "Transição de entrada",
         "out": "Transição de saída",
         "in_duration": "Duração da entrada",

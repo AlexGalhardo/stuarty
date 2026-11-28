@@ -5,12 +5,19 @@ import {
 	displayEnd,
 	displayInPoint,
 	displayStart,
+	firstPictureMs,
 	formatSeconds,
 	formatTime,
 	localizeDecimalInput,
 	normalizeTimeInput,
+	rampLevel,
+	rampSpeed,
+	soundSpan,
+	sourceRangeMs,
 	speedText,
 	timeToFrame,
+	wheelChannels,
+	wheelPoint,
 } from "./units";
 
 const ok = (value: string) => ({ ok: true, value });
@@ -109,6 +116,76 @@ describe("speedText", () => {
 		expect(speedText({ num: 3, den: 2 })).toBe("1.5");
 		expect(speedText({ num: 1, den: 3 })).toBe("0.333");
 		expect(speedText({ num: 4, den: 1 })).toBe("4");
+	});
+});
+
+describe("sourceRangeMs and firstPictureMs", () => {
+	const clip = { source_in: 60, duration: 30, speed: { num: 2, den: 1 } };
+
+	test("the range has a margin and no instant of a box in it", () => {
+		expect(sourceRangeMs(clip, { num: 30, den: 1 })).toEqual({
+			start_ms: 1500,
+			end_ms: 4500,
+		});
+		expect(firstPictureMs(clip, { num: 30, den: 1 })).toBe(2000);
+	});
+});
+
+describe("the colour wheel", () => {
+	const none = { r: 0, g: 0, b: 0 };
+
+	test("red is at the right and the middle is no tint", () => {
+		expect(wheelPoint(none)).toEqual({ x: 0, y: 0 });
+		expect(wheelChannels({ x: 1, y: 0 }, none)).toEqual({
+			r: 100,
+			g: -50,
+			b: -50,
+		});
+		expect(wheelChannels({ x: 0, y: 0 }, { r: 30, g: 0, b: 0 })).toEqual({
+			r: 10,
+			g: 10,
+			b: 10,
+		});
+	});
+
+	test("a point comes back from its channels, whatever their mean", () => {
+		for (const point of [
+			{ x: 0.5, y: 0.2 },
+			{ x: -0.3, y: -0.4 },
+		]) {
+			const back = wheelPoint(wheelChannels(point, { r: 20, g: 20, b: 20 }));
+			expect(back.x).toBeCloseTo(point.x, 1);
+			expect(back.y).toBeCloseTo(point.y, 1);
+		}
+	});
+
+	test("a point outside the wheel is its edge and the channels keep their limits", () => {
+		expect(wheelChannels({ x: 5, y: 0 }, none)).toEqual(
+			wheelChannels({ x: 1, y: 0 }, none),
+		);
+		expect(wheelChannels({ x: 1, y: 0 }, { r: 90, g: 90, b: 90 }).r).toBe(100);
+	});
+});
+
+describe("the chart and the sound of a clip", () => {
+	test("half and double are as far from normal speed", () => {
+		expect(rampLevel(1, 0.25, 16)).toBeCloseTo(1 / 3);
+		expect(rampLevel(2, 0.25, 16) - rampLevel(1, 0.25, 16)).toBeCloseTo(
+			rampLevel(1, 0.25, 16) - rampLevel(0.5, 0.25, 16),
+		);
+		expect(rampSpeed({ speed: 1, easing: "ease_in" }, { speed: 9 }, 0.5)).toBe(
+			2,
+		);
+	});
+
+	test("the sound passes the picture by its J and its L cut", () => {
+		expect(
+			soundSpan({ start: 100, duration: 60, audio_lead: 15, audio_tail: 30 }),
+		).toEqual({ start: 85, length: 105 });
+		expect(soundSpan({ start: 100, duration: 60 })).toEqual({
+			start: 100,
+			length: 60,
+		});
 	});
 });
 

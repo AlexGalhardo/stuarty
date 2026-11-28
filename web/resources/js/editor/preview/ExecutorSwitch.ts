@@ -166,6 +166,10 @@ export class ExecutorSwitch implements PreviewExecutor {
 		return this.current.whenPlan(frame);
 	}
 
+	readPicture(side: number): ImageData | null {
+		return this.current.readPicture(side);
+	}
+
 	readColour(x: number, y: number): string | null {
 		return this.current.readColour(x, y);
 	}

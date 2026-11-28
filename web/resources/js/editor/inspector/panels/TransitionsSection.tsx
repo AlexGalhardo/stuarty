@@ -21,6 +21,7 @@ import SelectField from "../fields/SelectField";
 import TimeCommitField from "../fields/TimeCommitField";
 import Section from "../Section";
 import { useFieldCommit } from "../useFieldCommit";
+import TransitionGallery from "./TransitionGallery";
 
 const isKind = (value: string): value is TransitionKind =>
 	(TRANSITION_KINDS as readonly string[]).includes(value);
@@ -52,6 +53,7 @@ export default function TransitionsSection({
 
 	return (
 		<Section title={t("ui.editor.transitions.title")}>
+			<TransitionGallery itemId={itemId} />
 			{EDGES.map((edge) => {
 				const current =
 					edge === "in" ? item.transition_in : item.transition_out;

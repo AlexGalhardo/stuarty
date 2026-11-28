@@ -29,7 +29,18 @@ export function layersAt(plan: PlanWindow, frame: number): PlanLayer[] {
 
 export function geometryOf(layer: PlanLayer, frame: number): LayerGeometry {
 	const first = layer.first;
+	const crop = cropAt(layer, frame);
 	return {
+		...(layer.kind !== "media" || crop === null
+			? {}
+			: {
+					source: {
+						crop,
+						flipX: layer.flip_x === true,
+						flipY: layer.flip_y === true,
+						seconds: layer.source_seconds[frame - first] ?? 0,
+					},
+				}),
 		item: layer.item,
 		cx: valueAt(layer.cx, frame, first),
 		cy: valueAt(layer.cy, frame, first),

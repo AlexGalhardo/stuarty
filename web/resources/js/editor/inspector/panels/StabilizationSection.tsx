@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
@@ -6,6 +6,8 @@ import { stabilizationOperations } from "../../commands/builders";
 import { sourceRangeMs } from "../../commands/units";
 import { useCanEdit } from "../../commands/useActions";
 import { useDocumentState } from "../../state/EditorContext";
+import type { FieldError } from "../fields/commitField";
+import { FieldMessage } from "../fields/FieldFrame";
 import SliderField from "../fields/SliderField";
 import ToggleField from "../fields/ToggleField";
 import Section from "../Section";
@@ -16,39 +18,38 @@ const DEFAULT_SMOOTHNESS = 50;
 const DEFAULT_CROP = 8;
 
 // The Stabilization section of a clip of a video: the toggle runs the camera analysis of the range the clip plays
-// (job video_analysis, analysis stabilize) and then sends `clip.set_stabilization`, which writes the keyframes; the
-// sliders send it again with the new smoothness or crop, and turning it off removes them. The analysis is stored,
-// so changing a slider needs none.
+// (job video_analysis, analysis stabilize) and then sends `clip.set_stabilization`, which stores the correction; the
+// sliders send it again with both values, and turning it off removes it. The analysis is stored, so changing a
+// slider needs none.
 export default function StabilizationSection({
 	itemId,
 }: {
 	itemId: string;
 }): ReactNode {
 	const t = useT();
+	const messageId = useId();
 	const canEdit = useCanEdit();
 	const send = useFieldCommit();
 	const item = useDocumentState((s) => s.document?.items[itemId]);
 	const rate = useDocumentState((s) => s.document?.settings.fps);
 	const { state, run } = useVideoAnalysis();
-	const [error, setError] = useState("");
+	const [error, setError] = useState<FieldError | null>(null);
 	if (item === undefined || item.asset === undefined) return null;
 	const assetId = item.asset;
 	const marked = item.stabilization;
 	const busy = state.phase === "running";
 
 	async function turnOn(): Promise<void> {
-		setError("");
+		if (item === undefined) return;
+		setError(null);
 		const analysed = await run({
 			asset_id: assetId,
 			analysis: "stabilize",
-			...(item === undefined ? {} : sourceRangeMs(item, rate)),
+			...sourceRangeMs(item, rate),
 		});
-		if (analysed.phase !== "done") {
-			setError(analysed.error);
-			return;
-		}
+		if (analysed.phase !== "done") return;
 		const sent = await send(stabilizationOperations(itemId, {}));
-		if (!sent.ok) setError(sent.error.message);
+		if (!sent.ok) setError(sent.error);
 	}
 
 	return (
@@ -84,7 +85,12 @@ export default function StabilizationSection({
 						step={1}
 						disabled={!canEdit}
 						commit={(smoothness) =>
-							send(stabilizationOperations(itemId, { smoothness }))
+							send(
+								stabilizationOperations(itemId, {
+									smoothness,
+									maxCropPct: marked.max_crop_pct,
+								}),
+							)
 						}
 					/>
 					<SliderField
@@ -95,7 +101,12 @@ export default function StabilizationSection({
 						step={1}
 						disabled={!canEdit}
 						commit={(maxCropPct) =>
-							send(stabilizationOperations(itemId, { maxCropPct }))
+							send(
+								stabilizationOperations(itemId, {
+									smoothness: marked.smoothness,
+									maxCropPct,
+								}),
+							)
 						}
 					/>
 					<p className="text-xs text-muted-foreground" data-stabilization-zoom>
@@ -120,11 +131,10 @@ export default function StabilizationSection({
 					})}
 				</Button>
 			)}
-			{error !== "" && (
-				<p role="alert" className="text-xs text-destructive">
-					{error}
-				</p>
-			)}
+			<FieldMessage
+				id={messageId}
+				state={{ error: error ?? state.error, remoteActor: null }}
+			/>
 		</Section>
 	);
 }
