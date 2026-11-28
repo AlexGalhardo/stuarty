@@ -204,6 +204,17 @@ func TestRateLimitLocalMode(t *testing.T) {
 	}
 }
 
+// The in-flight cap is applied only on an uncounted route (SDD-007 section 4.4): on a counted one it would be a
+// promise the limiter never keeps.
+func TestRateLimitInFlightCapOnlyOnUncountedRoutes(t *testing.T) {
+	for _, e := range httpapi.Endpoints {
+		if e.MaxInFlight > 0 && !e.Uncounted {
+			t.Errorf("%s %s has MaxInFlight %d but is counted: the cap would never apply", e.Method, e.Path,
+				e.MaxInFlight)
+		}
+	}
+}
+
 // slowFrames holds every ViewFrame until release is closed.
 type slowFrames struct {
 	service.Service
