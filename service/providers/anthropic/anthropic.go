@@ -34,7 +34,7 @@ func New() *Adapter { return &Adapter{} }
 func (*Adapter) Descriptor() providers.Descriptor {
 	return providers.Descriptor{
 		ID: ID, Name: "Anthropic",
-		Capabilities:    []string{provider.CapabilityText},
+		Capabilities:    []string{provider.CapabilityText, provider.CapabilityChat},
 		CredentialKinds: []string{provider.CredentialAPIKey},
 		DefaultEndpoint: "https://api.anthropic.com/v1",
 		DocsURL:         "https://console.anthropic.com/settings/keys",

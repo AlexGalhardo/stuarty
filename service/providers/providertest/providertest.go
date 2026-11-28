@@ -261,3 +261,19 @@ func (r *Recorder) Body(i int) string {
 
 	return string(r.Requests[i].Body)
 }
+
+// Inline writes fixtures given as text into a new folder and returns it, for the contract of a format that is
+// built from the provider's documentation and not recorded: the text sits in the test beside what it checks.
+func Inline(t *testing.T, files map[string]string) string {
+	t.Helper()
+
+	dir := t.TempDir()
+
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return dir
+}

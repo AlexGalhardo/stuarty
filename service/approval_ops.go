@@ -595,7 +595,9 @@ func (s *svc) approve(ctx context.Context, tx Tx, row *approval.Row, decidedBy, 
 
 	row.State, row.DecidedBy, row.RuleID, row.DecidedMs = approval.StateApproved, by, ruleID, &now
 
-	if row.Estimate.Micros > 0 {
+	// The budget of a provider chat session is a cap, not a reservation: each step reserves its own estimate
+	// (SDD-015 section 12).
+	if row.Estimate.Micros > 0 && row.Kind != KindChatSession {
 		e := approval.Entry{
 			ID: s.newIDs(
 				"led",
@@ -618,6 +620,13 @@ func (s *svc) approve(ctx context.Context, tx Tx, row *approval.Row, decidedBy, 
 
 	if err := s.releaseJob(ctx, tx, row, now); err != nil {
 		return err
+	}
+
+	if row.Kind == KindChatSession {
+		approved := *row
+		tx.AfterCommit(func() { s.chatBudgetDecided(&approved, true) })
+
+		return nil
 	}
 
 	// The request of a scheduled post has no job: its target becomes scheduled (SDD-020 section 26).
@@ -669,11 +678,11 @@ func limitedToProject() *Error {
 // an action was authorized (VV-307). The kinds are those of the jobs that wait for approval and the request of a
 // scheduled post.
 func (s *svc) ruleKindKnown(kind string) error {
-	if kind == KindPublishScheduled || s.kinds[kind] != nil {
+	if kind == KindPublishScheduled || kind == KindChatSession || s.kinds[kind] != nil {
 		return nil
 	}
 
-	known := append(slices.Sorted(maps.Keys(s.kinds)), KindPublishScheduled)
+	known := append(slices.Sorted(maps.Keys(s.kinds)), KindPublishScheduled, KindChatSession)
 	slices.Sort(known)
 
 	// The message names the path and not the kind given (SDD-003 section 1 item 9).
