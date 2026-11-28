@@ -1,0 +1,18 @@
+{
+  "args": {
+    "angle": 30,
+    "kind": "radial",
+    "layer_id": "lyr_dddddddddd",
+    "stops": [
+      {
+        "color": "#ff6b00",
+        "offset": 0
+      },
+      {
+        "color": "#FFE600",
+        "offset": 1000
+      }
+    ]
+  },
+  "op": "layer.set_gradient"
+}

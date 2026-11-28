@@ -2,6 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "base": {
+      "description": "kind strokes only: all (default, shown everywhere) or none (hidden).",
+      "enum": [
+        "all",
+        "none"
+      ],
+      "type": "string"
+    },
     "feather": {
       "description": "Pixels of soft edge.",
       "maximum": 200,
@@ -22,7 +30,13 @@
         "rect",
         "rounded_rect",
         "ellipse",
-        "layer"
+        "layer",
+        "frame_arch",
+        "frame_circle",
+        "frame_star",
+        "frame_badge",
+        "frame_device",
+        "strokes"
       ],
       "type": "string"
     },
@@ -40,6 +54,52 @@
       "description": "kind layer only: the id of another layer.",
       "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"
+    },
+    "strokes": {
+      "description": "kind strokes only: 1 to 64 brush strokes; erase false reveals, true hides.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "erase": {
+            "type": "boolean"
+          },
+          "feather": {
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "y": {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "radius": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points",
+          "radius"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     },
     "w": {
       "description": "Thousandths of the box, 1 to 1000.",

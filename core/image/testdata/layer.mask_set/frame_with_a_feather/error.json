@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Keep each value inside the range the message gives.",
+  "message": "feather is 10; it must be 0 to 200 and a frame has none",
+  "op_index": 0,
+  "path": "args.feather",
+  "retryable": false
+}

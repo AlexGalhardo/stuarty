@@ -1,0 +1,20 @@
+{
+  "args": {
+    "color": "#101820",
+    "gradient": {
+      "angle": 90,
+      "kind": "linear",
+      "stops": [
+        {
+          "color": "#ff6b00",
+          "offset": 0
+        },
+        {
+          "color": "#FFE600",
+          "offset": 1000
+        }
+      ]
+    }
+  },
+  "op": "layer.add_fill"
+}

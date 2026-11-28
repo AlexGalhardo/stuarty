@@ -1,0 +1,8 @@
+{
+  "args": {
+    "feather": 10,
+    "kind": "frame_circle",
+    "layer_id": "lyr_bbbbbbbbbb"
+  },
+  "op": "layer.mask_set"
+}

@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Add the missing members of the stamp.",
+  "message": "Give x, y, from_x, from_y and radius, or reset.",
+  "op_index": 0,
+  "path": "args",
+  "retryable": false
+}

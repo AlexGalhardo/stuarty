@@ -1,0 +1,7 @@
+{
+  "args": {
+    "curve_arc": 0,
+    "layer_id": "lyr_cccccccccc"
+  },
+  "op": "layer.set_text"
+}

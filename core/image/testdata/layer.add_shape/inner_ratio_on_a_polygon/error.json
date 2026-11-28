@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Use shape star or arrow with inner_ratio.",
+  "message": "args.inner_ratio is only valid for shape \"star\" or \"arrow\", got \"polygon\".",
+  "op_index": 0,
+  "path": "args.inner_ratio",
+  "retryable": false
+}

@@ -1,0 +1,8 @@
+{
+  "args": {
+    "layer_id": "lyr_dddddddddd",
+    "shape": "star",
+    "sides": 6
+  },
+  "op": "layer.set_shape"
+}

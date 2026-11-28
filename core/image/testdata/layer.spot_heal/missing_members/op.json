@@ -1,0 +1,7 @@
+{
+  "args": {
+    "layer_id": "lyr_bbbbbbbbbb",
+    "x": 420
+  },
+  "op": "layer.spot_heal"
+}

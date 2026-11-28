@@ -1,0 +1,8 @@
+{
+  "args": {
+    "h": 400,
+    "shape": "frame_arch",
+    "w": 300
+  },
+  "op": "layer.add_shape"
+}

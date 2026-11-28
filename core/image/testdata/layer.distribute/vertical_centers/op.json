@@ -1,0 +1,12 @@
+{
+  "args": {
+    "axis": "vertical",
+    "layer_ids": [
+      "lyr_cccccccccc",
+      "lyr_aaaaaaaaaa",
+      "lyr_bbbbbbbbbb"
+    ],
+    "mode": "centers"
+  },
+  "op": "layer.distribute"
+}

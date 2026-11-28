@@ -1,0 +1,8 @@
+{
+  "args": {
+    "curve_arc": 120,
+    "layer_id": "lyr_cccccccccc",
+    "letter_spacing": 6
+  },
+  "op": "layer.set_text"
+}

@@ -1,0 +1,7 @@
+{
+  "args": {
+    "height": 720,
+    "width": 1280
+  },
+  "op": "canvas.smart_resize"
+}

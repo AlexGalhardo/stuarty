@@ -1,0 +1,24 @@
+[
+  {
+    "changes": {
+      "gradient": [
+        null,
+        {
+          "kind": "radial",
+          "stops": [
+            {
+              "color": "#FF6B00",
+              "offset": 0
+            },
+            {
+              "color": "#FFE600",
+              "offset": 1000
+            }
+          ]
+        }
+      ]
+    },
+    "id": "lyr_aaaaaaaaaa",
+    "kind": "layer.updated"
+  }
+]

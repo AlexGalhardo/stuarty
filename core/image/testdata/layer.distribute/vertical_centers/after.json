@@ -1,0 +1,69 @@
+{
+  "background": "#101820",
+  "height": 720,
+  "id": "img_aaaaaaaaaa",
+  "layers": [
+    {
+      "fill": "#FF0000",
+      "h": 50,
+      "id": "lyr_aaaaaaaaaa",
+      "kind": "shape",
+      "name": "A",
+      "opacity": 100,
+      "order": "i",
+      "shape": "rect",
+      "visible": true,
+      "w": 100,
+      "x": 100,
+      "y": 100
+    },
+    {
+      "fill": "#00FF00",
+      "h": 80,
+      "id": "lyr_bbbbbbbbbb",
+      "kind": "shape",
+      "name": "B",
+      "opacity": 100,
+      "order": "r",
+      "shape": "rect",
+      "visible": true,
+      "w": 200,
+      "x": 300,
+      "y": 337
+    },
+    {
+      "fill": "#0000FF",
+      "h": 60,
+      "id": "lyr_cccccccccc",
+      "kind": "shape",
+      "name": "C",
+      "opacity": 100,
+      "order": "v",
+      "shape": "rect",
+      "visible": true,
+      "w": 60,
+      "x": 1000,
+      "y": 600
+    },
+    {
+      "fill": "#00FF00",
+      "h": 50,
+      "id": "lyr_hhhhhhhhhh",
+      "kind": "shape",
+      "locked": true,
+      "name": "Locked",
+      "opacity": 100,
+      "order": "x",
+      "shape": "rect",
+      "visible": true,
+      "w": 50,
+      "x": 10,
+      "y": 10
+    }
+  ],
+  "name": "Episode 12",
+  "preset": "video_thumbnail",
+  "schema_version": 1,
+  "template": false,
+  "width": 1280
+}

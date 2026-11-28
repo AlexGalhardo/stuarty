@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Use shape polygon or star with sides.",
+  "message": "args.sides is only valid for shape \"polygon\" or \"star\", got \"rect\".",
+  "op_index": 0,
+  "path": "args.sides",
+  "retryable": false
+}

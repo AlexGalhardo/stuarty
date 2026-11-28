@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "height": {
+      "description": "Pixels, 1 to 4096.",
+      "maximum": 4096,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "margin": {
+      "description": "Pixels kept clear at the edges; default 4% of the smaller side.",
+      "maximum": 2048,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "width": {
+      "description": "Pixels, 1 to 4096.",
+      "maximum": 4096,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "width",
+    "height"
+  ],
+  "type": "object"
+}

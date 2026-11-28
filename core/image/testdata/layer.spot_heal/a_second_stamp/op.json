@@ -1,0 +1,11 @@
+{
+  "args": {
+    "from_x": 300,
+    "from_y": 100,
+    "layer_id": "lyr_bbbbbbbbbb",
+    "radius": 20,
+    "x": 100,
+    "y": 100
+  },
+  "op": "layer.spot_heal"
+}

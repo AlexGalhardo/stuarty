@@ -5,6 +5,12 @@
     "fill": {
       "type": "string"
     },
+    "inner_ratio": {
+      "description": "Thousandths: inner radius of a star, shaft of an arrow.",
+      "maximum": 900,
+      "minimum": 100,
+      "type": "integer"
+    },
     "layer_id": {
       "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"
@@ -18,9 +24,24 @@
       "enum": [
         "rect",
         "rounded_rect",
-        "ellipse"
+        "ellipse",
+        "polygon",
+        "star",
+        "arrow",
+        "line",
+        "frame_arch",
+        "frame_circle",
+        "frame_star",
+        "frame_badge",
+        "frame_device"
       ],
       "type": "string"
+    },
+    "sides": {
+      "description": "Sides of a polygon or points of a star, 3 to 12.",
+      "maximum": 12,
+      "minimum": 3,
+      "type": "integer"
     },
     "stroke_color": {
       "description": "A colour; an empty string removes it.",

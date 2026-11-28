@@ -1,0 +1,8 @@
+{
+  "args": {
+    "h": 120,
+    "shape": "arrow",
+    "w": 300
+  },
+  "op": "layer.add_shape"
+}

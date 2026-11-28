@@ -1,0 +1,18 @@
+[
+  {
+    "changes": {
+      "mask": [
+        null,
+        {
+          "h": 800,
+          "kind": "frame_arch",
+          "w": 600,
+          "x": 200,
+          "y": 100
+        }
+      ]
+    },
+    "id": "lyr_bbbbbbbbbb",
+    "kind": "layer.updated"
+  }
+]

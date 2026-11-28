@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Keep x, y, from_x and from_y at least radius pixels from every edge.",
+  "message": "The discs of the stamp are not inside the source, which is 1600x900.",
+  "op_index": 0,
+  "path": "args",
+  "retryable": false
+}

@@ -610,16 +610,18 @@ func applyFilterMove(c *command.Context, d *Document, a *filterMoveArgs) error {
 }
 
 type maskSetArgs struct {
-	LayerID string  `json:"layer_id"          pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Kind    string  `json:"kind"                                                                     enum:"rect,rounded_rect,ellipse,layer"`
-	X       *int    `json:"x,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
-	Y       *int    `json:"y,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
-	W       *int    `json:"w,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
-	H       *int    `json:"h,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
-	Radius  *int    `json:"radius,omitempty"                                                                                                desc:"rounded_rect only, pixels."                min:"0" max:"16384"`
-	Feather *int    `json:"feather,omitempty"                                                                                               desc:"Pixels of soft edge."                      min:"0" max:"200"`
-	Invert  bool    `json:"invert,omitempty"`
-	Source  *string `json:"source,omitempty"  pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"                                        desc:"kind layer only: the id of another layer."`
+	LayerID string   `json:"layer_id"          pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Kind    string   `json:"kind"                                                                     enum:"rect,rounded_rect,ellipse,layer,frame_arch,frame_circle,frame_star,frame_badge,frame_device,strokes"`
+	X       *int     `json:"x,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
+	Y       *int     `json:"y,omitempty"                                                                                                     desc:"Thousandths of the box, 0 to 999."         min:"0" max:"1000"`
+	W       *int     `json:"w,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
+	H       *int     `json:"h,omitempty"                                                                                                     desc:"Thousandths of the box, 1 to 1000."        min:"1" max:"1000"`
+	Radius  *int     `json:"radius,omitempty"                                                                                                desc:"rounded_rect only, pixels."                min:"0" max:"16384"`
+	Feather *int     `json:"feather,omitempty"                                                                                               desc:"Pixels of soft edge."                      min:"0" max:"200"`
+	Invert  bool     `json:"invert,omitempty"`
+	Source  *string  `json:"source,omitempty"  pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"                                        desc:"kind layer only: the id of another layer."`
+	Base    string   `json:"base,omitempty"                                                                                                  desc:"kind strokes only: all (default, shown everywhere) or none (hidden)." enum:"all,none"`
+	Strokes []Stroke `json:"strokes,omitempty"                                                                                              desc:"kind strokes only: 1 to 64 brush strokes; erase false reveals, true hides." maxitems:"64"`
 }
 
 func applyMaskSet(c *command.Context, d *Document, a *maskSetArgs) error {
@@ -630,7 +632,32 @@ func applyMaskSet(c *command.Context, d *Document, a *maskSetArgs) error {
 
 	m := Mask{Kind: a.Kind, Invert: a.Invert}
 
-	if a.Kind == MaskLayer {
+	if a.Kind != MaskStrokes && (a.Base != "" || a.Strokes != nil) {
+		return invalid("args.strokes", "Only a mask of kind strokes has base and strokes.").
+			WithHint("Use kind strokes, or remove base and strokes.")
+	}
+
+	if a.Kind == MaskStrokes {
+		for _, g := range []struct {
+			name string
+			v    *int
+		}{{"x", a.X}, {"y", a.Y}, {"w", a.W}, {"h", a.H}, {"radius", a.Radius}, {"feather", a.Feather}} {
+			if g.v != nil {
+				return invalid("args."+g.name, "A mask of kind strokes has no %s.", g.name).
+					WithHint("Give strokes and, if you want, base and invert.")
+			}
+		}
+
+		if a.Source != nil {
+			return invalid("args.source", "Only a mask of kind layer has a source.").
+				WithHint("Use kind layer, or remove source.")
+		}
+
+		m.Base, m.Strokes = a.Base, cloneStrokes(a.Strokes)
+		if m.Base == BaseAll {
+			m.Base = ""
+		}
+	} else if a.Kind == MaskLayer {
 		// A slice, not a map: the error names the first shape member in the order of the arguments, every time.
 		for _, g := range []struct {
 			name string

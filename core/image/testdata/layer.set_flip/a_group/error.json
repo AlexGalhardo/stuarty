@@ -1,0 +1,8 @@
+{
+  "code": "E_TYPE_MISMATCH",
+  "hint": "Flip the layers inside the group.",
+  "message": "Layer lyr_eeeeeeeeee is a group; it cannot be flipped.",
+  "op_index": 0,
+  "path": "args.layer_id",
+  "retryable": false
+}

@@ -1,0 +1,11 @@
+{
+  "args": {
+    "fill": "#ffe600",
+    "h": 200,
+    "inner_ratio": 400,
+    "shape": "star",
+    "sides": 7,
+    "w": 200
+  },
+  "op": "layer.add_shape"
+}

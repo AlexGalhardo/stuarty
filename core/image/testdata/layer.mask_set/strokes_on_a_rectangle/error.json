@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Use kind strokes, or remove base and strokes.",
+  "message": "Only a mask of kind strokes has base and strokes.",
+  "op_index": 0,
+  "path": "args.strokes",
+  "retryable": false
+}

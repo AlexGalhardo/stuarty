@@ -1,0 +1,7 @@
+{
+  "args": {
+    "inner_ratio": 300,
+    "layer_id": "lyr_dddddddddd"
+  },
+  "op": "layer.set_shape"
+}

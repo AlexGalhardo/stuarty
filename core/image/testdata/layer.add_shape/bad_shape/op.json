@@ -1,7 +1,7 @@
 {
   "args": {
     "h": 10,
-    "shape": "star",
+    "shape": "hexagon",
     "w": 10
   },
   "op": "layer.add_shape"

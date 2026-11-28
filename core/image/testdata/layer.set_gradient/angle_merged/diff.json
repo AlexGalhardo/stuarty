@@ -1,0 +1,38 @@
+[
+  {
+    "changes": {
+      "gradient": [
+        {
+          "angle": 45,
+          "kind": "linear",
+          "stops": [
+            {
+              "color": "#FF6B00",
+              "offset": 0
+            },
+            {
+              "color": "#FFE600",
+              "offset": 1000
+            }
+          ]
+        },
+        {
+          "angle": 180,
+          "kind": "linear",
+          "stops": [
+            {
+              "color": "#FF6B00",
+              "offset": 0
+            },
+            {
+              "color": "#FFE600",
+              "offset": 1000
+            }
+          ]
+        }
+      ]
+    },
+    "id": "lyr_dddddddddd",
+    "kind": "layer.updated"
+  }
+]

@@ -60,11 +60,15 @@ func (p *planner) layers(ls []Layer, dx, dy int, opacity float64, shown bool, fp
 			// A hidden source still gives its shape to the layers that are masked by it: it is in the plan,
 			// drawn by nobody, with the opacity 1 that the renderer needs to keep it (SDD-013 section 3.11.4).
 			if pl, ok := p.layer(l, dx, dy, 1); ok {
+				p.maskStencil(l, dx, dy, fp)
+
 				pl.Stencil = true
 				fp.Layers = append(fp.Layers, pl)
 			}
 		case vis:
 			if pl, ok := p.layer(l, dx, dy, op); ok {
+				p.maskStencil(l, dx, dy, fp)
+
 				fp.Layers = append(fp.Layers, pl)
 			}
 		}
@@ -134,7 +138,7 @@ func (p *planner) layer(l *Layer, dx, dy int, opacity float64) (plan.Layer, bool
 	out := plan.Layer{
 		ItemID: l.ID, Rotation: float64(l.Rotation), Scale: 1, Opacity: round3(opacity),
 		CX: round3(float64(l.X+dx) + float64(l.W)/2), CY: round3(float64(l.Y+dy) + float64(l.H)/2),
-		W: float64(l.W), H: float64(l.H),
+		W: float64(l.W), H: float64(l.H), FlipX: l.FlipX, FlipY: l.FlipY,
 	}
 
 	switch l.Kind {
@@ -147,24 +151,14 @@ func (p *planner) layer(l *Layer, dx, dy int, opacity float64) (plan.Layer, bool
 		c := cropOf(l, src)
 		out.Kind, out.AssetID, out.AssetKind = plan.Media, l.Asset, "image"
 		out.Crop = plan.Rect{X: float64(c.X), Y: float64(c.Y), W: float64(c.W), H: float64(c.H)}
+
+		for _, s := range l.Heal {
+			out.Heal = append(out.Heal, plan.HealSpec(s))
+		}
 	case KindShape, KindFill:
-		shape, stroke := l.Shape, l.StrokeColor
-
-		if l.Kind == KindFill {
-			shape = ShapeRect
-		}
-
-		if stroke == "" {
-			stroke = "#000000"
-		}
-
 		out.Kind = plan.Bitmap
 		out.Bitmap = &plan.BitmapSpec{
-			Kind: "shape", ActiveWord: -1, PixelScale: p.ps,
-			Shape: &plan.ShapeSpec{
-				Shape: shape, Width: float64(l.W), Height: float64(l.H), Radius: float64(l.Radius), Fill: l.Fill,
-				StrokeColor: stroke, StrokeWidth: float64(l.StrokeWidth),
-			},
+			Kind: "shape", ActiveWord: -1, PixelScale: p.ps, Shape: shapeSpec(l),
 		}
 	case KindText:
 		p.text(l, dx, dy, &out)
@@ -200,5 +194,5 @@ func (p *planner) text(l *Layer, dx, dy int, out *plan.Layer) {
 		cx = bx + float64(l.W) - m.w/2
 	}
 
-	out.CX, out.CY, out.W, out.H = round3(cx), round3(by+m.h/2), round3(m.w), round3(m.h)
+	out.CX, out.CY, out.W, out.H = round3(cx), round3(by+m.h/2), round3(m.dw), round3(m.dh)
 }
