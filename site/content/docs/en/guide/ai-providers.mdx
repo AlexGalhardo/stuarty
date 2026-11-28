@@ -96,6 +96,17 @@ stuarty provider:price --provider google --model gemini-omni-1.2-flash --currenc
 stuarty video:generate --project prj_7k2m9x4q1b --connection con_0123456789 --model gemini-omni-1.2-flash --prompt "A red fox in the snow" --seconds 6 --aspect 9:16 --dry-run
 ```
 
+## More providers for images, video and voice
+
+Nine more services can be connected with your own key: **Higgsfield**, **fal.ai**, **Replicate**, **Runway**, **Luma**, **Black Forest Labs (FLUX)**, **Ideogram**, **Recraft** and **ElevenLabs**. On **Connections**, the filter above the cards shows only the ones that make text, images, video or voice. Each card is connected, tested, priced and approved exactly like the others: the price is shown before anything runs, and nothing is sent to a provider until you approve it or a rule you wrote does.
+
+- **Hosts of the generated files.** A provider answers with the address of the file it made. Stuarty fetches it only from a host the connection lists, without your key, and never follows a redirect. The card fills in the hosts the provider documents; for some (Higgsfield, Runway, Luma, Black Forest Labs, Replicate's subdomains) the documentation names no exact host, so if a generation ends with a message about a destination, add the host to the field **Hosts of the generated files** (or in **All connections**) and try again.
+- **Higgsfield** takes a pair: paste `key id:key secret`.
+- **Prices.** None is built in. Read the price on the provider's page and enter it for the model with **Set the price**; a model with no price is not used.
+- **What is not offered.** A first frame for a video (except Luma), Runway images, retouching with FLUX or Ideogram, Recraft's vector (SVG) output, and Kling, whose documentation could not be read.
+- **Interruptions.** A video keeps its task at the provider, so a restart picks it up and does not pay twice. An image is one request: if the server stops while it runs, the job starts that image again.
+- **Tested without the services.** These adapters were checked against answers written from each provider's public documentation, not against the real services; the first generation with your own key is the first real check.
+
 ## Quick start
 
 <Tabs>

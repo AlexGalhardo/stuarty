@@ -32,6 +32,38 @@ const LABEL_MAX = 60;
 // sign-in credential kind has the generic one.
 const SIGN_IN_TEXTS = ["openai", "openrouter"];
 
+// The providers whose key is not one string to paste: the card says what to paste.
+const KEY_HINTS = ["higgsfield"];
+
+// The capabilities a card can be filtered by, in the order of the filter pills.
+const CAPABILITIES = ["text", "image", "video", "voice"] as const;
+
+// A provider that makes images, video or speech has files to fetch: its connection lists the hosts of those files.
+function makesMedia(provider: ProviderView): boolean {
+	return provider.capabilities.some((c) => c !== "text");
+}
+
+// The hosts of the field as the list the connection takes: one text to a list, no business rule (the server
+// checks every host).
+function splitHosts(text: string): string[] {
+	return text
+		.split(/[\s,]+/)
+		.map((host) => host.trim())
+		.filter((host) => host !== "");
+}
+
+// A neutral badge with the first letters of the name of the provider: no trademark is drawn.
+function Monogram({ name }: { name: string }): ReactNode {
+	return (
+		<span
+			aria-hidden="true"
+			className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-raised text-sm font-semibold uppercase text-text-muted"
+		>
+			{name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2)}
+		</span>
+	);
+}
+
 function api() {
 	return createClient(new HttpTransport("/api/v1"));
 }
@@ -497,6 +529,9 @@ export function ProviderCard({
 	}
 	const [label, setLabel] = useState(provider.name);
 	const [endpoint, setEndpoint] = useState(provider.default_endpoint);
+	// The hosts the documentation of the provider names for the files it makes; the person may add the one a
+	// result names when the documentation names none (SDD-016 section 2.5).
+	const [hosts, setHosts] = useState((provider.media_hosts ?? []).join(", "));
 	const [secret, setSecret] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<Failure | null>(null);
@@ -511,6 +546,7 @@ export function ProviderCard({
 				kind: provider.id,
 				label: label.trim(),
 				endpoint: endpoint.trim(),
+				...(makesMedia(provider) ? { hosts: splitHosts(hosts) } : {}),
 				accepts: ["text"],
 				secret,
 			});
@@ -530,7 +566,24 @@ export function ProviderCard({
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 p-4">
 				<div className="flex flex-wrap items-center gap-3">
+					<Monogram name={provider.name} />
 					<h3 className="text-lg font-semibold">{provider.name}</h3>
+					<ul
+						className="flex flex-wrap gap-1"
+						aria-label={t("ui.providers.capabilities")}
+					>
+						{provider.capabilities
+							.filter((c) => (CAPABILITIES as readonly string[]).includes(c))
+							.map((c) => (
+								<li
+									key={c}
+									data-capability={c}
+									className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted"
+								>
+									{t(`ui.providers.capability.${c}`)}
+								</li>
+							))}
+					</ul>
 					<StatusBadge status={mine.length > 0 ? "success" : "neutral"}>
 						{mine.length > 0
 							? t("ui.providers.status_connected")
@@ -629,6 +682,22 @@ export function ProviderCard({
 							onChange={(event) => setEndpoint(event.target.value)}
 						/>
 					</div>
+					{makesMedia(provider) && (
+						<div className="flex flex-col gap-1">
+							<FieldLabel
+								htmlFor={`provider-hosts-${provider.id}`}
+								label={t("ui.providers.connect_hosts")}
+								help={t("ui.providers.connect_hosts_help")}
+							/>
+							<Input
+								id={`provider-hosts-${provider.id}`}
+								autoComplete="off"
+								placeholder={t("ui.providers.connect_hosts_ph")}
+								value={hosts}
+								onChange={(event) => setHosts(event.target.value)}
+							/>
+						</div>
+					)}
 					<div className="flex flex-col gap-1">
 						<FieldLabel
 							htmlFor={`provider-key-${provider.id}`}
@@ -645,7 +714,9 @@ export function ProviderCard({
 							onChange={(event) => setSecret(event.target.value)}
 						/>
 						<p className="text-xs text-text-muted">
-							{t("ui.providers.connect_hint")}
+							{KEY_HINTS.includes(provider.id)
+								? t(`ui.providers.key_hint.${provider.id}`)
+								: t("ui.providers.connect_hint")}
 						</p>
 					</div>
 					<FailureNote failure={failure} />
@@ -684,6 +755,13 @@ export default function ProviderCards({
 	onChanged(): void;
 }): ReactNode {
 	const t = useT();
+	const [filter, setFilter] = useState<"all" | (typeof CAPABILITIES)[number]>(
+		"all",
+	);
+	const shown =
+		filter === "all"
+			? providers
+			: providers.filter((p) => p.capabilities.includes(filter));
 
 	return (
 		<section
@@ -694,8 +772,27 @@ export default function ProviderCards({
 				title={t("ui.providers.title")}
 				description={t("ui.providers.intro")}
 			/>
+			<div
+				role="group"
+				aria-label={t("ui.providers.filter")}
+				className="flex flex-wrap gap-2"
+			>
+				{(["all", ...CAPABILITIES] as const).map((value) => (
+					<Button
+						key={value}
+						type="button"
+						size="sm"
+						variant={filter === value ? "default" : "outline"}
+						aria-pressed={filter === value}
+						data-provider-filter={value}
+						onClick={() => setFilter(value)}
+					>
+						{t(`ui.providers.filter_${value}`)}
+					</Button>
+				))}
+			</div>
 			<ul className="grid items-start gap-4 lg:grid-cols-2">
-				{providers.map((provider) => (
+				{shown.map((provider) => (
 					<ProviderCard
 						key={provider.id}
 						provider={provider}
