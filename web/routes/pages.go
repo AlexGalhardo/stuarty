@@ -387,7 +387,7 @@ func editorPage(c *web.Ctx, d *httpapi.Deps, app *vukem.App) error {
 		Locales: app.I18n.Locales(),
 		Messages: app.I18n.Messages(locale, "ui.editor.", "ui.common.", "ui.theme.", "ui.nav.",
 			"ui.shell.", "ui.chat.", "ui.agent_activity.", "ui.session.",
-			"ui.errors.", "ui.lint.", "ui.export_check.", "ui.jobs.", "ui.projects.", "ui.help."),
+			"ui.errors.", "ui.lint.", "ui.export_check.", "ui.jobs.", "ui.projects.", "ui.help.", "ui.assets."),
 		Version: d.Version,
 		Session: editorSession{Privileged: person.Browser},
 	}})
