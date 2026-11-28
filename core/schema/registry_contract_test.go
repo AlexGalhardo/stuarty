@@ -141,7 +141,18 @@ func TestPartCSectionsMatchTheRegistry(t *testing.T) {
 func TestRegistrySnapshotsCarryTheDomain(t *testing.T) {
 	t.Parallel()
 
-	known := []string{"project", "video", "image", "audio", "writing", "asset", "publish", "provider", "memory", "workspace"}
+	known := []string{
+		"project",
+		"video",
+		"image",
+		"audio",
+		"writing",
+		"asset",
+		"publish",
+		"provider",
+		"memory",
+		"workspace",
+	}
 
 	for file, want := range map[string]string{"commands.json": "video", "image/commands.json": "image", "audio/commands.json": "audio"} {
 		b, err := os.ReadFile(file)
