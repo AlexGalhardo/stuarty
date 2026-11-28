@@ -79,3 +79,45 @@ func TestSoundRoutesThroughTheDocumentTools(t *testing.T) {
 		}
 	}
 }
+
+// TestSoundOptionsAreRefusedByName: `options` of the image tool carries the options HTTP and the CLI have as
+// members; one the action does not use, an unknown one and a wrong type are refused with their name, and an image
+// has no `options`.
+func TestSoundOptionsAreRefusedByName(t *testing.T) {
+	t.Parallel()
+
+	cs := connect(t, newService(t), Options{}, "claude-code")
+
+	ok(t, call(t, cs, "image", map[string]any{
+		"domain": "audio", "action": "create", "name": "Take", "options": map[string]any{"sample_rate": 44100},
+	}))
+
+	ok(t, call(t, cs, "image", map[string]any{
+		"domain": "audio", "action": "list", "options": map[string]any{"limit": 1},
+	}))
+
+	for name, tc := range map[string]map[string]any{
+		"an export option on a list": {
+			"domain": "audio", "action": "list", "options": map[string]any{"bit_depth": 16},
+		},
+		"an unknown option": {
+			"domain": "audio", "action": "create", "options": map[string]any{"volume": 3},
+		},
+		"a wrong type": {
+			"domain": "audio", "action": "create", "options": map[string]any{"sample_rate": "high"},
+		},
+		"options that are not an object": {"domain": "audio", "action": "list", "options": []any{1}},
+		"options on an image":            {"domain": "image", "action": "list", "options": map[string]any{"limit": 1}},
+	} {
+		r := call(t, cs, "image", tc)
+		if !r.IsError {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+
+	if text := textOf(t, call(t, cs, "image", map[string]any{
+		"domain": "audio", "action": "list", "options": map[string]any{"to_library": true},
+	})); !strings.Contains(text, "to_library") {
+		t.Errorf("the refusal does not name the option: %q", text)
+	}
+}

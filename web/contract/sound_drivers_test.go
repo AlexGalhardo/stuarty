@@ -23,9 +23,6 @@ func init() {
 	}
 }
 
-// errSoundOptionNotOnTheTool: the image tool carries only name, hash, path and format for a sound (NFR-020).
-var errSoundOptionNotOnTheTool = &toolMemberError{"the image tool carries no such member for a sound"}
-
 // TestSoundScenarioIsTheSameThroughEverySurface: a blank sound made, a track, a chapter and a loudness target
 // added, a checkpoint, a stale base refused, the diff, undo, redo, a revert to the checkpoint, the rename and the
 // removal of the checkpoint, the description, the analysis and an unknown id. The results are the same on the four
@@ -123,6 +120,15 @@ type soundStep struct {
 	Format         string          `json:"format"`
 	BitDepth       int64           `json:"bit_depth"`
 	BitrateKbps    int64           `json:"bitrate_kbps"`
+	VBRQuality     *int64          `json:"vbr_quality"`
+	Title          string          `json:"title"`
+	Artist         string          `json:"artist"`
+	Album          string          `json:"album"`
+	Date           string          `json:"date"`
+	Comment        string          `json:"comment"`
+	WaitMS         int64           `json:"wait_ms"`
+	Cursor         string          `json:"cursor"`
+	Limit          int64           `json:"limit"`
 	ToLibrary      bool            `json:"to_library"`
 	Series         bool            `json:"series"`
 	FxID           string          `json:"fx_id"`
@@ -194,9 +200,8 @@ func soundTool(s step) (tool string, args map[string]any, ok bool, err error) {
 	if action, image := soundImageActions[s.Call]; image {
 		args["action"] = action
 
-		if a.ProjectID != "" || a.SampleRate != 0 || a.BitDepth != 0 || a.BitrateKbps != 0 || a.ToLibrary ||
-			a.Series || a.FxID != "" {
-			return "", nil, true, errSoundOptionNotOnTheTool
+		if opts := soundToolOptions(a); len(opts) > 0 {
+			args["options"] = opts
 		}
 
 		set("name", a.Name)
@@ -258,6 +263,51 @@ func soundTool(s step) (tool string, args map[string]any, ok bool, err error) {
 	return "history", args, true, nil
 }
 
+// soundToolOptions are the members of a step that the image tool carries in its `options` object.
+func soundToolOptions(a soundStep) map[string]any {
+	opts := map[string]any{}
+	set := func(k string, v any) {
+		switch x := v.(type) {
+		case string:
+			if x != "" {
+				opts[k] = x
+			}
+		case int64:
+			if x != 0 {
+				opts[k] = x
+			}
+		case bool:
+			if x {
+				opts[k] = x
+			}
+		}
+	}
+
+	set("project_id", a.ProjectID)
+	set("sample_rate", a.SampleRate)
+	set("wait_ms", a.WaitMS)
+	set("cursor", a.Cursor)
+	set("limit", a.Limit)
+	set("bit_depth", a.BitDepth)
+	set("bitrate_kbps", a.BitrateKbps)
+	set("title", a.Title)
+	set("artist", a.Artist)
+	set("album", a.Album)
+	set("date", a.Date)
+	set("comment", a.Comment)
+	set("to_library", a.ToLibrary)
+	set("series", a.Series)
+	set("fx_id", a.FxID)
+	set("from", a.From)
+	set("until", a.Until)
+
+	if a.VBRQuality != nil {
+		opts["vbr_quality"] = *a.VBRQuality
+	}
+
+	return opts
+}
+
 // soundCommand maps a step to a sound:* command of the CLI.
 func soundCommand(s step) (name string, argv []string, stdin string, ok bool, err error) {
 	if !strings.HasPrefix(s.Call, "Sound") {
@@ -292,10 +342,13 @@ func soundCommand(s step) (name string, argv []string, stdin string, ok bool, er
 		flag("path", a.Path)
 		flag("project", a.ProjectID)
 		number("rate", a.SampleRate)
+		number("wait-ms", a.WaitMS)
 
 		return "sound:create", argv, "", true, nil
 	case "SoundList":
 		flag("project", a.ProjectID)
+		flag("cursor", a.Cursor)
+		number("limit", a.Limit)
 
 		return "sound:list", argv, "", true, nil
 	case "SoundEdit":
@@ -315,6 +368,16 @@ func soundCommand(s step) (name string, argv []string, stdin string, ok bool, er
 		flag("format", a.Format)
 		number("depth", a.BitDepth)
 		number("bitrate", a.BitrateKbps)
+		flag("title", a.Title)
+		flag("artist", a.Artist)
+		flag("album", a.Album)
+		flag("date", a.Date)
+		flag("comment", a.Comment)
+
+		if a.VBRQuality != nil {
+			flag("vbr", strconv.FormatInt(*a.VBRQuality, 10))
+		}
+
 		boolean("to-library", a.ToLibrary)
 
 		return "sound:export", argv, "", true, nil
@@ -363,4 +426,31 @@ func soundCommand(s step) (name string, argv []string, stdin string, ok bool, er
 	}
 
 	return "", nil, "", false, nil
+}
+
+// TestSoundOptionsAreTheSameThroughEverySurface: the options that HTTP and the CLI carry as members (the sample
+// rate, the page, the series, the effect of the analysis, the bit depth, the bit rate, the VBR quality, the tags
+// and to_library) travel in the `options` object of the image tool, and the four surfaces answer the same.
+func TestSoundOptionsAreTheSameThroughEverySurface(t *testing.T) {
+	sameThroughEverySurface(t, "sound-options")
+}
+
+// A surface that dropped an option would answer a default instead: this reads what the options must change.
+func TestSoundOptionsSayWhatTheyShould(t *testing.T) {
+	steps, fixtures := loadScenario(t, "sound-options")
+	got := run(t, newDirect(t), steps, fixtures)
+
+	if !strings.Contains(got[0].result, `"sample_rate":44100`) && !strings.Contains(got[0].text, "44100") {
+		t.Errorf("step 0 did not keep the sample rate: %s", got[0].result)
+	}
+
+	if strings.Count(got[2].result, `"sound_id"`) != 1 {
+		t.Errorf("step 2 did not page to one sound: %s", got[2].result)
+	}
+
+	for _, i := range []int{3, 6, 7, 8, 9} {
+		if got[i].fail == "" {
+			t.Errorf("step %d (%s) was accepted", i, steps[i].Call)
+		}
+	}
 }

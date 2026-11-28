@@ -15,14 +15,14 @@ import (
 // soundMembers are the members each action of the image tool uses with domain=audio: the others are refused and
 // the required ones must be there.
 var soundMembers = map[string]struct{ required, optional []string }{
-	"create":  {nil, []string{"name", "hash", "path"}},
-	"list":    {nil, nil},
+	"create":  {nil, []string{"name", "hash", "path", "options"}},
+	"list":    {nil, []string{"options"}},
 	"show":    {[]string{"image_id"}, nil},
 	"edit":    {[]string{"image_id", "base_revision", "operations"}, []string{"idempotency_key", "dry_run"}},
 	"undo":    {[]string{"image_id"}, []string{"dry_run"}},
 	"redo":    {[]string{"image_id"}, []string{"dry_run"}},
-	"export":  {[]string{"image_id"}, []string{"format"}},
-	"analyze": {[]string{"image_id"}, nil},
+	"export":  {[]string{"image_id"}, []string{"format", "options"}},
+	"analyze": {[]string{"image_id"}, []string{"options"}},
 }
 
 func checkSoundMembers(action string, raw json.RawMessage) error {
@@ -65,10 +65,16 @@ func soundTool(ctx context.Context, svc service.Service, raw json.RawMessage, in
 		return nil, err
 	}
 
+	opts, err := parseSoundOptions(in.Action, in.Options)
+	if err != nil {
+		return nil, err
+	}
+
 	switch in.Action {
 	case "create":
 		res, err := svc.SoundCreate(ctx, service.SoundCreateRequest{
-			Name: in.Name, Hash: in.Hash, Path: in.Path,
+			Name: in.Name, Hash: in.Hash, Path: in.Path, ProjectID: opts.ProjectID, SampleRate: opts.SampleRate,
+			WaitMS: opts.WaitMS,
 		})
 		if err != nil {
 			return nil, err
@@ -76,7 +82,9 @@ func soundTool(ctx context.Context, svc service.Service, raw json.RawMessage, in
 
 		return &toolOutput{value: res, text: res.Text}, nil
 	case "list":
-		res, err := svc.SoundList(ctx, service.SoundListRequest{})
+		res, err := svc.SoundList(ctx, service.SoundListRequest{
+			ProjectID: opts.ProjectID, Cursor: opts.Cursor, Limit: opts.Limit,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -111,7 +119,9 @@ func soundTool(ctx context.Context, svc service.Service, raw json.RawMessage, in
 
 		return &toolOutput{value: res, text: service.SoundStepText(res)}, nil
 	case "analyze":
-		res, err := svc.SoundAnalyze(ctx, service.SoundAnalyzeRequest{SoundID: in.ImageID})
+		res, err := svc.SoundAnalyze(ctx, service.SoundAnalyzeRequest{
+			SoundID: in.ImageID, From: opts.From, Until: opts.Until, Series: opts.Series, FxID: opts.FxID,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -120,7 +130,9 @@ func soundTool(ctx context.Context, svc service.Service, raw json.RawMessage, in
 	}
 
 	res, err := svc.SoundExport(ctx, service.SoundExportRequest{
-		SoundID: in.ImageID, Format: in.Format,
+		SoundID: in.ImageID, Format: in.Format, BitDepth: opts.BitDepth, BitrateKbps: opts.BitrateKbps,
+		VBRQuality: opts.VBRQuality, Title: opts.Title, Artist: opts.Artist, Album: opts.Album, Date: opts.Date,
+		Comment: opts.Comment, ToLibrary: opts.ToLibrary,
 	})
 	if err != nil {
 		return nil, err
