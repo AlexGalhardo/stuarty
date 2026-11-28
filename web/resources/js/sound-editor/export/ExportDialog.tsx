@@ -75,22 +75,23 @@ function ExportDialog({ onClose }: { onClose(): void }): ReactNode {
 	const lossy = LOSSY.includes(format);
 	const hasDepth = format === "wav" || format === "flac";
 
+	const exportWith = (library: boolean): Promise<SoundExportResult> =>
+		api.exportSound(doc.sound_id, {
+			format,
+			...(hasDepth ? { bit_depth: Number(depth) } : {}),
+			...(lossy ? { bitrate_kbps: Number(bitrate) } : {}),
+			...(title === "" ? {} : { title }),
+			...(artist === "" ? {} : { artist }),
+			to_library: library,
+		});
+
 	const run = async (): Promise<void> => {
 		setBusy(true);
 		setFailure(null);
 		setResult(null);
 		setSent(false);
 		try {
-			setResult(
-				await api.exportSound(doc.sound_id, {
-					format,
-					...(hasDepth ? { bit_depth: Number(depth) } : {}),
-					...(lossy ? { bitrate_kbps: Number(bitrate) } : {}),
-					...(title === "" ? {} : { title }),
-					...(artist === "" ? {} : { artist }),
-					to_library: toLibrary,
-				}),
-			);
+			setResult(await exportWith(toLibrary));
 		} catch (error) {
 			setFailure(failureOf(error));
 		} finally {
@@ -98,13 +99,22 @@ function ExportDialog({ onClose }: { onClose(): void }): ReactNode {
 		}
 	};
 
+	// A project takes a file of the library by its hash: an export that was not kept there is kept now (the same
+	// options give the same bytes, so it is the same file).
 	const send = async (): Promise<void> => {
 		if (result === null || project === "") return;
 		setBusy(true);
 		setFailure(null);
 		try {
-			await api.attachExportToProject(project, result.path);
-			setSent(true);
+			let kept = result;
+			if (kept.asset === undefined) {
+				kept = await exportWith(true);
+				setResult(kept);
+			}
+			if (kept.asset !== undefined) {
+				await api.attachExportToProject(project, kept.asset);
+				setSent(true);
+			}
 		} catch (error) {
 			setFailure(failureOf(error));
 		} finally {

@@ -62,6 +62,22 @@ describe("the calls of the Sound Editor", () => {
 		});
 	});
 
+	test("an export is sent to a project as a file of the library, by its hash", async () => {
+		const { transport, sent } = recording();
+		const api = createSoundApi(transport);
+		const hash = `sha256:${"a".repeat(64)}`;
+
+		await api.attachExportToProject("prj_aaaaaaaaaa", hash);
+
+		expect(sent).toEqual([
+			{
+				method: "POST",
+				path: "/projects/prj_aaaaaaaaaa/media",
+				body: { files: [{ hash }] },
+			},
+		]);
+	});
+
 	test("the player and the downloads are links of the API", () => {
 		expect(previewUrl("aud_aaaaaaaaaa", 4)).toBe(
 			"/api/v1/audio-docs/aud_aaaaaaaaaa/preview?rev=4",
