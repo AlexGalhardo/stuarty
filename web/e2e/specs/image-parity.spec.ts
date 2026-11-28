@@ -305,6 +305,74 @@ test.describe("image parity", () => {
 			.toEqual([350, 350]);
 	});
 
+	test("a layer dragged between two others snaps to equal gaps and the gaps are drawn; Alt turns it off", async ({
+		page,
+		request,
+	}) => {
+		const { id, call } = await newImage(request, { name: "Spacing spec" });
+		await editImage(call, id, [
+			{ op: "layer.add_fill", args: { color: "#203040", name: "Back" } },
+			{
+				op: "layer.add_shape",
+				args: { shape: "rect", w: 100, h: 80, x: 100, y: 300, name: "L" },
+			},
+			{
+				op: "layer.add_shape",
+				args: { shape: "rect", w: 100, h: 80, x: 700, y: 300, name: "R" },
+			},
+			{
+				op: "layer.add_shape",
+				args: { shape: "rect", w: 100, h: 80, x: 380, y: 300, name: "M" },
+			},
+		]);
+		const moving = async (): Promise<ImageLayer> => {
+			const found = layerByName((await imageState(call, id)).layers, "M");
+			if (!found) throw new Error("no layer M");
+			return found;
+		};
+		await page.goto(`/edit-image/${id}`);
+		await expect(page.getByTestId("image-frame")).toBeVisible({
+			timeout: 30_000,
+		});
+		const stage = page.getByTestId("image-stage");
+		const zoom = Number(await stage.getAttribute("data-zoom"));
+		const picture = await page.getByTestId("image-picture").boundingBox();
+		if (!picture) throw new Error("no picture");
+		const at = (x: number, y: number) => ({
+			x: picture.x + x * zoom,
+			y: picture.y + y * zoom,
+		});
+
+		// The gaps are 180 and 220: 17 pixels to the right leaves them 197 and 203, inside the snap, and the equal
+		// gaps are at x 400. No edge or centre of the canvas or of L and R is near M on the way.
+		const from = at(430, 340);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(from.x + 17 * zoom, from.y, { steps: 6 });
+		await expect(page.getByTestId("image-guide-gap")).toHaveCount(2);
+		// No text of the editor is under 12 px (SDD-012 section 24.15), the size of a gap included.
+		const size = await page
+			.getByTestId("image-guide-gap")
+			.first()
+			.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+		expect(size).toBeGreaterThanOrEqual(12);
+		await page.mouse.up();
+		await expect.poll(async () => (await moving()).x).toBe(400);
+
+		// With Alt held, a drag that ends 3 pixels short of the equal gaps (197 and 203 again) stays where it ends.
+		const back = at(450, 340);
+		await page.keyboard.down("Alt");
+		await page.mouse.move(back.x, back.y);
+		await page.mouse.down();
+		await page.mouse.move(back.x - 40 * zoom, back.y, { steps: 4 });
+		await page.mouse.move(back.x - 3 * zoom, back.y, { steps: 4 });
+		await expect(page.getByTestId("image-guide-gap")).toHaveCount(0);
+		await page.mouse.up();
+		await page.keyboard.up("Alt");
+		await expect.poll(async () => (await moving()).x).not.toBe(400);
+		expect(Math.abs((await moving()).x - 397)).toBeLessThanOrEqual(1);
+	});
+
 	test("the picture of the preview is the file of the export: gradient, curved text, frame, flip and star", async ({
 		page,
 		request,
