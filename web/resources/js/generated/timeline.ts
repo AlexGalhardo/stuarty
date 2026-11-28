@@ -328,8 +328,12 @@ export interface SpeedPoint {
   t: number;
 }
 export interface Stabilization {
+  first?: number;
   max_crop_pct: number;
+  motion: string;
+  rate: Rational;
   smoothness: number;
+  start_ms: number;
   zoom: number;
 }
 export interface CaptionStyle {
@@ -356,6 +360,8 @@ export interface CaptionStyle {
   uppercase?: boolean;
 }
 export interface TrackAttach {
+  follow_scale?: boolean;
+  mask?: boolean;
   source: string;
 }
 export interface Transition {

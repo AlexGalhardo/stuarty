@@ -1,0 +1,7 @@
+{
+  "code": "E_INVALID_STATE",
+  "message": "Caption itm_c3d4e5f6g7 is placed by its style position, bottom, not by x and y.",
+  "hint": "Set position custom first, with caption.set_style or track.set_caption_style.",
+  "retryable": false,
+  "path": "args.item_id"
+}

@@ -1160,13 +1160,30 @@
     },
     "Stabilization": {
       "properties": {
+        "first": {
+          "maximum": 3700,
+          "minimum": 0,
+          "type": "integer"
+        },
         "max_crop_pct": {
           "maximum": 25,
           "minimum": 0,
           "type": "integer"
         },
+        "motion": {
+          "maxLength": 65536,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rate": {
+          "$ref": "#/$defs/Rational"
+        },
         "smoothness": {
           "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start_ms": {
           "minimum": 0,
           "type": "integer"
         },
@@ -1178,7 +1195,10 @@
       },
       "required": [
         "max_crop_pct",
+        "motion",
+        "rate",
         "smoothness",
+        "start_ms",
         "zoom"
       ],
       "type": "object"
@@ -1265,6 +1285,12 @@
     },
     "TrackAttach": {
       "properties": {
+        "follow_scale": {
+          "type": "boolean"
+        },
+        "mask": {
+          "type": "boolean"
+        },
         "source": {
           "pattern": "^itm_[0-9a-hjkmnp-tv-z]{10}$",
           "type": "string"

@@ -77,7 +77,8 @@ func applyClipReplaceMedia(c *Context, a *clipReplaceMediaArgs) error {
 	if it.Asset == a.AssetID {
 		return nil
 	}
-	it.Asset = a.AssetID
+	// The correction of a stabilization is of the shake of the old video.
+	it.Asset, it.Stabilization = a.AssetID, nil
 	if err := c.checkSource(&it, it.Duration, it.SourceIn); err != nil {
 		return err.WithPath("args.asset_id")
 	}

@@ -62,16 +62,35 @@ func (c *Context) clipPoseAt(it *timeline.Item, asset *timeline.Asset, r int) vi
 		K:     b * valueAt(it, "scale", it.Scale, r),
 		Rot:   valueAt(it, "rotation", it.Rotation, r),
 		CropX: sw * left, CropY: sh * top, CropW: cw, CropH: ch,
+		FlipX: it.FlipX, FlipY: it.FlipY,
 	}
 }
 
-// assetMS is the instant of the asset that frame r of a clip that plays forward at a constant speed shows
-// (source_in is in project frames of the time axis of the asset).
-func (c *Context) assetMS(it *timeline.Item, r int) int {
-	fps := c.Doc.Settings.FPS
-	frames := int64(it.SourceIn) + int64(it.SourceOffset(r))
+// poses is the pose of a clip at its frame r with its stabilization, as the plan draws it. The motion is decoded
+// once, so a command that asks for every frame stays linear.
+func (c *Context) poses(it *timeline.Item, asset *timeline.Asset) func(r int) videoanalysis.Pose {
+	s := it.Stabilization
+	if s == nil {
+		return func(r int) videoanalysis.Pose { return c.clipPoseAt(it, asset, r) }
+	}
 
-	return int(frames * 1000 * int64(fps.Den) / int64(fps.Num))
+	motion, err := timeline.DecodeMotion(s.Motion)
+	if err != nil {
+		motion = nil // the document is validated; a motion that cannot be read steadies nothing, as in the plan
+	}
+
+	return func(r int) videoanalysis.Pose {
+		p := c.clipPoseAt(it, asset, r)
+		dx, dy, turn := s.Steady(motion, it.ShownAt(asset, c.Doc.Settings.FPS, r), timeline.Picture{
+			Px:   p.K * float64(asset.Width),
+			OffX: (p.CropX + p.CropW/2 - float64(asset.Width)/2) * p.K,
+			OffY: (p.CropY + p.CropH/2 - float64(asset.Height)/2) * p.K,
+			Rot:  p.Rot, FlipX: it.FlipX, FlipY: it.FlipY,
+		})
+		p.CX, p.CY, p.Rot, p.K = p.CX+dx, p.CY+dy, p.Rot+turn, p.K*s.Zoom
+
+		return p
+	}
 }
 
 // keyframesOf turns one value per frame into the fewest keyframes that stay within a tolerance, never more than

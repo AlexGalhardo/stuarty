@@ -271,7 +271,7 @@ type Item struct {
 	AudioLead int `json:"audio_lead,omitempty" min:"0"`
 	AudioTail int `json:"audio_tail,omitempty" min:"0"`
 
-	// Clip only, optional and additive (SDD-001 §3.5, SDD-004 §3.19): the mark of the keyframes that
+	// Clip only, optional and additive (SDD-001 §3.5, SDD-004 §3.19): the correction that
 	// clip.set_stabilization wrote.
 	Stabilization *Stabilization `json:"stabilization,omitempty"`
 
@@ -399,18 +399,28 @@ type LiftGammaGain struct {
 	Extra Extra `json:"-"`
 }
 
-// Stabilization marks the keyframes of a stabilized clip (SDD-004 §3.19): the keyframes are the effect.
+// Stabilization is the correction that steadies a clip (SDD-004 §3.19), by the instant of the asset, so it
+// follows a trim, a split and any speed: Motion (EncodeMotion) holds one sample every 1/Rate second, its first
+// one the sample First of an analysis that starts at StartMS. Zoom enlarges the clip to hide its borders.
 type Stabilization struct {
-	Smoothness int     `json:"smoothness"   min:"0" max:"100"`
-	MaxCropPct int     `json:"max_crop_pct" min:"0" max:"25"`
-	Zoom       float64 `json:"zoom"         min:"1" max:"1.25"`
-	Extra      Extra   `json:"-"`
+	Smoothness int      `json:"smoothness"      min:"0" max:"100"`
+	MaxCropPct int      `json:"max_crop_pct"    min:"0" max:"25"`
+	Zoom       float64  `json:"zoom"            min:"1" max:"1.25"`
+	StartMS    int      `json:"start_ms"        min:"0"`
+	First      int      `json:"first,omitempty" min:"0" max:"3700"`
+	Rate       Rational `json:"rate"`
+	Motion     string   `json:"motion"                             minlen:"1" maxlen:"65536"`
+	Extra      Extra    `json:"-"`
 }
 
-// TrackAttach marks an item whose x and y keyframes follow the clip Source (SDD-004 §3.19).
+// TrackAttach marks an item whose keyframes follow an object of the clip Source (SDD-004 §3.19): x and y, or
+// mask_x and mask_y when Mask is set (the region of a blurred copy of the clip), and with FollowScale the size of
+// the item or of the region too.
 type TrackAttach struct {
-	Source string `json:"source" pattern:"^itm_[0-9a-hjkmnp-tv-z]{10}$"`
-	Extra  Extra  `json:"-"`
+	Source      string `json:"source"                 pattern:"^itm_[0-9a-hjkmnp-tv-z]{10}$"`
+	Mask        bool   `json:"mask,omitempty"`
+	FollowScale bool   `json:"follow_scale,omitempty"`
+	Extra       Extra  `json:"-"`
 }
 
 // Effect kinds (SDD-004 §3.13).

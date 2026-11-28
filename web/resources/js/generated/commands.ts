@@ -1897,6 +1897,10 @@ export interface ItemAttachTrackArgs {
    */
   enabled?: boolean;
   /**
+   * true also follows the size of the object; default false.
+   */
+  follow_scale?: boolean;
+  /**
    * The item that follows: a clip, text, caption, shape or composition.
    */
   item_id: string;

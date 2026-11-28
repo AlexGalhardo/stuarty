@@ -6,6 +6,10 @@
       "description": "false removes the attachment; default true.",
       "type": "boolean"
     },
+    "follow_scale": {
+      "description": "true also follows the size of the object; default false.",
+      "type": "boolean"
+    },
     "item_id": {
       "description": "The item that follows: a clip, text, caption, shape or composition.",
       "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",

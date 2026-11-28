@@ -5,179 +5,26 @@ import (
 	"sort"
 )
 
-// Layout says how a clip is drawn in the frame (SDD-004 §3.4), the numbers a stabilization needs: K is the
-// project pixels that one pixel of the source takes, SrcW the source width in its own pixels, DrawW and DrawH
-// the drawn size of the cropped clip and FrameW and FrameH the project frame.
-type Layout struct {
-	K              float64
-	SrcW           float64
-	DrawW, DrawH   float64
-	FrameW, FrameH float64
-}
-
-// StabilizeInput is what the stabilization of a clip needs (SDD-004 §3.19).
-type StabilizeInput struct {
-	Camera []CameraSample
-	// AssetMS is the instant of the asset that each frame of the clip shows, one entry per frame.
-	AssetMS []int
-	// FPS is the frame rate of the project.
-	FPS        float64
-	Layout     Layout
-	Smoothness int
-	MaxCropPct int
-}
-
-// Stabilization is the compensation of every frame of the clip: the pixels to move the picture along x and y
-// and the degrees to turn it, and the constant enlargement that hides the borders.
-type Stabilization struct {
-	DX, DY, Rot []float64
-	Zoom        float64
-}
-
-// SampleCamera is the motion of the camera at ms: linear between samples and held at the ends.
-func SampleCamera(cam []CameraSample, ms int) (dx, dy, rot float64) {
-	i := sort.Search(len(cam), func(i int) bool { return cam[i].TMS > ms })
-	switch {
-	case i == 0:
-		return float64(cam[0].DX), float64(cam[0].DY), float64(cam[0].Rot)
-	case i == len(cam):
-		l := cam[len(cam)-1]
-		return float64(l.DX), float64(l.DY), float64(l.Rot)
-	}
-
-	a, b := cam[i-1], cam[i]
-	f := float64(ms-a.TMS) / float64(b.TMS-a.TMS)
-
-	return lerp(
-			float64(a.DX),
-			float64(b.DX),
-			f,
-		), lerp(
-			float64(a.DY),
-			float64(b.DY),
-			f,
-		), lerp(
-			float64(a.Rot),
-			float64(b.Rot),
-			f,
-		)
-}
-
-// SamplePath is the centre of the box at ms in ten-thousandths of the frame: linear between samples, held at
-// the ends.
-func SamplePath(path []PathSample, ms int) (x, y float64) {
+// SamplePath is the centre of the box at ms in ten-thousandths of the frame and its size in thousandths of the one
+// it had when it was drawn: linear between samples, held at the ends.
+func SamplePath(path []PathSample, ms int) (x, y, scale float64) {
 	i := sort.Search(len(path), func(i int) bool { return path[i].TMS > ms })
 	switch {
 	case i == 0:
-		return float64(path[0].X), float64(path[0].Y)
+		return float64(path[0].X), float64(path[0].Y), float64(path[0].Scale)
 	case i == len(path):
 		l := path[len(path)-1]
-		return float64(l.X), float64(l.Y)
+		return float64(l.X), float64(l.Y), float64(l.Scale)
 	}
 
 	a, b := path[i-1], path[i]
 	f := float64(ms-a.TMS) / float64(b.TMS-a.TMS)
 
-	return lerp(float64(a.X), float64(b.X), f), lerp(float64(a.Y), float64(b.Y), f)
+	return lerp(float64(a.X), float64(b.X), f), lerp(float64(a.Y), float64(b.Y), f),
+		lerp(float64(a.Scale), float64(b.Scale), f)
 }
 
 func lerp(a, b, f float64) float64 { return a + (b-a)*f }
-
-// Stabilize computes the compensation of every frame (SDD-004 §3.19). It is deterministic: the same input gives
-// the same numbers.
-func Stabilize(in *StabilizeInput) Stabilization {
-	n := len(in.AssetMS)
-	raw := [3][]float64{make([]float64, n), make([]float64, n), make([]float64, n)}
-
-	for i, ms := range in.AssetMS {
-		raw[0][i], raw[1][i], raw[2][i] = SampleCamera(in.Camera, ms)
-	}
-
-	radius := int(math.Round(float64(in.Smoothness) * in.FPS / 100))
-
-	var smooth [3][]float64
-	for k := range smooth {
-		smooth[k] = movingMean(raw[k], radius)
-	}
-
-	px := in.Layout.K * in.Layout.SrcW / Unit
-	comp := Stabilization{DX: make([]float64, n), DY: make([]float64, n), Rot: make([]float64, n), Zoom: 1}
-
-	for i := range n {
-		comp.DX[i] = (smooth[0][i] - raw[0][i]) * px
-		comp.DY[i] = (smooth[1][i] - raw[1][i]) * px
-		comp.Rot[i] = (smooth[2][i] - raw[2][i]) / 1000
-	}
-
-	capZoom := 1 + float64(in.MaxCropPct)/100
-	if requiredZoom(&comp, 1, &in.Layout) > capZoom {
-		lo, hi := 0, 1024 // the largest k in 1/1024 that fits
-		for lo < hi {
-			mid := (lo + hi + 1) / 2
-			if requiredZoom(&comp, float64(mid)/1024, &in.Layout) <= capZoom {
-				lo = mid
-			} else {
-				hi = mid - 1
-			}
-		}
-
-		k := float64(lo) / 1024
-		for i := range n {
-			comp.DX[i], comp.DY[i], comp.Rot[i] = comp.DX[i]*k, comp.DY[i]*k, comp.Rot[i]*k
-		}
-	}
-
-	comp.Zoom = math.Ceil(max(requiredZoom(&comp, 1, &in.Layout), 1)*1000) / 1000
-	if comp.Zoom > capZoom {
-		comp.Zoom = capZoom
-	}
-
-	return comp
-}
-
-// movingMean is the mean of v over the frames i-r to i+r, the window shortened near the ends so that it stays
-// inside v.
-func movingMean(v []float64, r int) []float64 {
-	out := make([]float64, len(v))
-	if r <= 0 {
-		copy(out, v)
-		return out
-	}
-
-	pre := make([]float64, len(v)+1)
-	for i, x := range v {
-		pre[i+1] = pre[i] + x
-	}
-
-	for i := range v {
-		w := min(r, i, len(v)-1-i)
-		out[i] = (pre[i+w+1] - pre[i-w]) / float64(2*w+1)
-	}
-
-	return out
-}
-
-// requiredZoom is the least z >= 1 for which the four corners of the frame stay inside the clip drawn z times
-// larger after the compensation scaled by k.
-func requiredZoom(c *Stabilization, k float64, l *Layout) float64 {
-	z := 1.0
-	hw, hh := l.FrameW/2, l.FrameH/2
-
-	for i := range c.DX {
-		th := c.Rot[i] * k * math.Pi / 180
-		cs, sn := math.Cos(th), math.Sin(th)
-
-		for _, sx := range [2]float64{-1, 1} {
-			for _, sy := range [2]float64{-1, 1} {
-				x, y := sx*hw-c.DX[i]*k, sy*hh-c.DY[i]*k
-				u, v := x*cs+y*sn, -x*sn+y*cs
-				z = max(z, 2*math.Abs(u)/l.DrawW, 2*math.Abs(v)/l.DrawH)
-			}
-		}
-	}
-
-	return z
-}
 
 // Simplify keeps the fewest frames of v whose straight lines stay within a tolerance (Ramer-Douglas-Peucker),
 // raising the tolerance, starting at tol and doubling, until at most maxPoints remain. It returns the kept
@@ -247,11 +94,38 @@ func rdp(v []float64, a, b int, tol float64, mark []bool) {
 	}
 }
 
-// Pose is how the source clip is drawn at one frame: the centre of its picture in the project (CX, CY), the
-// project pixels per source pixel (K), the rotation in degrees clockwise and the crop in source pixels.
+// Pose is how a clip is drawn at one frame: the centre of its picture in the project (CX, CY), the project pixels
+// per source pixel (K), the rotation in degrees clockwise, the crop in source pixels and the flips.
 type Pose struct {
 	CX, CY, K, Rot             float64
 	CropX, CropY, CropW, CropH float64
+	FlipX, FlipY               bool
+}
+
+// Point is where a point of the source frame (in source pixels) is drawn in the project.
+func (p *Pose) Point(sx, sy float64) (x, y float64) {
+	u, v := (sx-p.CropX-p.CropW/2)*p.K, (sy-p.CropY-p.CropH/2)*p.K
+
+	if p.FlipX {
+		u = -u
+	}
+
+	if p.FlipY {
+		v = -v
+	}
+
+	sn, cs := math.Sincos(p.Rot * math.Pi / 180)
+
+	return p.CX + u*cs - v*sn, p.CY + u*sn + v*cs
+}
+
+// Fraction is the place of a point of the project in the drawn rectangle of the clip, 0 to 1 inside it: the frame
+// of a mask, which a flip does not mirror (SDD-004 §3.9).
+func (p *Pose) Fraction(x, y float64) (fx, fy float64) {
+	sn, cs := math.Sincos(p.Rot * math.Pi / 180)
+	u, v := x-p.CX, y-p.CY
+
+	return (u*cs+v*sn)/(p.CropW*p.K) + 0.5, (-u*sn+v*cs)/(p.CropH*p.K) + 0.5
 }
 
 // AttachInput is what the attachment of an item to a tracked path needs (SDD-004 §3.19).
@@ -266,21 +140,22 @@ type AttachInput struct {
 	OffsetY    float64
 }
 
-// Attach is the position of the item at every frame: the tracked point as the clip draws it plus the offset.
-func Attach(in *AttachInput) (x, y []float64) {
+// Attach is, at every frame of the item, the tracked point as the clip draws it plus the offset, and how large the
+// object is drawn, 1 at the first frame.
+func Attach(in *AttachInput) (x, y, size []float64) {
 	n := len(in.AssetMS)
-	x, y = make([]float64, n), make([]float64, n)
+	x, y, size = make([]float64, n), make([]float64, n), make([]float64, n)
 
 	for i, ms := range in.AssetMS {
-		fx, fy := SamplePath(in.Path, ms)
-		p := in.Pose[i]
-		u := (fx/Unit*in.SrcW - p.CropX - p.CropW/2) * p.K
-		v := (fy/Unit*in.SrcH - p.CropY - p.CropH/2) * p.K
-		th := p.Rot * math.Pi / 180
-		cs, sn := math.Cos(th), math.Sin(th)
-		x[i] = p.CX + u*cs - v*sn + in.OffsetX
-		y[i] = p.CY + u*sn + v*cs + in.OffsetY
+		fx, fy, scale := SamplePath(in.Path, ms)
+		x[i], y[i] = in.Pose[i].Point(fx/Unit*in.SrcW, fy/Unit*in.SrcH)
+		x[i], y[i] = x[i]+in.OffsetX, y[i]+in.OffsetY
+		size[i] = scale * in.Pose[i].K
 	}
 
-	return x, y
+	for i := n - 1; i >= 0; i-- {
+		size[i] /= size[0]
+	}
+
+	return x, y, size
 }
