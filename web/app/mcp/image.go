@@ -81,6 +81,7 @@ type imageArgs struct {
 	Path           string                         `json:"path"`
 	Hash           string                         `json:"hash"`
 	Domain         string                         `json:"domain"`
+	Options        json.RawMessage                `json:"options"`
 	pageArgs
 }
 

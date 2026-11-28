@@ -1,6 +1,6 @@
 {
  "name": "image",
- "description": "Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).",
+ "description": "Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness; options: command_help domain=audio). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).",
  "inputSchema": {
   "type": "object",
   "properties": {
@@ -82,6 +82,9 @@
    },
    "hash": {
     "type": "string"
+   },
+   "options": {
+    "type": "object"
    }
   },
   "required": [
