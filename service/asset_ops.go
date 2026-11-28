@@ -342,19 +342,9 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 			return bad
 		}
 
-		for i := range rows {
-			if rows[i].Name == renamed[i] {
-				continue
-			}
-
-			rows[i].Name = renamed[i]
-			rows[i].Snapshot = renamedSnapshot(rows[i].Snapshot, renamed[i])
-
-			if perr := tx.Assets().PutProjectAsset(ctx, rows[i]); perr != nil {
-				return perr
-			}
-
-			changed = append(changed, rows[i])
+		var rerr error
+		if changed, rerr = renameRows(ctx, tx, rows, renamed); rerr != nil {
+			return rerr
 		}
 
 		if isKept {
@@ -367,16 +357,8 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 			return rerr
 		}
 
-		// One audit row per rename that changed a name, with who did it and which file; never the name, which is
-		// untrusted text. A request for the name every row already has writes nothing (SDD-011 section 14.8).
-		if len(changed) > 0 {
-			now := s.nowMs()
-			if aerr := appendAudit(ctx, tx, now, c.Actor, "asset.rename", "", h.Hash); aerr != nil {
-				return aerr
-			}
-			if aerr := auditProjectAssetRename(ctx, tx, now, c.Actor, h.Hash, changed); aerr != nil {
-				return aerr
-			}
+		if aerr := s.auditRename(ctx, tx, c.Actor, h.Hash, changed); aerr != nil {
+			return aerr
 		}
 
 		// The holdings come first among the targets, and the entry is named after the first of them.
@@ -397,6 +379,44 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 	s.emitRenamed(ctx, h.Hash, changed)
 
 	return s.assetResult(&entry), nil
+}
+
+// renameRows writes the new names of the rows that change, and returns those rows.
+func renameRows(ctx context.Context, tx Tx, rows []ProjectAssetRow, renamed []string) ([]ProjectAssetRow, error) {
+	var changed []ProjectAssetRow
+
+	for i := range rows {
+		if rows[i].Name == renamed[i] {
+			continue
+		}
+
+		rows[i].Name = renamed[i]
+		rows[i].Snapshot = renamedSnapshot(rows[i].Snapshot, renamed[i])
+
+		if err := tx.Assets().PutProjectAsset(ctx, rows[i]); err != nil {
+			return nil, err
+		}
+
+		changed = append(changed, rows[i])
+	}
+
+	return changed, nil
+}
+
+// auditRename writes one audit row per rename that changed a name, with who did it and which file; never the
+// name, which is untrusted text. A request for the name every row already has writes nothing (SDD-011 section
+// 14.8).
+func (s *svc) auditRename(ctx context.Context, tx Tx, actor, hash string, changed []ProjectAssetRow) error {
+	if len(changed) == 0 {
+		return nil
+	}
+
+	now := s.nowMs()
+	if err := appendAudit(ctx, tx, now, actor, "asset.rename", "", hash); err != nil {
+		return err
+	}
+
+	return auditProjectAssetRename(ctx, tx, now, actor, hash, changed)
 }
 
 // renameTargets is every row of the caller's timelines that holds the file: the holdings of the library first, then

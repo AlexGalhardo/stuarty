@@ -46,7 +46,10 @@ func (s *svc) allocationsOf(ctx context.Context, c Caller, h *assets.Held) []ass
 		if hd.Pending {
 			a.TargetKind, a.TargetID, a.TargetTitle = asset.TargetProjectPending, hd.AssetID, h.Name
 		} else {
-			a.TargetKind, a.TargetID, a.TargetTitle = asset.TargetTimeline, hd.TimelineID, timelineTitle(hd.ProjectID, hd.TimelineID)
+			a.TargetKind, a.TargetID, a.TargetTitle = asset.TargetTimeline, hd.TimelineID, timelineTitle(
+				hd.ProjectID,
+				hd.TimelineID,
+			)
 		}
 
 		out = append(out, a)
@@ -64,7 +67,10 @@ func (s *svc) imageAllocations(ctx context.Context, c Caller, hash string) []ass
 		return nil
 	}
 
-	heads, err := images.List(ctx, ImageQuery{OwnerUserID: c.OwnerUserID, Limit: maxAllocationImages, Templates: "none"})
+	heads, err := images.List(
+		ctx,
+		ImageQuery{OwnerUserID: c.OwnerUserID, Limit: maxAllocationImages, Templates: "none"},
+	)
 	if err != nil {
 		return nil
 	}

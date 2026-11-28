@@ -191,10 +191,8 @@ func (h *apiHandler) imageImportFile(c *web.Ctx, _ noIn) (service.ImageImportRes
 	}
 
 	res, err := h.Service.ImageImportFile(c.Context(), service.ImageImportFileRequest{
-		ImageImportRequest: service.ImageImportRequest{
-			ImageID: q("image_id"), Name: q("name"), Width: width, Height: height, Preset: q("preset"), WaitMS: wait,
-			BaseRevision: base, IdempotencyKey: key, DryRun: dryRun, SaveToLibrary: save,
-		},
+		ImageID: q("image_id"), Name: q("name"), Width: width, Height: height, Preset: q("preset"), WaitMS: wait,
+		BaseRevision: base, IdempotencyKey: key, DryRun: dryRun, SaveToLibrary: save,
 		FileName: q("file_name"), Body: r.Body, Size: r.ContentLength,
 	})
 	if err != nil {

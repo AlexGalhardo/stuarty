@@ -454,8 +454,10 @@ func describeImageFileImport(doc *openapi.Document) {
 					"Makes a retry return the first answer; the Idempotency-Key header does the same.",
 				),
 				{
-					Name: "save_to_library", In: "query", Description: "Keep a copy in the asset library as well (default false).",
-					Schema: openapi.Schema{"type": "boolean"},
+					Name:        "save_to_library",
+					In:          "query",
+					Description: "Keep a copy in the asset library as well (default false).",
+					Schema:      openapi.Schema{"type": "boolean"},
 				},
 				{
 					Name: "dry_run", In: "query", Description: "Validate and report, change nothing.",
@@ -488,12 +490,21 @@ func describeAssetUpload(doc *openapi.Document) {
 			}
 
 			param := func(name, typ, desc string) openapi.Parameter {
-				return openapi.Parameter{Name: name, In: "query", Description: desc, Schema: openapi.Schema{"type": typ}}
+				return openapi.Parameter{
+					Name:        name,
+					In:          "query",
+					Description: desc,
+					Schema:      openapi.Schema{"type": typ},
+				}
 			}
 
 			op.Parameters = []openapi.Parameter{
 				param("file_name", "string", "Name of the file; only its base name is kept."),
-				param("save_to_library", "boolean", "Keep a copy in the library (default true); false needs project_id."),
+				param(
+					"save_to_library",
+					"boolean",
+					"Keep a copy in the library (default true); false needs project_id.",
+				),
 				param("project_id", "string", "Also use the file in this project."),
 				param("timeline_id", "string", "The timeline of the project; required when it has several."),
 				param("wait_ms", "integer", "Wait up to this many milliseconds for ingest to finish."),

@@ -210,7 +210,14 @@ func (s *svc) storeImageFile(
 		}, nil
 	}
 
-	hash, err = s.putImageFile(ctx, c, file, name, s.limits.MaxImportBytes, req.SaveToLibrary != nil && *req.SaveToLibrary)
+	hash, err = s.putImageFile(
+		ctx,
+		c,
+		file,
+		name,
+		s.limits.MaxImportBytes,
+		req.SaveToLibrary != nil && *req.SaveToLibrary,
+	)
 	if err != nil {
 		return "", "", nil, err
 	}

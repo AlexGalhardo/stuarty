@@ -22,7 +22,10 @@ func TestLibraryAssetsRepo(t *testing.T) {
 
 	lib := s.AssetLibrary()
 
-	if err := lib.PutLoose(ctx, assets.Loose{Owner: "", Hash: "sha256:aa", Name: "Harbour.mp4", Kind: "video", CreatedMs: 5}); err != nil {
+	if err := lib.PutLoose(
+		ctx,
+		assets.Loose{Owner: "", Hash: "sha256:aa", Name: "Harbour.mp4", Kind: "video", CreatedMs: 5},
+	); err != nil {
 		t.Fatal(err)
 	}
 
@@ -40,7 +43,12 @@ func TestLibraryAssetsRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, _ = lib.GetLoose(ctx, "", "sha256:aa"); got.Name != "Harbour.mp4" || got.CreatedMs != 5 || got.Kind != "video" {
+	if got, _ = lib.GetLoose(
+		ctx,
+		"",
+		"sha256:aa",
+	); got.Name != "Harbour.mp4" || got.CreatedMs != 5 ||
+		got.Kind != "video" {
 		t.Errorf("a repeated put changed the row: %+v", got)
 	}
 
@@ -77,7 +85,10 @@ func TestLibraryAssetsRepo(t *testing.T) {
 		t.Errorf("a removed file is not an orphan: %+v", orphans)
 	}
 
-	if err := lib.PutLoose(ctx, assets.Loose{Owner: "", Hash: "sha256:aa", Name: "Back.mp4", CreatedMs: 11}); err != nil {
+	if err := lib.PutLoose(
+		ctx,
+		assets.Loose{Owner: "", Hash: "sha256:aa", Name: "Back.mp4", CreatedMs: 11},
+	); err != nil {
 		t.Fatal(err)
 	}
 

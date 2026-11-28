@@ -128,7 +128,8 @@ func TestMediaImportWithNoProjectReachesTheLibrary(t *testing.T) {
 	list := ok(t, call(t, cs, "media_inspect", map[string]any{"library": map[string]any{}}))
 
 	found, _ := structured(t, list)["assets"].([]any)
-	if len(found) != 1 || found[0].(map[string]any)["hash"] != hash || found[0].(map[string]any)["projects"] != float64(0) {
+	if len(found) != 1 || found[0].(map[string]any)["hash"] != hash ||
+		found[0].(map[string]any)["projects"] != float64(0) {
 		t.Fatalf("library list = %v", structured(t, list))
 	}
 

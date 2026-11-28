@@ -55,7 +55,11 @@ func decodeUpload(t *testing.T, r resp) (hash, name string) {
 		SaveToLibrary bool `json:"save_to_library"`
 	}
 
-	if err := json.Unmarshal(r.body, &got); err != nil || len(got.Assets) != 1 || got.Imported != 1 || !got.SaveToLibrary {
+	if err := json.Unmarshal(
+		r.body,
+		&got,
+	); err != nil || len(got.Assets) != 1 || got.Imported != 1 ||
+		!got.SaveToLibrary {
 		t.Fatalf("upload answer = %s (%v)", r.body, err)
 	}
 
@@ -66,7 +70,12 @@ func TestAssetUploadAcceptsTheRawBodyAndAMultipartPart(t *testing.T) {
 	h := fileHarness(t, 1<<20)
 	data := []byte("riff-not-really-a-sound")
 
-	raw := h.uploadAsset(bytes.NewReader(data), int64(len(data)), url.Values{"file_name": {"theme.wav"}}, "application/json")
+	raw := h.uploadAsset(
+		bytes.NewReader(data),
+		int64(len(data)),
+		url.Values{"file_name": {"theme.wav"}},
+		"application/json",
+	)
 	if raw.status != http.StatusOK {
 		t.Fatalf("raw upload = %d %s", raw.status, raw.body)
 	}
@@ -103,7 +112,12 @@ func TestAssetUploadRefusesAnOversizedBodyAndKeepsNothing(t *testing.T) {
 	h := fileHarness(t, 64)
 	data := bytes.Repeat([]byte("x"), 500)
 
-	declared := h.uploadAsset(bytes.NewReader(data), int64(len(data)), url.Values{"file_name": {"big.mp4"}}, "application/json")
+	declared := h.uploadAsset(
+		bytes.NewReader(data),
+		int64(len(data)),
+		url.Values{"file_name": {"big.mp4"}},
+		"application/json",
+	)
 	if declared.status != http.StatusUnprocessableEntity && declared.status != http.StatusRequestEntityTooLarge {
 		t.Fatalf("declared size over the cap = %d %s", declared.status, declared.body)
 	}
@@ -113,7 +127,12 @@ func TestAssetUploadRefusesAnOversizedBodyAndKeepsNothing(t *testing.T) {
 	}
 
 	// A body that says nothing about its length is bounded as it is read.
-	chunked := h.uploadAsset(io.NopCloser(bytes.NewReader(data)), -1, url.Values{"file_name": {"big.mp4"}}, "application/json")
+	chunked := h.uploadAsset(
+		io.NopCloser(bytes.NewReader(data)),
+		-1,
+		url.Values{"file_name": {"big.mp4"}},
+		"application/json",
+	)
 	if !strings.Contains(string(chunked.body), "E_LIMIT_EXCEEDED") {
 		t.Errorf("undeclared size over the cap = %d %s", chunked.status, chunked.body)
 	}

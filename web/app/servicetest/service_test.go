@@ -948,7 +948,10 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"StandaloneVideoUpload": func() error {
-			_, err := e.svc.StandaloneVideoUpload(ctx, service.StandaloneVideoUploadRequest{Body: strings.NewReader("x")})
+			_, err := e.svc.StandaloneVideoUpload(
+				ctx,
+				service.StandaloneVideoUploadRequest{Body: strings.NewReader("x")},
+			)
 			return err
 		},
 		"StandalonePromote": func() error {
@@ -956,7 +959,10 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"ImageOpenFromAsset": func() error {
-			_, err := e.svc.ImageOpenFromAsset(ctx, service.ImageOpenFromAssetRequest{AssetHash: "sha256:" + strings.Repeat("0", 64)})
+			_, err := e.svc.ImageOpenFromAsset(
+				ctx,
+				service.ImageOpenFromAssetRequest{AssetHash: "sha256:" + strings.Repeat("0", 64)},
+			)
 			return err
 		},
 		"AssetImport": func() error {
