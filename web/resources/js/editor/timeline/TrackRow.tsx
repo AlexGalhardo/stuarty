@@ -1,4 +1,11 @@
-import { memo, type ReactNode, useContext, useMemo, useState } from "react";
+import {
+	Fragment,
+	memo,
+	type ReactNode,
+	useContext,
+	useMemo,
+	useState,
+} from "react";
 
 import {
 	ContextMenu,
@@ -19,6 +26,7 @@ import { trackLabel } from "../ui/trackLabel";
 import GapContextMenuItems from "./GapContextMenu";
 import { clientXToFrame } from "./geometry";
 import ItemContextMenuItems from "./ItemContextMenu";
+import AudioOffsetBar from "./items/AudioOffsetBar";
 import { TimelineItem } from "./items/TimelineItem";
 import { selectTrackItems } from "./trackItems";
 import { LISTED_BUCKET_FRAMES, listedIds, mountedIds } from "./virtualize";
@@ -141,11 +149,10 @@ export const TrackRow = memo(function TrackRow({
 					onContextMenu={onContextMenu}
 				>
 					{mounted.map((itemId) => (
-						<TimelineItem
-							key={itemId}
-							id={itemId}
-							listed={listed.has(itemId)}
-						/>
+						<Fragment key={itemId}>
+							<TimelineItem id={itemId} listed={listed.has(itemId)} />
+							<AudioOffsetBar id={itemId} />
+						</Fragment>
 					))}
 					{mounted.length === 0 && (
 						// A row needs a cell (aria-required-children); an empty track keeps one.

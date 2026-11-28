@@ -11,6 +11,7 @@ import {
 	ItemKeyframes,
 	ItemVisual,
 } from "./ItemSections";
+import { PinToTrackSection } from "./MotionTrackSection";
 
 // The caption panel (SDD-012 sections 6.4 and 12.1): Video, Animation and Text (the words, the style and the subtitle import).
 export default function CaptionPanel({
@@ -28,6 +29,7 @@ export default function CaptionPanel({
 						<>
 							<ItemBasics itemId={itemId} />
 							<ItemVisual itemId={itemId} />
+							<PinToTrackSection itemId={itemId} />
 							<ItemKeyframes itemId={itemId} />
 						</>
 					),

@@ -1,5 +1,6 @@
 import {
 	AlignHorizontalJustifyStart,
+	AudioWaveform,
 	Captions,
 	Link,
 	Magnet,
@@ -100,6 +101,12 @@ export default function TimelineToolbar({
 		const id = magnetTrackId(s, { selection, focusedItem });
 		return id !== null && s.document?.tracks[id]?.magnet === true;
 	});
+	// Shown once a music item has beats to cut on.
+	const hasBeats = useDocumentState((s) =>
+		Object.values(s.document?.items ?? {}).some(
+			(item) => item.type === "audio" && (item.markers ?? []).length > 1,
+		),
+	);
 	const linked = useDocumentState((s) =>
 		selection.items.some((id) => s.document?.items[id]?.link !== undefined),
 	);
@@ -200,6 +207,20 @@ export default function TimelineToolbar({
 					<Captions aria-hidden="true" />
 					<Label from="wide">{t("ui.editor.edit.caption")}</Label>
 				</Button>
+				{hasBeats && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						disabled={!canEdit}
+						title={t("ui.editor.timeline.sync_beats_hint")}
+						data-sync-beats
+						onClick={() => void actions.snapToBeats()}
+					>
+						<AudioWaveform aria-hidden="true" />
+						<Label>{t("ui.editor.audio.snap_to_beats")}</Label>
+					</Button>
+				)}
 				<span className="ml-2 font-mono text-xs text-muted-foreground tabular-nums">
 					{formatTime(playhead, fps, readTimeDisplay())}
 				</span>

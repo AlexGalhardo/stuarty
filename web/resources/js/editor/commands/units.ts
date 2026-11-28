@@ -193,7 +193,7 @@ export function sourceRangeMs(
 		speed?: { num: number; den: number };
 	},
 	rate: unknown,
-): { start_ms: number; end_ms: number; at_ms: number } {
+): { start_ms: number; end_ms: number } {
 	const fps = fpsOf(rate);
 	const speed = item.speed === undefined ? 1 : ratioValue(item.speed);
 	const ms = (frames: number): number =>
@@ -202,8 +202,63 @@ export function sourceRangeMs(
 	return {
 		start_ms: Math.max(ms(from) - 500, 0),
 		end_ms: ms(from + Math.ceil(item.duration * speed)) + 500,
-		at_ms: ms(from),
 	};
+}
+
+// The instant of the asset, in milliseconds, of the first picture of a clip that
+// plays forwards: where the box of a motion track is when none was drawn.
+export function firstPictureMs(
+	item: { source_in?: number },
+	rate: unknown,
+): number {
+	const fps = fpsOf(rate);
+	return Math.round(((item.source_in ?? 0) * 1000 * fps.den) / fps.num);
+}
+
+// The frames of the timeline over which a clip sounds, with its J and its L cut
+// (SDD-004 section 3.20), to draw the line of its sound.
+export function soundSpan(item: {
+	start: number;
+	duration: number;
+	audio_lead?: number;
+	audio_tail?: number;
+}): { start: number; length: number } {
+	const lead = item.audio_lead ?? 0;
+	const tail = item.audio_tail ?? 0;
+	return { start: item.start - lead, length: item.duration + lead + tail };
+}
+
+// A colour wheel and its three channels (SDD-012 section 12.1): the middle is no
+// tint, red is at the right and green and blue a third of a turn each,
+// counter-clockwise, and the edge is a tint of 100. `x` and `y` go from -1 to 1,
+// `y` up. A drag keeps the mean of the channels, the brightness of the group.
+export interface WheelRgb {
+	r: number;
+	g: number;
+	b: number;
+}
+
+const THIRD = (2 * Math.PI) / 3;
+
+export function wheelPoint({ r, g, b }: WheelRgb): { x: number; y: number } {
+	const x = (r + g * Math.cos(THIRD) + b * Math.cos(2 * THIRD)) / 150;
+	const y = (g * Math.sin(THIRD) + b * Math.sin(2 * THIRD)) / 150;
+	const reach = Math.max(Math.hypot(x, y), 1);
+	return { x: x / reach, y: y / reach };
+}
+
+export function wheelChannels(
+	point: { x: number; y: number },
+	stored: WheelRgb,
+): WheelRgb {
+	const reach = Math.max(Math.hypot(point.x, point.y), 1);
+	const mean = (stored.r + stored.g + stored.b) / 3;
+	const channel = (angle: number): number => {
+		const tint =
+			(point.x * Math.cos(angle) + point.y * Math.sin(angle)) / reach;
+		return Math.round(Math.min(Math.max(mean + 100 * tint, -100), 100)) + 0;
+	};
+	return { r: channel(0), g: channel(THIRD), b: channel(2 * THIRD) };
 }
 
 // The speed a ramp draft shows at `x` (0 to 1) of the way from one point to the

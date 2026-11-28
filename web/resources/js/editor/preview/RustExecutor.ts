@@ -7,6 +7,7 @@ import { setProcessedAudioStates } from "../state/processedAudioStore";
 import { AssetOwners } from "./assetOwners";
 
 import { AudioGraph } from "./audioGraph";
+import { pictureOf } from "./canvasPicture";
 import { DecodeClient, decoderPreference } from "./decode/client";
 import { createDecodeWorker } from "./decode/createWorker";
 import { Lru } from "./lru";
@@ -399,6 +400,14 @@ export class RustExecutor implements PreviewExecutor {
 	}
 
 	// A read of the pixels the canvas shows, for the eyedropper.
+	readPicture(side: number): ImageData | null {
+		const canvas = this.canvas;
+		if (canvas === null || canvas.getAttribute("data-drawn") === null) {
+			return null;
+		}
+		return pictureOf(canvas, side);
+	}
+
 	readColour(x: number, y: number): string | null {
 		const context = this.context2d;
 		const info = this.info;
