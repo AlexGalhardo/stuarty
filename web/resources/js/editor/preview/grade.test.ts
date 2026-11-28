@@ -5,6 +5,7 @@ import {
 	curveTexels,
 	gradeIsIdentity,
 	gradeUniforms,
+	lggTable,
 } from "./grade";
 
 // The entries 0, 15, ..., 255 of the tables that engine/compositor/grade.go
@@ -54,6 +55,42 @@ describe("curve table", () => {
 
 	test("no points is no table", () => {
 		expect(curveTable([])).toBeNull();
+	});
+});
+
+// The entries 0, 15, ..., 255 that TestLGGTable of core/plan pins for the same
+// wheels, so the preview draws the colour of the export.
+describe("lift, gamma and gain", () => {
+	const every15 = (t: Uint8Array): number[] =>
+		Array.from({ length: 18 }, (_, i) => t[i * 15]);
+
+	test("the table is the one of the core", () => {
+		expect(every15(lggTable(40, -30, 60))).toEqual([
+			19, 32, 47, 62, 78, 94, 112, 130, 148, 168, 188, 209, 231, 253, 255, 255,
+			255, 255,
+		]);
+		expect(every15(lggTable(-55, 80, -45))).toEqual([
+			0, 0, 0, 8, 31, 53, 74, 93, 112, 129, 145, 161, 175, 188, 200, 210, 220,
+			229,
+		]);
+	});
+
+	test("the wheels alone make a grade, and the curves come after them", () => {
+		const wheels = { lift: { r: 40 }, gamma: { r: -30 }, gain: { r: 60 } };
+		const u = gradeUniforms({ lgg: wheels });
+		expect(gradeIsIdentity(u)).toBe(false);
+		expect(u.curves?.[15 * 4]).toBe(32);
+		expect(u.curves?.[15 * 4 + 1]).toBe(15);
+		const inverted = curveTexels(
+			{
+				master: [
+					{ x: 0, y: 1 },
+					{ x: 1, y: 0 },
+				],
+			},
+			wheels,
+		);
+		expect(inverted?.[15 * 4]).toBe(255 - 32);
 	});
 });
 

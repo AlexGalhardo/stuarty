@@ -349,8 +349,17 @@ export interface PlanCurvePoint {
 	y: number;
 }
 
+export interface PlanRgb {
+	r?: number;
+	g?: number;
+	b?: number;
+}
+
 export interface PlanGrade {
 	hsl?: PlanHslBand[];
+	// The lift, gamma and gain of SDD-004 section 3.18, integers -100 to 100;
+	// an absent group or channel is 0. After the wheels, before the curves.
+	lgg?: { lift?: PlanRgb; gamma?: PlanRgb; gain?: PlanRgb };
 	wheels?: {
 		shadows?: PlanWheel;
 		midtones?: PlanWheel;
