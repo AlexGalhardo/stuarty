@@ -167,6 +167,12 @@ func analysisInput(args *VideoAnalysisArgs, facts *AssetFacts) *analysis.Input {
 		StartMS: args.StartMS, EndMS: args.EndMS, Box: args.Box, AtMS: args.AtMS,
 	}
 
+	if facts.DurationMs == nil { // a still picture
+		args.FPS, in.Rate = analysis.StillRate.Num, analysis.StillRate
+
+		return in
+	}
+
 	if args.FPS > 0 {
 		in.Rate = analysis.SampleRate(rate, args.FPS)
 
@@ -228,12 +234,20 @@ func (s *svc) startVideoAnalysis(ctx context.Context, c Caller, req JobStartRequ
 			withHint("wait for the asset to be ready")
 	}
 
-	if ar.Kind != "video" || ar.Facts.DurationMs == nil || ar.Facts.Width == nil || ar.Facts.Height == nil {
+	// A picture has levels and no motion.
+	still := ar.Kind == "image" && args.Analysis == videoanalysis.AnalysisColor
+	if !still && (ar.Kind != "video" || ar.Facts.DurationMs == nil) || ar.Facts.Width == nil || ar.Facts.Height == nil {
 		return nil, newError(command.CodeInvalidState, "the asset %s is not a video with a known size.", args.AssetID).
-			withPath("args.asset_id")
+			withPath("args.asset_id").withHint("use a video, or a picture for the color analysis")
 	}
 
-	duration := int(*ar.Facts.DurationMs)
+	duration := analysis.StillMS
+	if still {
+		args.StartMS, args.EndMS = 0, duration
+	} else {
+		duration = int(*ar.Facts.DurationMs)
+	}
+
 	if args.EndMS == 0 {
 		args.EndMS = duration
 	}
