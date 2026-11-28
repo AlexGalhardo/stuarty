@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { audioClip, caller, expect, test, testClip } from "./helpers";
 import { testPhoto } from "./image-support";
 
@@ -86,6 +88,48 @@ test.describe("library imports with no project", () => {
 			await expect(detail.getByTestId("asset-library-only")).toBeVisible();
 		});
 	}
+
+	test("a file dragged from the computer onto the dropzone asks the question and goes into the library", async ({
+		page,
+		request,
+	}) => {
+		const name = `photo-${PICTURE + 2}.png`;
+		const bytes = readFileSync(testPhoto(PICTURE + 2)).toString("base64");
+		await page.goto("/visual-assets");
+		const zone = page.getByTestId("asset-dropzone");
+		// A real drop: the DataTransfer holds a File, as when a person drags it from the file manager.
+		const transfer = await page.evaluateHandle(
+			({ data, fileName }) => {
+				const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+				const dt = new DataTransfer();
+				dt.items.add(new File([raw], fileName, { type: "image/png" }));
+				return dt;
+			},
+			{ data: bytes, fileName: name },
+		);
+		await zone.dispatchEvent("dragover", { dataTransfer: transfer });
+		await expect(zone).toHaveAttribute("data-over", "true");
+		await zone.dispatchEvent("drop", { dataTransfer: transfer });
+
+		const modal = page.getByTestId("library-copy-modal");
+		await expect(modal.getByTestId("library-copy-prompt")).toHaveText(
+			PROMPT_EN,
+		);
+		await expect(modal).toContainText(name);
+		await modal.getByTestId("library-copy-keep").click();
+		await expect(page.getByTestId("asset-import-done")).toBeVisible();
+
+		const call = await caller(request);
+		await expect(async () => {
+			const visual = (await call(
+				"GET",
+				"/assets?section=visual&limit=500",
+			)) as {
+				assets: { name: string; projects: number }[];
+			};
+			expect(visual.assets.find((a) => a.name === name)?.projects).toBe(0);
+		}).toPass({ timeout: 60_000 });
+	});
 
 	test("a cancelled import keeps nothing", async ({ page, request }) => {
 		const call = await caller(request);

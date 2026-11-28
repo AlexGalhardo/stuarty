@@ -69,9 +69,9 @@ test.describe("image import", () => {
 		await dialog.getByTestId("library-copy-keep").click();
 
 		await page.waitForURL(/\/edit-image\/img_/);
-		expect(uploads.filter((p) => p.includes("/import"))).toEqual([
-			"/api/v1/images/import/file",
-		]);
+		expect(
+			uploads.filter((p) => p.includes("/import") || p.includes("/upload")),
+		).toEqual(["/api/v1/images/import/file"]);
 		const call = await caller(request, "agent");
 		const visual = (await call("GET", "/assets?section=visual&limit=500")) as {
 			assets: { name: string; projects: number }[];
