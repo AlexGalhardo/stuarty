@@ -21,6 +21,14 @@ export interface LayerGeometry {
 	// What the plan reports at the frame: keyframes and presets applied.
 	scale: number;
 	opacity: number;
+	// A media layer: the part of the source it shows, in source pixels, its
+	// mirrors and the instant of the source at the frame.
+	source?: {
+		crop: [number, number, number, number];
+		flipX: boolean;
+		flipY: boolean;
+		seconds: number;
+	};
 }
 
 export type HandleKind = "body" | "scale" | "rotate";
@@ -89,6 +97,10 @@ export interface PreviewExecutor {
 	// in project pixels, as `#RRGGBB`; null when nothing is drawn yet. A read of
 	// pixels for the eyedropper: no edit result is worked out from it.
 	readColour(x: number, y: number): string | null;
+	// The frame the preview canvas shows, at most `side` pixels on its longest
+	// side, for the video scopes; null when nothing is drawn yet. A read of
+	// pixels, as `readColour`.
+	readPicture(side: number): ImageData | null;
 	readonly stats: {
 		videoElements: number;
 		planWindows: number;

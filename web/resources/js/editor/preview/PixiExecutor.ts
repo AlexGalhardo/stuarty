@@ -25,6 +25,7 @@ import { AudioGraph } from "./audioGraph";
 import { uncoveredPixel } from "./background";
 import { pixiBlendMode, readsBackdrop } from "./blend";
 import { registerOverAlphaBlends } from "./blendOverAlpha";
+import { pictureOf } from "./canvasPicture";
 import { ChromaKeyFilter } from "./chromaKey";
 import { DecodeClient, decoderPreference } from "./decode/client";
 import { createDecodeWorker } from "./decode/createWorker";
@@ -531,6 +532,15 @@ export class PixiExecutor implements PreviewExecutor {
 
 	getSafeArea(frame: number): [number, number, number, number] | null {
 		return this.windows.peek(frame)?.safe_area ?? null;
+	}
+
+	readPicture(side: number): ImageData | null {
+		const app = this.app;
+		if (app === null || this.buffer === null) return null;
+		// The scene as it is, drawn again: outside the end-to-end build the canvas
+		// does not keep the frame it showed.
+		app.render();
+		return pictureOf(app.canvas, side);
 	}
 
 	readColour(x: number, y: number): string | null {

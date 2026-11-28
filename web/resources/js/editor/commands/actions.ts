@@ -15,6 +15,7 @@ import {
 	addAudioOperations,
 	addClipOperations,
 	adjacentTrack,
+	beatMontage,
 	CROSSFADE_DURATION,
 	captionEditWordOperations,
 	captionMergeOperations,
@@ -48,6 +49,7 @@ import {
 	renameOperations,
 	rollOperations,
 	type ShapeKind,
+	type SnapToBeats,
 	settingsFpsOperations,
 	shapeAddOperations,
 	slideOperations,
@@ -69,7 +71,7 @@ import {
 } from "./builders";
 import { newId } from "./ids";
 import { magnetTrackId } from "./magnet";
-import { byStart, formatTime, fpsOf } from "./units";
+import { formatTime, fpsOf } from "./units";
 
 // The action registry of the Prototype (SDD-012 sections 8.2, 9 and 15): every
 // gesture builds its operations from what the user chose and sends one batch
@@ -150,9 +152,10 @@ export interface Actions {
 	duplicateSelection(): Promise<EditOutcome | null>;
 	// The menu entry "Create composition from selection" (SDD-002 C.85).
 	createComposition(): Promise<EditOutcome | null>;
-	// The button "Sync clips to beats" of a music item (SDD-002 C.104): the clips of the timeline that are not
-	// linked, in the order they play, on its beat markers.
-	snapToBeats(referenceId: string): Promise<EditOutcome | null>;
+	// "Sync clips to beats" (SDD-002 C.104), on the toolbar and in the panel of a music item: the selected clips,
+	// in the order they play, on the beat markers of the music: the item given, else a selected one, else the
+	// first one that has them. With no clip selected, the clips of the visual track that has the most.
+	snapToBeats(options?: SnapToBeats): Promise<EditOutcome | null>;
 	// The menu entry "Expand composition" on one composition item (SDD-002 C.86).
 	expandComposition(itemId: string): Promise<EditOutcome | null>;
 	// V and the menu: every selected item off when any is on, else all on.
@@ -675,17 +678,15 @@ export function createActions(runtime: EditorRuntime): Actions {
 		duplicateSelection: () => send(duplicateOperations(rangesOf(actedIds()))),
 		createComposition: () => send(createCompositionOperations(actedIds())),
 		expandComposition: (itemId) => send(expandCompositionOperations(itemId)),
-		snapToBeats(referenceId) {
+		snapToBeats({ referenceId, every = 1, transition } = {}) {
 			const doc = documents.getState().document;
 			if (doc === null) return Promise.resolve(null);
-			const clips = Object.values(doc.items)
-				.filter((item) => item.type === "clip" && item.link === undefined)
-				.sort(byStart)
-				.map((item) => item.id);
-			if (
-				clips.length === 0 ||
-				(doc.items[referenceId]?.markers ?? []).length < 2
-			) {
+			const { music, clips } = beatMontage(
+				Object.values(doc.items),
+				actedIds(),
+				referenceId,
+			);
+			if (clips.length === 0 || music === undefined) {
 				noticeWriter.push({
 					kind: "info",
 					message: "",
@@ -695,9 +696,10 @@ export function createActions(runtime: EditorRuntime): Actions {
 			}
 			return send(
 				snapToBeatsOperations({
-					referenceId,
+					referenceId: music,
 					itemIds: clips,
-					every: 1,
+					every,
+					transition,
 				}),
 			);
 		},

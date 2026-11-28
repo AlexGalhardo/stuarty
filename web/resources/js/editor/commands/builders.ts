@@ -2393,6 +2393,7 @@ export function attachTrackOperations(input: {
 	sourceItemId?: string;
 	offsetX?: number;
 	offsetY?: number;
+	followScale?: boolean;
 	track?: string;
 	enabled?: boolean;
 }): Operations {
@@ -2406,6 +2407,7 @@ export function attachTrackOperations(input: {
 					: { source_item_id: input.sourceItemId }),
 				...(input.offsetX === undefined ? {} : { offset_x: input.offsetX }),
 				...(input.offsetY === undefined ? {} : { offset_y: input.offsetY }),
+				...(input.followScale === true ? { follow_scale: true } : {}),
 				...(input.track === undefined || input.track === ""
 					? {}
 					: { track: input.track }),
@@ -2466,11 +2468,60 @@ export function autoColorOperations(
 	];
 }
 
+export const BEATS_PER_CLIP = [1, 2, 4] as const;
+export type BeatsPerClip = (typeof BEATS_PER_CLIP)[number];
+
+export interface SnapToBeats {
+	referenceId?: string;
+	every?: BeatsPerClip;
+	transition?: TransitionKind;
+}
+
+// What "Sync clips to beats" names (SDD-012 section 12.1): the music, which has
+// at least two markers, and the clips in the order they play. It picks items and
+// nothing else: the core works out where each one goes.
+export function beatMontage(
+	items: readonly {
+		readonly id: string;
+		readonly type: string;
+		readonly track: string;
+		readonly start: number;
+		readonly markers?: readonly unknown[];
+	}[],
+	selected: readonly string[],
+	referenceId?: string,
+): { music: string | undefined; clips: string[] } {
+	const inOrder = [...items].sort(
+		(a, b) => a.start - b.start || a.id.localeCompare(b.id),
+	);
+	const beats = inOrder.filter(
+		(item) => item.type === "audio" && (item.markers ?? []).length > 1,
+	);
+	const music =
+		referenceId === undefined
+			? (beats.find((item) => selected.includes(item.id)) ?? beats[0])
+			: beats.find((item) => item.id === referenceId);
+	const clips = inOrder.filter((item) => item.type === "clip");
+	const chosen = clips.filter((item) => selected.includes(item.id));
+	if (chosen.length > 0) {
+		return { music: music?.id, clips: chosen.map((item) => item.id) };
+	}
+	const byTrack = new Map<string, string[]>();
+	for (const clip of clips) {
+		byTrack.set(clip.track, [...(byTrack.get(clip.track) ?? []), clip.id]);
+	}
+	const fullest = [...byTrack.values()].reduce<string[]>(
+		(most, ids) => (ids.length > most.length ? ids : most),
+		[],
+	);
+	return { music: music?.id, clips: fullest };
+}
+
 // `timeline.snap_to_beats`: lay the clips on the beat markers of a music item.
 export function snapToBeatsOperations(input: {
 	referenceId: string;
 	itemIds: readonly string[];
-	every: 1 | 2 | 4;
+	every: BeatsPerClip;
 	transition?: TransitionKind;
 }): Operations {
 	return [

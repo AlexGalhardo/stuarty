@@ -44,6 +44,20 @@ export interface UiState {
 	// on the preview picks, and what receives the colour (the inspector sends it
 	// through the existing `clip.set_chroma_key`); null when it is off.
 	eyedropper: { item: string; onPick(hex: string): void } | null;
+	// The box of a motion track (epic 115), in percent of the source of a clip:
+	// the preview outlines it and, while `drawing`, the next drag over the
+	// preview draws it and gives it back with the instant of the source shown.
+	// Null when the Motion tracking section is closed. An input of a job, never
+	// the document.
+	trackBox: {
+		item: string;
+		box: { x: number; y: number; width: number; height: number };
+		drawing: boolean;
+		onDraw(
+			box: { x: number; y: number; width: number; height: number },
+			atMs: number,
+		): void;
+	} | null;
 	// E_IN_USE of an asset.remove: the ids `details.used_by` named, shown by the
 	// dialog (SDD-012 section 4.4); null when the dialog is closed.
 	inUse: { assetId: string; usedBy: readonly string[] } | null;
@@ -124,6 +138,7 @@ export interface UiWriter {
 	startWordEdit(word: UiState["editingWord"]): void;
 	toggleSafeArea(): void;
 	setEyedropper(eyedropper: UiState["eyedropper"]): void;
+	setTrackBox(trackBox: UiState["trackBox"]): void;
 	showInUse(inUse: UiState["inUse"]): void;
 	selectTrack(trackId: string | null): void;
 	dropSelection(isKnown: (id: string) => boolean): void;
@@ -166,6 +181,7 @@ export function createUiStore(initialZoom = 1): {
 		editingWord: null,
 		safeAreaVisible: false,
 		eyedropper: null,
+		trackBox: null,
 		inUse: null,
 		tool: "select",
 		playheadFrame: 0,
@@ -235,6 +251,7 @@ export function createUiStore(initialZoom = 1): {
 				store.setState((s) =>
 					s.eyedropper === eyedropper ? s : { ...s, eyedropper },
 				),
+			setTrackBox: (trackBox) => store.setState((s) => ({ ...s, trackBox })),
 			showInUse: (inUse) => store.setState((s) => ({ ...s, inUse })),
 			selectTrack: (track) =>
 				store.setState((s) => ({

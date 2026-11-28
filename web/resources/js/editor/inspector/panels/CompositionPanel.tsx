@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import InspectorTabs from "../InspectorTabs";
 import AudioSection from "./AudioSection";
 import { ItemBasics, ItemKeyframes, ItemVisual } from "./ItemSections";
+import { PinToTrackSection } from "./MotionTrackSection";
 import OutlineSection from "./OutlineSection";
 import ShadowSection from "./ShadowSection";
 import SpeedSection from "./SpeedSection";
@@ -31,6 +32,7 @@ export default function CompositionPanel({
 							<ItemVisual itemId={itemId} />
 							<ShadowSection itemId={itemId} />
 							<OutlineSection itemId={itemId} />
+							<PinToTrackSection itemId={itemId} />
 							<ItemKeyframes itemId={itemId} />
 						</>
 					),

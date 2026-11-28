@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
@@ -12,46 +12,33 @@ import {
 
 // The longest side of the sample taken from the preview canvas: a scope does not need the whole picture.
 const SAMPLE_SIDE = 160;
-const REFRESH_MS = 400;
+const REFRESH_MS = 150;
 
 // The live video scopes (Waveform, Vectorscope, RGB Parade) under the preview. They only look at the pixels the
-// preview canvas already shows, a few times a second while open, and draw them on a canvas of their own: nothing
-// is sent anywhere and no command reads them. A preview that draws with WebGL cannot be read back, and the
-// scope says so.
+// preview shows, a few times a second while open and visible, and draw them on a canvas of their own: nothing is sent
+// anywhere and no command reads them. `read` is the read of the executor that draws, so they work with every one.
 export default function VideoScopes({
-	host,
+	read,
 }: {
-	host: RefObject<HTMLDivElement | null>;
+	read: (side: number) => ImageData | null;
 }): React.ReactNode {
 	const t = useT();
 	const [open, setOpen] = useState(false);
 	const [kind, setKind] = useState<ScopeKind>("waveform");
 	const [readable, setReadable] = useState(true);
 	const picture = useRef<HTMLCanvasElement>(null);
-	const sample = useRef<HTMLCanvasElement | null>(null);
+	const source = useRef(read);
+	source.current = read;
 
 	useEffect(() => {
 		if (!open) return;
 		const draw = (): void => {
-			const source = host.current?.querySelector("canvas");
 			const target = picture.current?.getContext("2d");
-			if (!source || !target || source.width === 0 || source.height === 0) {
-				return;
-			}
-			const scale = Math.min(SAMPLE_SIDE / source.width, 1);
-			const width = Math.max(Math.round(source.width * scale), 1);
-			const height = Math.max(Math.round(source.height * scale), 1);
-			sample.current ??= document.createElement("canvas");
-			sample.current.width = width;
-			sample.current.height = height;
-			const reader = sample.current.getContext("2d", {
-				willReadFrequently: true,
-			});
-			if (reader === null) return;
+			if (!target || document.hidden) return;
 			try {
-				reader.drawImage(source, 0, 0, width, height);
-				const pixels = reader.getImageData(0, 0, width, height);
-				const bytes = scopePicture(kind, pixels.data, width, height);
+				const frame = source.current(SAMPLE_SIDE);
+				if (frame === null) return;
+				const bytes = scopePicture(kind, frame.data, frame.width, frame.height);
 				target.putImageData(
 					new ImageData(bytes, SCOPE_WIDTH, SCOPE_HEIGHT),
 					0,
@@ -65,7 +52,7 @@ export default function VideoScopes({
 		draw();
 		const timer = setInterval(draw, REFRESH_MS);
 		return () => clearInterval(timer);
-	}, [open, kind, host]);
+	}, [open, kind]);
 
 	return (
 		<div className="flex flex-col gap-1" data-video-scopes>
