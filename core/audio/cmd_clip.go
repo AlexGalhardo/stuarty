@@ -588,8 +588,12 @@ func applyClipFade(c *command.Context, d *Document, a *clipFadeArgs) error {
 		return err
 	}
 
-	for path, v := range map[string]*int{"args.fade_in": a.FadeIn, "args.fade_out": a.FadeOut} {
-		if v != nil && int64(*v) > cl.Length {
+	// A slice, not a map: the error of a batch must be the same on every run (fade_in is reported first).
+	for _, f := range []struct {
+		path string
+		v    *int
+	}{{"args.fade_in", a.FadeIn}, {"args.fade_out", a.FadeOut}} {
+		if path, v := f.path, f.v; v != nil && int64(*v) > cl.Length {
 			return invalid(path, "%s %d is longer than the clip, %d samples.", path, *v, cl.Length).
 				WithHint("A fade is at most as long as the clip.")
 		}
