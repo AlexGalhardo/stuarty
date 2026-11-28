@@ -28,8 +28,11 @@ import {
 } from "@/lib/desktopBridge";
 import { useT } from "@/lib/i18n";
 import type { ProjectSummary } from "@/types";
+import { firstFailure, useImportFlow } from "../../assetlibrary/ImportFlow";
+import { itemsOfFiles, itemsOfPaths } from "../../assetlibrary/importItems";
 import { createClient } from "../../editor/api/client";
 import { HttpTransport } from "../../editor/api/http";
+import type { StandaloneVideoResult } from "../../editor/api/types";
 
 const PRESETS = [
 	{ id: "9:16", dims: "1080×1920" },
@@ -73,39 +76,71 @@ export default function Index(): ReactNode {
 		window.location.assign(`/editor/${encodeURIComponent(projectId)}`);
 	}, []);
 
+	// The answer of the library copy question (epic 106): the edit holds the file either way, and "Keep copy in
+	// library" also keeps it in the library by its hash (AssetImport), so it stays when the edit goes. Nothing is
+	// sent twice.
+	const keepThenOpen = useCallback(
+		async (res: StandaloneVideoResult, saveToLibrary: boolean) => {
+			if (saveToLibrary && res.asset_hash !== undefined) {
+				const refused = firstFailure(
+					await client.importAssets({ hashes: [res.asset_hash] }),
+				);
+				if (refused !== null) {
+					setFailure(refused);
+					setBusy(false);
+					setBusyLabel(null);
+					return;
+				}
+			}
+			openEditor(res.project_id);
+		},
+		[client, openEditor],
+	);
+
 	const openFromPath = useCallback(
-		async (filePath: string) => {
+		async (filePath: string, saveToLibrary: boolean) => {
 			setBusy(true);
 			setBusyLabel(t("ui.edit_video.opening_video"));
 			setFailure(null);
 			try {
 				const res = await client.createStandaloneVideo({ path: filePath });
-				openEditor(res.project_id);
+				await keepThenOpen(res, saveToLibrary);
 			} catch (error) {
 				setFailure(failureOf(error));
 				setBusy(false);
 				setBusyLabel(null);
 			}
 		},
-		[client, openEditor, t],
+		[client, keepThenOpen, t],
 	);
 
 	const openFromFile = useCallback(
-		async (file: File) => {
+		async (file: File, saveToLibrary: boolean) => {
 			setBusy(true);
 			setBusyLabel(t("ui.edit_video.uploading_video", { name: file.name }));
 			setFailure(null);
 			try {
 				const res = await client.uploadStandaloneVideo(file);
-				openEditor(res.project_id);
+				await keepThenOpen(res, saveToLibrary);
 			} catch (error) {
 				setFailure(failureOf(error));
 				setBusy(false);
 				setBusyLabel(null);
 			}
 		},
-		[client, openEditor, t],
+		[client, keepThenOpen, t],
 	);
+
+	// A dropped or chosen file is an import: the library copy question is asked first.
+	const { begin: askCopy, modal: copyModal } = useImportFlow({
+		where: "here",
+		run: async (items, save) => {
+			const first = items[0];
+			if (first?.kind === "file") await openFromFile(first.file, save);
+			else if (first?.kind === "path") await openFromPath(first.path, save);
+			return null;
+		},
+	});
 
 	const openFromPreset = useCallback(
 		async (preset: PresetId) => {
@@ -167,7 +202,7 @@ export default function Index(): ReactNode {
 			setDesktopPick(canPickFiles(bridge));
 			unsub?.();
 			unsub = bridge?.onDropPaths?.((paths) => {
-				if (paths.length > 0) void openFromPath(paths[0]);
+				if (paths.length > 0) askCopy(itemsOfPaths(paths.slice(0, 1)));
 			});
 		};
 		attach();
@@ -176,14 +211,14 @@ export default function Index(): ReactNode {
 			window.removeEventListener(DESKTOP_READY_EVENT, attach);
 			unsub?.();
 		};
-	}, [openFromPath]);
+	}, [askCopy]);
 
 	async function handleChooseClick(): Promise<void> {
 		if (desktopPick) {
 			const bridge = getDesktopBridge();
 			const paths = await bridge?.pickFiles?.();
 			if (paths && paths.length > 0) {
-				await openFromPath(paths[0]);
+				askCopy(itemsOfPaths(paths.slice(0, 1)));
 			}
 			return;
 		}
@@ -193,7 +228,7 @@ export default function Index(): ReactNode {
 	function handleFileChange(event: ChangeEvent<HTMLInputElement>): void {
 		const file = event.target.files?.[0];
 		event.target.value = "";
-		if (file) void openFromFile(file);
+		if (file) askCopy(itemsOfFiles([file]));
 	}
 
 	function handleDragOver(event: DragEvent<HTMLDivElement>): void {
@@ -210,7 +245,7 @@ export default function Index(): ReactNode {
 		event.preventDefault();
 		setDragging(false);
 		const file = event.dataTransfer.files?.[0];
-		if (file) void openFromFile(file);
+		if (file) askCopy(itemsOfFiles([file]));
 	}
 
 	return (
@@ -369,6 +404,7 @@ export default function Index(): ReactNode {
 					)}
 				</section>
 			</div>
+			{copyModal}
 		</>
 	);
 }

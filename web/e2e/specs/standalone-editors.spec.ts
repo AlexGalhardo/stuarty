@@ -22,6 +22,11 @@ test.describe("standalone editors", () => {
 
 		// Upload a real video file directly on the standalone launcher (no project created).
 		await page.getByTestId("edit-video-file-input").setInputFiles(testClip(0));
+		// Every import asks whether to keep a copy in the asset library first (epic 106).
+		await expect(page.getByTestId("library-copy-prompt")).toHaveText(
+			"Do you want to keep a copy of this import in your Stuarty asset library?",
+		);
+		await page.getByTestId("library-copy-only-here").click();
 		await page.waitForURL(/\/editor\/prj_/, { timeout: 90_000 });
 		const id = page.url().split("/").pop() ?? "";
 		expect(id).toMatch(/^prj_/);
@@ -92,6 +97,7 @@ test.describe("standalone editors", () => {
 		await expect(page.getByTestId("edit-image-dropzone")).toBeVisible();
 
 		await page.getByTestId("edit-image-file-input").setInputFiles(testPhoto(0));
+		await page.getByTestId("library-copy-only-here").click();
 		await page.waitForURL(/\/edit-image\/img_/, { timeout: 60_000 });
 		const id = page.url().split("/").pop() ?? "";
 		expect(id).toMatch(/^img_/);
@@ -122,10 +128,21 @@ test.describe("standalone editors", () => {
 		// Upload one video via standalone launcher and seed one photo into the workspace library.
 		await page.goto("/edit-video");
 		await page.getByTestId("edit-video-file-input").setInputFiles(testClip(1));
+		await page.getByTestId("library-copy-keep").click();
 		await page.waitForURL(/\/editor\/prj_/, { timeout: 90_000 });
 		const photo = await seedPhoto(request, 1);
 
 		const call = await caller(request);
+		// "Keep copy in library" kept the clip of the edit in the library: the library lets go of it on request,
+		// which it refuses for a file it does not keep (epic 106).
+		const edit = page.url().split("/").pop() ?? "";
+		const media = (await call("GET", `/projects/${edit}/media`)) as {
+			assets: { hash: string }[];
+		};
+		const kept = media.assets[0]?.hash ?? "";
+		expect(kept).toMatch(/^sha256:/);
+		await call("POST", `/assets/${kept}/unlink`, {});
+		await call("POST", "/assets/import", { hashes: [kept] });
 		const videos = (await call("GET", "/assets?kind=video")) as {
 			assets: { hash: string }[];
 		};
