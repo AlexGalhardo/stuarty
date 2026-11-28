@@ -1443,8 +1443,42 @@ func (s *svc) silencesSection(arts []ArtifactRow, row *ProjectRow, minSilence st
 	return b.String()
 }
 
-// OpenFile resolves the byte-serving routes of an asset (SDD-003 section 6.5).
+// libraryFileKinds are the files of a library entry served by its hash, with no project (SDD-011 section 14.13).
+var libraryFileKinds = map[string]bool{"proxy": true, "thumbnail": true, "peaks": true}
+
+// openLibraryFile serves a file of the library by its hash: the picture, the playable proxy and the peaks of a file
+// the library keeps with no project. The caller must hold the file (heldFile: its owner, and for a key limited to
+// one project a file of that project), which is the check a project route makes through the project.
+func (s *svc) openLibraryFile(ctx context.Context, ref FileRef) (*File, error) {
+	c, err := s.authorize(ctx, "OpenFile", "")
+	if err != nil {
+		return nil, err
+	}
+
+	if !libraryFileKinds[ref.Kind] {
+		return nil, newError(command.CodeValidation, "the file kind %q is not served here.", ref.Kind).withPath("kind")
+	}
+
+	_, hash, ferr := s.heldFile(ctx, c, ref.ID)
+	if ferr != nil {
+		return nil, ferr
+	}
+
+	ar, err := s.store.Assets().Get(ctx, hash)
+	if err != nil {
+		return nil, asError(err)
+	}
+
+	return s.openArtifact(ctx, ar, ref)
+}
+
+// OpenFile resolves the byte-serving routes of an asset (SDD-003 section 6.5). With no project and a library hash
+// it is a file of the library (openLibraryFile).
 func (s *svc) OpenFile(ctx context.Context, ref FileRef) (*File, error) {
+	if ref.ProjectID == "" && strings.HasPrefix(ref.ID, "sha256:") {
+		return s.openLibraryFile(ctx, ref)
+	}
+
 	c, err := s.authorizeProject(ctx, "OpenFile", ref.ProjectID)
 	if err != nil {
 		return nil, err
@@ -1477,6 +1511,11 @@ func (s *svc) OpenFile(ctx context.Context, ref FileRef) (*File, error) {
 		return nil, asError(err)
 	}
 
+	return s.openArtifact(ctx, ar, ref)
+}
+
+// openArtifact picks the stored file of a kind for an asset and describes it for the byte-serving routes.
+func (s *svc) openArtifact(ctx context.Context, ar AssetRow, ref FileRef) (*File, error) {
 	if ar.IngestState != IngestReady {
 		return nil, newError("E_ASSET_NOT_READY", "the asset is %s; its files are not ready.", ar.IngestState).
 			withHint("wait for the asset to be ready")

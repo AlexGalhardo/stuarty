@@ -213,6 +213,9 @@ route GET /approvals/events
 route GET /approvals/{}
 route GET /assets
 route GET /assets/{}
+route GET /assets/{}/peaks
+route GET /assets/{}/proxy
+route GET /assets/{}/thumbnail
 route GET /assets/{}/uses
 route GET /audit
 route GET /brand-kit

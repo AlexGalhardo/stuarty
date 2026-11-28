@@ -33,6 +33,25 @@ export function thumbnailUrl(
 	return `${project(projectId)}/media/${encodeURIComponent(assetId)}/thumbnail?width=${width}`;
 }
 
+// The files of a library entry that no project holds, by its hash (SDD-011 section 14.13).
+const library = (hash: string): string =>
+	`${BASE}/assets/${encodeURIComponent(hash)}`;
+
+export function libraryThumbnailUrl(
+	hash: string,
+	width: 160 | 320 | 640,
+): string {
+	return `${library(hash)}/thumbnail?width=${width}`;
+}
+
+export function libraryProxyUrl(hash: string): string {
+	return `${library(hash)}/proxy`;
+}
+
+export function libraryPeaksUrl(hash: string): string {
+	return `${library(hash)}/peaks`;
+}
+
 export function proxyUrl(projectId: string, assetId: string): string {
 	return `${project(projectId)}/media/${encodeURIComponent(assetId)}/proxy`;
 }

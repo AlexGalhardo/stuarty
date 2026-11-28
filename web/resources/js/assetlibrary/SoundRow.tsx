@@ -4,8 +4,9 @@ import RenameMenu from "@/components/RenameMenu";
 import UntrustedText from "@/components/UntrustedText";
 import { formatDate } from "@/lib/format";
 import { useLocale, useT } from "@/lib/i18n";
+import { LIBRARY_SOURCE } from "../editor/api/peaks";
 import type { LibraryAsset } from "../editor/api/types";
-import { proxyUrl } from "../editor/api/urls";
+import { libraryProxyUrl, proxyUrl } from "../editor/api/urls";
 import {
 	columnPeaks,
 	PEAKS_RETRY_MS,
@@ -180,23 +181,26 @@ export function SoundRow({
 					{header}
 				</RenameMenu>
 			)}
-			{poster !== undefined && (
-				<div className="flex min-w-0 flex-col gap-2">
-					<Waveform
-						timelineId={poster.timeline_id}
-						assetId={poster.asset_id}
-						label={t("ui.assets.sound.waveform", { name: asset.name })}
-					/>
-					{/* biome-ignore lint/a11y/useMediaCaption: a sound has no spoken track to caption; a voice-over has its text in the library */}
-					<audio
-						controls
-						preload="none"
-						src={proxyUrl(poster.timeline_id, poster.asset_id)}
-						aria-label={t("ui.assets.sound.player", { name: asset.name })}
-						className="w-full"
-					/>
-				</div>
-			)}
+			<div className="flex min-w-0 flex-col gap-2">
+				{/* A sound no project holds is read from the library by its hash (SDD-011 section 14.13). */}
+				<Waveform
+					timelineId={poster?.timeline_id ?? LIBRARY_SOURCE}
+					assetId={poster?.asset_id ?? asset.hash}
+					label={t("ui.assets.sound.waveform", { name: asset.name })}
+				/>
+				{/* biome-ignore lint/a11y/useMediaCaption: a sound has no spoken track to caption; a voice-over has its text in the library */}
+				<audio
+					controls
+					preload="none"
+					src={
+						poster === undefined
+							? libraryProxyUrl(asset.hash)
+							: proxyUrl(poster.timeline_id, poster.asset_id)
+					}
+					aria-label={t("ui.assets.sound.player", { name: asset.name })}
+					className="w-full"
+				/>
+			</div>
 		</li>
 	);
 }
