@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { audioClip, caller } from "./helpers";
+
 // Epic 118 (SDD-026, SDD-012 section 26): a person drops a sound file on /edit-sound with no project at all, trims
 // it, applies the Studio voice preset, normalizes it to -16 LUFS and exports a verified WAV and MP3. The sound is a
 // real file read by the real ingest, and the numbers on the screen are the ones the engine measured.
@@ -146,5 +148,52 @@ test.describe("sound editor", () => {
 
 		await page.goto("/edit-sound");
 		await expect(page.getByTestId("sound-list")).toBeVisible();
+	});
+
+	test("a double click on a Sound Asset opens it in the Sound Editor", async ({
+		page,
+		request,
+	}) => {
+		const call = await caller(request);
+		const project = (
+			(await call("POST", "/projects", {
+				name: `Sound to edit ${Date.now()}`,
+			})) as { project_id: string }
+		).project_id;
+		await call("POST", `/projects/${project}/media`, {
+			files: [{ path: audioClip(118) }],
+		});
+
+		await page.goto("/sound-assets");
+		const row = page
+			.getByTestId("sound-row")
+			.filter({ hasText: "tone4-118.wav" })
+			.first();
+		await expect(async () => {
+			await page.reload();
+			await expect(row).toBeVisible({ timeout: 1500 });
+		}).toPass({ timeout: 30_000 });
+
+		await row.getByText("tone4-118.wav").first().dblclick();
+		await page.waitForURL(/\/edit-sound\/aud_/, { timeout: 60_000 });
+		await expect(page.getByTestId("sound-clip").first()).toBeVisible();
+
+		// Send to Video Editor: the export, kept in the library, joins the media of the project.
+		await page.getByTestId("sound-export-open").click();
+		const dialog = page.getByTestId("sound-export-dialog");
+		await dialog.getByTestId("sound-export-run").click();
+		await expect(dialog.getByTestId("sound-export-result")).toBeVisible({
+			timeout: 120_000,
+		});
+		await dialog
+			.getByRole("combobox", { name: "Project" })
+			.selectOption(project);
+		await dialog.getByTestId("sound-export-send").click();
+		await expect(dialog.getByRole("status")).toBeVisible({ timeout: 60_000 });
+		await expect(dialog.getByTestId("sound-error")).toHaveCount(0);
+		const media = (await call("GET", `/projects/${project}/media`)) as {
+			assets: unknown[];
+		};
+		expect(media.assets.length).toBe(2);
 	});
 });
