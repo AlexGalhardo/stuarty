@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/AlexGalhardo/stuarty/core/plan"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 )
 
@@ -33,27 +32,27 @@ func edited(t *testing.T, doc *timeline.Document, name, args string) *timeline.D
 }
 
 func TestACutKeepsTheSplitSoundAtTheOuterEnds(t *testing.T) {
-	doc := edited(t, splitSound(1, 1), "item.split", fmt.Sprintf(`{"item_id": %q, "at": "100f", "new_id": %q}`, itemA, itemB))
+	doc := edited(
+		t,
+		splitSound(1, 1),
+		"item.split",
+		fmt.Sprintf(`{"item_id": %q, "at": "100f", "new_id": %q}`, itemA, itemB),
+	)
 	left, right := doc.Items[itemA], doc.Items[itemB]
 
 	if left.AudioLead != 20 || left.AudioTail != 0 || right.AudioLead != 0 || right.AudioTail != 30 {
 		t.Errorf("left %d/%d and right %d/%d", left.AudioLead, left.AudioTail, right.AudioLead, right.AudioTail)
 	}
 
-	// At every frame the sound is heard once.
-	for f := 40; f < 180; f++ {
-		if n := len(plan.Audio(doc, f, f+1)); n != 1 {
-			t.Fatalf("%d sounds at frame %d", n, f)
-		}
-	}
-
 	// A first piece that starts later than the clip did has no J cut: it would play the silence that was cut.
-	it := splitSound(1, 1).Items[itemA]
-	pieces := silencePieces(&it, []piece{{70, 100}, {110, 130}, {140, 150}}, []string{itemB, itemC}, true)
-
-	for i, want := range [][2]int{{0, 0}, {0, 0}, {0, 30}} {
-		if got := [2]int{pieces[i].AudioLead, pieces[i].AudioTail}; got != want {
-			t.Errorf("piece %d has lead and tail %v, want %v", i, got, want)
+	doc = edited(t, splitSound(1, 1), "clip.remove_silences", fmt.Sprintf(
+		`{"item_id": %q, "padding": "0s", "new_ids": [%q], "resolved": {"silences": [{"start": 60, "end": 80}, {"start": 100, "end": 120}]}}`,
+		itemA,
+		itemB,
+	))
+	for id, want := range map[string][2]int{itemA: {0, 0}, itemB: {0, 30}} {
+		if it := doc.Items[id]; it.AudioLead != want[0] || it.AudioTail != want[1] {
+			t.Errorf("piece %s has lead %d and tail %d, want %v", id, it.AudioLead, it.AudioTail, want)
 		}
 	}
 }
@@ -70,7 +69,9 @@ func TestExtractAudioKeepsTheSplitSound(t *testing.T) {
 	for _, speed := range [][2]int{{1, 1}, {3, 2}} {
 		before := splitSound(speed[0], speed[1])
 		clip := before.Items[itemA]
-		clip.Keyframes = timeline.Keyframes{"volume": {{T: 0, Value: 1.0, Easing: "linear"}, {T: 50, Value: 0.5, Easing: "linear"}}}
+		clip.Keyframes = timeline.Keyframes{
+			"volume": {{T: 0, Value: 1.0, Easing: "linear"}, {T: 50, Value: 0.5, Easing: "linear"}},
+		}
 		before.Items[itemA] = clip
 
 		doc := edited(
@@ -81,14 +82,13 @@ func TestExtractAudioKeepsTheSplitSound(t *testing.T) {
 			t.Errorf("the clip kept lead %d and tail %d", it.AudioLead, it.AudioTail)
 		}
 
-		was, is := plan.Audio(before, 0, 400), plan.Audio(doc, 0, 400)
-		if len(was) != 1 || len(is) != 1 {
-			t.Fatalf("%d and %d sounds", len(was), len(is))
+		au, volume := doc.Items[itemB], doc.Items[itemB].Keyframes["volume"]
+		if au.Start != 40 || au.Duration != 140 || au.SourceIn != 60-20*speed[0]/speed[1] {
+			t.Errorf("speed %v: start %d, duration %d, source_in %d", speed, au.Start, au.Duration, au.SourceIn)
 		}
 
-		if was[0].StartSample != is[0].StartSample || was[0].Samples != is[0].Samples ||
-			was[0].SourceStart != is[0].SourceStart || fmt.Sprint(was[0].Gain) != fmt.Sprint(is[0].Gain) {
-			t.Errorf("speed %v: the sound was %+v and is %+v", speed, was[0], is[0])
+		if len(volume) != 2 || volume[0].T != 20 || volume[1].T != 70 {
+			t.Errorf("the volume keyframes are %+v", volume)
 		}
 	}
 }

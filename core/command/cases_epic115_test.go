@@ -47,7 +47,10 @@ func movingBox() videoanalysis.Artifact {
 	a.Box = &videoanalysis.Box{X: 2000, Y: 4000, Width: 1000, Height: 1000}
 
 	for i := range 31 {
-		a.Path = append(a.Path, videoanalysis.PathSample{TMS: i * 100, X: 2500 + i*50, Y: 5000, Scale: 1000 + i*20, Score: 950})
+		a.Path = append(
+			a.Path,
+			videoanalysis.PathSample{TMS: i * 100, X: 2500 + i*50, Y: 5000, Scale: 1000 + i*20, Score: 950},
+		)
 	}
 
 	return a

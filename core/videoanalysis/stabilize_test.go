@@ -74,7 +74,13 @@ func TestStabilizeKeepsTheRangeTheClipPlays(t *testing.T) {
 		MaxCropPct: 25,
 	})
 	part := Stabilize(&StabilizeInput{
-		Camera: cam, StartMS: 500, Rate: rate(10), FromUS: 2_530_000, ToUS: 4_010_000, Layout: layout(), Smoothness: 100,
+		Camera:     cam,
+		StartMS:    500,
+		Rate:       rate(10),
+		FromUS:     2_530_000,
+		ToUS:       4_010_000,
+		Layout:     layout(),
+		Smoothness: 100,
 		MaxCropPct: 25,
 	})
 
