@@ -30,6 +30,8 @@ import {
 	getDesktopBridge,
 } from "@/lib/desktopBridge";
 import { useT } from "@/lib/i18n";
+import { useImportFlow } from "../../assetlibrary/ImportFlow";
+import { itemsOfFiles, itemsOfPaths } from "../../assetlibrary/importItems";
 import { HttpTransport } from "../../editor/api/http";
 import { API_BASE, createImageApi } from "../../image-editor/api/imageApi";
 import type { ImageSummary } from "../../image-editor/api/types";
@@ -112,12 +114,15 @@ export default function Index(): ReactNode {
 	const assetHandled = useRef(false);
 
 	const openQuickPath = useCallback(
-		async (filePath: string) => {
+		async (filePath: string, saveToLibrary: boolean) => {
 			setQuickBusy(true);
 			setQuickLabel(t("ui.image.dropzone.opening"));
 			setQuickFailure(null);
 			try {
-				const result = await api.importImage({ path: filePath });
+				const result = await api.importImage({
+					path: filePath,
+					save_to_library: saveToLibrary,
+				});
 				if (result.state === "pending" || result.image_id === undefined) {
 					setQuickFailure({ code: "E_ASSET_NOT_READY", message: result.text });
 					setQuickBusy(false);
@@ -135,12 +140,14 @@ export default function Index(): ReactNode {
 	);
 
 	const openQuickFile = useCallback(
-		async (file: File) => {
+		async (file: File, saveToLibrary: boolean) => {
 			setQuickBusy(true);
 			setQuickLabel(t("ui.image.dropzone.uploading", { name: file.name }));
 			setQuickFailure(null);
 			try {
-				const result = await api.importFile(file, {});
+				const result = await api.importFile(file, {
+					save_to_library: saveToLibrary,
+				});
 				if (result.state === "pending" || result.image_id === undefined) {
 					setQuickFailure({ code: "E_ASSET_NOT_READY", message: result.text });
 					setQuickBusy(false);
@@ -156,6 +163,18 @@ export default function Index(): ReactNode {
 		},
 		[api, t],
 	);
+
+	// A dropped or chosen file is an import: the library copy question is asked first, and the answer travels with
+	// the import (epic 106, SDD-011 section 14.13).
+	const { begin: askCopy, modal: copyModal } = useImportFlow({
+		where: "here",
+		run: async (items, save) => {
+			const first = items[0];
+			if (first?.kind === "file") await openQuickFile(first.file, save);
+			else if (first?.kind === "path") await openQuickPath(first.path, save);
+			return null;
+		},
+	});
 
 	// Auto-open when arriving via /edit-image?asset=<hash>.
 	useEffect(() => {
@@ -192,7 +211,7 @@ export default function Index(): ReactNode {
 			setDesktopPick(canPickFiles(bridge));
 			unsub?.();
 			unsub = bridge?.onDropPaths?.((paths) => {
-				if (paths.length > 0) void openQuickPath(paths[0]);
+				if (paths.length > 0) askCopy(itemsOfPaths(paths.slice(0, 1)));
 			});
 		};
 		attach();
@@ -201,14 +220,14 @@ export default function Index(): ReactNode {
 			window.removeEventListener(DESKTOP_READY_EVENT, attach);
 			unsub?.();
 		};
-	}, [openQuickPath]);
+	}, [askCopy]);
 
 	async function handleQuickChoose(): Promise<void> {
 		if (desktopPick) {
 			const bridge = getDesktopBridge();
 			const paths = await bridge?.pickFiles?.();
 			if (paths && paths.length > 0) {
-				await openQuickPath(paths[0]);
+				askCopy(itemsOfPaths(paths.slice(0, 1)));
 			}
 			return;
 		}
@@ -218,7 +237,7 @@ export default function Index(): ReactNode {
 	function handleQuickFileChange(event: ChangeEvent<HTMLInputElement>): void {
 		const file = event.target.files?.[0];
 		event.target.value = "";
-		if (file) void openQuickFile(file);
+		if (file) askCopy(itemsOfFiles([file]));
 	}
 
 	function handleDragOver(event: DragEvent<HTMLElement>): void {
@@ -235,7 +254,7 @@ export default function Index(): ReactNode {
 		event.preventDefault();
 		setDragging(false);
 		const file = event.dataTransfer.files?.[0];
-		if (file) void openQuickFile(file);
+		if (file) askCopy(itemsOfFiles([file]));
 	}
 
 	useEffect(() => {
@@ -518,6 +537,7 @@ export default function Index(): ReactNode {
 					</section>
 				)}
 			</div>
+			{copyModal}
 		</>
 	);
 }
