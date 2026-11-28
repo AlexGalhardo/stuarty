@@ -1,0 +1,150 @@
+import { expect, test } from "@playwright/test";
+
+// Epic 118 (SDD-026, SDD-012 section 26): a person drops a sound file on /edit-sound with no project at all, trims
+// it, applies the Studio voice preset, normalizes it to -16 LUFS and exports a verified WAV and MP3. The sound is a
+// real file read by the real ingest, and the numbers on the screen are the ones the engine measured.
+
+// A mono 16-bit WAV of a tone with a slow beat, so it has loudness and a spectrum worth measuring.
+function tone(seconds: number, rate = 48000): Buffer {
+	const frames = seconds * rate;
+	const data = Buffer.alloc(frames * 2);
+	for (let i = 0; i < frames; i++) {
+		const envelope = 0.5 + 0.5 * Math.sin((2 * Math.PI * 2 * i) / rate);
+		const sample = Math.sin((2 * Math.PI * 440 * i) / rate) * 0.4 * envelope;
+		data.writeInt16LE(Math.round(sample * 32767), i * 2);
+	}
+	const header = Buffer.alloc(44);
+	header.write("RIFF", 0);
+	header.writeUInt32LE(36 + data.length, 4);
+	header.write("WAVEfmt ", 8);
+	header.writeUInt32LE(16, 16);
+	header.writeUInt16LE(1, 20);
+	header.writeUInt16LE(1, 22);
+	header.writeUInt32LE(rate, 24);
+	header.writeUInt32LE(rate * 2, 28);
+	header.writeUInt16LE(2, 32);
+	header.writeUInt16LE(16, 34);
+	header.write("data", 36);
+	header.writeUInt32LE(data.length, 40);
+	return Buffer.concat([header, data]);
+}
+
+test.describe("sound editor", () => {
+	test.describe.configure({ timeout: 180_000 });
+
+	test("a file dropped with no project is trimmed, treated, normalized and exported", async ({
+		page,
+	}) => {
+		await page.goto("/edit-sound");
+		await expect(page.getByTestId("edit-sound-dropzone")).toBeVisible();
+
+		await page.getByTestId("edit-sound-file-input").setInputFiles({
+			name: "voice.wav",
+			mimeType: "audio/wav",
+			buffer: tone(6),
+		});
+		await page.waitForURL(/\/edit-sound\/aud_/, { timeout: 60_000 });
+
+		// the clip is on the time line with its waveform, and the spectrogram and the meters are drawn
+		const clip = page.getByTestId("sound-clip").first();
+		await expect(clip).toBeVisible();
+		await expect(clip.getByTestId("sound-waveform")).toHaveAttribute(
+			"data-state",
+			"ready",
+		);
+		await expect(page.getByTestId("sound-spectrogram")).toHaveAttribute(
+			"data-state",
+			"ready",
+		);
+		await expect(page.getByTestId("sound-lufs-integrated")).not.toHaveText(
+			"--",
+		);
+
+		// trim: drag the end edge of the clip left
+		const before = await clip.boundingBox();
+		if (before === null) throw new Error("the clip has no box");
+		const handle = clip.getByTestId("sound-trim-end");
+		const box = await handle.boundingBox();
+		if (box === null) throw new Error("the handle has no box");
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x - 120, box.y + box.height / 2, { steps: 8 });
+		await page.mouse.up();
+		await expect
+			.poll(async () => (await clip.boundingBox())?.width ?? 0)
+			.toBeLessThan(before.width - 60);
+
+		// the Studio voice preset on the master chain
+		await page.getByTestId("sound-fx-preset").selectOption("studio");
+		await page.getByTestId("sound-fx-apply-preset").click();
+		await expect(page.getByTestId("sound-fx").first()).toBeVisible();
+
+		// the equaliser curve is the engine response
+		await page.getByTestId("sound-fx-kind").selectOption("eq");
+		await page.getByTestId("sound-fx-add").click();
+		await page
+			.locator('[data-testid="sound-fx"][data-fx-kind="eq"]')
+			.first()
+			.getByRole("button", { name: "Equaliser" })
+			.click();
+		await expect(page.getByTestId("sound-eq-curve")).toBeVisible();
+
+		// normalize to -16 LUFS: the integrated loudness on the meter is the target
+		await page.getByTestId("sound-normalize-podcast_stereo").click();
+		await expect
+			.poll(
+				async () =>
+					Number(
+						(
+							(await page.getByTestId("sound-lufs-integrated").textContent()) ??
+							""
+						).split(" ")[0],
+					),
+				{ timeout: 60_000 },
+			)
+			.toBeGreaterThan(-16.6);
+		const integrated = Number(
+			(
+				(await page.getByTestId("sound-lufs-integrated").textContent()) ?? ""
+			).split(" ")[0],
+		);
+		expect(integrated).toBeLessThan(-15.4);
+
+		// export a WAV: the file is verified and measured
+		await page.getByTestId("sound-export-open").click();
+		const dialog = page.getByTestId("sound-export-dialog");
+		await dialog.getByTestId("sound-export-run").click();
+		await expect(dialog.getByTestId("sound-export-result")).toBeVisible({
+			timeout: 120_000,
+		});
+		await expect(dialog.getByTestId("sound-export-loudness")).toContainText(
+			"LUFS",
+		);
+		await expect(dialog.getByTestId("sound-export-download")).toHaveAttribute(
+			"href",
+			/\/exports\/.*\.wav$/,
+		);
+
+		// and an MP3
+		await dialog.getByTestId("sound-export-format-mp3").check();
+		await dialog.getByTestId("sound-export-run").click();
+		await expect(dialog.getByTestId("sound-export-download")).toHaveAttribute(
+			"href",
+			/\/exports\/.*\.mp3$/,
+			{ timeout: 120_000 },
+		);
+	});
+
+	test("the launcher makes an empty sound, and the list opens it", async ({
+		page,
+	}) => {
+		await page.goto("/edit-sound");
+		await page.getByRole("button", { name: "Create empty sound" }).click();
+		await page.waitForURL(/\/edit-sound\/aud_/);
+		await expect(page.getByTestId("sound-editor")).toBeVisible();
+		await expect(page.getByTestId("sound-name")).toBeVisible();
+
+		await page.goto("/edit-sound");
+		await expect(page.getByTestId("sound-list")).toBeVisible();
+	});
+});

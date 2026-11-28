@@ -121,8 +121,17 @@ export function createSoundApi(transport: Transport): SoundApi {
 			),
 		create: (request) =>
 			call("POST", "/audio-docs", IMPORT_TIMEOUT_MS, request),
-		describe: (id, signal) =>
-			call("GET", sound(id), READ_TIMEOUT_MS, undefined, signal),
+		// A list the server has none of is `null` in its JSON: the screen reads an empty one.
+		describe: async (id, signal) => {
+			const doc = await call<SoundDocument>(
+				"GET",
+				sound(id),
+				READ_TIMEOUT_MS,
+				undefined,
+				signal,
+			);
+			return { ...doc, findings: doc.findings ?? [] };
+		},
 		edit: (id, baseRevision, operations) =>
 			call("POST", `${sound(id)}/edit`, EDIT_TIMEOUT_MS, {
 				base_revision: baseRevision,
