@@ -48,7 +48,9 @@ func openSealing(t testing.TB, dir workspace.Dir) *store.Store {
 // TestCrashSealDocumentsChild is the body of the child of TestCrashSealDocuments.
 func TestCrashSealDocumentsChild(t *testing.T) {
 	if os.Getenv(roleEnv) != "seal-documents-child" {
-		t.Skip("only runs as the child of a crash test") // verify:env-skip the body of the child process of the crash test
+		t.Skip(
+			"only runs as the child of a crash test",
+		) // verify:env-skip the body of the child process of the crash test
 	}
 
 	st := openSealing(t, workspace.Dir(os.Getenv(workspace.EnvHome)))
@@ -83,11 +85,16 @@ func TestCrashSealDocuments(t *testing.T) {
 			// The project is at schema version 0 on purpose: the sealing is about bytes, not versions.
 			for i := 1; i <= sealOps; i++ {
 				op := service.OperationRow{
-					ProjectID: "prj_7k2m9x4q1b", Revision: int64(i), Kind: service.OpEdit, Actor: "local:ui", AtMs: int64(i),
+					ProjectID:     "prj_7k2m9x4q1b",
+					Revision:      int64(i),
+					Kind:          service.OpEdit,
+					Actor:         "local:ui",
+					AtMs:          int64(i),
 					Ops:           json.RawMessage(fmt.Sprintf(`{"words":"CANARY-CRASH-OP-%d"}`, i)),
 					Inverse:       json.RawMessage(`{}`),
 					Diff:          json.RawMessage(`{}`),
-					SchemaVersion: 1, DocSHA256: "sha",
+					SchemaVersion: 1,
+					DocSHA256:     "sha",
 				}
 
 				if err := e.store.Write(context.Background(), func(ctx context.Context, tx service.Tx) error {
@@ -98,16 +105,31 @@ func TestCrashSealDocuments(t *testing.T) {
 			}
 
 			if err := e.store.Accounts().Create(context.Background(), account.Record{
-				Username: "stuart", Email: "stuart@example.com",
-				KDF:      account.KDF{Alg: "argon2id", Time: 1, MemoryKiB: 64, Threads: 1, Salt: bytes.Repeat([]byte{1}, 16)},
-				Verifier: bytes.Repeat([]byte{2}, 32), KeyByPassword: bytes.Repeat([]byte{3}, 60),
-				KeyByRecovery: bytes.Repeat([]byte{4}, 60), VaultKey: bytes.Repeat([]byte{5}, 60), CreatedMs: 1, UpdatedMs: 1,
+				Username: "stuart",
+				Email:    "stuart@example.com",
+				KDF: account.KDF{
+					Alg:       "argon2id",
+					Time:      1,
+					MemoryKiB: 64,
+					Threads:   1,
+					Salt:      bytes.Repeat([]byte{1}, 16),
+				},
+				Verifier:      bytes.Repeat([]byte{2}, 32),
+				KeyByPassword: bytes.Repeat([]byte{3}, 60),
+				KeyByRecovery: bytes.Repeat(
+					[]byte{4},
+					60,
+				),
+				VaultKey:  bytes.Repeat([]byte{5}, 60),
+				CreatedMs: 1,
+				UpdatedMs: 1,
 			}); err != nil {
 				t.Fatal(err)
 			}
 
 			// An account made by release 0.50.0: its version is 0.
-			if _, err := e.store.DB().ExecContext(context.Background(), `UPDATE accounts SET seal_version = 0`); err != nil {
+			if _, err := e.store.DB().
+				ExecContext(context.Background(), `UPDATE accounts SET seal_version = 0`); err != nil {
 				t.Fatal(err)
 			}
 
@@ -133,7 +155,10 @@ func TestCrashSealDocuments(t *testing.T) {
 			ctx := context.Background()
 
 			var integrity string
-			if err := st.DB().QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil || integrity != "ok" {
+			if err := st.DB().
+				QueryRowContext(ctx, "PRAGMA integrity_check").
+				Scan(&integrity); err != nil ||
+				integrity != "ok" {
 				t.Errorf("integrity_check = %q, %v", integrity, err)
 			}
 
@@ -163,7 +188,10 @@ func TestCrashSealDocuments(t *testing.T) {
 			check("after the next run")
 
 			var version int
-			if err := st.DB().QueryRowContext(ctx, `SELECT seal_version FROM accounts`).Scan(&version); err != nil || version != 1 {
+			if err := st.DB().
+				QueryRowContext(ctx, `SELECT seal_version FROM accounts`).
+				Scan(&version); err != nil ||
+				version != 1 {
 				t.Fatalf("seal version %d (%v), want 1", version, err)
 			}
 

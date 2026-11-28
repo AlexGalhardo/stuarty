@@ -122,7 +122,8 @@ func (s *svc) chatView(row *agenthost.Session) ChatSession {
 	return ChatSession{
 		ID: row.ID, ProjectID: row.ProjectID, Profile: row.Profile, State: row.State, EndReason: row.EndReason,
 		Title: row.Title, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, EndedAt: row.EndedAt,
-		EventCount: row.EventCount, Live: live,
+		EventCount: row.EventCount, Live: live, Mode: row.Mode, ConnectionID: row.ConnectionID, Model: row.Model,
+		BudgetRequestID: row.BudgetRequest, BudgetMicros: row.BudgetMicros, BudgetCurrency: row.BudgetCurrency,
 	}
 }
 
@@ -132,9 +133,25 @@ func (s *svc) chatReload(ctx context.Context, id string) (*ChatSession, error) {
 		return nil, chatSessionNotFound()
 	}
 
-	v := s.chatView(row)
+	v := s.chatViewBudget(ctx, row)
 
 	return &v, nil
+}
+
+// chatViewBudget is the view of a session with what is left of its budget, when it has one.
+func (s *svc) chatViewBudget(ctx context.Context, row *agenthost.Session) ChatSession {
+	v := s.chatView(row)
+
+	if row.Mode.Provider() && row.BudgetRequest != "" {
+		left, err := s.ChatBudgetLeft(ctx, &ChatStepSession{
+			BudgetRequest: row.BudgetRequest, BudgetMicros: row.BudgetMicros,
+		})
+		if err == nil {
+			v.BudgetLeftMicros = left
+		}
+	}
+
+	return v
 }
 
 func agentsUnavailable() *Error {
@@ -197,7 +214,9 @@ func (s *svc) AgentProfileList(ctx context.Context, _ AgentProfileListRequest) (
 		CanWrite: canWrite, Available: s.agents != nil,
 	}
 
-	for _, p := range profiles {
+	for i := range profiles {
+		p := profiles[i]
+
 		if !showPaths {
 			p.Command, p.Args, p.CreatedBy = "", []string{}, ""
 		}
@@ -278,6 +297,10 @@ func (s *svc) AgentProfileSet(ctx context.Context, req AgentProfileSetRequest) (
 	c, err := s.chatPerson(ctx, "AgentProfileSet", "")
 	if err != nil {
 		return nil, err
+	}
+
+	if req.ConnectionID != "" || req.Model != "" {
+		return s.providerProfile(ctx, c, req)
 	}
 
 	if err := chat.CheckProfile(req.Name, req.Command, req.Args); err != nil {
@@ -442,6 +465,10 @@ func (s *svc) ChatSessionStart(ctx context.Context, req ChatSessionStartRequest)
 		return nil, agentsUnavailable()
 	}
 
+	if profile.Mode.Provider() {
+		return s.startProviderSession(ctx, c, head, profile, req)
+	}
+
 	id := s.newIDs(chat.SessionPrefix)
 
 	if _, err := s.agents.Start(ctx, agenthost.StartRequest{
@@ -512,6 +539,12 @@ func (s *svc) ChatSend(ctx context.Context, req ChatSendRequest) (*ChatSession, 
 		return nil, agentsUnavailable()
 	}
 
+	if req.EditsWithoutAsking != nil {
+		if err := s.agents.SetEditsWithoutAsking(req.SessionID, *req.EditsWithoutAsking); err != nil {
+			return nil, s.invalidChatState(ctx, req.SessionID, err)
+		}
+	}
+
 	if err := s.agents.Send(req.SessionID, text); err != nil {
 		return nil, s.invalidChatState(ctx, req.SessionID, err)
 	}
@@ -577,7 +610,7 @@ func (s *svc) ChatSessionList(ctx context.Context, req ChatSessionListRequest) (
 
 	out := &ChatSessionListResult{Sessions: make([]ChatSession, 0, len(rows))}
 	for i := range rows {
-		out.Sessions = append(out.Sessions, s.chatView(&rows[i]))
+		out.Sessions = append(out.Sessions, s.chatViewBudget(ctx, &rows[i]))
 	}
 
 	return out, nil
@@ -589,7 +622,7 @@ func (s *svc) ChatSessionGet(ctx context.Context, req ChatRef) (*ChatSession, er
 		return nil, err
 	}
 
-	v := s.chatView(row)
+	v := s.chatViewBudget(ctx, row)
 
 	return &v, nil
 }

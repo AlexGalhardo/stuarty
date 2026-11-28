@@ -64,8 +64,12 @@ type AgentProfileListResult struct {
 // AgentProfileSetRequest writes a profile: a name, an executable and its arguments.
 type AgentProfileSetRequest struct {
 	Name    string   `json:"name"`
-	Command string   `json:"command"`
+	Command string   `json:"command,omitempty"`
 	Args    []string `json:"args,omitempty"`
+	// ConnectionID and Model make a provider profile (SDD-017 section 14.1): a connection of the providers layer
+	// and one of its models, with no command and no arguments.
+	ConnectionID string `json:"connection_id,omitempty"`
+	Model        string `json:"model,omitempty"`
 }
 
 // AgentProfileRemoveRequest names the profile.
@@ -87,18 +91,34 @@ type ChatSession struct {
 	EventCount int            `json:"event_count"`
 	// Live is true while the agent process of the session runs.
 	Live bool `json:"live"`
+	// Mode is local_acp, or oauth or api_key for a provider session, which also has the model, the connection and
+	// the budget (SDD-017 section 14). BudgetLeftMicros is the budget less what the steps used.
+	Mode             chat.Mode `json:"mode"`
+	ConnectionID     string    `json:"connection_id,omitempty"`
+	Model            string    `json:"model,omitempty"`
+	BudgetRequestID  string    `json:"budget_request_id,omitempty"`
+	BudgetMicros     int64     `json:"budget_micros,omitempty"`
+	BudgetLeftMicros int64     `json:"budget_left_micros,omitempty"`
+	BudgetCurrency   string    `json:"budget_currency,omitempty"`
 }
 
 // ChatSessionStartRequest starts a session of a project with a profile.
 type ChatSessionStartRequest struct {
 	ProjectID string `json:"project_id"`
 	Profile   string `json:"profile"`
+	// BudgetMicros is the budget of a provider session, in millionths of the currency of the price of its model;
+	// zero is the default of the service. MaxSteps lowers the steps of a turn, never raises them.
+	BudgetMicros int64 `json:"budget_micros,omitempty"`
+	MaxSteps     int   `json:"max_steps,omitempty"`
 }
 
 // ChatSendRequest sends the next message of the person to the agent.
 type ChatSendRequest struct {
 	SessionID string `json:"session_id"`
 	Text      string `json:"text"`
+	// EditsWithoutAsking sets the switch of a provider session from a person: the calls that change something run
+	// with no confirmation, except the tools that are always confirmed. Nil leaves it as it is.
+	EditsWithoutAsking *bool `json:"edits_without_asking,omitempty"`
 }
 
 // ChatCancelRequest cancels the turn in progress; with End it ends the session.

@@ -29,8 +29,10 @@ type chatBody struct {
 }
 
 func (r chatRepo) ProfileList(ctx context.Context) ([]agenthost.Profile, error) {
-	rows, err := r.ex.QueryContext(ctx,
-		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles ORDER BY name`)
+	rows, err := r.ex.QueryContext(
+		ctx,
+		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles ORDER BY name`,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +61,17 @@ func scanProfile(sc interface{ Scan(...any) error }) (agenthost.Profile, error) 
 		mode    string
 	)
 
-	if err := sc.Scan(&p.Name, &p.Command, &args, &p.CreatedBy, &created, &updated, &mode, &p.ConnectionID, &p.Model); err != nil {
+	if err := sc.Scan(
+		&p.Name,
+		&p.Command,
+		&args,
+		&p.CreatedBy,
+		&created,
+		&updated,
+		&mode,
+		&p.ConnectionID,
+		&p.Model,
+	); err != nil {
 		return p, err
 	}
 
@@ -78,8 +90,11 @@ func scanProfile(sc interface{ Scan(...any) error }) (agenthost.Profile, error) 
 }
 
 func (r chatRepo) ProfileGet(ctx context.Context, name string) (*agenthost.Profile, error) {
-	p, err := scanProfile(r.ex.QueryRowContext(ctx,
-		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles WHERE name = ?`, name))
+	p, err := scanProfile(r.ex.QueryRowContext(
+		ctx,
+		`SELECT name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model FROM agent_profiles WHERE name = ?`,
+		name,
+	))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, agenthost.ErrNotFound
 	}
@@ -97,14 +112,23 @@ func (r chatRepo) ProfileSet(ctx context.Context, p agenthost.Profile) error {
 		return err
 	}
 
-	_, err = r.ex.ExecContext(ctx,
+	_, err = r.ex.ExecContext(
+		ctx,
 		`INSERT INTO agent_profiles (name, command, args_json, created_by, created_ms, updated_ms, mode, connection_id, model)
  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
  ON CONFLICT (name) DO UPDATE SET command = excluded.command, args_json = excluded.args_json,
    updated_ms = excluded.updated_ms, mode = excluded.mode, connection_id = excluded.connection_id,
    model = excluded.model`,
-		p.Name, p.Command, string(args), p.CreatedBy, p.CreatedAt.UnixMilli(), p.UpdatedAt.UnixMilli(),
-		modeOrLocal(p.Mode), p.ConnectionID, p.Model)
+		p.Name,
+		p.Command,
+		string(args),
+		p.CreatedBy,
+		p.CreatedAt.UnixMilli(),
+		p.UpdatedAt.UnixMilli(),
+		modeOrLocal(p.Mode),
+		p.ConnectionID,
+		p.Model,
+	)
 
 	return err
 }
@@ -194,11 +218,29 @@ func (r chatRepo) SessionCreate(ctx context.Context, s agenthost.Session) error 
 		return err
 	}
 
-	_, err = r.ex.ExecContext(ctx,
+	_, err = r.ex.ExecContext(
+		ctx,
 		`INSERT INTO chat_sessions (`+chatSessionColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		s.ID, s.ProjectID, s.Profile, nullString(s.OwnerUserID), s.StartedBy, string(s.State), string(s.EndReason),
-		title, s.CreatedAt.UnixMilli(), s.UpdatedAt.UnixMilli(), endedMs(s.EndedAt), s.EventCount,
-		modeOrLocal(s.Mode), s.ConnectionID, s.Model, s.BudgetRequest, s.BudgetMicros, s.BudgetCurrency, s.MaxSteps)
+		s.ID,
+		s.ProjectID,
+		s.Profile,
+		nullString(s.OwnerUserID),
+		s.StartedBy,
+		string(s.State),
+		string(s.EndReason),
+		title,
+		s.CreatedAt.UnixMilli(),
+		s.UpdatedAt.UnixMilli(),
+		endedMs(s.EndedAt),
+		s.EventCount,
+		modeOrLocal(s.Mode),
+		s.ConnectionID,
+		s.Model,
+		s.BudgetRequest,
+		s.BudgetMicros,
+		s.BudgetCurrency,
+		s.MaxSteps,
+	)
 
 	return err
 }

@@ -139,10 +139,12 @@ func TestTheRealModelParses(t *testing.T) {
 	// the day of the publishing calendar (epic 97, D-146); T-170 is the teleprompter window of the desktop shell
 	// (epic 66).
 	// T-184 is the upload into the library (epic 106); T-185 to T-188 are the sound documents (epic 118).
-	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 = 145.
-	if len(threats) != 145 {
+	// T-189 to T-193 are the threats of the native media providers (epic 109); T-200 to T-207 are the provider chat
+	// session threats (epic 107, ADR-0054).
+	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 + 5 + 8 = 158.
+	if len(threats) != 158 {
 		t.Errorf(
-			"the model has %d threats, want 145 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-188)",
+			"the model has %d threats, want 158 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-193, T-200 to T-207)",
 			len(threats),
 		)
 	}

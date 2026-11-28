@@ -28,8 +28,8 @@ func (m *memStore) ProfileList(context.Context) ([]Profile, error) {
 	defer m.mu.Unlock()
 
 	var out []Profile
-	for _, p := range m.profiles {
-		out = append(out, p)
+	for name := range m.profiles {
+		out = append(out, m.profiles[name])
 	}
 
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

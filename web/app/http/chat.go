@@ -22,6 +22,9 @@ type agentProfileIn struct {
 	Name    string   `json:"name"              validate:"required" doc:"The profile name: 1 to 32 characters from a-z, 0-9 and -."`
 	Command string   `json:"command,omitempty"                     doc:"The program: an absolute path, or a name that is on the search path of the server. It is resolved when the profile is written."`
 	Args    []string `json:"args,omitempty"                        doc:"The arguments, one string each; no shell is involved."`
+	// A provider profile names a connection and a model and has no command (SDD-017 section 14.1).
+	ConnectionID string `json:"connection_id,omitempty" doc:"A provider profile: the id of a connection to OpenAI, OpenRouter or Anthropic. Local mode only."`
+	Model        string `json:"model,omitempty"         doc:"A provider profile: the model of that connection."`
 }
 
 type agentProfileRefIn struct {
@@ -31,6 +34,9 @@ type agentProfileRefIn struct {
 type chatStartIn struct {
 	ID      string `json:"id"      validate:"required" doc:"The project id, prj_ and 10 characters."`
 	Profile string `json:"profile" validate:"required" doc:"The name of the agent profile to start."`
+	// A provider session waits for the approval of its budget before it takes a message (SDD-015 section 12).
+	BudgetMicros int64 `json:"budget_micros,omitempty" doc:"A provider session: its budget in millionths of the currency of the price of the model; 0 is the default."`
+	MaxSteps     int   `json:"max_steps,omitempty"     doc:"A provider session: lowers the tool steps of a turn below 25; it never raises them."`
 }
 
 type chatProjectIn struct {
@@ -44,6 +50,8 @@ type chatSessionIn struct {
 type chatSendIn struct {
 	ID   string `json:"id"   validate:"required" doc:"A chat session id, cht_ and 10 characters."`
 	Text string `json:"text" validate:"required" doc:"The message to the agent, at most 20000 characters of plain text."`
+	// Only a person sets it (SDD-017 section 14.4).
+	EditsWithoutAsking *bool `json:"edits_without_asking,omitempty" doc:"A provider session: true runs the calls that change something without asking, except publications and generations; false asks again."`
 }
 
 type chatCancelIn struct {
@@ -89,7 +97,7 @@ func (h *apiHandler) agentProfilesRemove(c *web.Ctx, in agentProfileRefIn) (agen
 
 func (h *apiHandler) chatStart(c *web.Ctx, in chatStartIn) (service.ChatSession, error) {
 	res, err := h.Service.ChatSessionStart(c.Context(), service.ChatSessionStartRequest{
-		ProjectID: in.ID, Profile: in.Profile,
+		ProjectID: in.ID, Profile: in.Profile, BudgetMicros: in.BudgetMicros, MaxSteps: in.MaxSteps,
 	})
 
 	return deref(res), err
@@ -122,7 +130,9 @@ func (h *apiHandler) chatActivity(c *web.Ctx, in chatSessionIn) (service.ChatAct
 }
 
 func (h *apiHandler) chatSend(c *web.Ctx, in chatSendIn) (service.ChatSession, error) {
-	res, err := h.Service.ChatSend(c.Context(), service.ChatSendRequest{SessionID: in.ID, Text: in.Text})
+	res, err := h.Service.ChatSend(c.Context(), service.ChatSendRequest{
+		SessionID: in.ID, Text: in.Text, EditsWithoutAsking: in.EditsWithoutAsking,
+	})
 
 	return deref(res), err
 }
