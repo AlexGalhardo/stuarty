@@ -1331,6 +1331,33 @@ CREATE UNIQUE INDEX image_operations_key_index ON image_operations (image_id, ac
 
 The log is append-only except `closed_by`, which moves from `NULL` to a revision, as in section 5.3; undo and redo follow section 12 with the rules of SDD-021 section 4. `Repos` gains `Images() ImageRepo` with `Create`, `Get`, `List`, `Commit` (a compare-and-set on the revision, `ErrStale` otherwise), `AppendOperation`, `Operation`, `LastOpen` (the actor's last step open to undo or redo), `Close`, `CloseOpenRedo` and `ByKey`. The writer is the one write transaction of `Store.Write`.
 
+### 5.13.1 `audio_documents`, `audio_operations` and `audio_checkpoints` (SDD-026, epic 118)
+
+An audio document is stored as an image document is (section 5.13), with the same rules for the log, the idempotency key, the undo and the sealing (ADR-0053: `document`, `ops`, `inverse` and `diff` are sealed and bound to their row when local account encryption is on, because the names of tracks and chapters are the user's text).
+
+```sql
+CREATE TABLE audio_documents (
+  id               TEXT    NOT NULL,                 -- aud_...
+  name             TEXT    NOT NULL,
+  revision         INTEGER NOT NULL DEFAULT 0,
+  schema_version   INTEGER NOT NULL,
+  document         TEXT    NOT NULL,                 -- canonical JSON of the document
+  doc_sha256       TEXT    NOT NULL,
+  sample_rate      INTEGER NOT NULL CHECK (sample_rate IN (44100, 48000)),
+  duration_samples INTEGER NOT NULL DEFAULT 0,
+  tracks           INTEGER NOT NULL DEFAULT 0,
+  project_id       TEXT    REFERENCES projects (id) ON DELETE SET NULL,
+  created_ms       INTEGER NOT NULL,
+  updated_ms       INTEGER NOT NULL,
+  created_by       TEXT    NOT NULL,
+  owner_user_id    TEXT,
+  PRIMARY KEY (id)
+);
+CREATE INDEX audio_documents_updated_ms_index ON audio_documents (updated_ms);
+```
+
+`audio_operations` has the columns, the keys and the append-only trigger of `image_operations` with `audio_id` for `image_id`; `audio_checkpoints` those of `image_checkpoints` (section 5.14.1). Migrations `20261128100000_create_audio_documents_and_operations` and `20261128100100_create_audio_checkpoints`. `Repos` gains `Audio() AudioRepo`. A file the clips use is an asset by hash: nothing of the samples is stored in these tables, and an export is a file of the workspace (`exports/sound/`, SDD-000 section 9).
+
 ### 5.14 `checkpoints` (RF-121, epic 36)
 
 A name and a note on a revision of a timeline, so that a person or an agent can say "this is the state to come back to" and go back by that name. A checkpoint is not a copy of the document: it points at a revision, whose document the log rebuilds (section 12.4).
