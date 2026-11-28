@@ -966,7 +966,10 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"SoundCheckpointRename": func() error {
-			_, err := e.svc.SoundCheckpointRename(ctx, service.SoundCheckpointRenameRequest{SoundID: id, Name: "x", NewName: "y"})
+			_, err := e.svc.SoundCheckpointRename(
+				ctx,
+				service.SoundCheckpointRenameRequest{SoundID: id, Name: "x", NewName: "y"},
+			)
 			return err
 		},
 		"SoundCheckpointRemove": func() error {

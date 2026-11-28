@@ -271,8 +271,7 @@ func (s *svc) placeSoundExport(
 	}
 
 	final := filepath.Join(dir, name)
-	//nolint:gosec // the name is built here from the revision, a digest and a checked extension
-	if err := os.WriteFile(final, data, 0o600); err != nil { //nolint:gosec // the name is built here from the revision, a digest and a checked extension
+	if err := os.WriteFile(final, data, 0o600); err != nil { //nolint:gosec // name built here
 		return nil, internalError()
 	}
 

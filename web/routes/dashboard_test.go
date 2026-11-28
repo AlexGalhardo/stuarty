@@ -38,8 +38,21 @@ func TestDashboardSectionsMatchTheSidebar(t *testing.T) {
 
 	// The sections with a page of their own, served by Pages.
 	own := []string{
-		"projects", "connections", "skills", "prompts", "memory", "edit-video", "edit-image", "edit-sound", "visual-assets",
-		"video-assets", "sound-assets", "publish", "write", "webhooks", "record",
+		"projects",
+		"connections",
+		"skills",
+		"prompts",
+		"memory",
+		"edit-video",
+		"edit-image",
+		"edit-sound",
+		"visual-assets",
+		"video-assets",
+		"sound-assets",
+		"publish",
+		"write",
+		"webhooks",
+		"record",
 	}
 
 	for _, key := range keys {
