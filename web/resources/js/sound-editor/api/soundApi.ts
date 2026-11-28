@@ -1,4 +1,5 @@
 import { callJson, type Transport } from "@/lib/api";
+import { ApiError } from "../../editor/api/errors";
 import type {
 	Checkpoint,
 	SoundAnalyzeResult,
@@ -26,6 +27,11 @@ const EXPORT_TIMEOUT_MS = 180_000;
 const IMPORT_TIMEOUT_MS = 40_000;
 
 export const API_BASE = "/api/v1";
+
+// A caller has two renders at once on the server; a third is `E_QUEUE_FULL` and retryable (SDD-007 section 4.4). The
+// reads that render the mix ask again, a little later, up to this many times.
+const BUSY_RETRIES = 3;
+const BUSY_DELAY_MS = 400;
 
 // One typed function per call of the Sound Editor (SDD-012 section 26). The only place of the editor that reaches
 // the network.
@@ -85,7 +91,27 @@ export interface SoundApi {
 	attachExportToProject(projectId: string, hash: string): Promise<unknown>;
 }
 
-export function createSoundApi(transport: Transport): SoundApi {
+export function createSoundApi(
+	transport: Transport,
+	sleep: (ms: number) => Promise<void> = (ms) =>
+		new Promise((resolve) => setTimeout(resolve, ms)),
+): SoundApi {
+	async function whenBusy<T>(read: () => Promise<T>): Promise<T> {
+		for (let n = 1; ; n++) {
+			try {
+				return await read();
+			} catch (error) {
+				if (
+					n > BUSY_RETRIES ||
+					!(error instanceof ApiError) ||
+					error.code !== "E_QUEUE_FULL"
+				)
+					throw error;
+				await sleep(BUSY_DELAY_MS * n);
+			}
+		}
+	}
+
 	async function call<T>(
 		method: "GET" | "POST" | "DELETE",
 		path: string,
@@ -143,35 +169,41 @@ export function createSoundApi(transport: Transport): SoundApi {
 		exportSound: (id, options) =>
 			call("POST", `${sound(id)}/export`, EXPORT_TIMEOUT_MS, options),
 		analyze: (id, options) =>
-			call(
-				"GET",
-				`${sound(id)}/loudness${query({
-					series: options?.series === true ? "true" : undefined,
-					fx_id: options?.fxId,
-				})}`,
-				RENDER_TIMEOUT_MS,
+			whenBusy(() =>
+				call(
+					"GET",
+					`${sound(id)}/loudness${query({
+						series: options?.series === true ? "true" : undefined,
+						fx_id: options?.fxId,
+					})}`,
+					RENDER_TIMEOUT_MS,
+				),
 			),
 		waveform: (id, options) =>
-			call(
-				"GET",
-				`${sound(id)}/waveform${query({
-					from: options.from,
-					until: options.until,
-					buckets: options.buckets,
-					clip_id: options.clipId,
-				})}`,
-				RENDER_TIMEOUT_MS,
+			whenBusy(() =>
+				call(
+					"GET",
+					`${sound(id)}/waveform${query({
+						from: options.from,
+						until: options.until,
+						buckets: options.buckets,
+						clip_id: options.clipId,
+					})}`,
+					RENDER_TIMEOUT_MS,
+				),
 			),
 		spectrogram: (id, options) =>
-			call(
-				"GET",
-				`${sound(id)}/spectrogram${query({
-					from: options.from,
-					until: options.until,
-					columns: options.columns,
-					bins: options.bins,
-				})}`,
-				RENDER_TIMEOUT_MS,
+			whenBusy(() =>
+				call(
+					"GET",
+					`${sound(id)}/spectrogram${query({
+						from: options.from,
+						until: options.until,
+						columns: options.columns,
+						bins: options.bins,
+					})}`,
+					RENDER_TIMEOUT_MS,
+				),
 			),
 		history: (id, limit) =>
 			call("GET", `${sound(id)}/history${query({ limit })}`, READ_TIMEOUT_MS),

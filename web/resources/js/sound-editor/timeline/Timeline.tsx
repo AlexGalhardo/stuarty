@@ -4,7 +4,7 @@ import UntrustedText from "@/components/UntrustedText";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
 import type { SoundClip, SoundDocument, SoundTrack } from "../api/types";
-import { useSound, useSoundStore } from "../state/context";
+import { useAudioEngine, useSound, useSoundStore } from "../state/context";
 import {
 	clipBox,
 	clipEnd,
@@ -27,13 +27,36 @@ type Gesture =
 	| { kind: "trim"; clip: SoundClip; edge: "start" | "end"; x0: number }
 	| { kind: "fade"; clip: SoundClip; side: "in" | "out"; x0: number };
 
+// The ruler is also where the playhead is dragged: the engine plays a short burst of the render at each point, so a
+// person hears where they are (SDD-026 section 5.1). The keyboard moves the playhead with the arrows of the transport.
 function Ruler({ doc, zoom }: { doc: SoundDocument; zoom: number }): ReactNode {
+	const store = useSoundStore();
+	const engine = useAudioEngine();
+	const dragging = useRef(false);
 	const rate = doc.sample_rate;
+	const move = (event: React.PointerEvent<HTMLElement>): void => {
+		const left = event.currentTarget.getBoundingClientRect().left;
+		const at = pxToSamples(event.clientX - left, rate, zoom);
+		store.getState().setPlayhead(at);
+		engine.seek(at / rate);
+		if (!engine.playing) void engine.scrub(at / rate);
+	};
 	const step = tickSeconds(zoom);
 	const count = Math.ceil(timelineWidth(doc, zoom) / (step * zoom));
 	return (
 		<div
-			aria-hidden="true"
+			data-testid="sound-ruler"
+			onPointerDown={(event) => {
+				dragging.current = true;
+				event.currentTarget.setPointerCapture(event.pointerId);
+				move(event);
+			}}
+			onPointerMove={(event) => {
+				if (dragging.current) move(event);
+			}}
+			onPointerUp={() => {
+				dragging.current = false;
+			}}
 			className="relative border-b border-border bg-ed-panel text-xs text-muted-foreground"
 			style={{ height: RULER_HEIGHT }}
 		>
@@ -272,6 +295,7 @@ function TrackHeader({
 // lane moves the playhead; a gesture on a clip sends one command when it ends.
 export default function Timeline(): ReactNode {
 	const t = useT();
+	const engine = useAudioEngine();
 	const store = useSoundStore();
 	const doc = useSound((s) => s.doc);
 	const zoom = useSound((s) => s.zoom);
@@ -345,7 +369,9 @@ export default function Timeline(): ReactNode {
 
 	const seek = (event: React.MouseEvent<HTMLElement>): void => {
 		const left = event.currentTarget.getBoundingClientRect().left;
-		store.getState().setPlayhead(pxToSamples(event.clientX - left, rate, zoom));
+		const at = pxToSamples(event.clientX - left, rate, zoom);
+		store.getState().setPlayhead(at);
+		engine.seek(at / rate);
 		store.getState().select({ clipId: null });
 	};
 

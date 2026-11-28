@@ -87,3 +87,73 @@ describe("the calls of the Sound Editor", () => {
 		);
 	});
 });
+
+describe("a render that the server has no room for", () => {
+	const busy = {
+		status: 429,
+		body: { code: "E_QUEUE_FULL", message: "busy", retryable: true },
+	};
+
+	function sequence(answers: { status: number; body: unknown }[]): {
+		transport: Transport;
+		calls: number;
+	} {
+		const state = { calls: 0 };
+		const transport = {
+			send: async () => {
+				const answer = answers[Math.min(state.calls, answers.length - 1)];
+				state.calls += 1;
+				return answer;
+			},
+		} as unknown as Transport;
+		return {
+			transport,
+			get calls() {
+				return state.calls;
+			},
+		};
+	}
+
+	test("the reads of a render ask again, a little later, and then answer", async () => {
+		const seq = sequence([busy, busy, { status: 200, body: { ok: true } }]);
+		const waits: number[] = [];
+		const api = createSoundApi(seq.transport, async (ms) => {
+			waits.push(ms);
+		});
+		await expect(
+			api.spectrogram("aud_aaaaaaaaaa", {
+				from: 0,
+				until: 0,
+				columns: 4,
+				bins: 4,
+			}),
+		).resolves.toEqual({ ok: true });
+		expect(seq.calls).toBe(3);
+		expect(waits).toEqual([400, 800]);
+	});
+
+	test("it gives up after three more tries, and a refusal of another kind is not asked again", async () => {
+		const always = sequence([busy]);
+		const api = createSoundApi(always.transport, async () => {});
+		await expect(api.analyze("aud_aaaaaaaaaa")).rejects.toMatchObject({
+			code: "E_QUEUE_FULL",
+		});
+		expect(always.calls).toBe(4);
+
+		const other = sequence([
+			{ status: 422, body: { code: "E_VALIDATION", message: "no" } },
+		]);
+		const second = createSoundApi(other.transport, async () => {});
+		await expect(
+			second.waveform("aud_aaaaaaaaaa", { from: 0, until: 0, buckets: 4 }),
+		).rejects.toMatchObject({ code: "E_VALIDATION" });
+		expect(other.calls).toBe(1);
+	});
+
+	test("an edit is never asked again by itself", async () => {
+		const seq = sequence([busy]);
+		const api = createSoundApi(seq.transport, async () => {});
+		await expect(api.undo("aud_aaaaaaaaaa")).rejects.toBeDefined();
+		expect(seq.calls).toBe(1);
+	});
+});
