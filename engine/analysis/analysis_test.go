@@ -264,7 +264,12 @@ func TestTrackBoxKeepsTheLastPositionWhenTheObjectIsGone(t *testing.T) {
 
 func TestTrackBoxStopsWhenItIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	frames := squares(30, func(int) float64 { return 34 }, func(int) float64 { return 100 }, func(int) float64 { return 90 })
+	frames := squares(
+		30,
+		func(int) float64 { return 34 },
+		func(int) float64 { return 100 },
+		func(int) float64 { return 90 },
+	)
 	searched := 0
 
 	_, err := TrackBox(ctx, frames, times(30), 0, boxAt(100, 90, 40), func(done int) {

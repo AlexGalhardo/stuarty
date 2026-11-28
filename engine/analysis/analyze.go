@@ -324,7 +324,14 @@ func (a *analyser) artifact() (*videoanalysis.Artifact, error) {
 		// The picture of the box is the one shown at AtMS; the artifact keeps the instant the person chose.
 		at := int(int64(in.AtMS-in.StartMS) * int64(in.Rate.Num) / (1000 * int64(in.Rate.Den)))
 
-		path, err := TrackBox(a.ctx, a.frames, times, min(max(at, 0), a.n-1), *in.Box, func(done int) { a.report(a.n + done) })
+		path, err := TrackBox(
+			a.ctx,
+			a.frames,
+			times,
+			min(max(at, 0), a.n-1),
+			*in.Box,
+			func(done int) { a.report(a.n + done) },
+		)
 		if err != nil {
 			return nil, err
 		}

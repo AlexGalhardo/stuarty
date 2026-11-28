@@ -37,7 +37,10 @@ func (s *stubAnalyzer) Analyze(_ context.Context, in *analysis.Input) (*videoana
 			a.Camera = append(a.Camera, videoanalysis.CameraSample{TMS: ms, DX: i * 20, DY: (i % 3) * 30})
 		case videoanalysis.AnalysisTrack:
 			a.Box, a.AtMS = in.Box, in.AtMS
-			a.Path = append(a.Path, videoanalysis.PathSample{TMS: ms, X: min(2000+i*100, 8000), Y: 5000, Scale: 1000, Score: 900})
+			a.Path = append(
+				a.Path,
+				videoanalysis.PathSample{TMS: ms, X: min(2000+i*100, 8000), Y: 5000, Scale: 1000, Score: 900},
+			)
 		}
 	}
 
