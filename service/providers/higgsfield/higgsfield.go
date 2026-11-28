@@ -1,0 +1,301 @@
+// Package higgsfield is the adapter of Higgsfield for images and video (SDD-016 section 2.5). Every
+// generation is a request on the path of a model, answered with a request id that is polled until it ends;
+// the key is a pair, "<key id>:<key secret>", sent as "Authorization: Key ...". The standard library through
+// the gated client of a connection, no vendor SDK.
+package higgsfield
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/AlexGalhardo/stuarty/core/provider"
+	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/providers"
+	"github.com/AlexGalhardo/stuarty/service/providers/wire"
+)
+
+// ID is the provider id and the kind of its connections.
+const ID = "higgsfield"
+
+// DefaultEndpoint is the base URL of the Higgsfield API.
+const DefaultEndpoint = "https://api.higgsfield.ai"
+
+// The two models whose request the documentation spells out. Any other model path the person names gets the
+// prompt, the length and the aspect ratio of a video, or the prompt of an image, and the provider is the judge.
+const (
+	ImageModel = "higgsfield-ai/soul/v2/standard"
+	VideoModel = "kling-video/v3.0/pro/text-to-video"
+)
+
+// soulSizes are the sizes of SOUL v2 by their aspect ratio (aspect_ratio: 9:16, 16:9, 4:3, 3:4, 1:1, 2:3, 3:2).
+var soulSizes = []string{
+	"1024x1024", "1280x720", "720x1280", "1024x768", "768x1024", "1536x1024", "1024x1536",
+}
+
+// Adapter is the Higgsfield provider.
+type Adapter struct {
+	// Interval is the wait between two polls of an image; zero is two seconds.
+	Interval time.Duration
+}
+
+// New returns the adapter.
+func New() *Adapter { return &Adapter{} }
+
+func (a *Adapter) interval() time.Duration {
+	if a.Interval > 0 {
+		return a.Interval
+	}
+
+	return 2 * time.Second
+}
+
+// Descriptor implements providers.Provider. The documentation names no host for the files a generation makes,
+// so MediaHosts is empty: the person lists the host the first result names.
+func (*Adapter) Descriptor() providers.Descriptor {
+	return providers.Descriptor{
+		ID: ID, Name: "Higgsfield",
+		Capabilities:    []string{provider.CapabilityImage, provider.CapabilityVideo},
+		CredentialKinds: []string{provider.CredentialAPIKey},
+		DefaultEndpoint: DefaultEndpoint,
+		DocsURL:         "https://console.higgsfield.ai",
+	}
+}
+
+func headers(c connections.Credential) map[string]string {
+	return map[string]string{"Authorization": "Key " + string(c.Secret)}
+}
+
+// Models implements providers.Provider. Higgsfield has no endpoint that lists models (they are found in its
+// console), so the list is the two the documentation spells out, and any other model path is typed by the person.
+// It makes no request, so the test of a connection does not prove the key.
+func (*Adapter) Models(context.Context, connections.Credential) ([]providers.Model, error) {
+	return []providers.Model{
+		{ID: ImageModel, Name: "SOUL v2 (standard)", Capability: provider.CapabilityImage},
+		{ID: VideoModel, Name: "Kling 3.0 Pro (text to video)", Capability: provider.CapabilityVideo},
+	}, nil
+}
+
+// ImageLimits implements providers.ImageGenerator: SOUL v2 takes one of seven aspect ratios and a batch of 1 or 4,
+// so the product asks for one.
+func (*Adapter) ImageLimits(model string) provider.ImageLimits {
+	if model == ImageModel {
+		return provider.ImageLimits{Sizes: soulSizes, MaxCount: 1}
+	}
+
+	return provider.ImageLimits{MaxCount: 1}
+}
+
+// VideoLimits implements providers.VideoGenerator for the model the documentation spells out: 3 to 15 seconds, 16:9,
+// 9:16 or 1:1. No model takes a first frame: the image-to-video endpoints want the public URL of an image, and
+// the product sends no file to a public address.
+func (*Adapter) VideoLimits(model string) provider.VideoLimits {
+	if model == VideoModel {
+		return provider.VideoLimits{
+			MinSeconds: 3, MaxSeconds: 15, Aspects: []string{"16:9", "9:16", "1:1"}, NoFirstFrame: true,
+		}
+	}
+
+	return provider.VideoLimits{NoFirstFrame: true}
+}
+
+type submitAnswer struct {
+	RequestID string `json:"request_id"`
+}
+
+type statusAnswer struct {
+	Status string `json:"status"`
+	Images []struct {
+		URL string `json:"url"`
+	} `json:"images"`
+	Video struct {
+		URL string `json:"url"`
+	} `json:"video"`
+}
+
+// idempotencyKey is one key per submission, so a request the network repeats is the same request at the provider.
+func idempotencyKey() string {
+	var b [16]byte
+
+	_, _ = rand.Read(b[:])
+
+	return hex.EncodeToString(b[:])
+}
+
+func submit(ctx context.Context, c connections.Credential, model string, body map[string]any) (string, error) {
+	path, ok := wire.ModelPath(model)
+	if !ok {
+		return "", &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	h := headers(c)
+	h["Idempotency-Key"] = idempotencyKey()
+
+	var ans submitAnswer
+
+	call := wire.Call{Method: http.MethodPost, Path: path, Header: h, Body: body}
+	if err := wire.JSON(ctx, c, call, &ans); err != nil {
+		return "", err
+	}
+
+	if !provider.ValidTaskID(ans.RequestID) {
+		return "", &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	}
+
+	return ans.RequestID, nil
+}
+
+// status reads a request. The status URL is built from the endpoint of the connection and the id: the one the
+// answer names is never used.
+func status(ctx context.Context, c connections.Credential, id string) (statusAnswer, error) {
+	var ans statusAnswer
+
+	if !provider.ValidTaskID(id) {
+		return ans, &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	path := "/requests/" + url.PathEscape(id) + "/status"
+
+	return ans, wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+}
+
+// Submit implements providers.VideoGenerator.
+func (*Adapter) Submit(
+	ctx context.Context, c connections.Credential, req provider.VideoRequest, _ *providers.VideoFrame,
+) (string, error) {
+	return submit(ctx, c, req.Model, map[string]any{
+		"prompt": req.Prompt, "duration": req.Seconds, "aspect_ratio": req.Aspect,
+	})
+}
+
+// Poll implements providers.VideoGenerator. queued and in_progress are pending; completed is done; nsfw is a
+// refusal and failed a failure, and the billing page says neither is charged; canceled is a failure.
+func (*Adapter) Poll(ctx context.Context, c connections.Credential, id string) (providers.VideoStatus, error) {
+	ans, err := status(ctx, c, id)
+	if err != nil {
+		return providers.VideoStatus{}, err
+	}
+
+	switch ans.Status {
+	case "queued", "in_progress":
+		return providers.VideoStatus{State: providers.VideoPending}, nil
+	case "completed":
+		return providers.VideoStatus{State: providers.VideoDone}, nil
+	case "nsfw":
+		return providers.VideoStatus{
+			State: providers.VideoFailed, Err: &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK},
+		}, nil
+	case "failed", "canceled":
+		return providers.VideoStatus{
+			State: providers.VideoFailed, Err: &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK},
+		}, nil
+	}
+
+	return providers.VideoStatus{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+}
+
+// Fetch implements providers.VideoGenerator: the status is read again for the address of the clip, which is
+// downloaded from a host the connection lists, with no key.
+func (*Adapter) Fetch(
+	ctx context.Context, c connections.Credential, id string, maxBytes int64,
+) (providers.GeneratedFile, error) {
+	ans, err := status(ctx, c, id)
+	if err != nil {
+		return providers.GeneratedFile{}, err
+	}
+
+	if ans.Status != "completed" || ans.Video.URL == "" {
+		return providers.GeneratedFile{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	}
+
+	data, err := wire.Media(ctx, c, ans.Video.URL, maxBytes, "video/")
+	if err != nil {
+		return providers.GeneratedFile{}, err
+	}
+
+	return providers.GeneratedFile{Data: data}, nil
+}
+
+// Cancel implements providers.VideoGenerator: POST /requests/{id}/cancel. 202 is a request canceled while queued,
+// which the billing page says is refunded; 400 is a request that already started, which cannot be canceled and
+// goes on: that is no confirmation, and it is not an error.
+func (*Adapter) Cancel(ctx context.Context, c connections.Credential, id string) (bool, error) {
+	if !provider.ValidTaskID(id) {
+		return false, &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	_, err := wire.Bytes(ctx, c, wire.Call{
+		Method: http.MethodPost, Path: "/requests/" + url.PathEscape(id) + "/cancel", Header: headers(c),
+	}, 4<<10)
+	if err == nil {
+		return true, nil
+	}
+
+	if pe, ok := providers.AsError(err); ok && pe.Status == http.StatusBadRequest {
+		return false, nil
+	}
+
+	return false, err
+}
+
+// GenerateImages implements providers.ImageGenerator: it submits, polls the request every interval until it ends
+// and downloads the file. SOUL v2 is sent the aspect ratio of the size; any other model, the prompt only. A job
+// that a restart interrupts here submits again (SDD-016 section 6.1); the idempotency key covers a request the
+// network repeats, not a new run of the job.
+func (a *Adapter) GenerateImages(
+	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
+) (providers.ImageResult, error) {
+	body := map[string]any{"prompt": req.Prompt}
+
+	if req.Model == ImageModel {
+		if r, ok := wire.Ratio(req.Size); ok {
+			body["aspect_ratio"] = r
+		}
+
+		body["batch_size"] = 1
+	}
+
+	id, err := submit(ctx, c, req.Model, body)
+	if err != nil {
+		return providers.ImageResult{}, err
+	}
+
+	var ans statusAnswer
+
+	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
+		var serr error
+
+		ans, serr = status(ctx, c, id)
+		if serr != nil {
+			return false, serr
+		}
+
+		switch ans.Status {
+		case "queued", "in_progress":
+			return false, nil
+		case "completed":
+			return true, nil
+		case "nsfw":
+			return false, &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK}
+		}
+
+		return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
+	})
+	if err != nil {
+		return providers.ImageResult{}, err
+	}
+
+	if len(ans.Images) == 0 || ans.Images[0].URL == "" {
+		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	}
+
+	data, err := wire.Media(ctx, c, ans.Images[0].URL, maxBytes, "image/")
+	if err != nil {
+		return providers.ImageResult{}, err
+	}
+
+	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil
+}
