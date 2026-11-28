@@ -7,12 +7,14 @@ command approval:rule:list
 command approval:rule:remove
 command approval:rule:set
 command approval:show
+command asset:import
 command asset:list
 command asset:path
 command asset:rename
 command asset:set
 command asset:show
 command asset:tag
+command asset:unlink
 command asset:uses
 command audit
 command brand:set
@@ -325,9 +327,12 @@ route PATCH /users/{}
 route PATCH /webhooks/{}
 route POST /approval-rules
 route POST /approvals/{}/decide
+route POST /assets/import
+route POST /assets/upload
 route POST /assets/{}/rename
 route POST /assets/{}/reveal
 route POST /assets/{}/tags
+route POST /assets/{}/unlink
 route POST /captions/validate
 route POST /chat/sessions/{}/cancel
 route POST /chat/sessions/{}/messages

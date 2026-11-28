@@ -121,6 +121,10 @@ var parity = []row{
 	{method: "AssetSetInfo", tool: "media_import", command: "asset:set", route: "PUT /assets/{}"},
 	{method: "AssetTag", tool: "media_import", command: "asset:tag", route: "POST /assets/{}/tags"},
 	{method: "AssetRename", tool: "media_import", command: "asset:rename", route: "POST /assets/{}/rename"},
+	{method: "AssetImport", tool: "media_import", command: "asset:import", route: "POST /assets/import"},
+	// The bytes of a file cannot travel in a tool call or a command line: the upload is HTTP only (SDD-011 §14.13).
+	{method: "AssetUpload", route: "POST /assets/upload", httpOnly: true},
+	{method: "AssetUnlink", tool: "media_import", command: "asset:unlink", route: "POST /assets/{}/unlink"},
 	// The path of a stored file is for a person: the command always refuses, there is no MCP tool, and the route
 	// is absent in network mode (SDD-003 exception E-6, SDD-011 section 14.10).
 	{method: "AssetReveal", command: "asset:path", route: "POST /assets/{}/reveal"},
