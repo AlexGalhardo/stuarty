@@ -373,3 +373,16 @@ func failureSentence(err error) string {
 
 	return "the provider could not be reached."
 }
+
+// Chat returns the provider whose id is kind when it takes the model request of a chat session (SDD-016
+// section 13).
+func (r *Registry) Chat(kind string) (ChatProvider, bool) {
+	p, ok := r.Provider(kind)
+	if !ok {
+		return nil, false
+	}
+
+	g, ok := p.(ChatProvider)
+
+	return g, ok
+}

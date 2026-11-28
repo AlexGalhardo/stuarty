@@ -616,3 +616,14 @@ func (m *floodMeter) Hit() bool {
 
 	return m.streak >= chat.FloodSeconds-1 && m.count > chat.FloodEventsPerSecond
 }
+
+// Usage records a line the product wrote about one model request of a provider session: its tokens and its
+// cost (SDD-017 section 14.4). It is not text of the model.
+func (r *recorder) Usage(text string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	_, ok := r.emitLocked(chat.Event{Kind: chat.KindUsage, Text: text})
+
+	return ok
+}

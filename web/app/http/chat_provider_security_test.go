@@ -1,0 +1,419 @@
+package httpapi_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/AlexGalhardo/stuarty/core/chat"
+	"github.com/AlexGalhardo/stuarty/service"
+	"github.com/AlexGalhardo/stuarty/service/providers"
+)
+
+// started makes a provider session with an approved budget and returns it idle.
+func (p *providerChat) started(t *testing.T, project string, budget int64, steps int) *service.ChatSession {
+	t.Helper()
+
+	if err := p.profile(t); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: project, Profile: "fake-chat", BudgetMicros: budget, MaxSteps: steps,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p.approve(t, s)
+	p.waitState(t, s.ID, chat.StateIdle)
+
+	return s
+}
+
+func (p *providerChat) send(t *testing.T, id string) {
+	t.Helper()
+
+	if _, err := p.svc.ChatSend(person(), service.ChatSendRequest{SessionID: id, Text: "go"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (p *providerChat) notices(t *testing.T, id string) []string {
+	t.Helper()
+
+	var out []string
+
+	for _, ev := range p.transcript(t, id) {
+		if ev.Kind == chat.KindNotice {
+			out = append(out, strings.TrimPrefix(ev.Text, "ui.agent_failure."))
+		}
+	}
+
+	return out
+}
+
+func hasNotice(notes []string, want string) bool {
+	return slices.Contains(notes, want)
+}
+
+// callsRead is a model that asks for a read at every step and never stops.
+func callsRead(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+	return providers.ChatStepResult{
+		Finish: providers.ChatFinishToolCalls, Usage: usage(),
+		ToolCalls: []providers.ChatToolCall{call("c"+string(rune('a'+n%26)), "project_list", `{}`)},
+	}, nil
+}
+
+// Runaway steps, time and cost: a model that never stops ends at the steps of the turn, a lower number of steps
+// holds, and the budget stops a step before it is sent (ADR-0054 item 5, SDD-017 section 14.3).
+func TestSecurity_T202_ARunawayModelEndsAtTheStepLimitAndAtTheBudget(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = callsRead
+
+	// The default: 25 steps, then a plain reason, and the session is still there for the next message.
+	s := p.started(t, p.createProject(t, "one"), 1_000_000, 0)
+	p.send(t, s.ID)
+	p.waitState(t, s.ID, chat.StateIdle)
+
+	for p.fake.calls() < chat.MaxSteps {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonStepLimit); err != nil || p.fake.calls() != chat.MaxSteps {
+		t.Fatalf("the turn must end at %d steps with step_limit: calls=%d err=%v", chat.MaxSteps, p.fake.calls(), err)
+	}
+
+	// A person may lower the steps, never raise them.
+	before := p.fake.calls()
+	low := p.started(t, p.createProject(t, "two"), 1_000_000, 3)
+	p.send(t, low.ID)
+
+	if err := waitNotice(t, p, low.ID, chat.ReasonStepLimit); err != nil || p.fake.calls()-before != 3 {
+		t.Fatalf("a session lowered to 3 steps made %d: %v", p.fake.calls()-before, err)
+	}
+}
+
+func waitNotice(t *testing.T, p *providerChat, id, reason string) error {
+	t.Helper()
+
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if hasNotice(p.notices(t, id), reason) {
+			return nil
+		}
+	}
+
+	return errors.New("no notice " + reason + ": " + strings.Join(p.notices(t, id), ","))
+}
+
+func TestSecurity_T202_TheBudgetStopsAStepBeforeItIsSent(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		r, _ := callsRead(n, providers.ChatStepRequest{})
+		r.Usage.InputTokens = 10_000 // 10 040 micros a step at the price of the test
+
+		return r, nil
+	}
+
+	// A step is reserved at 14 304 micros: the first fits 30 000, the second fits after 10 040 are settled, the
+	// third would pass the budget and is not sent.
+	s := p.started(t, p.createProject(t, "b"), 30_000, 0)
+	p.send(t, s.ID)
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonBudgetExhausted); err != nil || p.fake.calls() != 2 {
+		t.Fatalf("calls = %d (want 2), %v", p.fake.calls(), err)
+	}
+
+	got, err := p.svc.ChatSessionGet(person(), service.ChatRef{SessionID: s.ID})
+	if err != nil || got.BudgetLeftMicros > 30_000-2*10_040 || got.BudgetLeftMicros < 0 {
+		t.Fatalf("budget left = %+v, %v", got, err)
+	}
+}
+
+// A cancel while the provider is asked neither resends the request nor loses its reservation: the step is
+// settled at its estimate, since the provider may have billed it (SDD-015 section 12).
+func TestSecurity_T202_ACancelInFlightSettlesTheStepAndResendsNothing(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	started := make(chan struct{})
+
+	p.fake.gate = func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+	p.fake.script = callsRead
+
+	s := p.started(t, p.createProject(t, "c"), 100_000, 0)
+	p.send(t, s.ID)
+
+	<-started
+
+	// A second message while the turn runs is refused: two turns never spend one budget together.
+	if _, err := p.svc.ChatSend(person(), service.ChatSendRequest{SessionID: s.ID, Text: "again"}); err == nil {
+		t.Fatal("a message while a turn runs must be refused")
+	}
+
+	if _, err := p.svc.ChatCancel(person(), service.ChatCancelRequest{SessionID: s.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	p.waitState(t, s.ID, chat.StateIdle)
+
+	if n := p.fake.calls(); n != 1 {
+		t.Fatalf("the request was made %d times: a cancel must not resend it", n)
+	}
+
+	used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID)
+	if err != nil || used <= 0 {
+		t.Fatalf("the step in flight must stay counted at its estimate: used=%d err=%v", used, err)
+	}
+
+	if reserved, rerr := p.store.Approvals().Reserved(context.Background(), s.ID+":1"); rerr != nil || reserved {
+		t.Fatalf("no reservation may be left open: %v %v", reserved, rerr)
+	}
+}
+
+// Two reservations that together pass the budget cannot both be made (SDD-015 section 12).
+func TestSecurity_T202_TwoReservationsCannotOverspendOneBudget(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	s := p.started(t, p.createProject(t, "d"), 100_000, 0)
+
+	reserve, ok := p.svc.(interface {
+		ChatStepReserve(context.Context, *service.ChatStepSession, int, int64) error
+	})
+	if !ok {
+		t.Fatal("the service does not expose the reservation")
+	}
+
+	step := &service.ChatStepSession{
+		SessionID: s.ID, ProjectID: s.ProjectID, ConnectionID: s.ConnectionID,
+		BudgetRequest: s.BudgetRequestID, BudgetMicros: s.BudgetMicros, BudgetCurrency: s.BudgetCurrency,
+	}
+
+	var (
+		wg  sync.WaitGroup
+		mu  sync.Mutex
+		ok2 int
+	)
+
+	for n := 1; n <= 8; n++ {
+		wg.Go(func() {
+			if err := reserve.ChatStepReserve(context.Background(), step, n, 30_000); err == nil {
+				mu.Lock()
+				ok2++
+				mu.Unlock()
+			}
+		})
+	}
+
+	wg.Wait()
+
+	if ok2 != 3 {
+		t.Fatalf("%d reservations of 30000 fit a budget of 100000, want 3", ok2)
+	}
+}
+
+// The credential of the connection never reaches an event, a transcript or its export, and never goes back to
+// the model, even when the provider echoes it (SDD-016 section 9, T-55).
+func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t *testing.T) {
+	t.Parallel()
+
+	const key = "sk-fake-CANARY-1234567890"
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n == 1 {
+			return providers.ChatStepResult{
+				Text: "my key is " + key, Finish: providers.ChatFinishToolCalls, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{call("e1", "project_list", `{}`)},
+			}, nil
+		}
+
+		return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+	}
+
+	s := p.started(t, p.createProject(t, "e"), 100_000, 0)
+	p.send(t, s.ID)
+	waitTurn(t, p, s.ID)
+
+	md, err := p.svc.ChatTranscriptGet(person(), service.ChatTranscriptRequest{SessionID: s.ID, Format: "markdown"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var all strings.Builder
+
+	all.WriteString(md.Markdown)
+
+	for _, ev := range p.transcript(t, s.ID) {
+		all.WriteString(ev.Text)
+	}
+
+	for _, m := range p.fake.seen[1].History {
+		all.WriteString(m.Text)
+	}
+
+	if text := all.String(); strings.Contains(text, key) || strings.Contains(text, "stc_") {
+		t.Fatal("a credential reached the transcript, its export or the next prompt")
+	}
+}
+
+// The session token is not a way to decide an approval, to turn on edits without asking or to lift a ceiling, and
+// the switch never covers the tools that are always confirmed (T-72, T-74, ADR-0054 item 7).
+func TestSecurity_T205_ATurnCannotApproveItsOwnJobOrWidenItsOwnBudget(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	project := p.createProject(t, "f")
+	s := p.started(t, project, 100_000, 0)
+
+	agent := service.WithCaller(context.Background(), service.Caller{
+		Actor: "local:chat-" + s.ID[4:], ProjectID: project,
+		Scopes: []string{service.ScopeRead, service.ScopeEdit, service.ScopeMedia, service.ScopeRender},
+	})
+
+	on := true
+	if _, err := p.svc.ChatSend(
+		agent,
+		service.ChatSendRequest{SessionID: s.ID, Text: "x", EditsWithoutAsking: &on},
+	); err == nil {
+		t.Fatal("the session token must not set the switch")
+	}
+
+	if _, err := p.svc.ApprovalDecide(
+		agent,
+		service.ApprovalDecideRequest{ID: s.BudgetRequestID, Decision: "approve"},
+	); err == nil {
+		t.Fatal("the session token must not decide an approval")
+	}
+
+	// With the switch on, a tool that starts a costly generation is still confirmed.
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n == 1 {
+			return providers.ChatStepResult{
+				Finish: providers.ChatFinishToolCalls, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{call("j1", "job_start", `{"kind":"text.generate"}`)},
+			}, nil
+		}
+
+		return providers.ChatStepResult{Text: "ok", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+	}
+
+	if _, err := p.svc.ChatSend(person(), service.ChatSendRequest{
+		SessionID: s.ID, Text: "go", EditsWithoutAsking: &on,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	asked := false
+
+	for deadline := time.Now().Add(20 * time.Second); !asked && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		for _, ev := range p.transcript(t, s.ID) {
+			asked = asked || ev.Kind == chat.KindPermissionAsked
+		}
+	}
+
+	if !asked {
+		t.Fatal("a call of job_start must be confirmed even when edits run without asking")
+	}
+}
+
+// A connection that is deleted stops the session at its next step, with a plain reason.
+func TestProviderChat_ADeletedConnectionStopsTheSession(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = callsRead
+	s := p.started(t, p.createProject(t, "g"), 100_000, 0)
+
+	if _, err := p.svc.ConnectionRemove(person(), service.ConnectionRef{ID: p.conn}); err != nil {
+		t.Fatal(err)
+	}
+
+	p.send(t, s.ID)
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonConnectionMissing); err != nil {
+		t.Fatal(err)
+	}
+
+	p.waitState(t, s.ID, chat.StateEnded)
+
+	if n := p.fake.calls(); n != 0 {
+		t.Fatalf("nothing may be sent through a connection that is gone: %d", n)
+	}
+}
+
+// The project of a call is the project of the token: a model that names another project is refused and reads
+// nothing of it (T-72, ADR-0054 item 3).
+func TestSecurity_T206_AModelCannotNameAProjectItWasNotGiven(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	mine := p.createProject(t, "mine")
+	other := p.createProject(t, "the-secret-other-project")
+
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n == 1 {
+			return providers.ChatStepResult{
+				Finish: providers.ChatFinishToolCalls, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{call("o1", "project_get", `{"project_id":"`+other+`"}`)},
+			}, nil
+		}
+
+		return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+	}
+
+	s := p.started(t, mine, 100_000, 0)
+	p.send(t, s.ID)
+	waitTurn(t, p, s.ID)
+
+	last := p.fake.seen[1].History[len(p.fake.seen[1].History)-1]
+	if last.Role != providers.RoleTool || !last.IsError || strings.Contains(last.Text, "the-secret-other-project") {
+		t.Fatalf("a call for another project must fail and show nothing of it: %+v", last)
+	}
+}
+
+// The session token is bound to its project and holds no privileged scope: the operations of a person and the
+// administration are refused to it (T-72, T-74).
+func TestSecurity_T201_TheSessionTokenCannotUseTheOperationsOfAPerson(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	project := p.createProject(t, "h")
+	s := p.started(t, project, 100_000, 0)
+
+	agent := service.WithCaller(context.Background(), service.Caller{
+		Actor: "local:chat-" + s.ID[4:], ProjectID: project,
+		Scopes: []string{service.ScopeRead, service.ScopeEdit, service.ScopeMedia, service.ScopeRender},
+	})
+
+	if _, err := p.svc.ChatSessionStart(
+		agent,
+		service.ChatSessionStartRequest{ProjectID: project, Profile: "fake-chat"},
+	); err == nil {
+		t.Fatal("a session token must not start another chat")
+	}
+
+	if _, err := p.svc.AgentProfileSet(agent, service.AgentProfileSetRequest{
+		Name: "x", ConnectionID: p.conn, Model: "m1",
+	}); err == nil {
+		t.Fatal("a session token must not write a profile")
+	}
+
+	if _, err := p.svc.ChatCancel(agent, service.ChatCancelRequest{SessionID: s.ID, End: true}); err == nil {
+		t.Fatal("a session token must not end its own chat")
+	}
+}

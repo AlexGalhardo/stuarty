@@ -71,7 +71,11 @@ func TestKillRealUploadResumesAtTheReceivedOffset(t *testing.T) {
 			same.Sched.Wait()
 
 			if w.yt.Received(0) != cut || w.yt.Sessions() != 1 {
-				t.Fatalf("a pass inside the lease touched the upload: %d bytes, %d sessions", w.yt.Received(0), w.yt.Sessions())
+				t.Fatalf(
+					"a pass inside the lease touched the upload: %d bytes, %d sessions",
+					w.yt.Received(0),
+					w.yt.Sessions(),
+				)
 			}
 
 			// The lease ends: the same upload key is sent again and the session continues.
@@ -101,8 +105,12 @@ func TestKillRealUploadResumesAtTheReceivedOffset(t *testing.T) {
 			puts := w.yt.Puts()
 			if len(puts) != 2 || puts[0].Start != 0 || puts[0].Bytes != cut ||
 				puts[1].Start != cut || puts[1].Bytes != uploadSize-cut {
-				t.Errorf("the PUTs of file bytes = %+v, want one that began at 0 and was cut at %d, one that resumed at %d",
-					puts, cut, cut)
+				t.Errorf(
+					"the PUTs of file bytes = %+v, want one that began at 0 and was cut at %d, one that resumed at %d",
+					puts,
+					cut,
+					cut,
+				)
 			}
 
 			if left := sessions(); len(left) != 0 {

@@ -96,7 +96,7 @@ type chatHarness struct {
 	tokens *agenthost.Tokens
 }
 
-func newChatHarness(t *testing.T) *chatHarness {
+func newChatHarness(t *testing.T, with ...func(*service.Options)) *chatHarness {
 	t.Helper()
 
 	dir, err := workspace.Resolve(func(string) string { return filepath.Join(testfs.TempDir(t), "ws") })
@@ -134,13 +134,18 @@ func newChatHarness(t *testing.T) *chatHarness {
 	t.Cleanup(c.host.Shutdown)
 
 	// MinFreeBytes -1: not a test of the disk guard, so no dependence on the free space of the machine.
-	svc, err := service.New(service.Options{
+	so := service.Options{
 		Store:     st,
 		Publish:   hub.Publish,
 		Workspace: string(dir),
 		Agents:    c.host,
 		Limits:    service.Limits{MinFreeBytes: -1},
-	})
+	}
+	for _, w := range with {
+		w(&so)
+	}
+
+	svc, err := service.New(so)
 	if err != nil {
 		t.Fatal(err)
 	}

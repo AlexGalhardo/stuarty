@@ -339,7 +339,13 @@ func TestKillRealPublicationInterruptedAfterMaxAttempts(t *testing.T) {
 		offset := base + time.Duration(attempt)*(corepubLease+2*time.Second)
 		child := w.child(t, offset)
 
-		waitForCount(t, &w.held, int64(attempt+1), "the network to hold the request of attempt "+strconv.Itoa(attempt+1), child.output)
+		waitForCount(
+			t,
+			&w.held,
+			int64(attempt+1),
+			"the network to hold the request of attempt "+strconv.Itoa(attempt+1),
+			child.output,
+		)
 		child.kill(t)
 	}
 

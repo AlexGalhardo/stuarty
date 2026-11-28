@@ -697,7 +697,10 @@ func TestChatProviderSessionsKeepsTheRowsAndTheTotalsOfAnExistingWorkspace(t *te
 	t.Cleanup(func() { _ = db.Close() })
 
 	all := All()
-	at := slices.IndexFunc(all, func(m schema.Migration) bool { return m.ID == "20261128200000_chat_provider_sessions" })
+	at := slices.IndexFunc(
+		all,
+		func(m schema.Migration) bool { return m.ID == "20261128200000_chat_provider_sessions" },
+	)
 	if at < 0 {
 		t.Fatal("the migration is not registered: update this test")
 	}
@@ -753,7 +756,10 @@ func TestChatProviderSessionsKeepsTheRowsAndTheTotalsOfAnExistingWorkspace(t *te
 
 	var mode, connection, model string
 	if err := db.QueryRowContext(ctx, `SELECT mode, connection_id, model FROM agent_profiles WHERE name = 'claude-code'`).
-		Scan(&mode, &connection, &model); err != nil || mode != "local_acp" || connection != "" || model != "" {
+		Scan(&mode, &connection, &model); err != nil ||
+		mode != "local_acp" ||
+		connection != "" ||
+		model != "" {
 		t.Fatalf("the old profile = %q %q %q, %v; want a local agent", mode, connection, model, err)
 	}
 

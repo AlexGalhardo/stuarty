@@ -244,3 +244,11 @@ func CheckProviderProfile(name, connectionID, model string) error {
 
 	return nil
 }
+
+// alwaysConfirm are the tools whose calls a person confirms even when the session runs edits without asking:
+// the ones that start a costly generation or a publication. They wait in the approval queue as well; this is the
+// second gate (SDD-017 section 14.4).
+var alwaysConfirm = []string{"job_start", "publication", "job_cancel"}
+
+// AlwaysConfirm reports whether the calls of a tool are confirmed whatever the switch of the session says.
+func AlwaysConfirm(tool string) bool { return slices.Contains(alwaysConfirm, tool) }

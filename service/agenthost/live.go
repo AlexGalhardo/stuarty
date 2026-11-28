@@ -49,6 +49,8 @@ type liveSession struct {
 	proc  *Process
 	conn  *Conn
 	acpID string
+	// prov is set for a provider session (provider.go) and nil for a local agent.
+	prov *providerState
 
 	flood floodMeter
 
@@ -97,6 +99,9 @@ func (s *liveSession) rowLocked() Session {
 		ID: s.req.SessionID, ProjectID: s.req.ProjectID, Profile: s.req.Profile.Name,
 		OwnerUserID: s.req.OwnerUserID, StartedBy: s.req.StartedBy, State: s.state, EndReason: s.endReason,
 		Title: s.title, CreatedAt: s.created, UpdatedAt: s.updated, EndedAt: s.ended, EventCount: s.rec.count(),
+		Mode: modeOf(&s.req.Profile), ConnectionID: s.req.Profile.ConnectionID, Model: s.req.Profile.Model,
+		BudgetRequest: s.req.Budget.RequestID, BudgetMicros: s.req.Budget.Micros, BudgetCurrency: s.req.Budget.Currency,
+		MaxSteps: s.req.Budget.MaxSteps,
 	}
 }
 
@@ -113,6 +118,10 @@ func (s *liveSession) save() {
 
 // open starts the process and opens the protocol (SDD-017 sections 2 and 4).
 func (s *liveSession) open(ctx context.Context) error {
+	if s.isProvider() {
+		return s.openProvider(ctx)
+	}
+
 	o := &s.h.o
 
 	row := s.row()
@@ -643,6 +652,12 @@ func (s *liveSession) send(text string) error {
 }
 
 func (s *liveSession) runTurn(gen int, blocks []string) {
+	if s.isProvider() {
+		s.runProviderTurn(gen, blocks)
+
+		return
+	}
+
 	timer := time.AfterFunc(s.h.lim.Turn, func() { s.stopTurn(gen) })
 	defer timer.Stop()
 
@@ -659,6 +674,12 @@ func (s *liveSession) stopTurn(gen int) {
 	s.mu.Unlock()
 
 	if !current {
+		return
+	}
+
+	if s.isProvider() {
+		s.cancelProviderTurn()
+
 		return
 	}
 
@@ -759,4 +780,13 @@ func (s *liveSession) finishTurn(gen int, stop string, err error) {
 
 	s.rec.State(chat.StateInfo{State: chat.StateIdle})
 	s.save()
+}
+
+// modeOf is the mode a profile runs in: a profile written before provider sessions has none and is a local agent.
+func modeOf(p *Profile) chat.Mode {
+	if p.Mode == "" {
+		return chat.ModeLocalACP
+	}
+
+	return p.Mode
 }
