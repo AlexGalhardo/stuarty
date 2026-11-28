@@ -33,8 +33,11 @@ Content type `application/json`. Schema: [`Profile`](/docs/api/schemas#profile).
 | --- | --- | --- | --- |
 | `args` | array of `string` | no |  |
 | `command` | `string` | no |  |
+| `connection_id` | `string` | no |  |
 | `created_at` | `string (date-time)` | no |  |
 | `created_by` | `string` | no |  |
+| `mode` | `string` | no |  |
+| `model` | `string` | no |  |
 | `name` | `string` | no |  |
 | `updated_at` | `string (date-time)` | no |  |
 
@@ -222,8 +225,11 @@ puts "#{response.code} #{response.body}"
     "string"
   ],
   "command": "string",
+  "connection_id": "string",
   "created_at": "2006-01-02T15:04:05Z",
   "created_by": "string",
+  "mode": "string",
+  "model": "string",
   "name": "string",
   "updated_at": "2006-01-02T15:04:05Z"
 }

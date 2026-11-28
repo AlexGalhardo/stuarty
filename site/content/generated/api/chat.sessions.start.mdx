@@ -29,6 +29,8 @@ Content type `application/json`.
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `budget_micros` | `integer (int64)` | no | A provider session: its budget in millionths of the currency of the price of the model; 0 is the default. |
+| `max_steps` | `integer` | no | A provider session: lowers the tool steps of a turn below 25; it never raises them. |
 | `profile` | `string` | yes | The name of the agent profile to start.. min length 1 |
 
 ## Responses
@@ -39,12 +41,19 @@ Content type `application/json`. Schema: [`ChatSession`](/docs/api/schemas#chats
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `budget_currency` | `string` | no |  |
+| `budget_left_micros` | `integer (int64)` | no |  |
+| `budget_micros` | `integer (int64)` | no |  |
+| `budget_request_id` | `string` | no |  |
+| `connection_id` | `string` | no |  |
 | `created_at` | `string (date-time)` | no |  |
 | `end_reason` | `string` | no |  |
 | `ended_at` | `string (date-time)` or `null` | no |  |
 | `event_count` | `integer` | no |  |
 | `id` | `string` | no |  |
 | `live` | `boolean` | no |  |
+| `mode` | `string` | no |  |
+| `model` | `string` | no |  |
 | `profile` | `string` | no |  |
 | `project_id` | `string` | no |  |
 | `state` | `string` | no |  |
@@ -279,12 +288,19 @@ puts "#{response.code} #{response.body}"
 
 ```json title="201"
 {
+  "budget_currency": "string",
+  "budget_left_micros": 0,
+  "budget_micros": 0,
+  "budget_request_id": "string",
+  "connection_id": "string",
   "created_at": "2006-01-02T15:04:05Z",
   "end_reason": "string",
   "ended_at": "2006-01-02T15:04:05Z",
   "event_count": 0,
   "id": "string",
   "live": false,
+  "mode": "string",
+  "model": "string",
   "profile": "string",
   "project_id": "string",
   "state": "string",
