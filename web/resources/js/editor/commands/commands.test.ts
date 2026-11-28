@@ -553,6 +553,77 @@ describe("library and jobs from events", () => {
 		expect(paths).toEqual(["/a.mp4", "/b.mp4"]);
 	});
 
+	test("an import with the library copy answer goes to the import route with the project", async () => {
+		const h = await startHarness();
+		const bodies: unknown[] = [];
+		h.server.routes.set("POST /assets/import", (request) => {
+			bodies.push(request.body);
+			return {
+				status: 200,
+				body: {
+					assets: [{ hash: "sha256:aa", name: "a.mp4", state: "ready" }],
+					imported: 1,
+					failed: 0,
+					save_to_library: false,
+					text: "",
+				},
+			};
+		});
+		h.server.routes.set(`GET /projects/${h.server.projectId}/media`, () => ({
+			status: 200,
+			body: {
+				project_id: h.server.projectId,
+				assets: [],
+				next_cursor: null,
+				text: "",
+			},
+		}));
+		await h.runtime.importPaths(["/a.mp4"], false);
+		expect(bodies).toEqual([
+			{
+				paths: ["/a.mp4"],
+				project_id: h.server.projectId,
+				save_to_library: false,
+			},
+		]);
+	});
+
+	test("a file chosen in the browser is uploaded with the answer of the library copy question", async () => {
+		const h = await startHarness();
+		const urls: string[] = [];
+		h.server.routes.set("POST /assets/upload", (request) => {
+			urls.push(JSON.stringify(request.query ?? request));
+			return {
+				status: 200,
+				body: {
+					assets: [{ hash: "sha256:aa", name: "a.mp4", state: "ready" }],
+					imported: 1,
+					failed: 0,
+					save_to_library: true,
+					text: "",
+				},
+			};
+		});
+		h.server.routes.set(`GET /projects/${h.server.projectId}/media`, () => ({
+			status: 200,
+			body: {
+				project_id: h.server.projectId,
+				assets: [],
+				next_cursor: null,
+				text: "",
+			},
+		}));
+		await h.runtime.importFiles(
+			[new File(["abc"], "a.mp4", { type: "video/mp4" })],
+			true,
+		);
+		expect(urls).toHaveLength(1);
+		expect(urls[0]).toContain("save_to_library");
+		expect(urls[0]).toContain("true");
+		expect(urls[0]).toContain(h.server.projectId);
+		expect(urls[0]).toContain("a.mp4");
+	});
+
 	test("job.updated moves the progress of a known job", async () => {
 		const h = await startHarness();
 		const base = {

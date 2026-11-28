@@ -1006,7 +1006,8 @@
         "title": "Adicionar um vídeo",
         "description": "O vídeo é adicionado a este projeto. As etapas de um vídeo entram no caminho, e o que já está feito continua feito.",
         "name": "Nome do vídeo",
-        "submit": "Adicionar o vídeo"
+        "submit": "Adicionar o vídeo",
+        "file": "Começar com um arquivo (opcional)"
       },
       "new_project": {
         "title": "Começar um novo projeto",
@@ -2422,7 +2423,6 @@
         "path": "Caminho de um arquivo para importar",
         "import": "Importar",
         "empty": "Nenhuma mídia ainda",
-        "choose": "Escolher arquivos",
         "path_why": "O editor importa por caminho: o servidor lê o arquivo do próprio disco, e uma página do navegador não pode enviar nem ver o conteúdo de arquivos. Informe o caminho de um arquivo na máquina onde o servidor roda. Shift+Enter adiciona uma linha para outro caminho.",
         "import_open": "Importar",
         "drop": "Uma página do navegador não vê o caminho de um arquivo. Cole o caminho no campo.",

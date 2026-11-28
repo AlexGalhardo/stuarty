@@ -4,7 +4,7 @@ import type { EditorRuntime } from "../state/runtime";
 export const OPEN_IMPORT_EVENT = "stuarty:open-import";
 
 // Mod+I and the menu: shows the library and goes to its import control, the
-// native chooser of the desktop shell or else the path field.
+// native chooser of the desktop shell or else the button that chooses files.
 export function openImport(runtime: EditorRuntime): void {
 	runtime.uiWriter.showLeftTab("library");
 	requestAnimationFrame(() => {
@@ -15,6 +15,9 @@ export function openImport(runtime: EditorRuntime): void {
 
 function focusImport(): void {
 	const choose = document.querySelector<HTMLElement>("[data-import-choose]");
-	if (choose !== null) choose.click();
-	else document.querySelector<HTMLElement>("[data-import-path]")?.focus();
+	if (choose === null) return;
+	// The desktop shell opens its native chooser at once; a browser needs a click of the person to open its own, so
+	// it gets the focus.
+	if (typeof window.vukemDesktop?.pickFiles === "function") choose.click();
+	else choose.focus();
 }

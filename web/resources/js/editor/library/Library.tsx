@@ -2,7 +2,6 @@ import { Film, Plus } from "lucide-react";
 import {
 	type ReactNode,
 	useEffect,
-	useMemo,
 	useState,
 	useSyncExternalStore,
 } from "react";
@@ -14,12 +13,14 @@ import { Textarea } from "@/components/ui/textarea";
 import {
 	canDropPaths,
 	canPickFiles,
-	cleanPaths,
 	getDesktopBridge,
 	subscribeDesktopBridge,
 } from "@/lib/desktopBridge";
 import { useLocale, useT } from "@/lib/i18n";
 import { localizeError } from "@/lib/localizeError";
+import { AssetDropzone } from "../../assetlibrary/AssetDropzone";
+import { useImportFlow } from "../../assetlibrary/ImportFlow";
+import { itemsOfFiles, itemsOfPaths } from "../../assetlibrary/importItems";
 import { OPEN_IMPORT_EVENT } from "../commands/openImport";
 import { useCanEdit } from "../commands/useActions";
 import RecordDialog from "../record/RecordDialog";
@@ -27,7 +28,7 @@ import { useStore } from "../state/createStore";
 import { useDocumentState, useRuntime } from "../state/EditorContext";
 import EmptyState from "../ui/EmptyState";
 import AssetCard, { type AssetDragStart } from "./AssetCard";
-import { createImportQueue, parsePastedPaths } from "./importPaths";
+import { parsePastedPaths } from "./importPaths";
 import { PanelTitle } from "./PanelFrame";
 import TrashGroup from "./TrashGroup";
 
@@ -71,38 +72,34 @@ export default function Library({
 	const pick = canPickFiles(bridge);
 	const drops = canDropPaths(bridge);
 
-	const queue = useMemo(
-		() => createImportQueue((paths) => runtime.importPaths(paths), setBusy),
-		[runtime],
-	);
+	// Every import asks first whether to keep a copy in the asset library, or to use the file only in this project
+	// (epic 106); the runtime sends the answer with the files.
+	const flow = useImportFlow({
+		where: "here",
+		run: async (items, save) => {
+			setBusy(true);
+			try {
+				const files: File[] = [];
+				const paths: string[] = [];
+				for (const item of items) {
+					if (item.kind === "file") files.push(item.file);
+					else paths.push(item.path);
+				}
+				if (files.length > 0) await runtime.importFiles(files, save);
+				if (paths.length > 0) await runtime.importPaths(paths, save);
+				return null;
+			} finally {
+				setBusy(false);
+			}
+		},
+	});
 
 	function submit(): void {
 		const paths = parsePastedPaths(text);
 		if (paths.length === 0) return;
 		setText("");
-		queue.add(paths);
+		flow.begin(itemsOfPaths(paths));
 	}
-
-	async function choose(): Promise<void> {
-		if (bridge?.pickFiles === undefined) return;
-		setBusy(true);
-		try {
-			const picked = cleanPaths(await bridge.pickFiles());
-			if (picked.length > 0) await runtime.importPaths(picked);
-		} catch {
-			// The dialog failed or the shell went away: nothing was picked.
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	useEffect(() => {
-		if (!canEdit || bridge?.onDropPaths === undefined) return;
-		return bridge.onDropPaths((paths) => {
-			const clean = cleanPaths(paths);
-			if (clean.length > 0) void runtime.importPaths(clean);
-		});
-	}, [bridge, canEdit, runtime]);
 
 	const visible = entries.filter(
 		(entry) => !entry.trashed && !dismissed.includes(entry.asset_id),
@@ -116,7 +113,9 @@ export default function Library({
 			onDragOver={(event) => event.preventDefault()}
 			onDrop={(event) => {
 				event.preventDefault();
-				if (!drops) setDropped(true);
+				const files = Array.from(event.dataTransfer.files);
+				if (canEdit && files.length > 0) flow.begin(itemsOfFiles(files));
+				else if (!drops) setDropped(true);
 			}}
 		>
 			<PanelTitle>
@@ -140,59 +139,62 @@ export default function Library({
 				hidden={!importOpen}
 				className="flex flex-col gap-2"
 			>
-				<form
-					className="flex gap-1"
-					onSubmit={(event) => {
-						event.preventDefault();
-						submit();
-					}}
-				>
-					<Textarea
-						value={text}
-						rows={1}
-						className="min-h-8 resize-y"
-						data-import-path=""
-						onChange={(event) => setText(event.target.value)}
-						onKeyDown={(event) => {
-							if (event.key === "Enter" && !event.shiftKey) {
+				<AssetDropzone
+					compact
+					disabled={!canEdit || busy}
+					accept="video/*,audio/*,image/*,.cube"
+					onItems={flow.begin}
+				/>
+				<details data-testid="library-server-path">
+					<summary className="cursor-pointer text-xs text-muted-foreground">
+						{t("ui.assets.import.server_path")}
+					</summary>
+					<div className="mt-2 flex flex-col gap-2">
+						<form
+							className="flex gap-1"
+							onSubmit={(event) => {
 								event.preventDefault();
 								submit();
-							}
-						}}
-						placeholder={t("ui.editor.library.path")}
-						aria-label={t("ui.editor.library.path")}
-						aria-describedby={pick || drops ? undefined : "library-path-why"}
-					/>
-					<Button
-						type="submit"
-						size="sm"
-						disabled={!canEdit || text.trim() === ""}
-					>
-						{t("ui.editor.library.import")}
-					</Button>
-				</form>
-				{!(pick || drops) && (
-					<p
-						id="library-path-why"
-						// Read as the description of the field; the text is not repeated in the tree.
-						aria-hidden="true"
-						className="text-xs text-muted-foreground"
-					>
-						{t("ui.editor.library.path_why")}
-					</p>
-				)}
-				{pick && (
-					<Button
-						type="button"
-						size="sm"
-						variant="outline"
-						disabled={busy || !canEdit}
-						data-import-choose=""
-						onClick={() => void choose()}
-					>
-						{t("ui.editor.library.choose")}
-					</Button>
-				)}
+							}}
+						>
+							<Textarea
+								value={text}
+								rows={1}
+								className="min-h-8 resize-y"
+								data-import-path=""
+								onChange={(event) => setText(event.target.value)}
+								onKeyDown={(event) => {
+									if (event.key === "Enter" && !event.shiftKey) {
+										event.preventDefault();
+										submit();
+									}
+								}}
+								placeholder={t("ui.editor.library.path")}
+								aria-label={t("ui.editor.library.path")}
+								aria-describedby={
+									pick || drops ? undefined : "library-path-why"
+								}
+							/>
+							<Button
+								type="submit"
+								size="sm"
+								disabled={!canEdit || text.trim() === ""}
+							>
+								{t("ui.editor.library.import")}
+							</Button>
+						</form>
+						{!(pick || drops) && (
+							<p
+								id="library-path-why"
+								// Read as the description of the field; the text is not repeated in the tree.
+								aria-hidden="true"
+								className="text-xs text-muted-foreground"
+							>
+								{t("ui.editor.library.path_why")}
+							</p>
+						)}
+					</div>
+				</details>
 				<Button
 					type="button"
 					size="sm"
@@ -204,6 +206,7 @@ export default function Library({
 					{t("ui.editor.record.open")}
 				</Button>
 			</div>
+			{flow.modal}
 			<RecordDialog
 				client={runtime.client}
 				projectId={runtime.projectId}
