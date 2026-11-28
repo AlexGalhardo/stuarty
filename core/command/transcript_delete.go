@@ -166,6 +166,7 @@ func cutPieces(it *timeline.Item, cut *deleteCut, ids []string) []timeline.Item 
 		if i < len(cut.pieces)-1 {
 			cp.FadeOut, cp.TransitionOut = 0, nil
 		}
+		keepOuterSound(&cp, it)
 		kShift(&cp, kept.offset)
 		kCut(&cp, kept.length)
 		fitFix(&cp)

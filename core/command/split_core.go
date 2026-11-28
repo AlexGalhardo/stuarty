@@ -21,8 +21,9 @@ func splitCore(x *timeline.Item, newID string, tc int, reads bool) (left, right 
 	case reads:
 		right.SourceIn = x.SourceIn + tc*x.Speed.Num/x.Speed.Den
 	}
-	left.FadeOut, left.TransitionOut = 0, nil
-	right.FadeIn, right.TransitionIn, right.Slot = 0, nil, nil
+	// The sound of a J and an L cut stays at the outer ends: at the cut both parts would play it.
+	left.FadeOut, left.TransitionOut, left.AudioTail = 0, nil, 0
+	right.FadeIn, right.TransitionIn, right.Slot, right.AudioLead = 0, nil, nil, 0
 	for _, p := range []*timeline.Item{&left, &right} {
 		p.FadeIn, p.FadeOut = min(p.FadeIn, p.Duration), min(p.FadeOut, p.Duration)
 		p.TransitionIn, p.TransitionOut = clampTransition(
