@@ -315,9 +315,9 @@ func logicalLines(text string) []string {
 	return lines
 }
 
-// TestSecurity_T187_SoundTagsCannotInjectMetadataSections: a title or a comment that carries a line break and the
+// TestSecurity_T188_SoundTagsCannotInjectMetadataSections: a title or a comment that carries a line break and the
 // head of a section stays inside its own tag: the file has the sections and the tags that the job wrote, no more.
-func TestSecurity_T187_SoundTagsCannotInjectMetadataSections(t *testing.T) {
+func TestSecurity_T188_SoundTagsCannotInjectMetadataSections(t *testing.T) {
 	hostile := "x\n[CHAPTER]\nSTART=0\nEND=1\ntitle=forged\nartist=forged"
 	chapters := []SoundChapter{{0, "Intro"}, {5000, hostile}}
 

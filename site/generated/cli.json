@@ -3627,9 +3627,9 @@
     {
       "name": "image:model-edit",
       "domain": "provider",
-      "summary": "remove the background of a layer, or generate an image into a document, with the provider of a connection; the job says that the picture is sent, shows its estimate, waits for approval and puts the result in the document as one undoable step",
+      "summary": "remove the background of a layer, retouch it (inpaint, erase, extend, upscale), or generate an image into a document, with the provider of a connection; the job says that the picture is sent, shows its estimate, waits for approval and puts the result in the document as one undoable step",
       "usage": [
-        "stuarty image:model-edit --project <id> --image <id> --operation remove_background|generate --connection <id> --model <id> [--layer <id>] [--prompt <text> | --prompt-file <file>] [--size <width>x<height>] [--dry-run]"
+        "stuarty image:model-edit --project <id> --image <id> --operation remove_background|inpaint_fill|magic_eraser|outpaint_expand|upscale|generate --connection <id> --model <id> [--layer <id>] [--prompt <text> | --prompt-file <file>] [--size <width>x<height>] [--strokes <json> | --strokes-file <file>] [--base none|all] [--expand <left>,<top>,<right>,<bottom>] [--scale 2|4] [--dry-run]"
       ],
       "example": "stuarty image:model-edit --project prj_7k2m9x4q1b --image img_7k2m9x4q1b --operation remove_background --connection con_0123456789 --model a-model --layer lyr_7k2m9x4q1b",
       "flags": [
@@ -3641,7 +3641,7 @@
         {
           "name": "operation",
           "type": "string",
-          "usage": "remove_background or generate (required)"
+          "usage": "remove_background, inpaint_fill, magic_eraser, outpaint_expand, upscale or generate (required)"
         },
         {
           "name": "connection",
@@ -3656,7 +3656,7 @@
         {
           "name": "layer",
           "type": "string",
-          "usage": "remove_background: the image layer (required); generate: a layer whose box the picture must cover"
+          "usage": "every operation but generate: the image layer (required); generate: a layer whose box the picture must cover"
         },
         {
           "name": "prompt",
@@ -3672,6 +3672,31 @@
           "name": "size",
           "type": "string",
           "usage": "generate only: width and height in pixels joined by x"
+        },
+        {
+          "name": "strokes",
+          "type": "string",
+          "usage": "inpaint_fill and magic_eraser: the region to change, a JSON array of brush strokes as layer.mask_set takes"
+        },
+        {
+          "name": "strokes-file",
+          "type": "string",
+          "usage": "inpaint_fill and magic_eraser: a file that holds the strokes"
+        },
+        {
+          "name": "base",
+          "type": "string",
+          "usage": "inpaint_fill and magic_eraser: none (default) or all"
+        },
+        {
+          "name": "expand",
+          "type": "string",
+          "usage": "outpaint_expand: pixels to add on the left, top, right and bottom, joined by commas"
+        },
+        {
+          "name": "scale",
+          "type": "integer",
+          "usage": "upscale only: 2 (default) or 4"
         }
       ],
       "globals": [

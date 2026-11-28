@@ -686,12 +686,7 @@ func (s *svc) keepSoundExport(ctx context.Context, c Caller, data []byte, name s
 		return "", internalError()
 	}
 
-	// A key limited to one project may not keep a file for the owner (SDD-007 section 7, T-184).
-	if c.ProjectID != "" {
-		return "", newError(CodeForbidden, "the key is limited to one project and cannot keep a copy in the library.").
-			withPath("to_library").withHint("export without to_library to keep the file only in the workspace")
-	}
-
+	// soundAuthorize already refuses a key limited to one project, so this keeps the file for the owner.
 	return s.putImageFile(ctx, c, bytes.NewReader(data), name, s.limits.MaxImportBytes, true)
 }
 

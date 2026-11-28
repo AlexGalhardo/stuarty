@@ -41,9 +41,9 @@ func (h *harness) sendSound(body io.Reader, size int64, query url.Values) resp {
 	return resp{status: res.StatusCode, body: raw}
 }
 
-// TestSecurity_T185_SoundUploadOverTheLimitIsRefusedAndStoresNothing: a take or a file over the limit, declared or
+// TestSecurity_T186_SoundUploadOverTheLimitIsRefusedAndStoresNothing: a take or a file over the limit, declared or
 // streamed with no length, is E_LIMIT_EXCEEDED, and nothing of it is left in the content store.
-func TestSecurity_T185_SoundUploadOverTheLimitIsRefusedAndStoresNothing(t *testing.T) {
+func TestSecurity_T186_SoundUploadOverTheLimitIsRefusedAndStoresNothing(t *testing.T) {
 	t.Parallel()
 
 	h := fileHarness(t, 100)
@@ -76,9 +76,9 @@ func TestSecurity_T185_SoundUploadOverTheLimitIsRefusedAndStoresNothing(t *testi
 	}
 }
 
-// TestSecurity_T186_SoundUploadRefusalsNeedACredentialAndAValidShape: no credential is 401, and a member that is
+// TestSecurity_T187_SoundUploadRefusalsNeedACredentialAndAValidShape: no credential is 401, and a member that is
 // not of the route, an empty body or an id of another kind is refused before a byte is stored.
-func TestSecurity_T186_SoundUploadRefusalsNeedACredentialAndAValidShape(t *testing.T) {
+func TestSecurity_T187_SoundUploadRefusalsNeedACredentialAndAValidShape(t *testing.T) {
 	t.Parallel()
 
 	h := fileHarness(t, 1<<20)

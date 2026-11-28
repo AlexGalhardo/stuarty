@@ -356,6 +356,13 @@ The types named in the tables of the operations. The arguments of each editing c
 | `untrusted_notice` | `string` | no |  |
 | `updated_at` | `string (date-time)` or `null` | no |  |
 
+### BrushPoint
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `x` | `integer` | no |  |
+| `y` | `integer` | no |  |
+
 ### CalendarSlotDeleteResult
 
 | Name | Type | Required | Description |
@@ -1091,6 +1098,21 @@ The types named in the tables of the operations. The arguments of each editing c
 | `hsl` | array of [`HslBand`](/docs/api/schemas#hslband) | no |  |
 | `wheels` | [`Wheels`](/docs/api/schemas#wheels) or `any` or `null` or `null` | no |  |
 
+### Gradient
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `angle` | `integer` | no |  |
+| `kind` | `string` | no |  |
+| `stops` | array of [`GradientStop`](/docs/api/schemas#gradientstop) | no |  |
+
+### GradientStop
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `color` | `string` | no |  |
+| `offset` | `integer` | no |  |
+
 ### handshakeOut
 
 | Name | Type | Required | Description |
@@ -1197,12 +1219,14 @@ The types named in the tables of the operations. The arguments of each editing c
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `base` | `string` | no |  |
 | `feather` | `integer` | no |  |
 | `h` | `integer` | no |  |
 | `invert` | `boolean` | no |  |
 | `kind` | `string` | no |  |
 | `radius` | `integer` | no |  |
 | `source` | `string` | no |  |
+| `strokes` | array of [`Stroke`](/docs/api/schemas#stroke) | no |  |
 | `w` | `integer` | no |  |
 | `x` | `integer` | no |  |
 | `y` | `integer` | no |  |
@@ -1292,6 +1316,15 @@ The types named in the tables of the operations. The arguments of each editing c
 | `replayed` | `boolean` | no |  |
 | `revision` | `integer (int64)` | no |  |
 | `untrusted_notice` | `string` | no |  |
+
+### ImageExpand
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `bottom` | `integer` | no |  |
+| `left` | `integer` | no |  |
+| `right` | `integer` | no |  |
+| `top` | `integer` | no |  |
 
 ### ImageExportResult
 
@@ -1662,11 +1695,18 @@ The types named in the tables of the operations. The arguments of each editing c
 | `blend` | `string` | no |  |
 | `children` | array of [`Layer`](/docs/api/schemas#layer) | no |  |
 | `crop` | [`image.Crop`](/docs/api/schemas#imagecrop) or `any` or `null` or `null` | no |  |
+| `curve_arc` | `integer` | no |  |
 | `fill` | `string` | no |  |
 | `filters` | array of [`Filter`](/docs/api/schemas#filter) | no |  |
+| `flip_x` | `boolean` | no |  |
+| `flip_y` | `boolean` | no |  |
+| `gradient` | [`Gradient`](/docs/api/schemas#gradient) or `any` or `null` or `null` | no |  |
 | `h` | `integer` | no |  |
+| `heal` | array of [`Stamp`](/docs/api/schemas#stamp) | no |  |
 | `id` | `string` | no |  |
+| `inner_ratio` | `integer` | no |  |
 | `kind` | `string` | no |  |
+| `letter_spacing` | `integer` | no |  |
 | `locked` | `boolean` | no |  |
 | `mask` | [`image.Mask`](/docs/api/schemas#imagemask) or `any` or `null` or `null` | no |  |
 | `name` | `string` | no |  |
@@ -1675,6 +1715,7 @@ The types named in the tables of the operations. The arguments of each editing c
 | `radius` | `integer` | no |  |
 | `rotation` | `integer` | no |  |
 | `shape` | `string` | no |  |
+| `sides` | `integer` | no |  |
 | `slot` | `string` | no |  |
 | `stroke_color` | `string` | no |  |
 | `stroke_width` | `integer` | no |  |
@@ -3750,6 +3791,17 @@ The types named in the tables of the operations. The arguments of each editing c
 | `points` | array of [`SpeedPoint`](/docs/api/schemas#speedpoint) | no |  |
 | `time_scale` | [`Rational`](/docs/api/schemas#rational) or `any` or `null` or `null` | no |  |
 
+### Stamp
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `feather` | `integer` | no |  |
+| `from_x` | `integer` | no |  |
+| `from_y` | `integer` | no |  |
+| `radius` | `integer` | no |  |
+| `x` | `integer` | no |  |
+| `y` | `integer` | no |  |
+
 ### StandaloneVideoResult
 
 | Name | Type | Required | Description |
@@ -3801,6 +3853,15 @@ The types named in the tables of the operations. The arguments of each editing c
 | `interval_ms` | `integer` | no |  |
 | `tile_h` | `integer` | no |  |
 | `tile_w` | `integer` | no |  |
+
+### Stroke
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `erase` | `boolean` | no |  |
+| `feather` | `integer` | no |  |
+| `points` | array of [`BrushPoint`](/docs/api/schemas#brushpoint) | no |  |
+| `radius` | `integer` | no |  |
 
 ### SweepResult
 
