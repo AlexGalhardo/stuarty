@@ -114,8 +114,10 @@ type Layer struct {
 	Transition *TransitionSpec   `json:"transition,omitempty"`
 
 	// Heal is the spot-heal stamps of an image layer (SDD-021 section 3.3). It is never sent to the renderer: the
-	// host draws them on the decoded picture before it hands the texture over (SDD-013 section 3.11.5).
-	Heal []HealSpec `json:"-"`
+	// host draws them on the decoded picture before it hands the texture over (SDD-013 section 3.11.5), and
+	// renderhost leaves the member out of the render input. It is in the JSON so that the digests that key the
+	// caches of prepared layers (SDD-021 section 6.2) change with the stamps.
+	Heal []HealSpec `json:"heal,omitempty"`
 
 	// FlipX and FlipY mirror the drawn source across the layer's own vertical or horizontal axis
 	// (SDD-004 §3.10); the quadrilateral and its rotation are the same.

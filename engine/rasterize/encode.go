@@ -136,6 +136,14 @@ func request(spec plan.BitmapSpec, fonts *FontSet, mode int) ([]byte, error) {
 		return w.Bytes(), nil
 	}
 
+	if spec.Kind == KindStrokes {
+		w.u8(3)
+		w.f64(spec.PixelScale)
+		encodeStrokes(&w, *spec.Strokes)
+
+		return w.Bytes(), nil
+	}
+
 	if spec.Kind == KindCaption {
 		w.u8(2)
 	} else {
@@ -167,6 +175,15 @@ func request(spec plan.BitmapSpec, fonts *FontSet, mode int) ([]byte, error) {
 		w.str(spec.Text)
 	}
 
+	if st := spec.Style; st.CurveArc != 0 || st.LetterSpacing != 0 || st.Gradient != nil {
+		w.f64(st.CurveArc)
+		w.f64(st.LetterSpacing)
+
+		if err := encodeGradient(&w, st.Gradient); err != nil {
+			return nil, err
+		}
+	}
+
 	return w.Bytes(), nil
 }
 
@@ -180,6 +197,8 @@ func validate(spec plan.BitmapSpec) error {
 		if spec.Shape == nil || !(spec.Shape.Width > 0 && spec.Shape.Height > 0) {
 			return fmt.Errorf("%w: shape needs a positive width and height", ErrInvalidSpec)
 		}
+	case KindStrokes:
+		return validateStrokes(spec.Strokes)
 	case KindText, KindCaption:
 		st := spec.Style
 		if !(st.Size > 0 && st.LineHeight > 0 && st.MaxWidth > 0) {
@@ -201,7 +220,7 @@ func validate(spec plan.BitmapSpec) error {
 }
 
 func encodeShape(w *writer, p plan.ShapeSpec) error {
-	kind, ok := map[string]int{ShapeRect: 0, ShapeRoundedRect: 1, ShapeEllipse: 2}[p.Shape]
+	kind, ok := shapeKinds[p.Shape]
 	if !ok {
 		return fmt.Errorf("%w: shape %q", ErrInvalidSpec, p.Shape)
 	}
@@ -218,12 +237,105 @@ func encodeShape(w *writer, p plan.ShapeSpec) error {
 
 	// The stroke colour is unused, and may be absent, when there is no stroke.
 	if p.StrokeWidth > 0 {
-		return w.colourOf(p.StrokeColor)
+		if err := w.colourOf(p.StrokeColor); err != nil {
+			return err
+		}
+	} else {
+		w.col(colour{})
 	}
 
-	w.col(colour{})
+	if p.Sides == 0 && p.Inner == 0 && p.Thickness == 0 && p.Gradient == nil {
+		return nil // a request that only a shape of the video has is the one it always was
+	}
+
+	w.u32(p.Sides)
+	w.u32(p.Inner)
+	w.f64(p.Thickness)
+
+	return encodeGradient(w, p.Gradient)
+}
+
+// shapeKinds are the numbers of the shapes in the request (SDD-013 section 4.2.1).
+var shapeKinds = map[string]int{
+	ShapeRect: 0, ShapeRoundedRect: 1, ShapeEllipse: 2, ShapePolygon: 3, ShapeStar: 4, ShapeArrow: 5, ShapeLine: 6,
+	ShapeFrameArch: 7, ShapeFrameCircle: 8, ShapeFrameStar: 9, ShapeFrameBadge: 10, ShapeFrameDevice: 11,
+}
+
+// encodeGradient writes an optional gradient: a flag, and the kind, the angle and the stops.
+func encodeGradient(w *writer, g *plan.GradientSpec) error {
+	if g == nil {
+		w.u8(0)
+
+		return nil
+	}
+
+	kind, ok := map[string]int{"linear": 0, "radial": 1}[g.Kind]
+	if !ok || len(g.Stops) < 2 || len(g.Stops) > 8 {
+		return fmt.Errorf("%w: gradient %q of %d stops", ErrInvalidSpec, g.Kind, len(g.Stops))
+	}
+
+	w.u8(1)
+	w.u8(kind)
+	w.f64(float64(g.Angle))
+	w.u32(len(g.Stops))
+
+	for _, s := range g.Stops {
+		if s.Offset < 0 || s.Offset > 1000 {
+			return fmt.Errorf("%w: gradient offset %d", ErrInvalidSpec, s.Offset)
+		}
+
+		w.u32(s.Offset)
+
+		if err := w.colourOf(s.Color); err != nil {
+			return err
+		}
+	}
 
 	return nil
+}
+
+// validateStrokes refuses a brush the module would refuse, before it is sent.
+func validateStrokes(b *plan.StrokesSpec) error {
+	if b == nil || !(b.Width > 0 && b.Height > 0) || len(b.Strokes) == 0 || len(b.Strokes) > 64 {
+		return fmt.Errorf("%w: a brush needs a positive size and 1 to 64 strokes", ErrInvalidSpec)
+	}
+
+	total := 0
+
+	for _, s := range b.Strokes {
+		total += len(s.Points)
+		if len(s.Points) == 0 || len(s.Points) > 256 || total > 4096 || !(s.Radius > 0) || s.Feather < 0 {
+			return fmt.Errorf("%w: a stroke needs 1 to 256 points and a positive radius", ErrInvalidSpec)
+		}
+	}
+
+	return nil
+}
+
+// encodeStrokes writes the brush of a mask (kind 3 of the request, SDD-013 section 4.2.1).
+func encodeStrokes(w *writer, b plan.StrokesSpec) {
+	w.f64(b.Width)
+	w.f64(b.Height)
+
+	if b.Base == "none" {
+		w.u8(1)
+	} else {
+		w.u8(0)
+	}
+
+	w.u32(len(b.Strokes))
+
+	for _, s := range b.Strokes {
+		w.flag(s.Erase)
+		w.f64(s.Radius)
+		w.f64(s.Feather)
+		w.u32(len(s.Points))
+
+		for _, p := range s.Points {
+			w.f64(p[0])
+			w.f64(p[1])
+		}
+	}
 }
 
 func encodeFonts(w *writer, fonts *FontSet) {

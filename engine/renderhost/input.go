@@ -33,6 +33,10 @@ type jsonLayer struct {
 	plan.Layer
 
 	BitmapKey string `json:"bitmap_key,omitempty"`
+
+	// Heal hides the member of the same name of the layer: the module never reads the spot-heal stamps, the host
+	// has drawn them on the picture (SDD-013 section 3.11.5). A nil pointer with omitempty is never written.
+	Heal *struct{} `json:"heal,omitempty"`
 }
 
 type jsonPlan struct {

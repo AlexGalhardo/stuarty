@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::math::mul;
+use crate::math::{mul, sincos};
 use skrifa::GlyphId;
 use skrifa::font::glyph::outline::{
 	DrawMemory, DrawOptions, OutlineGlyph, PathSink, UnscaledOutlineSink,
@@ -12,6 +12,7 @@ use skrifa::raw::tables::glyf::PointFlags;
 use crate::canvas::{Canvas, Mask, Painter, box_blur3};
 use crate::fonts::{Face, FontSet, LookupError};
 use crate::geom::{Point, Polyline, append_cube, append_quad, pt, rounded_rect, stroke_shapes};
+use crate::gradient::{Gradient, GradientPaint};
 use crate::layout::{Layout, PlacedGlyph, layout_text};
 use crate::shape::finish;
 use crate::{Bitmap, Colour, InvalidSpec, Rect};
@@ -50,6 +51,12 @@ pub struct Style {
 	pub highlight: bool,
 	pub highlight_color: Colour,
 	pub highlight_background: Option<Colour>,
+	/// The arc, in degrees, the lines bend along: positive arches up, 0 is flat (SDD-013 section 3.11.5).
+	pub curve_arc: f64,
+	/// Pixels added after every glyph.
+	pub letter_spacing: f64,
+	/// A gradient in place of the flat colour of the glyphs.
+	pub gradient: Option<Gradient>,
 }
 
 /// A text or a caption.
@@ -113,6 +120,15 @@ fn validate(spec: &TextSpec) -> Result<(), InvalidSpec> {
 		return Err(InvalidSpec(
 			"size, line height and max width must be positive".to_owned(),
 		));
+	}
+	if !st.curve_arc.is_finite() || st.curve_arc.abs() > 360.0 {
+		return Err(InvalidSpec(format!("curve {}", st.curve_arc)));
+	}
+	if !st.letter_spacing.is_finite() || st.letter_spacing.abs() > 1000.0 {
+		return Err(InvalidSpec(format!("letter spacing {}", st.letter_spacing)));
+	}
+	if let Some(g) = &st.gradient {
+		g.validate()?;
 	}
 	if let Content::Caption {
 		words, active_word, ..
@@ -431,6 +447,28 @@ fn glyph_polylines(segs: &[Seg], ox: f64, oy: f64, k: f64) -> Vec<Polyline> {
 	out
 }
 
+/// Bends the lines of a block of width `w` and height `h` along a circular arc of `arc` degrees (SDD-013
+/// section 3.11.5): the middle of the block stays where it is, the baseline of every line follows a circle
+/// of radius `w / arc`, and the glyphs turn with it.
+fn bend(lines: &mut [Polyline], w: f64, h: f64, arc: f64) {
+	let radius = w / (mul(arc.abs(), core::f64::consts::PI) / 180.0);
+	if !(radius.is_finite() && radius > 0.0) {
+		return;
+	}
+	for l in lines {
+		for p in &mut l.pts {
+			let (s, c) = sincos((p.x - w / 2.0) / radius);
+			if arc > 0.0 {
+				let r = radius + (h / 2.0 - p.y);
+				*p = pt(w / 2.0 + mul(r, s), h / 2.0 + radius - mul(r, c));
+			} else {
+				let r = radius + (p.y - h / 2.0);
+				*p = pt(w / 2.0 + mul(r, s), h / 2.0 - radius + mul(r, c));
+			}
+		}
+	}
+}
+
 fn polygons(lines: &[Polyline]) -> Vec<&[Point]> {
 	lines.iter().map(|l| l.pts.as_slice()).collect()
 }
@@ -481,8 +519,12 @@ impl TextJob {
 			Some(a) => split(&lay.glyphs, spans[a]),
 			None => (Vec::new(), lay.glyphs.clone()),
 		};
-		let base_lines = outlines(face, &base_glyphs, k);
-		let hi_lines = outlines(face, &hi_glyphs, k);
+		let mut base_lines = outlines(face, &base_glyphs, k);
+		let mut hi_lines = outlines(face, &hi_glyphs, k);
+		if st.curve_arc != 0.0 {
+			bend(&mut base_lines, lay.width, lay.height, st.curve_arc);
+			bend(&mut hi_lines, lay.width, lay.height, st.curve_arc);
+		}
 		let mut all_lines = base_lines.clone();
 		all_lines.extend(hi_lines.iter().cloned());
 
@@ -498,7 +540,9 @@ impl TextJob {
 		let mut boxx = content;
 
 		if st.background.is_some() {
-			boxx = block.grow(mul(st.background_padding, s));
+			// A bent text has its pill round the bent ink, so the badge follows the arc.
+			let around = if st.curve_arc != 0.0 { ink } else { block };
+			boxx = around.grow(mul(st.background_padding, s));
 			content = content.union(boxx);
 		}
 
@@ -612,7 +656,14 @@ impl TextJob {
 			cv.over(painter.fill(origin, &polys), st.stroke_color);
 		}
 
-		cv.over(painter.fill(origin, &polygons(&self.base_lines)), st.color);
+		match &st.gradient {
+			Some(g) => {
+				let blk = self.block.shift(-self.ox, -self.oy);
+				let paint = GradientPaint::new(g, blk.x0, blk.y0, blk.x1 - blk.x0, blk.y1 - blk.y0);
+				cv.over_gradient(painter.fill(origin, &polygons(&self.base_lines)), &paint);
+			}
+			None => cv.over(painter.fill(origin, &polygons(&self.base_lines)), st.color),
+		}
 
 		if !self.hi_lines.is_empty() {
 			cv.over(

@@ -389,6 +389,10 @@ func (r *imageRun) imageTexture(l *plan.Layer) (compositor.Image, error) {
 		return compositor.Image{}, fmt.Errorf("image %s: %w", l.AssetID, err)
 	}
 
+	if len(l.Heal) > 0 {
+		src = healed(src, l.Heal)
+	}
+
 	x, y := min(max(round(l.Crop.X), 0), max(src.W-1, 0)), min(max(round(l.Crop.Y), 0), max(src.H-1, 0))
 	w, h := min(max(round(l.Crop.W), 1), src.W-x), min(max(round(l.Crop.H), 1), src.H-y)
 	img := cropImage(src, x, y, w, h)
