@@ -2376,8 +2376,7 @@ Four regions, in the layout of the other editors (the scene bar above, panels at
 
 ### 26.3 Tests
 
-Vitest for the controls; `bun run check:thin-client`, `check:i18n`, `check:input-help` and `check:error-i18n`; the Playwright spec `sound-editor.spec.ts` drops a file with no project, trims, applies a preset and an EQ band, normalises to -16 LUFS and exports a WAV and an MP3.
-
+Vitest for the controls; `bun run check:thin-client`, `check:i18n`, `check:input-help` and `check:error-i18n`; the Playwright spec `sound-editor.spec.ts` drops a file with no project, trims, applies a preset and an EQ band, normalises to -16 LUFS and exports a WAV and an MP3; the same spec plays the render, edits while it plays and moves it on the ruler; `sound-punch-in.spec.ts` records a take with Chromium's fake capture device (Playwright has no microphone) and checks that the mix plays under it after the count-in, that the input level shows and that the microphone is not heard by default; `a11y-sound-editor.spec.ts` runs axe with the WCAG 2.2 AA rules over the launcher (1440 and 390 pixels) and the studio in both themes.
 ## Appendix A: Decisions of this SDD
 
 | # | Decision | Section |

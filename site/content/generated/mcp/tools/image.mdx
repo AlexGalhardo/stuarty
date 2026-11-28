@@ -1,6 +1,6 @@
 ---
 title: "image"
-description: "Images. Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness)."
+description: "Images. Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness; options: command_help domain=audio)."
 wide: true
 ---
 
@@ -10,7 +10,7 @@ wide: true
 
 <RefMain>
 
-Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).
+Images; sound with domain=audio (image_id: its aud_ id; analyze: loudness; options: command_help domain=audio). action=create (preset or width+height, from_template+values, or sound path or hash), list, show, edit (operations: command_help domain), undo, redo, export, import (image file; image_id adds a layer).
 
 ## Behaviour
 
@@ -47,6 +47,7 @@ These are the annotations of the tool definition, the hints a client uses to dec
 | `from_template` | `string` | no |  |
 | `path` | `string` | no |  |
 | `hash` | `string` | no |  |
+| `options` | `object` | no |  |
 
 ## Output
 
