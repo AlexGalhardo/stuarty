@@ -9,7 +9,7 @@ use crate::compose::{OutlineSpec, ShadowSpec, parse_colour};
 use crate::effects::{Direction, Effect, FrameInfo, Transition, TransitionKind};
 use crate::error::{Error, Reason};
 use crate::filters::FilterOp;
-use crate::grade::{CurvePoint, GradeSpec, HSL_RANGES, HslBand, Wheel};
+use crate::grade::{CurvePoint, GradeSpec, HSL_RANGES, HslBand, Lgg, Wheel};
 use crate::json::{JsonError, Value, parse};
 use crate::mask::{MaskShape, MaskSpec};
 
@@ -297,6 +297,31 @@ fn grade(v: Option<Value>) -> Result<Option<GradeSpec>, Error> {
 				};
 			}
 			w.finish()?;
+		}
+	}
+	match f.take("lgg") {
+		None | Some(Value::Null) => {}
+		Some(v) => {
+			let mut l = Fields::of(v, "lgg")?;
+			let mut lgg = Lgg::default();
+			for (name, dst) in [
+				("lift", &mut lgg.lift),
+				("gamma", &mut lgg.gamma),
+				("gain", &mut lgg.gain),
+			] {
+				if let Some(g) = l.take(name).filter(|g| !matches!(g, Value::Null)) {
+					let mut o = Fields::of(g, "lgg group")?;
+					for (k, ch) in ["r", "g", "b"].into_iter().enumerate() {
+						dst[k] = o.opt_int(ch)?.unwrap_or(0);
+						if !(-100..=100).contains(&dst[k]) {
+							return Err(invalid("lgg: a channel is not -100 to 100"));
+						}
+					}
+					o.finish()?;
+				}
+			}
+			l.finish()?;
+			spec.lgg = Some(lgg);
 		}
 	}
 	match f.take("curves") {
@@ -589,9 +614,11 @@ fn transition(v: Option<Value>) -> Result<Option<Transition>, Error> {
 		"whip" => TransitionKind::Whip,
 		"dip" => TransitionKind::Dip,
 		"wipe" => TransitionKind::Wipe,
+		"glitch" => TransitionKind::Glitch,
+		"light_leak" => TransitionKind::LightLeak,
 		other => {
 			return Err(invalid(format!(
-				"transition: kind {:?} is not whip, dip or wipe",
+				"transition: kind {:?} is not whip, dip, wipe, glitch or light_leak",
 				truncate(other)
 			)));
 		}

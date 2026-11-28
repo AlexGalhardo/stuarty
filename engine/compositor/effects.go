@@ -131,7 +131,8 @@ func (c *Compositor) applyEffects(
 	src Image, p placement, pre effectGeom, l *plan.Layer, fp *plan.FramePlan, outScale float64,
 ) (Image, placement) {
 	tr := l.Transition
-	if len(l.Effects) == 0 && (tr == nil || tr.Kind != "whip" && tr.Kind != "dip") {
+	if len(l.Effects) == 0 &&
+		(tr == nil || tr.Kind != "whip" && tr.Kind != "dip" && tr.Kind != "glitch" && tr.Kind != "light_leak") {
 		return src, p
 	}
 
@@ -176,6 +177,10 @@ func (c *Compositor) applyEffects(
 		src, p = e.motionBlur(src, p, e.px(float64(n)), c2, s2)
 	case "dip":
 		src = dipMix(src, progress(tr.P), parseColour(tr.Color))
+	case "glitch":
+		src = glitchMix(src, progress(tr.P))
+	case "light_leak":
+		src = lightLeakMix(src, progress(tr.P))
 	}
 
 	return src, p

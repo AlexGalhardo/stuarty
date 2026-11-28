@@ -38,6 +38,14 @@ pub struct Wheel {
 	pub luma: f64,
 }
 
+/// The lift, gamma and gain of the three channels, in the order red, green, blue.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Lgg {
+	pub lift: [i64; 3],
+	pub gamma: [i64; 3],
+	pub gain: [i64; 3],
+}
+
 /// A point of a tone curve, both coordinates 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CurvePoint {
@@ -51,6 +59,8 @@ pub struct GradeSpec {
 	/// One entry per range of `HSL_RANGES`; a range the plan does not list is the default band.
 	pub hsl: [HslBand; BANDS],
 	pub wheels: [Option<Wheel>; 3],
+	/// The lift, gamma and gain of red, green and blue, each -100 to 100 (SDD-004 section 3.18).
+	pub lgg: Option<Lgg>,
 	pub master: Vec<CurvePoint>,
 	pub red: Vec<CurvePoint>,
 	pub green: Vec<CurvePoint>,
@@ -70,6 +80,8 @@ pub struct Grade {
 	has_hsl: bool,
 	wheels: [Option<[i64; 3]>; 3],
 	has_wheel: bool,
+	/// The table of each channel for the lift, gamma and gain; `None` when they change nothing.
+	lgg: Option<Box<[[u8; 256]; 3]>>,
 	curves: Option<Box<[[u8; 256]; 3]>>,
 }
 
@@ -101,6 +113,7 @@ impl Grade {
 			has_hsl: false,
 			wheels: [None; 3],
 			has_wheel: false,
+			lgg: spec.lgg.as_ref().and_then(build_lgg),
 			curves: None,
 		};
 		for (i, b) in spec.hsl.iter().enumerate() {
@@ -116,7 +129,7 @@ impl Grade {
 			g.has_wheel |= g.wheels[i].is_some();
 		}
 		g.curves = build_curves(spec);
-		if !g.has_hsl && !g.has_wheel && g.curves.is_none() {
+		if !g.has_hsl && !g.has_wheel && g.lgg.is_none() && g.curves.is_none() {
 			return None;
 		}
 		Some(g)
@@ -214,6 +227,13 @@ impl Grade {
 		if self.has_wheel {
 			(r, g, b) = self.wheel(r, g, b);
 		}
+		if let Some(t) = &self.lgg {
+			(r, g, b) = (
+				i64::from(t[0][r as usize]),
+				i64::from(t[1][g as usize]),
+				i64::from(t[2][b as usize]),
+			);
+		}
 		if let Some(t) = &self.curves {
 			(r, g, b) = (
 				i64::from(t[0][r as usize]),
@@ -223,6 +243,35 @@ impl Grade {
 		}
 		(r, g, b)
 	}
+}
+
+/// The table of one channel for a lift, a gamma and a gain, each -100 to 100 (SDD-004 section 3.18).
+fn lgg_table(l: i64, g: i64, n: i64) -> [u8; 256] {
+	let mut t = [0_u8; 256];
+	for (x, out) in t.iter_mut().enumerate() {
+		let x16 = x as i64 * 257;
+		let t1 = ((x16 * (65536 + n * 327)) >> 16).min(65535);
+		let t2 = (t1 + ((l * 164 * (65535 - t1)) >> 16)).clamp(0, 65535);
+		let m = (t2 * (65535 - t2)) >> 14;
+		let t3 = (t2 + g * m / 400).clamp(0, 65535);
+		*out = ((t3 * 255 + 32767) / 65535) as u8;
+	}
+	t
+}
+
+/// The tables of the three channels, or `None` when none of them moves a value.
+fn build_lgg(l: &Lgg) -> Option<Box<[[u8; 256]; 3]>> {
+	let mut tables = Box::new([[0_u8; 256]; 3]);
+	let mut changed = false;
+	for k in 0..3 {
+		let c = |v: i64| v.clamp(-100, 100);
+		tables[k] = lgg_table(c(l.lift[k]), c(l.gamma[k]), c(l.gain[k]));
+		changed |= tables[k]
+			.iter()
+			.enumerate()
+			.any(|(x, v)| usize::from(*v) != x);
+	}
+	changed.then_some(tables)
 }
 
 /// `B[c] = amount x tint[c] x 4 + luma x 65536`, with the amount and the luma in 1/1024 and the tint of the
@@ -510,6 +559,30 @@ mod tests {
 		let g = Grade::new(&s).unwrap();
 		let t = g.curves.as_ref().unwrap();
 		assert!(t[0].windows(2).all(|w| w[0] <= w[1]));
+	}
+
+	#[test]
+	fn lift_gamma_and_gain_match_the_go_tables() {
+		// Values of core/timeline.LGGTable, which builds the same tables.
+		let t = lgg_table(10, -20, 30);
+		assert_eq!(
+			[t[0], t[64], t[128], t[200], t[255]],
+			[5, 67, 138, 226, 255]
+		);
+		let t = lgg_table(-60, 80, -40);
+		assert_eq!(
+			[t[0], t[64], t[128], t[200], t[255]],
+			[0, 36, 123, 196, 233]
+		);
+		let id = lgg_table(0, 0, 0);
+		assert!(id.iter().enumerate().all(|(x, v)| usize::from(*v) == x));
+		assert!(build_lgg(&Lgg::default()).is_none());
+		// A value past the range is held to it.
+		let wild = Lgg {
+			lift: [500, 0, 0],
+			..Lgg::default()
+		};
+		assert_eq!(build_lgg(&wild).unwrap()[0], lgg_table(100, 0, 0));
 	}
 
 	#[test]

@@ -964,6 +964,12 @@ export class PixiExecutor implements PreviewExecutor {
 			rotation: g.rotation,
 			frameWidth: this.scene.width,
 			frameHeight: this.scene.height,
+			// The export hands a constant, unturned layer to the compositor already scaled to its
+			// drawn size, and any other at the size of its source (engine/export media.go).
+			sourceRatio:
+				g.rotation === 0
+					? 1 / this.scene.scale
+					: g.w / Math.max(entry.sprite.texture.width, 1),
 		});
 		const used = [...passes.before, ...passes.after];
 		this.sizeFx(entry, used.length);

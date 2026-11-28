@@ -16,7 +16,7 @@ use stuarty_renderer::compose::{
 use stuarty_renderer::effects::{Direction, Effect, FrameInfo, Transition, TransitionKind};
 use stuarty_renderer::error::Reason;
 use stuarty_renderer::filters::FilterOp;
-use stuarty_renderer::grade::{CurvePoint, GradeSpec, HslBand, Wheel};
+use stuarty_renderer::grade::{CurvePoint, GradeSpec, HslBand, Lgg, Wheel};
 use stuarty_renderer::host::{BitmapMetrics, Limits, Renderer};
 use stuarty_renderer::image::Image;
 use stuarty_renderer::lut::Lut;
@@ -450,6 +450,8 @@ fn transition(rng: &mut Rng) -> Transition {
 			TransitionKind::Whip,
 			TransitionKind::Dip,
 			TransitionKind::Wipe,
+			TransitionKind::Glitch,
+			TransitionKind::LightLeak,
 		]),
 		p: rng.next() as i64 >> rng.below(64),
 		direction: *rng.pick(&[
@@ -492,6 +494,11 @@ fn grade(rng: &mut Rng) -> Option<GradeSpec> {
 		g.red = curve(rng);
 		g.green = curve(rng);
 		g.blue = curve(rng);
+		g.lgg = rng.chance(2).then(|| Lgg {
+			lift: core::array::from_fn(|_| rng.below(401) as i64 - 200),
+			gamma: core::array::from_fn(|_| rng.below(401) as i64 - 200),
+			gain: core::array::from_fn(|_| rng.below(401) as i64 - 200),
+		});
 		g
 	})
 }

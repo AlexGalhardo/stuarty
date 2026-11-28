@@ -38,6 +38,9 @@ type grade struct {
 	wheels   [3]*wheelQ // shadows, midtones, highlights
 	hasWheel bool
 
+	lgg    [3][256]uint8 // lift, gamma and gain of red, green and blue (SDD-004 section 3.18)
+	hasLGG bool
+
 	curves    [3][256]uint8 // red, green and blue after the master curve
 	hasCurves bool
 }
@@ -76,11 +79,15 @@ func newGrade(spec *plan.GradeSpec) *grade {
 		}
 	}
 
+	if l := spec.LGG; l != nil {
+		g.hasLGG = g.buildLGG(l)
+	}
+
 	if c := spec.Curves; c != nil {
 		g.hasCurves = g.buildCurves(c)
 	}
 
-	if !g.hasHSL && !g.hasWheel && !g.hasCurves {
+	if !g.hasHSL && !g.hasWheel && !g.hasLGG && !g.hasCurves {
 		return nil
 	}
 
@@ -133,6 +140,29 @@ func newWheel(w *timeline.Wheel) *wheelQ {
 	}
 
 	return q
+}
+
+// buildLGG fills g.lgg from the lift, the gamma and the gain and says whether any channel is not the identity.
+func (g *grade) buildLGG(l *timeline.LiftGammaGain) bool {
+	ch := func(c *timeline.RGB, k int) int {
+		if c == nil {
+			return 0
+		}
+
+		return min(max([3]int{c.R, c.G, c.B}[k], -100), 100)
+	}
+
+	changed := false
+
+	for k := range g.lgg {
+		g.lgg[k] = timeline.LGGTable(ch(l.Lift, k), ch(l.Gamma, k), ch(l.Gain, k))
+
+		for x, v := range g.lgg[k] {
+			changed = changed || int(v) != x
+		}
+	}
+
+	return changed
 }
 
 // pointQ is a point of a curve in 16.16.
@@ -400,6 +430,10 @@ func (g *grade) pixel(r, gr, b int64) (int64, int64, int64) {
 
 	if g.hasWheel {
 		r, gr, b = g.wheel(r, gr, b)
+	}
+
+	if g.hasLGG {
+		r, gr, b = int64(g.lgg[0][r]), int64(g.lgg[1][gr]), int64(g.lgg[2][b])
 	}
 
 	if g.hasCurves {

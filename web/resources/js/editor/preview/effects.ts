@@ -17,6 +17,8 @@ export const FX = {
 	whip: 5,
 	dip: 6,
 	wipe: 7,
+	glitch: 8,
+	light_leak: 9,
 } as const;
 
 export interface EffectPass {
@@ -108,6 +110,10 @@ export interface PassContext {
 	// The project frame size, for the whip blur.
 	frameWidth: number;
 	frameHeight: number;
+	// Project pixels per pixel of the layer's own picture (the drawn width over
+	// the width of the decoded frame): the glitch and the light leak work in the
+	// pixels of that picture, as the export does (SDD-004 section 3.17).
+	sourceRatio?: number;
 }
 
 function effectPass(effect: PlanEffect, ctx: PassContext): EffectPass | null {
@@ -195,6 +201,12 @@ function transitionPass(
 				p: [dipOpacity(p) / 255, r, g, b, 0, 0, 0],
 				padding: 0,
 			},
+			after: false,
+		};
+	}
+	if (kind === "glitch" || kind === "light_leak") {
+		return {
+			pass: { kind: FX[kind], p: [p, ctx.scale * (ctx.sourceRatio ?? 1), 0, 0, 0, 0, 0], padding: 0 },
 			after: false,
 		};
 	}
