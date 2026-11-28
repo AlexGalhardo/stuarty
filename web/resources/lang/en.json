@@ -112,8 +112,6 @@
         "gen_lang_ph": "e.g. en or pt-BR",
         "gen_lang_help": "Optional BCP 47 language code guiding speech pronunciation.",
         "lib_filter_help": "Filter files by name, tags, description, or origin text.",
-        "sound_path_ph": "e.g. /audio/theme-song.wav or C:\\Audio\\theme.wav",
-        "sound_path_help": "Absolute path to an audio file on the machine running Stuarty.",
         "approval_reason_ph": "e.g. Wait until thumbnail is finalized",
         "approval_reason_help": "Optional note explaining why this request was rejected; recorded in the audit history.",
         "cost_card_title": "Spending ceilings",
@@ -165,7 +163,9 @@
         "lib_import_path_ph": "e.g. /skills/my-skill or C:\\Skills\\my-skill",
         "lib_import_path_help": "Absolute path to a local skill folder or file on the Stuarty machine.",
         "lib_import_source_ph": "e.g. https://github.com/org/repo or local-team",
-        "lib_import_source_help": "Optional origin note recorded for provenance and security review."
+        "lib_import_source_help": "Optional origin note recorded for provenance and security review.",
+        "import_path_ph": "e.g. /home/me/media/clip.mp4 or C:\\Media\\clip.mp4",
+        "import_path_help": "Absolute path to a file on the machine running Stuarty, one per line. Use it when this window is not on that machine, or from a script."
       },
       "g4": {
         "blog_label_ph": "e.g. Company Blog",
@@ -5325,28 +5325,55 @@
         },
         "counted_once": "The file is stored once and counted once in the library total.",
         "file_on_disk": "Renaming changes the name shown here. The file on disk keeps its name, and Undo does not bring the old name back.",
-        "trash": "Move to the trash of {project}",
-        "trashed": "Moved to the trash.",
-        "sound_kind": "What this sound is"
+        "sound_kind": "What this sound is",
+        "library_only": "Library only: no project or image uses this file yet.",
+        "remove_library": "Remove from library",
+        "unlink": "Take out of {project}",
+        "unlinked": "Taken out. The file itself was not deleted.",
+        "target": {
+          "timeline": "Timeline",
+          "image": "Image",
+          "project_pending": "Waiting in the project",
+          "publication": "Publication"
+        }
       },
       "sound": {
         "waveform": "Waveform of {name}",
         "player": "Play {name}",
         "no_waveform": "No waveform for this file.",
-        "import_title": "Import a sound",
-        "import_project": "Project",
-        "import_choose": "Choose a project",
-        "import_path": "Path of the file on this computer",
-        "import_submit": "Import",
-        "import_started": "The file is being prepared. It appears in the list when it is ready; reload the page to see it.",
-        "import_no_project": "Create a project first: a sound is imported into one.",
-        "import_open": "Import audio",
         "kind": {
           "music": "Music",
           "voice": "Voice",
           "effect": "Effect",
           "none": "No kind"
         }
+      },
+      "import": {
+        "drop": "Drag files here, or",
+        "dragging": "Drop the files to import them",
+        "choose": "Choose files",
+        "desktop_drop": "You can also drop files from your file manager onto this window.",
+        "hint": {
+          "visual": "Images and colour lookup tables (.cube). No project is needed.",
+          "video": "Video clips. No project is needed.",
+          "audio": "Music, voice and sound effects. No project is needed."
+        },
+        "server_path": "Use server path",
+        "path_label": "Path on the machine running Stuarty",
+        "path_submit": "Import from path",
+        "sending": "Importing...",
+        "done": {
+          "one": "{count} file imported.",
+          "other": "{count} files imported."
+        }
+      },
+      "copy": {
+        "title": "Import to the library",
+        "prompt": "Do you want to keep a copy of this import in your Stuarty asset library?",
+        "files": "Files to import",
+        "keep": "Keep copy in library",
+        "only_here": "Use only here",
+        "cancel": "Cancel"
       }
     },
     "write": {
@@ -6028,7 +6055,8 @@
           "name_invalid": "The name is empty, too long, or contains forbidden characters.",
           "sound_kind_unknown": "The sound category must be music, voice, or effect.",
           "sound_kind_not_allowed": "A sound category can only be set on audio files.",
-          "checksum_mismatch": "A recorded chunk failed checksum verification."
+          "checksum_mismatch": "A recorded chunk failed checksum verification.",
+          "project_required": "This file is not kept in the library, so it needs the project that uses it."
         }
       },
       "reason_hint": {

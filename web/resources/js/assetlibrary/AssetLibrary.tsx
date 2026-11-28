@@ -1,5 +1,5 @@
 import { Link, router } from "@inertiajs/react";
-import { Upload, WandSparkles } from "lucide-react";
+import { WandSparkles } from "lucide-react";
 import {
 	type FormEvent,
 	type ReactNode,
@@ -34,6 +34,7 @@ import type {
 } from "../editor/api/types";
 import { thumbnailUrl } from "../editor/api/urls";
 import { isDocumentNavigation } from "../workflow/continueTarget";
+import { AssetImporter } from "./AssetImporter";
 import { AssetSize } from "./AssetSize";
 import { OriginBadge } from "./badges";
 import { GenerateDialog, type Kind as GenerateKind } from "./GenerateDialog";
@@ -47,7 +48,6 @@ import {
 import { localizeSize } from "./localizeSize";
 import { assetEditorTarget, MediaCard } from "./MediaCard";
 import { type RevealNotice, RevealNoticeText, useReveal } from "./reveal";
-import { SoundImport } from "./SoundImport";
 import { SoundRow } from "./SoundRow";
 
 // The three sections of the asset library (SDD-011 section 14.6, RF-320 to RF-323, D-121): Visual Assets, Video
@@ -90,6 +90,96 @@ function Field({
 			<h3 className="text-sm font-semibold text-text-muted">{label}</h3>
 			<div className="text-sm break-words whitespace-pre-wrap">{children}</div>
 		</div>
+	);
+}
+
+// Where a file is used, or that it is in the library only (SDD-011 section 14.13). The service names every place;
+// the page draws them, links the project and offers the one click that takes the file out of it.
+export function Allocations({
+	asset,
+	onUnlink,
+}: {
+	asset: AssetResult;
+	onUnlink(projectId?: string): void;
+}): ReactNode {
+	const t = useT();
+	const uses = asset.uses ?? [];
+	const images = (asset.allocations ?? []).filter(
+		(a) => a.target_kind === "image",
+	);
+	if (
+		asset.library_only === true ||
+		(uses.length === 0 && images.length === 0)
+	) {
+		return (
+			<div className="flex flex-col gap-2">
+				<p className="text-sm text-text-muted" data-testid="asset-library-only">
+					{t("ui.assets.detail.library_only")}
+				</p>
+				{asset.library_only === true && (
+					<div>
+						<Button
+							type="button"
+							variant="outline"
+							data-testid="asset-remove-library"
+							onClick={() => onUnlink(undefined)}
+						>
+							{t("ui.assets.detail.remove_library")}
+						</Button>
+					</div>
+				)}
+			</div>
+		);
+	}
+	return (
+		<ul className="flex flex-col gap-2 text-sm" data-testid="asset-uses">
+			{uses.map((use) => (
+				<li key={use.project_id} className="flex flex-col gap-1">
+					<div className="flex flex-wrap items-center gap-2">
+						<Link
+							href={`/projects/${use.project_id}`}
+							className="min-w-0 max-w-full underline"
+						>
+							<UntrustedText className="break-words">{use.name}</UntrustedText>
+						</Link>
+						<Button
+							type="button"
+							variant="outline"
+							className="h-auto max-w-full whitespace-normal py-1 text-left"
+							onClick={() => onUnlink(use.project_id)}
+						>
+							{t("ui.assets.detail.unlink", { project: use.name })}
+						</Button>
+					</div>
+					<ul
+						className="ms-4 list-disc text-text-muted"
+						data-testid="asset-allocations"
+					>
+						{(use.allocations ?? []).map((a) => (
+							<li key={`${a.target_kind}-${a.target_id}`}>
+								{t(`ui.assets.detail.target.${a.target_kind}`)}:{" "}
+								<UntrustedText className="break-words">
+									{a.target_title}
+								</UntrustedText>
+							</li>
+						))}
+					</ul>
+				</li>
+			))}
+			{images.map((a) => (
+				<li key={a.target_id} data-testid="asset-image-use">
+					{t("ui.assets.detail.target.image")}:{" "}
+					<Link
+						href={`/images/${a.target_id}`}
+						className="min-w-0 max-w-full underline"
+					>
+						<UntrustedText className="break-words">
+							{a.target_title}
+						</UntrustedText>
+					</Link>
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -270,17 +360,18 @@ export function AssetDetail({
 		}
 	}
 
-	// Moves the file to the trash of one project that holds it (MediaTrash); the library lists what a project
-	// still holds, so a file that no project holds any more leaves the list and the panel closes.
-	async function trash(projectId: string, assetId: string): Promise<void> {
+	// Takes the file out of one project that uses it, or out of the library when no project is named (AssetUnlink):
+	// the bytes stay, and the library keeps listing the file while a project or the library holds it. A file that
+	// nothing holds any more leaves the list and the panel closes.
+	async function unlink(projectId?: string): Promise<void> {
 		setFailure(null);
 		setSaid(null);
 		try {
-			await api().trashMedia(projectId, assetId);
+			await api().unlinkAsset(hash, projectId);
 			onChanged();
 			try {
 				show(await api().getAsset(hash));
-				setSaid(t("ui.assets.detail.trashed"));
+				setSaid(t("ui.assets.detail.unlinked"));
 			} catch {
 				onClose();
 			}
@@ -613,42 +704,10 @@ export function AssetDetail({
 						<h3 className="text-sm font-semibold text-text-muted">
 							{t("ui.assets.detail.uses")}
 						</h3>
-						{(asset.uses ?? []).length === 0 ? (
-							<p className="text-sm text-text-muted">
-								{t("ui.assets.detail.no_uses")}
-							</p>
-						) : (
-							<ul
-								className="flex flex-col gap-1 text-sm"
-								data-testid="asset-uses"
-							>
-								{(asset.uses ?? []).map((use) => (
-									<li
-										key={use.project_id}
-										className="flex flex-wrap items-center gap-2"
-									>
-										<Link
-											href={`/projects/${use.project_id}`}
-											className="min-w-0 max-w-full underline"
-										>
-											<UntrustedText className="break-words">
-												{use.name}
-											</UntrustedText>
-										</Link>
-										{asset.kind === "audio" && (
-											<Button
-												type="button"
-												variant="outline"
-												className="h-auto max-w-full whitespace-normal py-1 text-left"
-												onClick={() => void trash(use.project_id, use.asset_id)}
-											>
-												{t("ui.assets.detail.trash", { project: use.name })}
-											</Button>
-										)}
-									</li>
-								))}
-							</ul>
-						)}
+						<Allocations
+							asset={asset}
+							onUnlink={(projectId) => void unlink(projectId)}
+						/>
 						<form
 							className="flex flex-col gap-2"
 							onSubmit={(event) => void addToProject(event)}
@@ -733,7 +792,6 @@ export function AssetLibrary({ section }: { section: Section }): ReactNode {
 		size: string;
 		unsized: number;
 	}>({ files: 0, size: "", unsized: 0 });
-	const [importing, setImporting] = useState(false);
 	const reveal = useReveal();
 	// The refusal or the confirmation of a menu action on a card or a row.
 	const [actionFailure, setActionFailure] = useState<Failure | null>(null);
@@ -800,32 +858,19 @@ export function AssetLibrary({ section }: { section: Section }): ReactNode {
 			navKey={NAV_KEY[section]}
 			description={t(`ui.assets.intro.${section}`)}
 			actions={
-				<>
-					{section === "audio" && (
-						<PageHeaderAction
-							type="button"
-							variant="outline"
-							aria-expanded={importing}
-							onClick={() => setImporting((was) => !was)}
-						>
-							<Upload aria-hidden="true" />
-							{t("ui.assets.sound.import_open")}
-						</PageHeaderAction>
-					)}
-					<PageHeaderAction
-						type="button"
-						onClick={() =>
-							setGenerating((was) => ({
-								open: true,
-								count: was.count + 1,
-								kind: GENERATES[section],
-							}))
-						}
-					>
-						<WandSparkles aria-hidden="true" />
-						{t(`ui.generate.open.${section}`)}
-					</PageHeaderAction>
-				</>
+				<PageHeaderAction
+					type="button"
+					onClick={() =>
+						setGenerating((was) => ({
+							open: true,
+							count: was.count + 1,
+							kind: GENERATES[section],
+						}))
+					}
+				>
+					<WandSparkles aria-hidden="true" />
+					{t(`ui.generate.open.${section}`)}
+				</PageHeaderAction>
 			}
 		>
 			{generating.count > 0 && (
@@ -839,9 +884,7 @@ export function AssetLibrary({ section }: { section: Section }): ReactNode {
 					onGenerated={() => void load(applied)}
 				/>
 			)}
-			{section === "audio" && importing && (
-				<SoundImport onImported={() => void load(applied)} />
-			)}
+			<AssetImporter section={section} onImported={() => void load(applied)} />
 			<LibraryFilters
 				section={section}
 				tagsInUse={tagsInUse}

@@ -112,8 +112,6 @@
         "gen_lang_ph": "ex.: pt-BR ou en",
         "gen_lang_help": "Código opcional de idioma BCP 47 para orientar a pronúncia da voz.",
         "lib_filter_help": "Filtre arquivos por nome, tags, descrição ou texto de origem.",
-        "sound_path_ph": "ex.: C:\\Audio\\trilha.wav ou /audio/trilha.wav",
-        "sound_path_help": "Caminho absoluto de um arquivo de áudio na máquina onde o Stuarty roda.",
         "approval_reason_ph": "ex.: Aguardar a versão final da miniatura",
         "approval_reason_help": "Motivo opcional da recusa; fica registrado no histórico de auditoria.",
         "cost_card_title": "Tetos de gasto",
@@ -165,7 +163,9 @@
         "lib_import_path_ph": "ex.: C:\\Skills\\minha-skill ou /skills/minha-skill",
         "lib_import_path_help": "Caminho absoluto de uma pasta ou arquivo local de skill na máquina do Stuarty.",
         "lib_import_source_ph": "ex.: https://github.com/org/repo ou equipe-local",
-        "lib_import_source_help": "Nota opcional de origem registrada para rastreabilidade e revisão de segurança."
+        "lib_import_source_help": "Nota opcional de origem registrada para rastreabilidade e revisão de segurança.",
+        "import_path_ph": "ex.: /home/eu/midia/clipe.mp4 ou C:\\Midia\\clipe.mp4",
+        "import_path_help": "Caminho absoluto de um arquivo na máquina que roda o Stuarty, um por linha. Use quando esta janela não está nessa máquina, ou em um script."
       },
       "g4": {
         "blog_label_ph": "ex.: Blog da Empresa",
@@ -5325,28 +5325,55 @@
         },
         "counted_once": "O arquivo é guardado uma vez e contado uma vez no total da biblioteca.",
         "file_on_disk": "Renomear muda o nome mostrado aqui. O arquivo no disco mantém o nome, e Desfazer não traz o nome antigo de volta.",
-        "trash": "Mover para a lixeira de {project}",
-        "trashed": "Movido para a lixeira.",
-        "sound_kind": "O que é este som"
+        "sound_kind": "O que é este som",
+        "library_only": "Só na biblioteca: nenhum projeto ou imagem usa este arquivo ainda.",
+        "remove_library": "Remover da biblioteca",
+        "unlink": "Tirar de {project}",
+        "unlinked": "Removido. O arquivo em si não foi apagado.",
+        "target": {
+          "timeline": "Linha do tempo",
+          "image": "Imagem",
+          "project_pending": "Aguardando no projeto",
+          "publication": "Publicação"
+        }
       },
       "sound": {
         "waveform": "Forma de onda de {name}",
         "player": "Tocar {name}",
         "no_waveform": "Este arquivo não tem forma de onda.",
-        "import_title": "Importar um som",
-        "import_project": "Projeto",
-        "import_choose": "Escolha um projeto",
-        "import_path": "Caminho do arquivo neste computador",
-        "import_submit": "Importar",
-        "import_started": "O arquivo está sendo preparado. Ele aparece na lista quando estiver pronto; recarregue a página para vê-lo.",
-        "import_no_project": "Crie um projeto antes: um som é importado em um projeto.",
-        "import_open": "Importar áudio",
         "kind": {
           "music": "Música",
           "voice": "Voz",
           "effect": "Efeito",
           "none": "Sem tipo"
         }
+      },
+      "import": {
+        "drop": "Arraste arquivos para cá, ou",
+        "dragging": "Solte os arquivos para importar",
+        "choose": "Escolher arquivos",
+        "desktop_drop": "Você também pode soltar arquivos do gerenciador de arquivos nesta janela.",
+        "hint": {
+          "visual": "Imagens e tabelas de cor (.cube). Não precisa de projeto.",
+          "video": "Clipes de vídeo. Não precisa de projeto.",
+          "audio": "Música, voz e efeitos sonoros. Não precisa de projeto."
+        },
+        "server_path": "Usar caminho no servidor",
+        "path_label": "Caminho na máquina que roda o Stuarty",
+        "path_submit": "Importar do caminho",
+        "sending": "Importando...",
+        "done": {
+          "one": "{count} arquivo importado.",
+          "other": "{count} arquivos importados."
+        }
+      },
+      "copy": {
+        "title": "Importar para a biblioteca",
+        "prompt": "Você quer guardar uma cópia desse import na sua biblioteca de assets do Stuarty?",
+        "files": "Arquivos a importar",
+        "keep": "Guardar cópia na biblioteca",
+        "only_here": "Usar só aqui",
+        "cancel": "Cancelar"
       }
     },
     "write": {
@@ -6028,7 +6055,8 @@
           "name_invalid": "O nome está vazio, longo demais ou contém caracteres proibidos.",
           "sound_kind_unknown": "A categoria de som deve ser música, voz ou efeito.",
           "sound_kind_not_allowed": "A categoria de som só pode ser definida em arquivos de áudio.",
-          "checksum_mismatch": "Um trecho da gravação falhou na verificação de integridade."
+          "checksum_mismatch": "Um trecho da gravação falhou na verificação de integridade.",
+          "project_required": "Este arquivo não fica na biblioteca, então precisa do projeto que o usa."
         }
       },
       "reason_hint": {
