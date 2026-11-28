@@ -316,6 +316,45 @@ func TestImageRetouch_ArgumentsAreChecked(t *testing.T) {
 	}
 }
 
+// The raw arguments of job_start, as the MCP server passes them: the retouch members are read, and a member that
+// is not one is refused with the list of those that are.
+func TestImageRetouch_RawJobArgumentsCarryTheBrushAndNameTheMembers(t *testing.T) {
+	t.Parallel()
+
+	e := newEditEnv(t)
+
+	args := `{"connection_id":"` + e.imageConn + `","image_id":"` + e.image + `","operation":"magic_eraser","model":"` +
+		imageModel + `","layer_id":"` + e.layer + `","strokes":[{"points":[{"x":100,"y":500}],"radius":150}]}`
+
+	job, err := e.svc.JobStart(e.as(token), service.JobStartRequest{
+		ProjectID: e.prj, Kind: "image.edit", Args: json.RawMessage(args),
+	})
+	if err != nil || job.State != service.JobWaitingApproval {
+		t.Fatalf("job_start of a magic eraser: %+v, %v", job, err)
+	}
+
+	bad := `{"image_id":"` + e.image + `","operation":"upscale","zoom":2}`
+
+	_, err = e.svc.JobStart(e.as(token), service.JobStartRequest{
+		ProjectID: e.prj, Kind: "image.edit", Args: json.RawMessage(bad),
+	})
+
+	se, ok := svcErr(err)
+	if !ok || se.Path != "args" {
+		t.Fatalf("an unknown member: %v", err)
+	}
+
+	for _, m := range []string{"strokes", "base", "expand", "scale"} {
+		if !strings.Contains(se.Message, m) {
+			t.Errorf("the refusal does not name %s: %s", m, se.Message)
+		}
+	}
+
+	if e.api.edits.Load() != 0 {
+		t.Fatal("a job waiting for approval reached the provider")
+	}
+}
+
 func TestImageRetouch_ACroppedLayerIsRefusedAndTheLimitOfTheCanvasHolds(t *testing.T) {
 	t.Parallel()
 

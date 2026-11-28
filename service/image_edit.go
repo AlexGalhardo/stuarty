@@ -165,7 +165,7 @@ func (s *svc) editConnection(
 }
 
 func (s *svc) prepareImageEdit(ctx context.Context, req JobStartRequest) (Prepared, error) {
-	const members = "image_id, operation, model and, by operation, layer_id, prompt and size"
+	const members = "image_id, operation, model and, by operation, layer_id, prompt, size, strokes, base, expand and scale"
 
 	args, aerr := decodeGenerateArgs[ImageModelArgs](req.Args, "connection_id, "+members)
 	if aerr != nil {
