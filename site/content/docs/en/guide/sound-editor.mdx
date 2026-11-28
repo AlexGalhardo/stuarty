@@ -1,0 +1,59 @@
+---
+title: "The Sound Editor"
+description: "Edit a voice-over or a podcast on its own tracks: clips, fades, effects, loudness targets, chapters and an export to WAV, FLAC, MP3, AAC or Opus, with the same history an agent uses."
+---
+
+## You will learn
+
+- how to open a sound from a file, a recording or your library, with no project;
+- the tracks, clips, effects and loudness tools of the editor;
+- how to export a file at a loudness target, and how an agent does the same.
+
+## The idea
+
+A sound is a document of tracks (voice, music, effects), each with clips that point at a file of your library, an effect chain and volume and pan envelopes, plus a master chain, a loudness target and markers that can be chapters. Nothing changes your files: a clip is a window on one, so you can trim, split and move it back as you like. Every position is a whole sample, so the same edits give the same sound on every machine.
+
+You edit it in **Sound editor**; an agent edits it with the commands of the `audio` domain. Both send the same commands to the same core and share one history. What you hear in the editor and the exported file are made by the same engine, so they match.
+
+## Quick start
+
+1. Open **Sound editor** in the sidebar. Drop a WAV, MP3, FLAC, M4A, OGG or Opus file (or a video whose audio you want) on **Drop a sound file here**, choose **Record** to record a take from the microphone, or **Create empty sound**. No project is needed. A double click on a sound in **Sounds** opens it here too.
+2. The clip is on a voice track, with its waveform; the spectrogram and the loudness meters are under the time line. Drag a clip to move it, drag its edges to trim it, and use **Split at playhead**, **Duplicate** and **Delete**. The inspector sets the gain, the fades and the speed of the selected clip.
+3. In **Effects**, add an equaliser, a compressor, a de-esser, a noise gate, noise reduction, a reverb, a delay or a limiter to a track or to the master, or apply a preset such as **Studio voice** or **Podcast**. Every parameter has its help; the equaliser curve is the response the engine computes, and you can drag its bands.
+4. In **Normalize the mix**, pick **YouTube -14**, **Podcast -16**, **Mono podcast -19** or **Broadcast -23**, or type a target. The export reaches it within 0.5 LU and keeps the true peak at or under -1 dBTP.
+5. Choose **Export**: WAV (16, 24 or 32-bit float), FLAC, MP3, AAC or Opus, with a title and an artist. The file is checked after it is written, and the dialog shows its measured loudness and true peak. **Also keep it in Sound Assets** puts it in your library, and **Send to video editor** adds it to the media of a project.
+
+The keyboard: Space plays and pauses, `S` splits the selected clip at the playhead, `M` adds a marker, `Delete` removes the selected clip, `Ctrl+Z` and `Ctrl+Shift+Z` undo and redo, and the arrows move the playhead.
+
+From a terminal, the same flow:
+
+```bash
+stuarty sound:create --path ./take-1.wav --name "Episode 12"
+stuarty sound:show aud_7k2m9x4q1b
+stuarty sound:edit aud_7k2m9x4q1b fx.apply_preset target=master preset=studio
+stuarty sound:edit aud_7k2m9x4q1b loudness.normalize preset=podcast_stereo
+stuarty sound:analyze aud_7k2m9x4q1b
+stuarty sound:export aud_7k2m9x4q1b --format mp3 --bitrate 192 --title "Episode 12"
+```
+
+`sound:show` describes the document in words: the tracks, the clips with their times, the effects, the markers, the target and the findings. `sound:undo` and `sound:redo` undo and redo the last step of whoever calls them.
+
+## Chapters and versions
+
+A marker is a named point; switch **Chapter** on and it becomes a chapter of the exported file: MP3 and AAC carry real chapters, FLAC and Opus carry them as `CHAPTER` comments, and a WAV has none. **Versions** names a revision so you can compare it or go back to it as a new step, as `sound:checkpoint:create`, `sound:diff` and `sound:revert` do from a terminal.
+
+## For an agent
+
+The domain has 33 edit operations (`audio`, `track`, `clip`, `envelope`, `fx`, `master`, `loudness` and `marker` namespaces); [the audio domain](/docs/agents/domain-audio) lists them. Over MCP the tools `edit` and `history` take `domain=audio` with the id of the sound in `image_id`, and the tool `image` with `domain=audio` creates, lists, shows, exports and measures a sound.
+
+## Common mistakes
+
+- Expecting a louder file from the gain alone. With a loudness target, the export sets the level; change the target instead.
+- Looking for a time stretch. A change of speed changes the pitch, as a tape does.
+- Exporting a WAV with chapters. A WAV carries none; export MP3 or AAC.
+
+## Next steps
+
+- [Studio voice](/docs/guide/studio-voice)
+- [The asset library](/docs/guide/asset-library)
+- [The audio domain, for agents](/docs/agents/domain-audio)

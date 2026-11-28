@@ -141,6 +141,11 @@ export const navigation: NavCategory[] = [
 	},
 	{
 		dir: "guide",
+		title: "Sound",
+		pages: ["sound-editor"],
+	},
+	{
+		dir: "guide",
 		title: "AI providers",
 		pages: ["ai-providers", "agent-chat", "memory-skills-prompts"],
 	},
