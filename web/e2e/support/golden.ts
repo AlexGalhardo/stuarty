@@ -47,6 +47,13 @@ export const GOLDEN = fileURLToPath(
 	new URL("../../../engine/export/testdata/golden/", import.meta.url),
 );
 
+export interface GoldenTransition {
+	kind: string;
+	duration: number;
+	direction?: string;
+	color?: string;
+}
+
 export interface GoldenItem {
 	type: "clip" | "text" | "caption" | "shape";
 	track: string;
@@ -79,8 +86,10 @@ export interface GoldenItem {
 		string,
 		{ t: number; value: number; easing?: string; bezier?: number[] }[]
 	>;
-	transition_in?: { kind: string; duration: number };
-	transition_out?: { kind: string; duration: number };
+	speed_curve?: Record<string, unknown>[];
+	lgg?: Record<string, unknown>;
+	transition_in?: GoldenTransition;
+	transition_out?: GoldenTransition;
 	text?: string;
 	style?: Record<string, unknown>;
 	words?: { text: string; start: number; duration: number }[];
@@ -295,10 +304,21 @@ export function buildOperations(
 			if (item.source_in) add.source_in = frames(item.source_in);
 			if (item.fit) add.fit = item.fit;
 			ops.push({ op: "clip.add", args: add });
-			if (item.speed) {
+			if (item.speed_curve) {
+				ops.push({
+					op: "clip.set_speed",
+					args: { item_id: id, curve: item.speed_curve },
+				});
+			} else if (item.speed) {
 				ops.push({
 					op: "clip.set_speed",
 					args: { item_id: id, speed: item.speed },
+				});
+			}
+			if (item.lgg) {
+				ops.push({
+					op: "clip.set_color_wheels",
+					args: { item_id: id, ...item.lgg },
 				});
 			}
 			if (item.crop) {
@@ -486,6 +506,8 @@ export function buildOperations(
 						edge,
 						kind: t.kind,
 						duration: frames(t.duration),
+						...(t.direction ? { direction: t.direction } : {}),
+						...(t.color ? { color: t.color } : {}),
 					},
 				});
 			}
