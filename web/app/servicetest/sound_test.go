@@ -366,6 +366,13 @@ func TestSecurity_T185_SoundOfAnotherUserIsAsUnknownAsOneThatDoesNotExist(t *tes
 	if _, err := e.svc.SoundList(limited, service.SoundListRequest{}); code(err) != service.CodeForbidden {
 		t.Fatalf("a project key lists sounds: %v", err)
 	}
+
+	// keepSoundExport relies on this refusal to never keep a file in the library for a project key.
+	if _, err := e.svc.SoundExport(
+		limited, service.SoundExportRequest{SoundID: id, ToLibrary: true},
+	); code(err) != service.CodeForbidden {
+		t.Fatalf("a project key exports a sound to the library: %v", err)
+	}
 }
 
 func TestSoundFileNamesAreChecked(t *testing.T) {
