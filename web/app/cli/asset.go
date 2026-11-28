@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/asset"
 	"github.com/AlexGalhardo/stuarty/service"
@@ -321,6 +322,103 @@ var assetRenameCmd = &spec{
 		}
 
 		res, err := c.svc.AssetRename(ctx, service.AssetRenameRequest{Hash: hash, Name: c.args.str("name")})
+		if err != nil {
+			return nil, err
+		}
+
+		return &output{value: res, text: res.Text}, nil
+	},
+}
+
+var assetImportCmd = &spec{
+	name:    "asset:import",
+	summary: "bring files into the library with no project (and keep a copy there), or into a project",
+	usage: []string{
+		"stuarty asset:import <path>... [--wait] [--timeout d] [--no-library --project <id>] [--timeline <id>]",
+		"stuarty asset:import --hash sha256:...   (keep a file a project holds in the library)",
+		"origin and reuse: [--origin-kind k] [--origin-source s] [--provider p] [--model m] [--prompt t] [--rights-note t] [--tag t] [--reusable] [--description t] [--sound-kind k]",
+	},
+	example:    "stuarty asset:import ~/Music/theme.wav --sound-kind music --wait --json",
+	positional: true,
+	globals:    []string{"wait", "timeout", "dry-run"},
+	write:      true,
+	flags: append([]flagDef{
+		{Name: "project", Kind: kindString, Usage: "also use the files in this project"},
+		{Name: "timeline", Kind: kindString, Usage: "the timeline of the project; needed when it has several"},
+		{
+			Name: "no-library", Kind: kindBool,
+			Usage: "use the files only in the project: no copy is kept in the library (needs --project)",
+		},
+	}, libraryFlags()...),
+	run: func(ctx context.Context, c *call) (*output, error) {
+		paths := c.args.Positional
+		hashes := c.args.all("hash")
+
+		if len(paths)+len(hashes) == 0 {
+			return nil, validation("", "asset:import needs at least one path or --hash.")
+		}
+
+		abs := make([]string, len(paths))
+
+		for i, p := range paths {
+			var err error
+			if abs[i], err = c.rt.abs(p); err != nil {
+				return nil, err
+			}
+		}
+
+		if err := c.noWaitInProcess(); err != nil {
+			return nil, err
+		}
+
+		req := service.AssetImportRequest{
+			Paths: abs, Hashes: hashes, ProjectID: c.args.str("project"), TimelineID: c.args.str("timeline"),
+			DryRun: c.args.boolean("dry-run"),
+		}
+
+		if c.args.boolean("no-library") {
+			req.SaveToLibrary = new(false)
+		}
+
+		if c.args.boolean("wait") {
+			req.WaitMS = int(min(c.args.timeout(), 25*time.Second).Milliseconds())
+		}
+
+		req.Origin, req.Info = importBlocks(c.args)
+
+		res, err := c.svc.AssetImport(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+
+		out := &output{value: res, text: res.Text}
+		if res.Failed > 0 {
+			out.exit = ExitFailure
+		}
+
+		return out, nil
+	},
+}
+
+var assetUnlinkCmd = &spec{
+	name:    "asset:unlink",
+	summary: "take a file out of a project, or out of the library when no project is given; the bytes stay",
+	usage: []string{
+		"stuarty asset:unlink <hash> [--project <id>]",
+	},
+	example:    "stuarty asset:unlink sha256:3b4c0a1d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b --project prj_7k2m9x4q1b",
+	positional: true,
+	write:      true,
+	flags: []flagDef{
+		{Name: "project", Kind: kindString, Usage: "the project to take the file out of; without it the library lets go of the file"},
+	},
+	run: func(ctx context.Context, c *call) (*output, error) {
+		hash, err := assetHash(c, "asset:unlink")
+		if err != nil {
+			return nil, err
+		}
+
+		res, err := c.svc.AssetUnlink(ctx, service.AssetUnlinkRequest{Hash: hash, ProjectID: c.args.str("project")})
 		if err != nil {
 			return nil, err
 		}

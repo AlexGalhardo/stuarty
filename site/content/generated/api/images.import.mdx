@@ -32,6 +32,7 @@ Content type `application/json`.
 | `name` | `string` | no | The name of the new document, or of the layer when image_id is given; default the name of the file. |
 | `path` | `string` | no | An absolute path to an image file on the machine of the server, read with the rules of media:import. |
 | `preset` | `string` | no | The canvas of a new document: video_thumbnail, square_post or vertical_cover. |
+| `save_to_library` | `boolean` or `null` | no | Keep a copy of the file in the asset library as well; default false. |
 | `wait_ms` | `integer` | no | How long to wait for the ingest of the file, 0 to 25000; default 10000. |
 | `width` | `integer` | no | The canvas of a new document, with height; default the size of the file when it fits 4096. |
 

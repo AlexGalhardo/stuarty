@@ -99,6 +99,8 @@ var commandDomains = map[string]string{
 	"asset:tag":     command.DomainAsset,
 	"asset:rename":  command.DomainAsset,
 	"asset:path":    command.DomainAsset,
+	"asset:import":  command.DomainAsset,
+	"asset:unlink":  command.DomainAsset,
 
 	"motion:brief":   command.DomainVideo,
 	"motion:check":   command.DomainVideo,

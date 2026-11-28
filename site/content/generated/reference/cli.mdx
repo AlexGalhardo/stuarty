@@ -162,6 +162,108 @@ Example:
 stuarty project:restore prj_7k2m9x4q1b
 ```
 
+## `video:standalone-list`
+
+List standalone video editor sessions
+
+```text
+stuarty video:standalone-list [--state active|trashed|all] [--cursor c] [--limit n]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--state` | string | `active` | active, trashed or all |
+| `--cursor` | string |  | continue a list from this cursor |
+| `--limit` | integer | `20` | items per page |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty video:standalone-list --json
+```
+
+## `video:quick-open`
+
+Open a standalone video editor session from a file, library asset or blank preset
+
+```text
+stuarty video:quick-open [path] [--asset sha256:...] [--preset 9:16|16:9|1:1|4:5] [--name n]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--path` | string |  | path to a video file to import onto V1 |
+| `--asset` | string |  | sha256: content hash of a library asset to open |
+| `--preset` | string |  | canvas preset: 9:16, 16:9, 1:1 or 4:5 |
+| `--fps` | string |  | frame rate, e.g. 30 or 30000/1001 |
+| `--name` | string |  | title for the standalone edit |
+| `--wait-ms` | integer |  | milliseconds to wait for ingest (0 to 25000) |
+| `--id` | string |  | optional prj_ identifier |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty video:quick-open ./clip.mp4 --json
+```
+
+## `video:promote`
+
+Promote a standalone video session into a full production project
+
+```text
+stuarty video:promote <id> --name <n> --description <t> --specific ... --due <date>
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--name` | string |  | project name: 4 to 32 letters, digits and single spaces (required) |
+| `--description` | string |  | project description: 64 to 1024 characters (required) |
+| `--specific` | string |  | SMART goal: specific, 16 to 280 characters (required) |
+| `--measurable` | string |  | SMART goal: measurable, 16 to 280 characters (required) |
+| `--achievable` | string |  | SMART goal: achievable, 16 to 280 characters (required) |
+| `--relevant` | string |  | SMART goal: relevant, 16 to 280 characters (required) |
+| `--time-bound` | string |  | SMART goal: time-bound, 16 to 280 characters (required) |
+| `--due` | string |  | SMART goal due date, YYYY-MM-DD (required) |
+| `--kind` | string |  | project kind: video (default), text, image or undecided |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--project`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty video:promote prj_7k2m9x4q1b --name "Launch teaser" --description "..." --specific "..." --measurable "..." --achievable "..." --relevant "..." --time-bound "..." --due 2027-03-31
+```
+
+## `image:quick-open`
+
+Open a standalone image document from a workspace asset hash or file path
+
+```text
+stuarty image:quick-open [path|--asset sha256:...] [--name n] [--preset p]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--asset` | string |  | sha256: content hash of an image in the workspace library |
+| `--path` | string |  | path to an image file on disk |
+| `--name` | string |  | name for the new image document |
+| `--preset` | string |  | optional canvas preset |
+| `--width` | integer |  | optional canvas width (1 to 4096) |
+| `--height` | integer |  | optional canvas height (1 to 4096) |
+| `--wait-ms` | integer |  | milliseconds to wait for ingest (0 to 25000) |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty image:quick-open --asset sha256:... --json
+```
+
 ## `edit`
 
 Apply a batch of operations to a project (its lint block is lint_scope fast: lint runs every rule)
@@ -1702,7 +1804,7 @@ stuarty recording:sources --json
 Start recording a display or a window (for a person in the app; the local token is refused)
 
 ```text
-stuarty recording:start --project <id> --kind display|window --source <id> [--fps 24|30|60] [--microphone <id>|default] [--system-audio] [--camera <id>] [--events]
+stuarty recording:start [--project <id>] --kind display|window --source <id> [--fps 24|30|60] [--microphone <id>|default] [--system-audio] [--camera <id>] [--events]
 stuarty recording:start --recording <id of a prepared recording>
 ```
 
@@ -1831,13 +1933,17 @@ stuarty recording:show rec_0123456789
 
 ## `recording:list`
 
-List the recordings of a project that you may see, newest first
+List recordings that you may see, newest first
 
 ```text
-stuarty recording:list --project <id>
+stuarty recording:list [--project <id>]
 ```
 
-Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--project`.
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--project` | string |  | the project (default $STUARTY_PROJECT) |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
 
 Example:
 
@@ -2800,6 +2906,65 @@ Example:
 
 ```bash
 stuarty asset:path sha256:3b4c0a1d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b
+```
+
+## `asset:import`
+
+Bring files into the library with no project (and keep a copy there), or into a project
+
+```text
+stuarty asset:import <path>... [--wait] [--timeout d] [--no-library --project <id>] [--timeline <id>]
+stuarty asset:import --hash sha256:...   (keep a file a project holds in the library)
+origin and reuse: [--origin-kind k] [--origin-source s] [--provider p] [--model m] [--prompt t] [--rights-note t] [--tag t] [--reusable] [--description t] [--sound-kind k]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--project` | string |  | also use the files in this project |
+| `--timeline` | string |  | the timeline of the project; needed when it has several |
+| `--no-library` | boolean |  | use the files only in the project: no copy is kept in the library (needs --project) |
+| `--hash` | string, repeatable |  | the hash of a file of the library to use in the project, in place of a path |
+| `--origin-kind` | string |  | imported (default), generated, fetched_by_agent or rendered_externally |
+| `--origin-source` | string |  | a path, a URL or a tool name, as plain text (required for fetched_by_agent and rendered_externally) |
+| `--provider` | string |  | the provider that generated the files (required for generated) |
+| `--model` | string |  | the model that generated the files (required for generated) |
+| `--prompt` | string |  | the prompt that generated the files |
+| `--cost-micros` | integer |  | what the files cost, in millionths of a US dollar |
+| `--engine` | string |  | the motion engine that rendered the files (rendered_externally) |
+| `--engine-version` | string |  | the version of that engine (rendered_externally) |
+| `--render-key` | string |  | a stable name for the animation, the same each time it is rendered again (rendered_externally) |
+| `--rights-note` | string |  | your own record of the licence or the permission (required for fetched_by_agent) |
+| `--tag` | string, repeatable |  | a tag for the files; repeat it or give a comma list |
+| `--reusable` | boolean |  | mark the files to be offered again |
+| `--description` | string |  | what the files are, in your words |
+| `--sound-kind` | string |  | music, voice or effect, for the audio files |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`, `--wait`, `--timeout`, `--dry-run`.
+
+Example:
+
+```bash
+stuarty asset:import ~/Music/theme.wav --sound-kind music --wait --json
+```
+
+## `asset:unlink`
+
+Take a file out of a project, or out of the library when no project is given; the bytes stay
+
+```text
+stuarty asset:unlink <hash> [--project <id>]
+```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--project` | string |  | the project to take the file out of; without it the library lets go of the file |
+
+Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
+
+Example:
+
+```bash
+stuarty asset:unlink sha256:3b4c0a1d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b --project prj_7k2m9x4q1b
 ```
 
 ## `motion:brief`

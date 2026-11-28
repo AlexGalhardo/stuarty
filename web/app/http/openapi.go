@@ -99,6 +99,7 @@ func (h *apiHandler) completeOpenAPI(doc *openapi.Document) {
 	describeStepBodies(doc)
 	describeImageFileImport(doc)
 	describeStandaloneVideoUpload(doc)
+	describeAssetUpload(doc)
 
 	op, ok := doc.Components.Schemas["Operation"]
 	if !ok {
@@ -453,9 +454,50 @@ func describeImageFileImport(doc *openapi.Document) {
 					"Makes a retry return the first answer; the Idempotency-Key header does the same.",
 				),
 				{
+					Name: "save_to_library", In: "query", Description: "Keep a copy in the asset library as well (default false).",
+					Schema: openapi.Schema{"type": "boolean"},
+				},
+				{
 					Name: "dry_run", In: "query", Description: "Validate and report, change nothing.",
 					Schema: openapi.Schema{"type": "boolean"},
 				},
+			}
+		}
+	}
+}
+
+// describeAssetUpload documents what the handler reads: the file is one multipart part named file or the whole
+// body, and every other member is a query parameter (SDD-011 section 14.13).
+func describeAssetUpload(doc *openapi.Document) {
+	for _, item := range doc.Paths {
+		for _, op := range item {
+			if op == nil || op.OperationID != "assets.upload" {
+				continue
+			}
+
+			op.RequestBody = &openapi.RequestBody{
+				Required: true,
+				Content: map[string]openapi.MediaType{
+					"application/octet-stream": {Schema: openapi.Schema{"type": "string", "format": "binary"}},
+					"multipart/form-data": {Schema: openapi.Schema{
+						"type":       "object",
+						"properties": map[string]any{"file": map[string]any{"type": "string", "format": "binary"}},
+						"required":   []string{"file"},
+					}},
+				},
+			}
+
+			param := func(name, typ, desc string) openapi.Parameter {
+				return openapi.Parameter{Name: name, In: "query", Description: desc, Schema: openapi.Schema{"type": typ}}
+			}
+
+			op.Parameters = []openapi.Parameter{
+				param("file_name", "string", "Name of the file; only its base name is kept."),
+				param("save_to_library", "boolean", "Keep a copy in the library (default true); false needs project_id."),
+				param("project_id", "string", "Also use the file in this project."),
+				param("timeline_id", "string", "The timeline of the project; required when it has several."),
+				param("wait_ms", "integer", "Wait up to this many milliseconds for ingest to finish."),
+				param("dry_run", "boolean", "Validate and report, change nothing."),
 			}
 		}
 	}

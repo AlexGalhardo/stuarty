@@ -91,7 +91,7 @@ func AgentDocsInputs() agentdocs.Inputs {
 	for _, s := range []*spec{
 		revertCmd, diffCmd, checkpointCreateCmd, checkpointListCmd, checkpointRenameCmd, checkpointRemoveCmd, agentDocs,
 		imageImport, imageRevert, imageDiff, imageCheckpointCreate, imageCheckpointList, imageCheckpointRename,
-		imageCheckpointRemove, assetRenameCmd, assetPathCmd,
+		imageCheckpointRemove, assetRenameCmd, assetPathCmd, assetImportCmd, assetUnlinkCmd,
 	} {
 		inLibrary[s.name] = true
 	}

@@ -31,6 +31,7 @@ Content type `application/json`. Schema: [`AssetResult`](/docs/api/schemas#asset
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `allocations` | array of [`Allocation`](/docs/api/schemas#allocation) | no |  |
 | `bytes` | `integer (int64)` or `null` | no |  |
 | `created_at` | `string` | no |  |
 | `created_by` | `string` | no |  |
@@ -39,6 +40,7 @@ Content type `application/json`. Schema: [`AssetResult`](/docs/api/schemas#asset
 | `hash` | `string` | no |  |
 | `height` | `integer` | no |  |
 | `kind` | `string` | no |  |
+| `library_only` | `boolean` | no |  |
 | `name` | `string` | no |  |
 | `origin` | [`Origin`](/docs/api/schemas#origin) | no |  |
 | `poster` | [`Poster`](/docs/api/schemas#poster) or `any` or `null` or `null` | no |  |
@@ -233,6 +235,15 @@ puts "#{response.code} #{response.body}"
 
 ```json title="200"
 {
+  "allocations": [
+    {
+      "project_id": "string",
+      "project_name": "string",
+      "target_id": "string",
+      "target_kind": "string",
+      "target_title": "string"
+    }
+  ],
   "bytes": 0,
   "created_at": "string",
   "created_by": "string",
@@ -241,6 +252,7 @@ puts "#{response.code} #{response.body}"
   "hash": "string",
   "height": 0,
   "kind": "string",
+  "library_only": false,
   "name": "string",
   "origin": {
     "cost_micros": 0,
@@ -270,6 +282,7 @@ puts "#{response.code} #{response.body}"
   "untrusted_notice": "string",
   "uses": [
     {
+      "allocations": [],
       "asset_id": "string",
       "name": "string",
       "project_id": "string",

@@ -46,6 +46,7 @@ Content type `application/json`. Schema: [`ProjectDescribeResult`](/docs/api/sch
 | `next_post_at` | `string (date-time)` or `null` | no |  |
 | `production` | [`Production`](/docs/api/schemas#production) | no |  |
 | `project_id` | `string` | no |  |
+| `standalone` | `boolean` | no |  |
 | `state` | `string` | no |  |
 | `text` | `string` | no |  |
 | `text_summary` | [`TextSummary`](/docs/api/schemas#textsummary) or `any` or `null` or `null` | no |  |
@@ -272,6 +273,7 @@ puts "#{response.code} #{response.body}"
     "timelines": 0
   },
   "project_id": "string",
+  "standalone": false,
   "state": "string",
   "text": "string",
   "text_summary": {

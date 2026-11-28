@@ -425,6 +425,7 @@ func (h *apiHandler) registerAll() {
 	register(h, "assets.tag", h.assetTag)
 	register(h, "assets.rename", h.assetRename)
 	register(h, "assets.reveal", h.assetReveal)
+	h.registerAssetImport()
 	register(h, "fonts.import", h.fontImport)
 	register(h, "brand.get", h.brandKitGet)
 	register(h, "brand.set", h.brandKitSet)

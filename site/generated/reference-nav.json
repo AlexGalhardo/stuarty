@@ -49,6 +49,10 @@
         "projects.trash",
         "projects.undo",
         "projects.bundle.import",
+        "standalone.videos.list",
+        "standalone.videos.create",
+        "standalone.videos.promote",
+        "standalone.videos.upload",
         "trash.empty"
       ]
     },
@@ -61,7 +65,10 @@
         "assets.rename",
         "assets.reveal",
         "assets.tag",
+        "assets.unlink",
         "assets.uses",
+        "assets.import",
+        "assets.upload",
         "media.list",
         "media.import",
         "media.inspect",
@@ -225,6 +232,7 @@
         "images.redo",
         "images.revert",
         "images.undo",
+        "images.from_asset",
         "images.import",
         "images.import_file"
       ]
@@ -283,6 +291,7 @@
       "pages": [
         "projects.recordings",
         "recording.sources",
+        "recordings.list",
         "recordings.start",
         "recordings.get",
         "recordings.cancel",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/AlexGalhardo/stuarty/core/asset"
 	"github.com/AlexGalhardo/stuarty/core/command"
@@ -114,7 +115,47 @@ func importBlocks(rawOrigin, rawInfo json.RawMessage) (*asset.Origin, *service.A
 
 // libraryEdit is media_import with a hash and no paths: the description, the rights note and the reuse mark are
 // set, then the tags are added and removed, then the file is renamed when info.name is given.
-func libraryEdit(ctx context.Context, svc service.Service, hash string, rawInfo json.RawMessage) (*toolOutput, error) {
+// libraryImport is media_import with paths and no project_id: the files are brought into the library (SDD-011
+// section 14.13), or, for hashes (sha256:...), kept in it.
+func libraryImport(
+	ctx context.Context,
+	svc service.Service,
+	paths []string,
+	waitMS *int,
+	rawOrigin, rawInfo json.RawMessage,
+) (*toolOutput, error) {
+	origin, info, err := importBlocks(rawOrigin, rawInfo)
+	if err != nil {
+		return nil, err
+	}
+
+	req := service.AssetImportRequest{WaitMS: defaultImportWaitMS, Origin: origin, Info: info}
+	if waitMS != nil {
+		req.WaitMS = *waitMS
+	}
+
+	for _, p := range paths {
+		if strings.HasPrefix(p, "sha256:") {
+			req.Hashes = append(req.Hashes, p)
+		} else {
+			req.Paths = append(req.Paths, p)
+		}
+	}
+
+	res, err := svc.AssetImport(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	return &toolOutput{value: res, text: res.Text, isError: len(res.Assets) > 0 && res.Imported == 0}, nil
+}
+
+func libraryEdit(
+	ctx context.Context,
+	svc service.Service,
+	hash, projectID string,
+	rawInfo json.RawMessage,
+) (*toolOutput, error) {
 	var in struct {
 		Tags       []string `json:"tags"`
 		RemoveTags []string `json:"remove_tags"`
@@ -123,10 +164,20 @@ func libraryEdit(ctx context.Context, svc service.Service, hash string, rawInfo 
 		RightsNote *string  `json:"rights_note"`
 		Name       *string  `json:"name"`
 		SoundKind  *string  `json:"sound_kind"`
+		Unlink     bool     `json:"unlink"`
 	}
 
 	if err := strict(rawInfo, "info", &in); err != nil {
 		return nil, err
+	}
+
+	if in.Unlink {
+		res, err := svc.AssetUnlink(ctx, service.AssetUnlinkRequest{Hash: hash, ProjectID: projectID})
+		if err != nil {
+			return nil, err
+		}
+
+		return &toolOutput{value: res, text: res.Text}, nil
 	}
 
 	var res *service.AssetResult

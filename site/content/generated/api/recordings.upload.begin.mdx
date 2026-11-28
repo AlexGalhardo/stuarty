@@ -26,7 +26,7 @@ Content type `application/json`.
 | `camera` | `boolean` | no | A second track, the camera, will be uploaded. |
 | `container` | `webm`, `mp4` | yes | What the browser records: webm or mp4.. min length 1 |
 | `label` | `string` | no | Optional plain text about what was shared. |
-| `project_id` | `string` | yes | The project the recording will join once a person adds it.. min length 1 |
+| `project_id` | `string` | no | The recording destination. Omit to create a standalone recording. |
 
 ## Responses
 
@@ -119,8 +119,7 @@ curl -X POST "http://127.0.0.1:7878/api/v1/recordings/upload" \
   -H "Authorization: Bearer $STUARTY_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-  "container": "webm",
-  "project_id": "string"
+  "container": "webm"
 }'
 ```
 
@@ -134,7 +133,6 @@ response = requests.post(
     headers={"Authorization": f"Bearer {os.environ['STUARTY_KEY']}"},
     json={
         "container": "webm",
-        "project_id": "string",
     },
     timeout=30,
 )
@@ -150,8 +148,7 @@ const response = await fetch("http://127.0.0.1:7878/api/v1/recordings/upload", {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    "container": "webm",
-    "project_id": "string"
+    "container": "webm"
   }),
 });
 if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
@@ -171,8 +168,7 @@ import (
 
 func main() {
 	body := strings.NewReader(`{
-  "container": "webm",
-  "project_id": "string"
+  "container": "webm"
 }`)
 	req, err := http.NewRequest("POST", "http://127.0.0.1:7878/api/v1/recordings/upload", body)
 	if err != nil {
@@ -207,8 +203,7 @@ curl_setopt_array($ch, [
         "Content-Type: application/json",
     ],
     CURLOPT_POSTFIELDS => '{
-  "container": "webm",
-  "project_id": "string"
+  "container": "webm"
 }',
 ]);
 
@@ -233,8 +228,7 @@ public class Example {
             .header("Content-Type", "application/json")
             .method("POST", HttpRequest.BodyPublishers.ofString("""
                 {
-                  "container": "webm",
-                  "project_id": "string"
+                  "container": "webm"
                 }
                 """))
             .build();
@@ -259,8 +253,7 @@ request.Headers.Authorization = new AuthenticationHeaderValue(
     "Bearer", Environment.GetEnvironmentVariable("STUARTY_KEY"));
 request.Content = new StringContent("""
 {
-  "container": "webm",
-  "project_id": "string"
+  "container": "webm"
 }
 """, Encoding.UTF8, "application/json");
 
@@ -277,8 +270,7 @@ request = Net::HTTP::Post.new(uri)
 request["Authorization"] = "Bearer #{ENV.fetch('STUARTY_KEY')}"
 request["Content-Type"] = "application/json"
 request.body = '{
-  "container": "webm",
-  "project_id": "string"
+  "container": "webm"
 }'
 
 response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https") do |http|

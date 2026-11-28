@@ -193,6 +193,26 @@
         },
         "type": "object"
       },
+      "Allocation": {
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          },
+          "target_title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ApprovalListResult": {
         "properties": {
           "next_cursor": {
@@ -280,6 +300,35 @@
         },
         "type": "object"
       },
+      "AssetImportResult": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedAsset"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "imported": {
+            "type": "integer"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "save_to_library": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "untrusted_notice": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AssetInfo": {
         "properties": {
           "description": {
@@ -350,6 +399,12 @@
       },
       "AssetResult": {
         "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            },
+            "type": "array"
+          },
           "bytes": {
             "format": "int64",
             "type": [
@@ -378,6 +433,9 @@
           },
           "kind": {
             "type": "string"
+          },
+          "library_only": {
+            "type": "boolean"
           },
           "name": {
             "type": "string"
@@ -440,6 +498,29 @@
             "type": "string"
           },
           "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetUnlinkResult": {
+        "properties": {
+          "allocations": {
+            "type": "integer"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "in_library": {
+            "type": "boolean"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "untrusted_notice": {
             "type": "string"
           }
         },
@@ -10967,6 +11048,12 @@
       },
       "Use": {
         "properties": {
+          "allocations": {
+            "items": {
+              "$ref": "#/components/schemas/Allocation"
+            },
+            "type": "array"
+          },
           "asset_id": {
             "type": "string"
           },
@@ -18103,6 +18190,230 @@
         "summary": "List the files of the library by content hash, with origin, tags and reuse"
       }
     },
+    "/api/v1/assets/import": {
+      "post": {
+        "operationId": "assets.import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dry_run": {
+                    "type": "boolean"
+                  },
+                  "hashes": {
+                    "description": "Hashes of files you already hold in a project: they are kept in the library.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "info": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/AssetInfo"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Tags, the reuse mark, a description and the sound kind for the files of the call."
+                  },
+                  "origin": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Origin"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where the files came from: kind imported (default), generated, fetched_by_agent or rendered_externally."
+                  },
+                  "paths": {
+                    "description": "Absolute paths on the machine of the server; at most 50 files with the hashes.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "project_id": {
+                    "description": "Also use the files in this project.",
+                    "type": "string"
+                  },
+                  "save_to_library": {
+                    "description": "Keep the files in the library (default true); false needs a project_id.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "timeline_id": {
+                    "description": "The timeline of the project; required when the project has several.",
+                    "type": "string"
+                  },
+                  "wait_ms": {
+                    "description": "0 to 25000: hold the call until the files are ready.",
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bring files into the library by path, with no project, or keep files a project holds"
+      }
+    },
+    "/api/v1/assets/upload": {
+      "post": {
+        "operationId": "assets.upload",
+        "parameters": [
+          {
+            "description": "Name of the file; only its base name is kept.",
+            "in": "query",
+            "name": "file_name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep a copy in the library (default true); false needs project_id.",
+            "in": "query",
+            "name": "save_to_library",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also use the file in this project.",
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The timeline of the project; required when it has several.",
+            "in": "query",
+            "name": "timeline_id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Wait up to this many milliseconds for ingest to finish.",
+            "in": "query",
+            "name": "wait_ms",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Validate and report, change nothing.",
+            "in": "query",
+            "name": "dry_run",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetImportResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload a file into the library with no project, or into a project"
+      }
+    },
     "/api/v1/assets/{hash}": {
       "get": {
         "operationId": "assets.get",
@@ -18479,6 +18790,81 @@
           }
         ],
         "summary": "Add and remove the tags of a file"
+      }
+    },
+    "/api/v1/assets/{hash}/unlink": {
+      "post": {
+        "operationId": "assets.unlink",
+        "parameters": [
+          {
+            "description": "sha256: and 64 hex digits, as the library lists it.",
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "project_id": {
+                    "description": "The project to take the file out of; leave it out to remove the file from the library.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetUnlinkResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a file out of one project, or out of the library when no project is named"
       }
     },
     "/api/v1/assets/{hash}/uses": {
@@ -21139,6 +21525,13 @@
                     "description": "The canvas of a new document: video_thumbnail, square_post or vertical_cover.",
                     "type": "string"
                   },
+                  "save_to_library": {
+                    "description": "Keep a copy of the file in the asset library as well; default false.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
                   "wait_ms": {
                     "description": "How long to wait for the ingest of the file, 0 to 25000; default 10000.",
                     "type": "integer"
@@ -21273,6 +21666,14 @@
             "name": "idempotency_key",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Keep a copy in the asset library as well (default false).",
+            "in": "query",
+            "name": "save_to_library",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
