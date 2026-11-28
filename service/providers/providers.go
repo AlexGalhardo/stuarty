@@ -45,6 +45,11 @@ type Descriptor struct {
 	DefaultEndpoint string `json:"default_endpoint"`
 	// DocsURL is where the person finds the key. It is shown and never called.
 	DocsURL string `json:"docs_url"`
+	// MediaHosts are the hosts the documentation of the provider names for the files it makes, which a new
+	// connection lists besides the host of its endpoint (epic 109). A provider that documents none leaves it
+	// empty: the person adds the host a result names, and no result is fetched from a host the connection does
+	// not list.
+	MediaHosts []string `json:"media_hosts,omitempty"`
 }
 
 // Model is one entry of the catalogue of a provider.

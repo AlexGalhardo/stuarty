@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 
@@ -71,13 +72,32 @@ func readBounded(res *http.Response, limit int64) ([]byte, error) {
 func send(ctx context.Context, c connections.Credential, call *Call) (*http.Response, error) {
 	var body io.Reader = http.NoBody
 
-	if call.Body != nil {
+	contentType := ""
+
+	switch {
+	case call.Form != nil:
+		var buf bytes.Buffer
+
+		mw := multipart.NewWriter(&buf)
+
+		for k, v := range call.Form {
+			if err := mw.WriteField(k, v); err != nil {
+				return nil, err
+			}
+		}
+
+		if err := mw.Close(); err != nil {
+			return nil, err
+		}
+
+		body, contentType = &buf, mw.FormDataContentType()
+	case call.Body != nil:
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
 			return nil, err
 		}
 
-		body = bytes.NewReader(raw)
+		body, contentType = bytes.NewReader(raw), "application/json"
 	}
 
 	req, err := http.NewRequestWithContext(ctx, call.Method, URL(c, call.Path), body)
@@ -87,8 +107,8 @@ func send(ctx context.Context, c connections.Credential, call *Call) (*http.Resp
 
 	req.Header.Set("Accept", "application/json")
 
-	if call.Body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 
 	for k, v := range call.Header {
