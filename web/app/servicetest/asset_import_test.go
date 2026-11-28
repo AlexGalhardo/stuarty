@@ -195,11 +195,11 @@ func TestAssetUploadBoundsTheBodyAndKeepsOnlyTheBaseName(t *testing.T) {
 		t.Fatalf("a refused upload kept %d files", n)
 	}
 
-	res, err := m.svc.AssetUpload(ctx, upload(`..\..\..\etc/pass`+"‮"+`wd.mp4`, clipBytes))
+	res, err := m.svc.AssetUpload(ctx, upload(`..\..\..\etc/pass`+"\u202e"+`wd.mp4`, clipBytes))
 	hash := importedHash(t, res, err)
 
 	name := res.Assets[0].Name
-	if strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, '‮') || !strings.HasSuffix(name, "wd.mp4") {
+	if strings.ContainsAny(name, `/\`) || strings.ContainsRune(name, '\u202e') || !strings.HasSuffix(name, "wd.mp4") {
 		t.Errorf("name = %q", name)
 	}
 
