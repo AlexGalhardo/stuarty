@@ -4,11 +4,20 @@
     "allowed": [
       "rect",
       "rounded_rect",
-      "ellipse"
+      "ellipse",
+      "polygon",
+      "star",
+      "arrow",
+      "line",
+      "frame_arch",
+      "frame_circle",
+      "frame_star",
+      "frame_badge",
+      "frame_device"
     ]
   },
-  "hint": "Use one of: rect, rounded_rect, ellipse.",
-  "message": "args.shape is \"star\", which is not one of the accepted values.",
+  "hint": "Use one of: rect, rounded_rect, ellipse, polygon, star, arrow, line, frame_arch, frame_circle, frame_star, frame_badge, frame_device.",
+  "message": "args.shape is \"hexagon\", which is not one of the accepted values.",
   "op_index": 0,
   "path": "args.shape",
   "retryable": false

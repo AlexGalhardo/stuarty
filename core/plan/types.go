@@ -113,6 +113,10 @@ type Layer struct {
 	Effects    []timeline.Effect `json:"effects,omitempty"`
 	Transition *TransitionSpec   `json:"transition,omitempty"`
 
+	// Heal is the spot-heal stamps of an image layer (SDD-021 section 3.3). It is never sent to the renderer: the
+	// host draws them on the decoded picture before it hands the texture over (SDD-013 section 3.11.5).
+	Heal []HealSpec `json:"-"`
+
 	// FlipX and FlipY mirror the drawn source across the layer's own vertical or horizontal axis
 	// (SDD-004 §3.10); the quadrilateral and its rotation are the same.
 	FlipX bool `json:"flip_x,omitempty"`
@@ -213,6 +217,7 @@ type BitmapSpec struct {
 	ActiveWord int           `json:"active_word"` // -1 for none
 	Style      ResolvedStyle `json:"style"`
 	Shape      *ShapeSpec    `json:"shape,omitempty"`
+	Strokes    *StrokesSpec  `json:"strokes,omitempty"` // kind "strokes": the brush of a mask of an image
 	PixelScale float64       `json:"pixel_scale"`
 }
 
@@ -240,6 +245,54 @@ type ResolvedStyle struct {
 	Highlight           string  `json:"highlight,omitempty"`
 	HighlightColor      string  `json:"highlight_color,omitempty"`
 	HighlightBackground string  `json:"highlight_background,omitempty"`
+
+	// The text of an image document (SDD-021 section 3.3, SDD-013 section 3.11.5): the arc the lines bend along in
+	// degrees, the pixels added after each glyph and the gradient that fills the glyphs. Zero and nil mean none.
+	CurveArc      float64       `json:"curve_arc,omitempty"`
+	LetterSpacing float64       `json:"letter_spacing,omitempty"`
+	Gradient      *GradientSpec `json:"gradient,omitempty"`
+}
+
+// GradientSpec is a linear or radial gradient with its colours resolved to #RRGGBBAA (SDD-013 section 3.11.5):
+// Angle is in degrees and Offsets are in thousandths.
+type GradientSpec struct {
+	Kind  string         `json:"kind"`
+	Angle int            `json:"angle,omitempty"`
+	Stops []GradientStop `json:"stops"`
+}
+
+// GradientStop is one colour of a gradient at an offset of 0 to 1000.
+type GradientStop struct {
+	Offset int    `json:"offset"`
+	Color  string `json:"color"`
+}
+
+// StrokesSpec is the brush of a mask as the rasterizer draws it: a plane of Width by Height project pixels and the
+// strokes in project pixels (SDD-013 section 3.11.5).
+type StrokesSpec struct {
+	Width   float64      `json:"width"`
+	Height  float64      `json:"height"`
+	Base    string       `json:"base"` // "all" or "none"
+	Strokes []StrokeSpec `json:"strokes"`
+}
+
+// StrokeSpec is one brush stroke: a polyline of points [x, y], a radius and a feather in project pixels, and whether
+// it hides instead of reveals.
+type StrokeSpec struct {
+	Points  [][2]float64 `json:"points"`
+	Radius  float64      `json:"radius"`
+	Feather float64      `json:"feather,omitempty"`
+	Erase   bool         `json:"erase,omitempty"`
+}
+
+// HealSpec is one spot-heal stamp of an image layer, in pixels of its source (SDD-021 section 3.3).
+type HealSpec struct {
+	X       int `json:"x"`
+	Y       int `json:"y"`
+	FromX   int `json:"from_x"`
+	FromY   int `json:"from_y"`
+	Radius  int `json:"radius"`
+	Feather int `json:"feather,omitempty"`
 }
 
 // ShapeSpec is a shape item before scale.
@@ -251,6 +304,14 @@ type ShapeSpec struct {
 	Fill        string  `json:"fill"`
 	StrokeColor string  `json:"stroke_color"`
 	StrokeWidth float64 `json:"stroke_width"`
+
+	// The shapes of an image document (SDD-021 section 3.3): the sides of a polygon, the points of a star, the
+	// inner ratio of a star and the shaft of an arrow in thousandths, the thickness of a line in pixels, and a
+	// gradient in place of the flat fill. Zero and nil mean none.
+	Sides     int           `json:"sides,omitempty"`
+	Inner     int           `json:"inner,omitempty"`
+	Thickness float64       `json:"thickness,omitempty"`
+	Gradient  *GradientSpec `json:"gradient,omitempty"`
 }
 
 // Key is the SHA-256 of the canonical JSON of the spec plus BitmapVersion, as

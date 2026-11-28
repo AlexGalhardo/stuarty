@@ -1,0 +1,34 @@
+[
+  {
+    "id": "lyr_nnnnnnnnnn",
+    "kind": "layer.added",
+    "object": {
+      "fill": "#101820",
+      "gradient": {
+        "angle": 90,
+        "kind": "linear",
+        "stops": [
+          {
+            "color": "#FF6B00",
+            "offset": 0
+          },
+          {
+            "color": "#FFE600",
+            "offset": 1000
+          }
+        ]
+      },
+      "h": 720,
+      "id": "lyr_nnnnnnnnnn",
+      "kind": "fill",
+      "name": "Fill",
+      "opacity": 100,
+      "order": "zi",
+      "parent": "",
+      "visible": true,
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Use a value between 0 and 1000.",
+  "message": "The value of args.strokes[0].points[0].x is 1100, outside the accepted range.",
+  "op_index": 0,
+  "path": "args.strokes[0].points[0].x",
+  "retryable": false
+}

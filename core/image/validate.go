@@ -178,6 +178,7 @@ func (v *validator) layer(l *Layer, p string) {
 	}
 
 	v.look(l, p)
+	v.parity(l, p)
 
 	if l.Kind != KindGroup {
 		if l.W < 1 || l.H < 1 || l.W > MaxBoxSide || l.H > MaxBoxSide {
@@ -259,8 +260,8 @@ func (v *validator) text(l *Layer, p string) {
 }
 
 func (v *validator) shape(l *Layer, p string) {
-	if !slices.Contains([]string{ShapeRect, ShapeRoundedRect, ShapeEllipse}, l.Shape) {
-		v.add("shape", p+".shape", l.ID, "the shape %q is not rect, rounded_rect or ellipse", l.Shape)
+	if !slices.Contains(Shapes, l.Shape) {
+		v.add("shape", p+".shape", l.ID, "the shape %q is not one of the shapes of SDD-021 section 3.3", l.Shape)
 	}
 
 	if !ValidColour(l.Fill) {

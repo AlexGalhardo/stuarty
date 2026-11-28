@@ -1,0 +1,24 @@
+{
+  "args": {
+    "kind": "strokes",
+    "layer_id": "lyr_bbbbbbbbbb",
+    "strokes": [
+      {
+        "feather": 20,
+        "points": [
+          {
+            "x": 100,
+            "y": 100
+          },
+          {
+            "x": 400,
+            "y": 300
+          }
+        ],
+        "radius": 60
+      }
+    ],
+    "x": 10
+  },
+  "op": "layer.mask_set"
+}

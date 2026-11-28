@@ -1,0 +1,7 @@
+{
+  "args": {
+    "flip_x": true,
+    "layer_id": "lyr_eeeeeeeeee"
+  },
+  "op": "layer.set_flip"
+}

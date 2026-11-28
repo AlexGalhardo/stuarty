@@ -1,0 +1,34 @@
+[
+  {
+    "id": "lyr_nnnnnnnnnn",
+    "kind": "layer.added",
+    "object": {
+      "fill": "#FFFFFF",
+      "gradient": {
+        "kind": "radial",
+        "stops": [
+          {
+            "color": "#FF6B00",
+            "offset": 0
+          },
+          {
+            "color": "#FFE600",
+            "offset": 1000
+          }
+        ]
+      },
+      "h": 300,
+      "id": "lyr_nnnnnnnnnn",
+      "kind": "shape",
+      "name": "Shape",
+      "opacity": 100,
+      "order": "zi",
+      "parent": "",
+      "shape": "ellipse",
+      "visible": true,
+      "w": 300,
+      "x": 490,
+      "y": 210
+    }
+  }
+]

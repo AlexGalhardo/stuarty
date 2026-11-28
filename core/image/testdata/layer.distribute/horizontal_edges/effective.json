@@ -1,0 +1,27 @@
+{
+  "boxes": {
+    "lyr_aaaaaaaaaa": {
+      "h": 50,
+      "w": 100,
+      "x": 100,
+      "y": 100
+    },
+    "lyr_bbbbbbbbbb": {
+      "h": 80,
+      "w": 200,
+      "x": 500,
+      "y": 220
+    },
+    "lyr_cccccccccc": {
+      "h": 60,
+      "w": 60,
+      "x": 1000,
+      "y": 600
+    }
+  },
+  "layer_ids": [
+    "lyr_aaaaaaaaaa",
+    "lyr_bbbbbbbbbb",
+    "lyr_cccccccccc"
+  ]
+}

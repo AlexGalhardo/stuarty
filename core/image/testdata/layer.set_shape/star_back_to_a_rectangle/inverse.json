@@ -1,0 +1,12 @@
+[
+  {
+    "collection": "layers",
+    "id": "lyr_dddddddddd",
+    "set": {
+      "inner_ratio": 500,
+      "shape": "star",
+      "sides": 5
+    },
+    "type": "patch"
+  }
+]

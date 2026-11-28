@@ -33,9 +33,12 @@ func (p *planner) look(l *Layer, out *plan.Layer) {
 	}
 
 	if m := l.Mask; m != nil {
-		if m.Kind == MaskLayer {
+		switch {
+		case m.Kind == MaskLayer:
 			out.Clip = &plan.ClipSpec{Source: m.Source, Invert: m.Invert}
-		} else {
+		case m.Kind == MaskStrokes || IsFrame(m.Kind):
+			out.Clip = &plan.ClipSpec{Source: maskItem(l.ID), Invert: m.Invert}
+		default:
 			out.Mask = &plan.MaskSpec{
 				Shape: m.Kind, X: float64(m.X) / 1000, Y: float64(m.Y) / 1000, Width: float64(m.W) / 1000,
 				Height: float64(m.H) / 1000, Feather: m.Feather, Invert: m.Invert, Radius: m.Radius,

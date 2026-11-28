@@ -1,0 +1,8 @@
+{
+  "args": {
+    "h": 200,
+    "shape": "polygon",
+    "w": 200
+  },
+  "op": "layer.add_shape"
+}

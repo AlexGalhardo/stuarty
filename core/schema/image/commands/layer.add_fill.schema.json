@@ -5,6 +5,45 @@
     "color": {
       "type": "string"
     },
+    "gradient": {
+      "additionalProperties": false,
+      "description": "A linear or radial gradient in place of the flat colour.",
+      "properties": {
+        "angle": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "#RRGGBB or #RRGGBBAA.",
+                "type": "string"
+              },
+              "offset": {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "offset",
+              "color"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "stops"
+      ],
+      "type": "object"
+    },
     "id": {
       "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"

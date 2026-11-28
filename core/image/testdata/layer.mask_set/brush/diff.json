@@ -1,0 +1,32 @@
+[
+  {
+    "changes": {
+      "mask": [
+        null,
+        {
+          "base": "none",
+          "invert": true,
+          "kind": "strokes",
+          "strokes": [
+            {
+              "feather": 20,
+              "points": [
+                {
+                  "x": 100,
+                  "y": 100
+                },
+                {
+                  "x": 400,
+                  "y": 300
+                }
+              ],
+              "radius": 60
+            }
+          ]
+        }
+      ]
+    },
+    "id": "lyr_bbbbbbbbbb",
+    "kind": "layer.updated"
+  }
+]

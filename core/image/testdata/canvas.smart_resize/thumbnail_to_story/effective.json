@@ -1,0 +1,43 @@
+{
+  "boxes": {
+    "lyr_aaaaaaaaaa": {
+      "h": 1920,
+      "w": 1080,
+      "x": 0,
+      "y": 0
+    },
+    "lyr_bbbbbbbbbb": {
+      "h": 1920,
+      "w": 3413,
+      "x": -1167,
+      "y": 0
+    },
+    "lyr_cccccccccc": {
+      "h": 122,
+      "w": 844,
+      "x": 101,
+      "y": 909
+    },
+    "lyr_dddddddddd": {
+      "h": 34,
+      "w": 506,
+      "x": 84,
+      "y": 1734
+    },
+    "lyr_eeeeeeeeee": {
+      "h": 99,
+      "w": 84,
+      "x": 43,
+      "y": 43
+    },
+    "lyr_hhhhhhhhhh": {
+      "h": 42,
+      "w": 42,
+      "x": 43,
+      "y": 43
+    }
+  },
+  "height": 1920,
+  "scale": 844,
+  "width": 1080
+}

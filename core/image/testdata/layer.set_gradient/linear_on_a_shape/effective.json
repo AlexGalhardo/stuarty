@@ -1,0 +1,17 @@
+{
+  "gradient": {
+    "angle": 90,
+    "kind": "linear",
+    "stops": [
+      {
+        "color": "#FF6B00",
+        "offset": 0
+      },
+      {
+        "color": "#FFE600",
+        "offset": 1000
+      }
+    ]
+  },
+  "layer_id": "lyr_dddddddddd"
+}

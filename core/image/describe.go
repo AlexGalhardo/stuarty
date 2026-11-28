@@ -131,6 +131,7 @@ func describeLayer(l *Layer) string {
 	}
 
 	b.WriteString(describeLook(l))
+	b.WriteString(describeParity(l))
 
 	switch l.Kind {
 	case KindImage:
@@ -151,6 +152,10 @@ func describeLayer(l *Layer) string {
 		}
 	case KindShape:
 		fmt.Fprintf(&b, " %s fill %s", l.Shape, l.Fill)
+
+		if l.Sides != 0 {
+			fmt.Fprintf(&b, " sides %d", l.Sides)
+		}
 	case KindFill:
 		fmt.Fprintf(&b, " fill %s", l.Fill)
 	}

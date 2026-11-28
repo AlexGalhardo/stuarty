@@ -1,0 +1,10 @@
+[
+  {
+    "collection": "layers",
+    "id": "lyr_aaaaaaaaaa",
+    "type": "patch",
+    "unset": [
+      "gradient"
+    ]
+  }
+]

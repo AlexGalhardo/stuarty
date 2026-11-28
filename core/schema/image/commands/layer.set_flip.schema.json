@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "flip_x": {
+      "description": "Mirror across the vertical axis.",
+      "type": "boolean"
+    },
+    "flip_y": {
+      "description": "Mirror across the horizontal axis.",
+      "type": "boolean"
+    },
+    "layer_id": {
+      "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "layer_id"
+  ],
+  "type": "object"
+}

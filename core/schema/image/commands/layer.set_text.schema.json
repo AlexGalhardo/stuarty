@@ -2,9 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "curve_arc": {
+      "description": "Degrees the text bends along an arc, -360 to 360; positive arches up, 0 removes it.",
+      "maximum": 360,
+      "minimum": -360,
+      "type": "integer"
+    },
     "layer_id": {
       "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
       "type": "string"
+    },
+    "letter_spacing": {
+      "description": "Pixels added after every glyph, -20 to 200; 0 removes it.",
+      "maximum": 200,
+      "minimum": -20,
+      "type": "integer"
     },
     "reset_style": {
       "description": "Empty the stored style before applying style.",

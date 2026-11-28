@@ -143,6 +143,10 @@ type Mask struct {
 	Feather int    `json:"feather,omitempty"`
 	Invert  bool   `json:"invert,omitempty"`
 	Source  string `json:"source,omitempty"`
+
+	// A brush mask (kind strokes, SDD-021 section 3.3): where the layer starts and the strokes that change it.
+	Base    string   `json:"base,omitempty"`
+	Strokes []Stroke `json:"strokes,omitempty"`
 }
 
 // intParam is a numeric parameter of a filter kind.
@@ -272,6 +276,7 @@ func cloneLook(out, l *Layer) {
 
 	if l.Mask != nil {
 		m := *l.Mask
+		m.Strokes = cloneStrokes(l.Mask.Strokes)
 		out.Mask = &m
 	}
 }
@@ -390,8 +395,12 @@ func validateFilter(f *Filter, prefix string, add func(path, format string, a ..
 
 // validateMask lists what is wrong with a mask on its own (the source is checked by the document).
 func validateMask(m *Mask, prefix string, add func(path, format string, a ...any)) {
+	if m.Kind != MaskStrokes && (m.Base != "" || len(m.Strokes) > 0) {
+		add(prefix, "only a mask of kind strokes has a base and strokes")
+	}
+
 	switch m.Kind {
-	case MaskRect, MaskRoundedRect, MaskEllipse:
+	case MaskRect, MaskRoundedRect, MaskEllipse, MaskFrameArch, MaskFrameCircle, MaskFrameStar, MaskFrameBadge, MaskFrameDevice:
 		inside := func(name string, v, lo int) {
 			if v < lo || v > 1000 {
 				add(prefix+"."+name, "%s is %d; it must be %d to 1000", name, v, lo)
@@ -407,8 +416,8 @@ func validateMask(m *Mask, prefix string, add func(path, format string, a ...any
 			add(prefix, "the rectangle of the mask leaves the box of the layer")
 		}
 
-		if m.Feather < 0 || m.Feather > MaxMaskFeather {
-			add(prefix+".feather", "feather is %d; it must be 0 to %d", m.Feather, MaxMaskFeather)
+		if m.Feather < 0 || m.Feather > MaxMaskFeather || (m.Feather != 0 && IsFrame(m.Kind)) {
+			add(prefix+".feather", "feather is %d; it must be 0 to %d and a frame has none", m.Feather, MaxMaskFeather)
 		}
 
 		if m.Radius < 0 || m.Radius > MaxMaskRadius || (m.Radius != 0 && m.Kind != MaskRoundedRect) {
@@ -426,8 +435,10 @@ func validateMask(m *Mask, prefix string, add func(path, format string, a ...any
 		if m.Source == "" {
 			add(prefix+".source", "a mask of kind layer needs a source")
 		}
+	case MaskStrokes:
+		validateBrush(m, prefix, add)
 	default:
-		add(prefix+".kind", "the mask kind %q is not rect, rounded_rect, ellipse or layer", m.Kind)
+		add(prefix+".kind", "the mask kind %q is not rect, rounded_rect, ellipse, layer, a frame or strokes", m.Kind)
 	}
 }
 

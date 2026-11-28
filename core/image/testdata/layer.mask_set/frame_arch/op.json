@@ -1,0 +1,11 @@
+{
+  "args": {
+    "h": 800,
+    "kind": "frame_arch",
+    "layer_id": "lyr_bbbbbbbbbb",
+    "w": 600,
+    "x": 200,
+    "y": 100
+  },
+  "op": "layer.mask_set"
+}

@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Add one of flip_x, flip_y to the arguments.",
+  "message": "Give at least one of: flip_x, flip_y.",
+  "op_index": 0,
+  "path": "args",
+  "retryable": false
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "changes": {
+      "heal": [
+        null,
+        [
+          {
+            "feather": 8,
+            "from_x": 620,
+            "from_y": 300,
+            "radius": 24,
+            "x": 420,
+            "y": 300
+          }
+        ]
+      ]
+    },
+    "id": "lyr_bbbbbbbbbb",
+    "kind": "layer.updated"
+  }
+]

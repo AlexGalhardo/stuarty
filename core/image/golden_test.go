@@ -206,6 +206,7 @@ func baseOrCustom(c gcase) *Document {
 func TestRegistryIsComplete(t *testing.T) {
 	want := []string{
 		"canvas.resize",
+		"canvas.smart_resize",
 		"image.create",
 		"layer.add_fill",
 		"layer.add_image",
@@ -215,6 +216,7 @@ func TestRegistryIsComplete(t *testing.T) {
 		"layer.align",
 		"layer.blend",
 		"layer.crop",
+		"layer.distribute",
 		"layer.duplicate",
 		"layer.filter_add",
 		"layer.filter_move",
@@ -228,8 +230,11 @@ func TestRegistryIsComplete(t *testing.T) {
 		"layer.remove",
 		"layer.replace_source",
 		"layer.set",
+		"layer.set_flip",
+		"layer.set_gradient",
 		"layer.set_shape",
 		"layer.set_text",
+		"layer.spot_heal",
 		"layer.transform",
 		"layer.ungroup",
 	}

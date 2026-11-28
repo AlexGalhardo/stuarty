@@ -1,0 +1,7 @@
+{
+  "args": {
+    "clear": true,
+    "layer_id": "lyr_dddddddddd"
+  },
+  "op": "layer.set_gradient"
+}

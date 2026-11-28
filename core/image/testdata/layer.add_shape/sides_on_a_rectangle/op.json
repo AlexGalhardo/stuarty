@@ -1,0 +1,9 @@
+{
+  "args": {
+    "h": 10,
+    "shape": "rect",
+    "sides": 5,
+    "w": 10
+  },
+  "op": "layer.add_shape"
+}

@@ -1,0 +1,16 @@
+{
+  "box": {
+    "h": 144,
+    "w": 1000,
+    "x": 120,
+    "y": 300
+  },
+  "curve_arc": 120,
+  "layer_id": "lyr_cccccccccc",
+  "letter_spacing": 6,
+  "style": {
+    "color": "#FFE600",
+    "font_family": "Anton",
+    "size": 120
+  }
+}

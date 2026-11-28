@@ -1,0 +1,14 @@
+[
+  {
+    "collection": "layers",
+    "id": "lyr_dddddddddd",
+    "set": {
+      "shape": "rect"
+    },
+    "type": "patch",
+    "unset": [
+      "inner_ratio",
+      "sides"
+    ]
+  }
+]

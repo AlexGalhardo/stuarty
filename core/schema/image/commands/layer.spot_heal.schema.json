@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "feather": {
+      "description": "Pixels, 0 to the radius; the soft edge inside the radius.",
+      "maximum": 512,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "from_x": {
+      "description": "Pixels of the source: the centre of the disc to copy.",
+      "maximum": 65536,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "from_y": {
+      "description": "Pixels of the source: the centre of the disc to copy.",
+      "maximum": 65536,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "layer_id": {
+      "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "radius": {
+      "description": "Pixels, 1 to 512.",
+      "maximum": 512,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "reset": {
+      "description": "Remove every stamp; no other argument.",
+      "type": "boolean"
+    },
+    "x": {
+      "description": "Pixels of the source: the centre of the disc to cover.",
+      "maximum": 65536,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "y": {
+      "description": "Pixels of the source: the centre of the disc to cover.",
+      "maximum": 65536,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "layer_id"
+  ],
+  "type": "object"
+}

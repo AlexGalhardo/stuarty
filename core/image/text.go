@@ -18,6 +18,8 @@ func textSpec(d *Document, l *Layer, pixelScale float64) plan.BitmapSpec {
 
 	style := plan.ResolveTextStyle(d.Width, ts)
 	style.MaxWidth = float64(l.W)
+	style.CurveArc, style.LetterSpacing = float64(l.CurveArc), float64(l.LetterSpacing)
+	style.Gradient = planGradient(l.Gradient)
 
 	return plan.BitmapSpec{
 		Kind: "text", Text: l.Text, ActiveWord: -1, Style: style, PixelScale: pixelScale,
@@ -28,10 +30,14 @@ func textSpec(d *Document, l *Layer, pixelScale float64) plan.BitmapSpec {
 type measured struct {
 	w, h float64
 	fit  float64
+	// dw and dh are the size the bitmap is drawn at: the block of w by h when the text is flat, and the bounds of the
+	// bent block when it has a curve.
+	dw, dh float64
 }
 
 func measureText(env *Env, d *Document, l *Layer) measured {
 	spec := textSpec(d, l, 1)
+	spec.Style.CurveArc = 0 // the block is measured flat: the box and the fit do not depend on the bend
 
 	var nw, nh float64
 	if env != nil && env.Measure != nil {
@@ -46,7 +52,15 @@ func measureText(env *Env, d *Document, l *Layer) measured {
 		fit = plan.FitToMaxWidth(spec.Style, nw)
 	}
 
-	return measured{w: nw * fit, h: nh * fit, fit: fit}
+	m := measured{w: nw * fit, h: nh * fit, fit: fit}
+	m.dw, m.dh = m.w, m.h
+
+	if l.CurveArc != 0 && env != nil && env.Measure != nil {
+		bw, bh := env.Measure(textSpec(d, l, 1))
+		m.dw, m.dh = bw*fit, bh*fit
+	}
+
+	return m
 }
 
 // remeasure sets the height of a text layer to the height of its block.

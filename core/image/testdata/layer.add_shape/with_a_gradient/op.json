@@ -1,0 +1,21 @@
+{
+  "args": {
+    "gradient": {
+      "kind": "radial",
+      "stops": [
+        {
+          "color": "#ff6b00",
+          "offset": 0
+        },
+        {
+          "color": "#FFE600",
+          "offset": 1000
+        }
+      ]
+    },
+    "h": 300,
+    "shape": "ellipse",
+    "w": 300
+  },
+  "op": "layer.add_shape"
+}

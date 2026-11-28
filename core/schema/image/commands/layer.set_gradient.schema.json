@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "angle": {
+      "description": "Degrees clockwise: 0 runs left to right, 90 top to bottom; linear only.",
+      "maximum": 359,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "clear": {
+      "description": "Remove the gradient; no other argument.",
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "linear",
+        "radial"
+      ],
+      "type": "string"
+    },
+    "layer_id": {
+      "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "stops": {
+      "description": "2 to 8 stops, offsets never decreasing.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "#RRGGBB or #RRGGBBAA.",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "offset",
+          "color"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "layer_id"
+  ],
+  "type": "object"
+}

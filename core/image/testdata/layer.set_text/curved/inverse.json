@@ -1,0 +1,11 @@
+[
+  {
+    "collection": "layers",
+    "id": "lyr_cccccccccc",
+    "type": "patch",
+    "unset": [
+      "curve_arc",
+      "letter_spacing"
+    ]
+  }
+]

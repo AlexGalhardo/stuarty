@@ -1,0 +1,8 @@
+{
+  "args": {
+    "height": 1080,
+    "margin": 30,
+    "width": 1080
+  },
+  "op": "canvas.smart_resize"
+}

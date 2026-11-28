@@ -197,7 +197,7 @@ func init() {
 		),
 		gc("layer.add_shape", "radius_on_a_rect", `{"shape": "rect", "w": 10, "h": 10, "radius": 3}`),
 		gc("layer.add_shape", "bad_colour", `{"shape": "rect", "w": 10, "h": 10, "fill": "blue"}`),
-		gc("layer.add_shape", "bad_shape", `{"shape": "star", "w": 10, "h": 10}`),
+		gc("layer.add_shape", "bad_shape", `{"shape": "hexagon", "w": 10, "h": 10}`),
 		gc("layer.add_shape", "too_far_away", `{"shape": "rect", "w": 10, "h": 10, "x": 16384, "y": 16384}`, lid('k')),
 		gc("layer.add_fill", "on_top", `{"color": "#101820", "name": "Backdrop"}`, lid('k')),
 		gc("layer.add_fill", "at_the_bottom", `{"color": "#ff000080", "index": 0}`, lid('k')),

@@ -1,0 +1,12 @@
+{
+  "args": {
+    "feather": 8,
+    "from_x": 620,
+    "from_y": 300,
+    "layer_id": "lyr_bbbbbbbbbb",
+    "radius": 24,
+    "x": 420,
+    "y": 300
+  },
+  "op": "layer.spot_heal"
+}

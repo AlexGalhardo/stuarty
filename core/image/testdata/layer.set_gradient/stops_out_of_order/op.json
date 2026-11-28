@@ -1,0 +1,17 @@
+{
+  "args": {
+    "kind": "linear",
+    "layer_id": "lyr_dddddddddd",
+    "stops": [
+      {
+        "color": "#FF0000",
+        "offset": 600
+      },
+      {
+        "color": "#00FF00",
+        "offset": 100
+      }
+    ]
+  },
+  "op": "layer.set_gradient"
+}

@@ -6,6 +6,45 @@
       "description": "A colour; default #FFFFFF.",
       "type": "string"
     },
+    "gradient": {
+      "additionalProperties": false,
+      "description": "A linear or radial gradient in place of the flat fill.",
+      "properties": {
+        "angle": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "#RRGGBB or #RRGGBBAA.",
+                "type": "string"
+              },
+              "offset": {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "offset",
+              "color"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "stops"
+      ],
+      "type": "object"
+    },
     "h": {
       "description": "Pixels, 1 to 16384.",
       "maximum": 16384,
@@ -20,6 +59,12 @@
       "description": "Position among the siblings, 0 is the bottom; absent means on top.",
       "maximum": 500,
       "minimum": 0,
+      "type": "integer"
+    },
+    "inner_ratio": {
+      "description": "Thousandths: inner radius of a star, shaft of an arrow.",
+      "maximum": 900,
+      "minimum": 100,
       "type": "integer"
     },
     "name": {
@@ -41,9 +86,24 @@
       "enum": [
         "rect",
         "rounded_rect",
-        "ellipse"
+        "ellipse",
+        "polygon",
+        "star",
+        "arrow",
+        "line",
+        "frame_arch",
+        "frame_circle",
+        "frame_star",
+        "frame_badge",
+        "frame_device"
       ],
       "type": "string"
+    },
+    "sides": {
+      "description": "Sides of a polygon or points of a star, 3 to 12.",
+      "maximum": 12,
+      "minimum": 3,
+      "type": "integer"
     },
     "stroke_color": {
       "description": "A colour; default none.",

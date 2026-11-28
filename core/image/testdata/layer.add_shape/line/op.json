@@ -1,0 +1,10 @@
+{
+  "args": {
+    "h": 12,
+    "shape": "line",
+    "stroke_color": "#ff0000",
+    "stroke_width": 6,
+    "w": 400
+  },
+  "op": "layer.add_shape"
+}

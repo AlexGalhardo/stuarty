@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Give another size, or use the layers as they are.",
+  "message": "The canvas already is 1280x720.",
+  "op_index": 0,
+  "path": "args",
+  "retryable": false
+}

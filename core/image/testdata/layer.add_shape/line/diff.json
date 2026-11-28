@@ -1,0 +1,23 @@
+[
+  {
+    "id": "lyr_nnnnnnnnnn",
+    "kind": "layer.added",
+    "object": {
+      "fill": "#FFFFFF",
+      "h": 12,
+      "id": "lyr_nnnnnnnnnn",
+      "kind": "shape",
+      "name": "Shape",
+      "opacity": 100,
+      "order": "zi",
+      "parent": "",
+      "shape": "line",
+      "stroke_color": "#FF0000",
+      "stroke_width": 6,
+      "visible": true,
+      "w": 400,
+      "x": 440,
+      "y": 354
+    }
+  }
+]

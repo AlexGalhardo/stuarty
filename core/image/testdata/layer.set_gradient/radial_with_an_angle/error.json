@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Remove angle, or use kind linear.",
+  "message": "A radial gradient has no angle.",
+  "op_index": 0,
+  "path": "args.angle",
+  "retryable": false
+}

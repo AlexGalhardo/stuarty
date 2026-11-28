@@ -1,0 +1,21 @@
+{
+  "args": {
+    "gradient": {
+      "kind": "linear",
+      "stops": [
+        {
+          "color": "red",
+          "offset": 0
+        },
+        {
+          "color": "#FFFFFF",
+          "offset": 1000
+        }
+      ]
+    },
+    "h": 10,
+    "shape": "rect",
+    "w": 10
+  },
+  "op": "layer.add_shape"
+}

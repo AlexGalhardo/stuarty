@@ -1,0 +1,20 @@
+[
+  {
+    "changes": {
+      "inner_ratio": [
+        null,
+        500
+      ],
+      "shape": [
+        "rect",
+        "star"
+      ],
+      "sides": [
+        null,
+        6
+      ]
+    },
+    "id": "lyr_dddddddddd",
+    "kind": "layer.updated"
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "lyr_nnnnnnnnnn",
+    "kind": "layer.added",
+    "object": {
+      "fill": "#FFFFFF",
+      "h": 120,
+      "id": "lyr_nnnnnnnnnn",
+      "inner_ratio": 400,
+      "kind": "shape",
+      "name": "Shape",
+      "opacity": 100,
+      "order": "zi",
+      "parent": "",
+      "shape": "arrow",
+      "visible": true,
+      "w": 300,
+      "x": 490,
+      "y": 300
+    }
+  }
+]

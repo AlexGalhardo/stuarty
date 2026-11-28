@@ -51,6 +51,50 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "height": {
+          "description": "Pixels, 1 to 4096.",
+          "maximum": 4096,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "margin": {
+          "description": "Pixels kept clear at the edges; default 4% of the smaller side.",
+          "maximum": 2048,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "description": "Pixels, 1 to 4096.",
+          "maximum": 4096,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "description": "The layers are scaled by the smaller of the two ratios of the new size to the old one. A layer that covers the old canvas (a background) covers the new one. Any other layer keeps its place relative to the top, the middle or the bottom of the canvas, and to its left, centre or right, so a title stays on top of a story made from a thumbnail; text sizes are scaled and kept readable; a layer that was inside the old canvas stays inside the new one, margin pixels from the edges (default 4 per cent of the smaller side). The size is 1 to 4096 on each side and must differ from the old one.",
+    "domain": "image",
+    "errors": [
+      "E_VALIDATION"
+    ],
+    "example": {
+      "height": 1920,
+      "width": 1080
+    },
+    "internal": false,
+    "name": "canvas.smart_resize",
+    "scope": "edit",
+    "summary": "Changes the size of the canvas and reflows every layer to fit it (Magic Resize)."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
         "background": {
           "description": "A colour (#RRGGBB or #RRGGBBAA) or transparent; default #FFFFFF.",
           "type": "string"
@@ -112,6 +156,45 @@
       "properties": {
         "color": {
           "type": "string"
+        },
+        "gradient": {
+          "additionalProperties": false,
+          "description": "A linear or radial gradient in place of the flat colour.",
+          "properties": {
+            "angle": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "stops": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "description": "#RRGGBB or #RRGGBBAA.",
+                    "type": "string"
+                  },
+                  "offset": {
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "offset",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "stops"
+          ],
+          "type": "object"
         },
         "id": {
           "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -254,6 +337,45 @@
           "description": "A colour; default #FFFFFF.",
           "type": "string"
         },
+        "gradient": {
+          "additionalProperties": false,
+          "description": "A linear or radial gradient in place of the flat fill.",
+          "properties": {
+            "angle": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "stops": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "description": "#RRGGBB or #RRGGBBAA.",
+                    "type": "string"
+                  },
+                  "offset": {
+                    "maximum": 1000,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "offset",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "stops"
+          ],
+          "type": "object"
+        },
         "h": {
           "description": "Pixels, 1 to 16384.",
           "maximum": 16384,
@@ -268,6 +390,12 @@
           "description": "Position among the siblings, 0 is the bottom; absent means on top.",
           "maximum": 500,
           "minimum": 0,
+          "type": "integer"
+        },
+        "inner_ratio": {
+          "description": "Thousandths: inner radius of a star, shaft of an arrow.",
+          "maximum": 900,
+          "minimum": 100,
           "type": "integer"
         },
         "name": {
@@ -289,9 +417,24 @@
           "enum": [
             "rect",
             "rounded_rect",
-            "ellipse"
+            "ellipse",
+            "polygon",
+            "star",
+            "arrow",
+            "line",
+            "frame_arch",
+            "frame_circle",
+            "frame_star",
+            "frame_badge",
+            "frame_device"
           ],
           "type": "string"
+        },
+        "sides": {
+          "description": "Sides of a polygon or points of a star, 3 to 12.",
+          "maximum": 12,
+          "minimum": 3,
+          "type": "integer"
         },
         "stroke_color": {
           "description": "A colour; default none.",
@@ -889,6 +1032,62 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "axis": {
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "type": "string"
+        },
+        "layer_ids": {
+          "items": {
+            "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 3,
+          "type": "array"
+        },
+        "mode": {
+          "description": "edges (default) or centers.",
+          "enum": [
+            "edges",
+            "centers"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer_ids",
+        "axis"
+      ],
+      "type": "object"
+    },
+    "description": "axis horizontal or vertical. mode edges (default) leaves the same gap between the edges of neighbouring layers; mode centers leaves the same distance between their centres. The layers are ordered by their position, the first and the last stay where they are and the others move; the box of a group is the union of its children and rotation is ignored.",
+    "domain": "image",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "axis": "horizontal",
+      "layer_ids": [
+        "lyr_a1b2c3d4e5",
+        "lyr_f6g7h8j9k0",
+        "lyr_m1n2p3q4r5"
+      ]
+    },
+    "internal": false,
+    "name": "layer.distribute",
+    "scope": "edit",
+    "summary": "Spaces three or more layers evenly along an axis."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
         "dx": {
           "maximum": 16384,
           "minimum": -16384,
@@ -1408,6 +1607,14 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "base": {
+          "description": "kind strokes only: all (default, shown everywhere) or none (hidden).",
+          "enum": [
+            "all",
+            "none"
+          ],
+          "type": "string"
+        },
         "feather": {
           "description": "Pixels of soft edge.",
           "maximum": 200,
@@ -1428,7 +1635,13 @@
             "rect",
             "rounded_rect",
             "ellipse",
-            "layer"
+            "layer",
+            "frame_arch",
+            "frame_circle",
+            "frame_star",
+            "frame_badge",
+            "frame_device",
+            "strokes"
           ],
           "type": "string"
         },
@@ -1446,6 +1659,52 @@
           "description": "kind layer only: the id of another layer.",
           "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
           "type": "string"
+        },
+        "strokes": {
+          "description": "kind strokes only: 1 to 64 brush strokes; erase false reveals, true hides.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "erase": {
+                "type": "boolean"
+              },
+              "feather": {
+                "type": "integer"
+              },
+              "points": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "x": {
+                      "maximum": 1000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "y": {
+                      "maximum": 1000,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "radius": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "points",
+              "radius"
+            ],
+            "type": "object"
+          },
+          "type": "array"
         },
         "w": {
           "description": "Thousandths of the box, 1 to 1000.",
@@ -1665,8 +1924,137 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "flip_x": {
+          "description": "Mirror across the vertical axis.",
+          "type": "boolean"
+        },
+        "flip_y": {
+          "description": "Mirror across the horizontal axis.",
+          "type": "boolean"
+        },
+        "layer_id": {
+          "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "layer_id"
+      ],
+      "type": "object"
+    },
+    "description": "flip_x mirrors the layer across its own vertical axis and flip_y across its horizontal one; false removes the flip. Not valid for a group.",
+    "domain": "image",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_TYPE_MISMATCH",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "flip_x": true,
+      "layer_id": "lyr_a1b2c3d4e5"
+    },
+    "internal": false,
+    "name": "layer.set_flip",
+    "scope": "edit",
+    "summary": "Mirrors a layer horizontally or vertically."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "angle": {
+          "description": "Degrees clockwise: 0 runs left to right, 90 top to bottom; linear only.",
+          "maximum": 359,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "clear": {
+          "description": "Remove the gradient; no other argument.",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "linear",
+            "radial"
+          ],
+          "type": "string"
+        },
+        "layer_id": {
+          "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "stops": {
+          "description": "2 to 8 stops, offsets never decreasing.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "description": "#RRGGBB or #RRGGBBAA.",
+                "type": "string"
+              },
+              "offset": {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "offset",
+              "color"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "layer_id"
+      ],
+      "type": "object"
+    },
+    "description": "kind linear or radial, angle (linear only, degrees clockwise from the left-to-right direction, 0 to 359) and stops (2 to 8 of offset 0 to 1000 and a colour #RRGGBB or #RRGGBBAA). The members are merged into the gradient the layer has, and a layer with none needs kind and stops. clear true removes the gradient. The gradient replaces the flat fill of a shape or a fill and the colour of a text.",
+    "domain": "image",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_TYPE_MISMATCH",
+      "E_INVALID_STATE"
+    ],
+    "example": {
+      "angle": 90,
+      "kind": "linear",
+      "layer_id": "lyr_a1b2c3d4e5",
+      "stops": [
+        {
+          "color": "#FF6B00",
+          "offset": 0
+        },
+        {
+          "color": "#FFE600",
+          "offset": 1000
+        }
+      ]
+    },
+    "internal": false,
+    "name": "layer.set_gradient",
+    "scope": "edit",
+    "summary": "Gives a shape, a fill or a text a linear or radial gradient, or removes it."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
         "fill": {
           "type": "string"
+        },
+        "inner_ratio": {
+          "description": "Thousandths: inner radius of a star, shaft of an arrow.",
+          "maximum": 900,
+          "minimum": 100,
+          "type": "integer"
         },
         "layer_id": {
           "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -1681,9 +2069,24 @@
           "enum": [
             "rect",
             "rounded_rect",
-            "ellipse"
+            "ellipse",
+            "polygon",
+            "star",
+            "arrow",
+            "line",
+            "frame_arch",
+            "frame_circle",
+            "frame_star",
+            "frame_badge",
+            "frame_device"
           ],
           "type": "string"
+        },
+        "sides": {
+          "description": "Sides of a polygon or points of a star, 3 to 12.",
+          "maximum": 12,
+          "minimum": 3,
+          "type": "integer"
         },
         "stroke_color": {
           "description": "A colour; an empty string removes it.",
@@ -1724,9 +2127,21 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "curve_arc": {
+          "description": "Degrees the text bends along an arc, -360 to 360; positive arches up, 0 removes it.",
+          "maximum": 360,
+          "minimum": -360,
+          "type": "integer"
+        },
         "layer_id": {
           "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
           "type": "string"
+        },
+        "letter_spacing": {
+          "description": "Pixels added after every glyph, -20 to 200; 0 removes it.",
+          "maximum": 200,
+          "minimum": -20,
+          "type": "integer"
         },
         "reset_style": {
           "description": "Empty the stored style before applying style.",
@@ -1901,6 +2316,84 @@
     "name": "layer.set_text",
     "scope": "edit",
     "summary": "Changes the text or the style of a text layer."
+  },
+  {
+    "args_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "feather": {
+          "description": "Pixels, 0 to the radius; the soft edge inside the radius.",
+          "maximum": 512,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "from_x": {
+          "description": "Pixels of the source: the centre of the disc to copy.",
+          "maximum": 65536,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "from_y": {
+          "description": "Pixels of the source: the centre of the disc to copy.",
+          "maximum": 65536,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "layer_id": {
+          "pattern": "^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+          "type": "string"
+        },
+        "radius": {
+          "description": "Pixels, 1 to 512.",
+          "maximum": 512,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reset": {
+          "description": "Remove every stamp; no other argument.",
+          "type": "boolean"
+        },
+        "x": {
+          "description": "Pixels of the source: the centre of the disc to cover.",
+          "maximum": 65536,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "y": {
+          "description": "Pixels of the source: the centre of the disc to cover.",
+          "maximum": 65536,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layer_id"
+      ],
+      "type": "object"
+    },
+    "description": "x and y are the centre of the disc to cover and from_x and from_y the centre of the disc to copy, in pixels of the source; radius 1 to 512 and feather 0 to the radius (the soft edge inside it). Both discs must be inside the source. At most 64 stamps per layer, drawn in order before the crop and every look. reset true removes the stamps.",
+    "domain": "image",
+    "errors": [
+      "E_VALIDATION",
+      "E_NOT_FOUND",
+      "E_TYPE_MISMATCH",
+      "E_INVALID_STATE",
+      "E_LIMIT"
+    ],
+    "example": {
+      "feather": 8,
+      "from_x": 520,
+      "from_y": 300,
+      "layer_id": "lyr_a1b2c3d4e5",
+      "radius": 24,
+      "x": 420,
+      "y": 300
+    },
+    "internal": false,
+    "name": "layer.spot_heal",
+    "scope": "edit",
+    "summary": "Copies a round part of an image layer over another part of it, without changing the file."
   },
   {
     "args_schema": {

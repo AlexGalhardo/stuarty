@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Give strokes and, if you want, base and invert.",
+  "message": "A mask of kind strokes has no x.",
+  "op_index": 0,
+  "path": "args.x",
+  "retryable": false
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "changes": {
+      "heal": [
+        [
+          {
+            "from_x": 300,
+            "from_y": 100,
+            "radius": 20,
+            "x": 100,
+            "y": 100
+          }
+        ],
+        [
+          {
+            "from_x": 300,
+            "from_y": 100,
+            "radius": 20,
+            "x": 100,
+            "y": 100
+          },
+          {
+            "from_x": 300,
+            "from_y": 100,
+            "radius": 20,
+            "x": 100,
+            "y": 100
+          }
+        ]
+      ]
+    },
+    "id": "lyr_bbbbbbbbbb",
+    "kind": "layer.updated"
+  }
+]

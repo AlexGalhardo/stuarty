@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"maps"
+	"slices"
 
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 )
@@ -127,6 +128,18 @@ type Layer struct {
 	StrokeWidth int    `json:"stroke_width,omitempty"`
 	Radius      int    `json:"radius,omitempty"`
 
+	// Epic 114 (SDD-021 section 3.3), all omitted when neutral.
+	Sides      int       `json:"sides,omitempty"`       // polygon and star
+	InnerRatio int       `json:"inner_ratio,omitempty"` // star and arrow, thousandths
+	Gradient   *Gradient `json:"gradient,omitempty"`    // shape, fill and text
+	FlipX      bool      `json:"flip_x,omitempty"`
+	FlipY      bool      `json:"flip_y,omitempty"`
+
+	CurveArc      int `json:"curve_arc,omitempty"`      // text
+	LetterSpacing int `json:"letter_spacing,omitempty"` // text
+
+	Heal []Stamp `json:"heal,omitempty"` // image
+
 	Adjust  *Adjust  `json:"adjust,omitempty"` // the look of a layer that is not a group (SDD-021 section 3.1)
 	Filters []Filter `json:"filters,omitempty"`
 	Mask    *Mask    `json:"mask,omitempty"`
@@ -172,6 +185,9 @@ func cloneLayer(l *Layer) Layer {
 	}
 
 	cloneLook(&out, l)
+
+	out.Gradient = cloneGradient(l.Gradient)
+	out.Heal = slices.Clone(l.Heal)
 
 	out.Children = cloneLayers(l.Children)
 

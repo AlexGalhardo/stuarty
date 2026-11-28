@@ -1,0 +1,8 @@
+{
+  "code": "E_VALIDATION",
+  "hint": "Keep each value inside the range the message gives.",
+  "message": "offset is 100; it is 0 to 1000 and never lower than the stop before",
+  "op_index": 0,
+  "path": "args.stops[1].offset",
+  "retryable": false
+}
