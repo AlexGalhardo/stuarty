@@ -541,7 +541,9 @@ type svc struct {
 	log         *slog.Logger
 	jobWait     time.Duration
 	agents      *agenthost.Host // the hosted agent chat; nil without a host (SDD-017)
-	webp        export.WebPEncoder
+	// network is true on a server shared on a network, where a provider chat session is refused (D-164).
+	network bool
+	webp    export.WebPEncoder
 	// soundRunner is Options.SoundRunner; soundRenders serializes the renders of one document.
 	soundRunner  *ffmpeg.Runner
 	soundRenders soundLocks
@@ -631,6 +633,7 @@ func New(o Options) (Service, error) {
 		frameCache:  newImageFrameCache(0),
 		jobWait:     o.JobWait,
 		agents:      o.Agents,
+		network:     o.Doctor.Mode == ModeNetwork,
 		webp:        o.WebP,
 		soundRunner: o.SoundRunner,
 		startedAt:   time.Now(),
@@ -755,6 +758,13 @@ func New(o Options) (Service, error) {
 	}
 
 	s.pubs = pub.NewManager(pubEnv{s}, pubGateway{s})
+
+	if s.agents != nil {
+		// The model requests of a provider chat session go through the service (ADR-0054); the steps a dead
+		// server left in flight are settled at their estimate (SDD-015 section 12).
+		s.agents.SetGateway(chatGateway{s})
+		s.sweepChatSteps(context.Background())
+	}
 
 	if st := o.Store.Webhooks(); st != nil {
 		s.hooks = webhooks.New(webhooks.Options{

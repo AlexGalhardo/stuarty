@@ -84,6 +84,8 @@ type StartRequest struct {
 	// Context is the text sent ahead of the first message: the fixed sentence that names the
 	// project (SDD-017 section 6.2).
 	Context string
+	// Budget is set for a provider session (SDD-015 section 12).
+	Budget BudgetInfo
 }
 
 // Host owns the live sessions: their processes, their protocol connections and their tokens.
@@ -94,6 +96,7 @@ type Host struct {
 	mu      sync.Mutex
 	live    map[string]*liveSession
 	project map[string]string
+	model   ModelGateway
 	closing bool
 	wg      sync.WaitGroup
 }

@@ -149,7 +149,6 @@ func (s *svc) chatBudgetDecided(row *approval.Row, approved bool) {
 // The refusals of a step, each a reason of core/chat.
 var (
 	errBudgetExhausted = errors.New("the approved budget of the session is used up")
-	errCostCeiling     = errors.New("a spending ceiling stops the session")
 )
 
 // ChatStepReserve is what the runner asks before every model request (SDD-015 section 12): in one write
