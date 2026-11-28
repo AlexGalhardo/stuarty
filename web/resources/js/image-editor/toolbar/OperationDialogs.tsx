@@ -60,10 +60,11 @@ export function OperationDialogs(): ReactNode {
 						: { code: error.code, message: error.message, hint: error.hint }
 				}
 				onImport={(values) => {
+					const keep = { saveToLibrary: values.saveToLibrary };
 					const source =
 						values.file === undefined
-							? { path: values.path ?? "", name: values.name }
-							: { file: values.file, name: values.name };
+							? { path: values.path ?? "", name: values.name, ...keep }
+							: { file: values.file, name: values.name, ...keep };
 					void importFile(source).then((result) => {
 						if (result !== null) setImporting(false);
 					});

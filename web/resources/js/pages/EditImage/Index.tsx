@@ -260,6 +260,9 @@ export default function Index(): ReactNode {
 			const options = {
 				...(values.name === undefined ? {} : { name: values.name }),
 				...(values.preset === undefined ? {} : { preset: values.preset }),
+				...(values.saveToLibrary === undefined
+					? {}
+					: { save_to_library: values.saveToLibrary }),
 			};
 			const result =
 				values.file === undefined
