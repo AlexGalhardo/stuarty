@@ -7,9 +7,9 @@ import "github.com/AlexGalhardo/vukem/schema"
 // append-only log, made by a person or an agent, or by the service before an agent's first edit of the day. A
 // checkpoint holds no copy of the document and no foreign key to the log, only to its document, which removes it
 // with its own row.
-func m20261128100100CreateAudioCheckpoints() schema.Migration {
+func m20261128110100CreateAudioCheckpoints() schema.Migration {
 	return schema.Migration{
-		ID: "20261128100100_create_audio_checkpoints",
+		ID: "20261128110100_create_audio_checkpoints",
 		Up: func(s *schema.Schema) error {
 			stmts := []string{
 				`CREATE TABLE audio_checkpoints (
