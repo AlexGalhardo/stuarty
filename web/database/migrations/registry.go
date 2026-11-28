@@ -64,7 +64,7 @@ func All() []schema.Migration {
 		m20261126100000AddApprovalCostIndexes(),
 		m20261127100000ProjectStandalone(),
 		m20261128100000LibraryAssets(),
-		m20261128100000CreateAudioDocumentsAndOperations(),
-		m20261128100100CreateAudioCheckpoints(),
+		m20261128110000CreateAudioDocumentsAndOperations(),
+		m20261128110100CreateAudioCheckpoints(),
 	}
 }

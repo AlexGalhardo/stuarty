@@ -5,9 +5,9 @@ import "github.com/AlexGalhardo/vukem/schema"
 // The audio documents and their log of batches (SDD-005 section 5.13.1, SDD-026 section 8). They follow the image
 // tables with the columns a sound needs and no more; owner_user_id is NULL in local mode and project_id is NULL for
 // a standalone document.
-func m20261128100000CreateAudioDocumentsAndOperations() schema.Migration {
+func m20261128110000CreateAudioDocumentsAndOperations() schema.Migration {
 	return schema.Migration{
-		ID: "20261128100000_create_audio_documents_and_operations",
+		ID: "20261128110000_create_audio_documents_and_operations",
 		Up: func(s *schema.Schema) error {
 			stmts := []string{
 				`CREATE TABLE audio_documents (

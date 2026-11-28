@@ -1356,7 +1356,7 @@ CREATE TABLE audio_documents (
 CREATE INDEX audio_documents_updated_ms_index ON audio_documents (updated_ms);
 ```
 
-`audio_operations` has the columns, the keys and the append-only trigger of `image_operations` with `audio_id` for `image_id`; `audio_checkpoints` those of `image_checkpoints` (section 5.14.1). Migrations `20261128100000_create_audio_documents_and_operations` and `20261128100100_create_audio_checkpoints`. `Repos` gains `Sounds() SoundRepo` and `SoundCheckpoints() CheckpointRepo`. A file the clips use is an asset by hash: nothing of the samples is stored in these tables, and an export is a file of the workspace (`exports/sound/`, SDD-000 section 9).
+`audio_operations` has the columns, the keys and the append-only trigger of `image_operations` with `audio_id` for `image_id`; `audio_checkpoints` those of `image_checkpoints` (section 5.14.1). Migrations `20261128110000_create_audio_documents_and_operations` and `20261128110100_create_audio_checkpoints`. `Repos` gains `Sounds() SoundRepo` and `SoundCheckpoints() CheckpointRepo`. A file the clips use is an asset by hash: nothing of the samples is stored in these tables, and an export is a file of the workspace (`exports/sound/`, SDD-000 section 9).
 
 ### 5.14 `checkpoints` (RF-121, epic 36)
 
