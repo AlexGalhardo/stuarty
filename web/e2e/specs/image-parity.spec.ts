@@ -373,7 +373,7 @@ test.describe("image parity", () => {
 		expect(Math.abs((await moving()).x - 397)).toBeLessThanOrEqual(1);
 	});
 
-	test("the picture of the preview is the file of the export: gradient, curved text, frame, flip and star", async ({
+	test("the picture of the preview is the file of the export: gradient, curved text, frame, flip, star, brush and Magic Resize", async ({
 		page,
 		request,
 	}) => {
@@ -442,35 +442,61 @@ test.describe("image parity", () => {
 					op: "layer.set_shape",
 					args: { layer_id: ids("Bar"), shape: "star", sides: 6 },
 				},
+				{
+					op: "layer.mask_set",
+					args: {
+						layer_id: ids("Bar"),
+						kind: "strokes",
+						base: "none",
+						strokes: [
+							{
+								points: [
+									{ x: 100, y: 500 },
+									{ x: 900, y: 500 },
+								],
+								radius: 300,
+								feather: 40,
+							},
+							{ points: [{ x: 500, y: 500 }], radius: 80, erase: true },
+						],
+					},
+				},
 			]);
+
+			const sum = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+			// the preview at the size of the canvas, and the export of the same revision
+			const compare = async (at: {
+				revision: number;
+				width: number;
+			}): Promise<Buffer> => {
+				await expect(page.getByTestId("image-frame")).toHaveAttribute(
+					"data-revision",
+					String(at.revision),
+				);
+				const preview = await (
+					await page.request.get(
+						`/api/v1/images/${id}/frame?width=${at.width}&rev=${at.revision}`,
+					)
+				).body();
+				const exported = JSON.parse(
+					execFileSync(exe, ["image:export", id, "--json"], {
+						env: { ...process.env, STUARTY_HOME: home },
+						encoding: "utf8",
+					}),
+				) as { revision: number; path: string };
+				expect(exported.revision).toBe(at.revision);
+				const file = readFileSync(exported.path);
+				expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+				expect(preview.length).toBeGreaterThan(1000);
+				expect(sum(preview)).toBe(sum(file));
+				return file;
+			};
 
 			await page.goto(`/edit-image/${id}`);
 			await expect(page.getByTestId("image-frame")).toBeVisible({
 				timeout: 30_000,
 			});
-			await expect(page.getByTestId("image-frame")).toHaveAttribute(
-				"data-revision",
-				String(state.revision),
-			);
-
-			// the preview at the size of the canvas, and the export of the same revision
-			const preview = await (
-				await page.request.get(
-					`/api/v1/images/${id}/frame?width=${state.width}&rev=${state.revision}`,
-				)
-			).body();
-			const exported = JSON.parse(
-				execFileSync(exe, ["image:export", id, "--json"], {
-					env: { ...process.env, STUARTY_HOME: home },
-					encoding: "utf8",
-				}),
-			) as { revision: number; path: string };
-			expect(exported.revision).toBe(state.revision);
-			const file = readFileSync(exported.path);
-			const sum = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-			expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
-			expect(preview.length).toBeGreaterThan(1000);
-			expect(sum(preview)).toBe(sum(file));
+			const file = await compare(state);
 
 			// the same export twice is the same bytes
 			const again = JSON.parse(
@@ -480,6 +506,13 @@ test.describe("image parity", () => {
 				}),
 			) as { sha256: string };
 			expect(again.sha256).toBe(sum(file));
+
+			// Magic Resize of the same document into a story: the reflowed picture is the file of its export too
+			const story = await editImage(call, id, [
+				{ op: "canvas.smart_resize", args: { width: 1080, height: 1920 } },
+			]);
+			expect(`${story.width}x${story.height}`).toBe("1080x1920");
+			await compare(story);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
