@@ -2374,6 +2374,7 @@ Four regions, in the layout of the other editors (the scene bar above, panels at
 ### 26.3 Tests
 
 Vitest for the controls; `bun run check:thin-client`, `check:i18n`, `check:input-help` and `check:error-i18n`; the Playwright spec `sound-editor.spec.ts` drops a file with no project, trims, applies a preset and an EQ band, normalises to -16 LUFS and exports a WAV and an MP3.
+
 ## Appendix A: Decisions of this SDD
 
 | # | Decision | Section |
