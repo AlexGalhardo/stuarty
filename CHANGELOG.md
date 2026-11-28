@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-11-28
+
+### Added
+
+- **image:** Add Magic Resize, distribute, flip, gradients, vector shapes, frames, brush masks and spot heal ([78fb5df](https://github.com/AlexGalhardo/stuarty/commit/78fb5df611464af4d29677360738f65b8195b6f8))
+- **renderer:** Draw gradients, curved text, vector shapes, frames, brush masks and spot heal ([9cd7cf2](https://github.com/AlexGalhardo/stuarty/commit/9cd7cf2c09a099350f5f72b7c94986485a22ca98))
+- **service:** Add inpaint, magic eraser, outpaint and upscale to the image.edit job ([e95865d](https://github.com/AlexGalhardo/stuarty/commit/e95865dd284fd0cffe2d4cd40ce9c8451a70bb38))
+- **web:** Add Magic Resize, gradients, curved text, smart guides, distribute, flip, frames, brush and spot heal to the image editor ([5e74ecc](https://github.com/AlexGalhardo/stuarty/commit/5e74ecc455ffa2a29e4b76154727ceae2eba03b2))
+- **mcp:** Raise the tools/list budget to 25,400 bytes for the audio and video parity surfaces ([a9a8329](https://github.com/AlexGalhardo/stuarty/commit/a9a83291f883d17847f59aff0a50d7aa3675c481))
+- **service:** Keep files in the library with no project ([be1abe7](https://github.com/AlexGalhardo/stuarty/commit/be1abe7815d26d9305fd6ba2b91c80fe2c3f3527))
+- **web:** Expose library upload, import and unlink on every surface ([206f65e](https://github.com/AlexGalhardo/stuarty/commit/206f65ea46b25b6f3f9626f9e73a6baf2c5af616))
+- **web:** Import by drop or picker in the library with the copy question ([4957a69](https://github.com/AlexGalhardo/stuarty/commit/4957a694e6e3bbb75167e01516c743b828e2f8b7))
+- **web:** Ask the library copy question in the editors and the project dialog ([ece7a7e](https://github.com/AlexGalhardo/stuarty/commit/ece7a7e95f6f64796ecf9771b92fbf341a1d0cca))
+- **core:** Add the audio document, its 33 commands, undo, diff and lint ([b9f96a9](https://github.com/AlexGalhardo/stuarty/commit/b9f96a991bf3a6454df6eafa29207fb3181208f6))
+- **engine:** Render, measure and export sound documents ([a97d844](https://github.com/AlexGalhardo/stuarty/commit/a97d8442b15492f255c3f02d9a87bf65e90a9ce1))
+- **service:** Expose sound documents on HTTP, CLI and MCP ([582f6e5](https://github.com/AlexGalhardo/stuarty/commit/582f6e5d4a10aee598ca9eede54cc3a4f2eb1caf))
+- **web:** Add the Sound Editor at /edit-sound ([a47a785](https://github.com/AlexGalhardo/stuarty/commit/a47a78584d333f101e25368a481f1607944be0e3))
+
+### Fixed
+
+- **renderer:** Refuse a polygon, a star, an arrow or a brush outside its ranges ([7833a2e](https://github.com/AlexGalhardo/stuarty/commit/7833a2e2528684c16898fd6207d88f1ac0cbaeb8))
+- **service:** Ask an upscale for the largest size of the proportions of the picture ([6ce08a0](https://github.com/AlexGalhardo/stuarty/commit/6ce08a0ed8554de1c5e911bdab418403f114b6cb))
+- **web:** Draw the size of a smart-guide gap at 12 px and test equal gaps end to end ([6f37a82](https://github.com/AlexGalhardo/stuarty/commit/6f37a82f6234fff55c9cee1f6e1e6ad9d6e74c0e))
+- **service:** Name the retouch members when image.edit refuses its arguments ([dd56d3b](https://github.com/AlexGalhardo/stuarty/commit/dd56d3b9e9cdab6008553ba3fafb83eb1dc8a893))
+- **web:** Mirror the stamp and the retouch region of a flipped layer onto its picture ([cfd341f](https://github.com/AlexGalhardo/stuarty/commit/cfd341fe7b294546c94e0a2e7dbec30623e599b0))
+- **web:** Load the library messages in the editor page ([608a826](https://github.com/AlexGalhardo/stuarty/commit/608a8268b3b4695589665fd37cd2c869b994142b))
+- **service:** Name no image to a key limited to one project in the allocations of a file ([4e6c327](https://github.com/AlexGalhardo/stuarty/commit/4e6c3278ba56918b0c6572cd0fba47cc8f1f4220))
+- **web:** Send the library copy answer with the image import instead of a second upload ([bcaeceb](https://github.com/AlexGalhardo/stuarty/commit/bcaeceb5487f7194a1e3e1929623cab70781d3e5))
+- **web:** Ask the library copy question on the standalone video and image launchers ([a0a2eac](https://github.com/AlexGalhardo/stuarty/commit/a0a2eac63fa037310b1827999c8356a4ca6ef90a))
+- **service:** Refuse a library copy to a key limited to one project ([1b0d255](https://github.com/AlexGalhardo/stuarty/commit/1b0d255b5cb1218af24c6989e22824c425082e18))
+- **web:** Show the picture, the player and the waveform of a file no project holds ([7a56ec3](https://github.com/AlexGalhardo/stuarty/commit/7a56ec30e6cafca376399f5645e34af62c46cba1))
+- **http:** Drop the in-flight cap the limiter never applies on the loudness route ([93ffda1](https://github.com/AlexGalhardo/stuarty/commit/93ffda1d7b2a83d173a55b58fefc3c8720c8bebc))
+- **web:** Link a sound made at /edit-sound?project=\<id> to that project ([8b9b890](https://github.com/AlexGalhardo/stuarty/commit/8b9b8909792d81c4f403eda7b0d9b86e47afcd6c))
+- **web:** Give every effect parameter of the Sound Editor a label and help in EN and pt-BR ([952fa1d](https://github.com/AlexGalhardo/stuarty/commit/952fa1ded4608faf5e52d2e590bf2b278fcc6b03))
+- **core:** Report the fade error of clip.set_fade in a fixed order ([1c189cc](https://github.com/AlexGalhardo/stuarty/commit/1c189cce820912283ab3356736ee0e4ab23e0b25))
+- **web:** Send an exported sound to a project by its library hash ([b2d3dd9](https://github.com/AlexGalhardo/stuarty/commit/b2d3dd9bf1bd0c925035fb4e95d3b49ac4652275))
+- **web:** Add the keyboard and the count-in that SDD-012 gives the Sound Editor ([7a14ea6](https://github.com/AlexGalhardo/stuarty/commit/7a14ea667df23bd9e22bdc01c321dcd09141f4c8))
+- **database:** Order the audio migrations after the library assets one ([8c4d8df](https://github.com/AlexGalhardo/stuarty/commit/8c4d8df7949fe035adf4745dfc3c33b235153c6a))
+- **installers:** Sign the macOS bundle ad hoc and name it com.stuarty ([fb88d1a](https://github.com/AlexGalhardo/stuarty/commit/fb88d1ac70b9a93d1a163003632d3f02450dd18d))
+
+### Security
+
+- **security:** Cover the standalone editor methods in the missing-caller check ([9b9e3de](https://github.com/AlexGalhardo/stuarty/commit/9b9e3de2bacab35612354b9d65d15ebaa51ab30d))
+- **security:** Number the sound threats after the library upload and name every threat test ([d2ce0c6](https://github.com/AlexGalhardo/stuarty/commit/d2ce0c60cabc4ce9ee65e84e084dd8a04f145b02))
+- **security:** Refuse a sound export to the library from a project key ([1b7310d](https://github.com/AlexGalhardo/stuarty/commit/1b7310da847facf95e6103303cc445a000138d37))
+
 ## [0.61.0] - 2026-11-27
 
 ### Added
@@ -2974,7 +3020,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.61.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...HEAD
+[0.62.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.60.0...v0.61.0
 [0.60.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.58.0...v0.59.0
