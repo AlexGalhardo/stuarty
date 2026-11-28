@@ -45,6 +45,8 @@ func (s *svc) resolveOps(
 			resolved, rerr = s.resolveWords(ctx, tx, s.viewFor(doc, ops, out, i), &ops[i], i)
 		case "clip.face_frame":
 			resolved, rerr = s.resolveFaces(ctx, tx, s.viewFor(doc, ops, out, i), &ops[i], i)
+		case "clip.set_stabilization", "item.attach_track", "clip.auto_color":
+			resolved, rerr = s.resolveVideoAnalysis(ctx, tx, s.viewFor(doc, ops, out, i), &ops[i], i)
 		case "recording.auto_zoom", "recording.set_cursor", "recording.set_click_highlight":
 			resolved, rerr = s.resolvePointer(ctx, tx, projectID, s.viewFor(doc, ops, out, i), &ops[i], i)
 		case "audio.duck":

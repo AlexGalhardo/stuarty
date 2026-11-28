@@ -262,6 +262,8 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 		result, herr = s.runTranscribe(jctx, &job, pw)
 	case JobFaceTrack:
 		result, herr = s.runFaceTrack(jctx, &job, pw)
+	case JobVideoAnalysis:
+		result, herr = s.runVideoAnalysis(jctx, &job, pw)
 	default:
 		if k := s.kindOf(job.Kind); k != nil {
 			var cost *core.Money
@@ -1049,7 +1051,7 @@ func (s *svc) enqueueKind(ctx context.Context, tx Tx, j *JobRow) error {
 // on the ingest queue (its timeout fits a long transcription).
 func queueKindFor(jobKind string) string {
 	switch jobKind {
-	case JobIngest, JobTranscribe, JobFaceTrack:
+	case JobIngest, JobTranscribe, JobFaceTrack, JobVideoAnalysis:
 		return QueueKindIngest
 	case JobExport:
 		return QueueKindExport

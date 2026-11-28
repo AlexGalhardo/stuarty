@@ -769,6 +769,9 @@ var analysisOps = map[string]bool{
 	"audio.duck":               true,
 	"audio.mark_beats":         true,
 	"clip.face_frame":          true,
+	"clip.set_stabilization":   true,
+	"item.attach_track":        true,
+	"clip.auto_color":          true,
 
 	"recording.auto_zoom":           true,
 	"recording.set_cursor":          true,
