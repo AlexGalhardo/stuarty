@@ -5,7 +5,7 @@ description: "Every image, clip, sound and colour table in one place, with where
 
 ## You will learn
 
-- what the library holds and how a file gets into it;
+- what the library holds and how a file gets into it, with or without a project;
 - how to find a file, tag it and mark whether it may be reused;
 - how to see which projects use a file.
 
@@ -24,7 +24,15 @@ An agent finds a reaction clip or a logo from a past production by searching, no
 5. Right-click a card (or press the context-menu key), or use the buttons in the details, to **Rename** the file. The name changes in every project that holds it, and the file on disk keeps its name; Undo does not bring the old name back. Two files may share a name, so the card also shows the size and the day each was added.
 6. In the desktop app, **Show in folder** opens your file manager with the stored file selected. In the browser on your own computer, **Copy path** puts the path of the stored file on the clipboard. Only you can do this, in a session you opened with your password: an agent, an API key and a server in network mode never get a path, and `stuarty asset:path` always says so.
 
-**Sounds** lists only sounds. Each one has a player and a waveform (drawn from data the server computes, so a long file is never analysed in your browser), its duration and size. To add a sound, choose a project, type the path of the file on your computer and press **Import**; it appears in the list once it is ready. **Use** puts it in a project (you pick the timeline when the project has several), and **Move to the trash** removes it from one project.
+**Sounds** lists only sounds. Each one has a player and a waveform (drawn from data the server computes, so a long file is never analysed in your browser), its duration and size. **Use** puts it in a project (you pick the timeline when the project has several).
+
+### Import with no project
+
+You do not need a project to fill the library. On **Images**, **Videos** or **Sounds**, drag files from your computer onto the drop area, or press **Choose files**. A dialog lists the files with their type and size and asks "Do you want to keep a copy of this import in your Stuarty asset library?": **Keep copy in library** imports them, **Cancel** imports nothing. A file appears in the list once its ingest is ready; a file that is not media is refused. **Use server path**, folded under the drop area, takes the absolute path of a file on the machine that runs the server, one per line, for a server with no browser in front of it.
+
+Inside the video editor, the image editor and the **Add media** dialog of a project, the same question has a third answer, **Use only here**: the file goes into that project or image and is not kept in the library, so it goes when they go. Everything a provider generates is always kept in the library.
+
+**Used by** in the details lists each project with the place that uses the file (a timeline, or an import not yet on a timeline) and each image that uses it, or says "Library only" when nothing does. **Take out of** a project removes the file from that project only (a file a timeline still plays is refused until you take the clip out); **Remove from library** lets the library go of a file no project uses. Neither deletes the stored bytes while anything holds them.
 
 From a terminal:
 
@@ -42,7 +50,7 @@ stuarty asset:set <hash> --rights-note "Mine, all rights" --reusable
 stuarty asset:uses <hash>
 ```
 
-`asset:uses` lists the projects that use the file, which is what to read before you delete anything.
+`asset:uses` lists the projects that use the file, which is what to read before you delete anything. `stuarty asset:import <path>...` brings files into the library with no project (`--project <id> --no-library` uses them in one project only), and `stuarty asset:unlink <hash> [--project <id>]` takes a file out of a project or out of the library.
 
 ## Common mistakes
 
