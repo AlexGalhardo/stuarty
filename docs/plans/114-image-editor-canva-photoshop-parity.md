@@ -66,7 +66,7 @@ Creators using Stuarty's Image Editor get the everyday high-impact features they
 - [x] 3. Implement gradients, curved text, new vector shapes/frames, flip, and brush masks in `renderer/`, rebuild WASM reproducibly (`bash scripts/build-renderer.sh`), and verify renderer parity + golden frames (`.agents/skills/renderer-parity/`). Verify: `cd renderer && cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo deny check` and `go test ./engine/export/... -run "Image"` pass.
 - [x] 4. Extend `service/` and `providers.ImageEditor` with `inpaint_fill`, `magic_eraser`, `outpaint_expand`, and `upscale` (behind approval queue & cost ceilings) with contract tests and HTTP/CLI/MCP parity. Verify: `go test ./service/... ./web/app/... ./web/contract/...` and `go run ./internal/tools/surfacebudget` pass.
 - [x] 5. Build the Image Editor UI controls (Magic Resize dialog, Gradient picker, Curved Text & Pill controls, Smart Guides & Snapping + Distribute, Shape/Frame picker, Flip, Brush Mask canvas tool, AI Retouching menu) and add `en.json` + `pt-BR.json` strings. Verify: `cd web && bun run typecheck && bun run check:thin-client && bun run check:i18n && bunx vitest run resources/js/image-editor/`.
-- [ ] 6. Run Playwright E2E specs and renderer preview-vs-export parity verification for gradients, curved text, Magic Resize, smart guides, and brush masks. Verify: `task lint`, `task test`, `task test:web`, and the image editor Playwright specs pass.
+- [x] 6. Run Playwright E2E specs and renderer preview-vs-export parity verification for gradients, curved text, Magic Resize, smart guides, and brush masks. Verify: `task lint`, `task test`, `task test:web`, and the image editor Playwright specs pass.
 
 ## Test strategy
 

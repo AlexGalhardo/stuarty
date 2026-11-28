@@ -345,10 +345,8 @@ func TestImageRetouch_DryRunSendsNothing(t *testing.T) {
 
 	job, err := e.svc.ImageModelEdit(e.as(token), service.ImageModelEditRequest{
 		ProjectID: e.prj, DryRun: true,
-		ImageModelArgs: service.ImageModelArgs{
-			ConnectionID: e.imageConn, ImageID: e.image, Operation: provider.OperationUpscale, Model: imageModel,
-			LayerID: e.layer,
-		},
+		ConnectionID: e.imageConn, ImageID: e.image, Operation: provider.OperationUpscale, Model: imageModel,
+		LayerID: e.layer,
 	})
 	if err != nil || job.Estimate == nil || *job.Estimate != (core.Money{Micros: 40_000, Currency: "USD"}) {
 		t.Fatalf("dry run: %+v, %v", job, err)

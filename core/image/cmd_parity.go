@@ -64,15 +64,14 @@ func init() {
 type distributeArgs struct {
 	LayerIDs []string `json:"layer_ids"      min:"3" max:"100" pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
 	Axis     string   `json:"axis"                                                                                    enum:"horizontal,vertical"`
-	Mode     string   `json:"mode,omitempty"                                                                          enum:"edges,centers" desc:"edges (default) or centers."`
+	Mode     string   `json:"mode,omitempty"                                                                          enum:"edges,centers"       desc:"edges (default) or centers."`
 }
 
 type spaced struct {
-	id         string
-	at         int // the start of the box on the axis
-	size       int
-	c2         int // twice the centre on the axis
-	moved, ord int
+	id   string
+	at   int // the start of the box on the axis
+	size int
+	c2   int // twice the centre on the axis
 }
 
 func applyDistribute(c *command.Context, d *Document, a *distributeArgs) error {
@@ -104,7 +103,7 @@ func applyDistribute(c *command.Context, d *Document, a *distributeArgs) error {
 			at, size = b.y, b.h
 		}
 
-		items = append(items, spaced{id: id, at: at, size: size, c2: 2*at + size, ord: i})
+		items = append(items, spaced{id: id, at: at, size: size, c2: 2*at + size})
 	}
 
 	byCentre := a.Mode == "centers"
@@ -173,8 +172,8 @@ func applyDistribute(c *command.Context, d *Document, a *distributeArgs) error {
 
 type setFlipArgs struct {
 	LayerID string `json:"layer_id"         pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	FlipX   *bool  `json:"flip_x,omitempty" desc:"Mirror across the vertical axis."`
-	FlipY   *bool  `json:"flip_y,omitempty" desc:"Mirror across the horizontal axis."`
+	FlipX   *bool  `json:"flip_x,omitempty"                                                        desc:"Mirror across the vertical axis."`
+	FlipY   *bool  `json:"flip_y,omitempty"                                                        desc:"Mirror across the horizontal axis."`
 }
 
 func applySetFlip(c *command.Context, d *Document, a *setFlipArgs) error {
@@ -209,10 +208,10 @@ func applySetFlip(c *command.Context, d *Document, a *setFlipArgs) error {
 
 type setGradientArgs struct {
 	LayerID string         `json:"layer_id"        pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Kind    string         `json:"kind,omitempty"                                                          enum:"linear,radial"`
-	Angle   *int           `json:"angle,omitempty"                                                         min:"0" max:"359" desc:"Degrees clockwise: 0 runs left to right, 90 top to bottom; linear only."`
-	Stops   []GradientStop `json:"stops,omitempty"                                                         maxitems:"8"      desc:"2 to 8 stops, offsets never decreasing."`
-	Clear   bool           `json:"clear,omitempty"                                                                           desc:"Remove the gradient; no other argument."`
+	Kind    string         `json:"kind,omitempty"                                                         enum:"linear,radial"`
+	Angle   *int           `json:"angle,omitempty"                                                                             min:"0" max:"359" desc:"Degrees clockwise: 0 runs left to right, 90 top to bottom; linear only."`
+	Stops   []GradientStop `json:"stops,omitempty"                                                                                               desc:"2 to 8 stops, offsets never decreasing."                                 maxitems:"8"`
+	Clear   bool           `json:"clear,omitempty"                                                                                               desc:"Remove the gradient; no other argument."`
 }
 
 func applySetGradient(c *command.Context, d *Document, a *setGradientArgs) error {
@@ -233,7 +232,8 @@ func applySetGradient(c *command.Context, d *Document, a *setGradientArgs) error
 
 	if l.Kind != KindShape && l.Kind != KindFill && l.Kind != KindText {
 		return command.Errorf(command.CodeTypeMismatch, "Layer %s is a %s; a gradient is for a shape, a fill or a text.", l.ID, l.Kind).
-			WithHint("Use a shape, a fill or a text layer.").WithPath("args.layer_id")
+			WithHint("Use a shape, a fill or a text layer.").
+			WithPath("args.layer_id")
 	}
 
 	if a.Clear {
@@ -299,13 +299,13 @@ func applySetGradient(c *command.Context, d *Document, a *setGradientArgs) error
 
 type spotHealArgs struct {
 	LayerID string `json:"layer_id"          pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	X       *int   `json:"x,omitempty"       desc:"Pixels of the source: the centre of the disc to cover."    min:"0" max:"65536"`
-	Y       *int   `json:"y,omitempty"       desc:"Pixels of the source: the centre of the disc to cover."    min:"0" max:"65536"`
-	FromX   *int   `json:"from_x,omitempty"  desc:"Pixels of the source: the centre of the disc to copy."     min:"0" max:"65536"`
-	FromY   *int   `json:"from_y,omitempty"  desc:"Pixels of the source: the centre of the disc to copy."     min:"0" max:"65536"`
-	Radius  *int   `json:"radius,omitempty"  desc:"Pixels, 1 to 512."                                         min:"1" max:"512"`
-	Feather *int   `json:"feather,omitempty" desc:"Pixels, 0 to the radius; the soft edge inside the radius." min:"0" max:"512"`
-	Reset   bool   `json:"reset,omitempty"   desc:"Remove every stamp; no other argument."`
+	X       *int   `json:"x,omitempty"                                                              desc:"Pixels of the source: the centre of the disc to cover."    min:"0" max:"65536"`
+	Y       *int   `json:"y,omitempty"                                                              desc:"Pixels of the source: the centre of the disc to cover."    min:"0" max:"65536"`
+	FromX   *int   `json:"from_x,omitempty"                                                         desc:"Pixels of the source: the centre of the disc to copy."     min:"0" max:"65536"`
+	FromY   *int   `json:"from_y,omitempty"                                                         desc:"Pixels of the source: the centre of the disc to copy."     min:"0" max:"65536"`
+	Radius  *int   `json:"radius,omitempty"                                                         desc:"Pixels, 1 to 512."                                         min:"1" max:"512"`
+	Feather *int   `json:"feather,omitempty"                                                        desc:"Pixels, 0 to the radius; the soft edge inside the radius." min:"0" max:"512"`
+	Reset   bool   `json:"reset,omitempty"                                                          desc:"Remove every stamp; no other argument."`
 }
 
 func applySpotHeal(c *command.Context, d *Document, a *spotHealArgs) error {
@@ -313,7 +313,10 @@ func applySpotHeal(c *command.Context, d *Document, a *spotHealArgs) error {
 
 	switch {
 	case a.Reset && given:
-		return invalid("args.reset", "Give reset, or a stamp, not both.").WithHint("Remove the stamp members, or remove reset.")
+		return invalid(
+			"args.reset",
+			"Give reset, or a stamp, not both.",
+		).WithHint("Remove the stamp members, or remove reset.")
 	case !a.Reset && (a.X == nil || a.Y == nil || a.FromX == nil || a.FromY == nil || a.Radius == nil):
 		return invalid("args", "Give x, y, from_x, from_y and radius, or reset.").
 			WithHint("Add the missing members of the stamp.")
@@ -326,7 +329,8 @@ func applySpotHeal(c *command.Context, d *Document, a *spotHealArgs) error {
 
 	if l.Kind != KindImage {
 		return command.Errorf(command.CodeTypeMismatch, "Layer %s is a %s; layer.spot_heal changes image layers.", l.ID, l.Kind).
-			WithHint("Use an image layer.").WithPath("args.layer_id")
+			WithHint("Use an image layer.").
+			WithPath("args.layer_id")
 	}
 
 	src, ok := d.Assets[l.Asset]
@@ -352,14 +356,21 @@ func applySpotHeal(c *command.Context, d *Document, a *spotHealArgs) error {
 	}
 
 	if !discInside(s.X, s.Y, s.Radius, src) || !discInside(s.FromX, s.FromY, s.Radius, src) {
-		return invalid("args", "The discs of the stamp are not inside the source, which is %dx%d.", src.Width, src.Height).
+		return invalid(
+			"args",
+			"The discs of the stamp are not inside the source, which is %dx%d.",
+			src.Width,
+			src.Height,
+		).
 			WithHint("Keep x, y, from_x and from_y at least radius pixels from every edge.")
 	}
 
 	if len(l.Heal) >= MaxHealStamps {
 		return command.Errorf(command.CodeLimit, "The layer already has %d stamps; the limit is %d.", len(l.Heal), MaxHealStamps).
 			WithHint("Remove the stamps with reset, then heal again.").
-			WithDetail("limit", "heal_stamps").WithDetail("value", len(l.Heal)).WithDetail("ceiling", MaxHealStamps)
+			WithDetail("limit", "heal_stamps").
+			WithDetail("value", len(l.Heal)).
+			WithDetail("ceiling", MaxHealStamps)
 	}
 
 	l.Heal = append(slices.Clone(l.Heal), s)

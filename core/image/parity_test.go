@@ -1,6 +1,7 @@
 package image
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -13,9 +14,9 @@ import (
 func findPlan(t *testing.T, fp plan.FramePlan, item string) (int, plan.Layer) {
 	t.Helper()
 
-	for i, l := range fp.Layers {
-		if l.ItemID == item {
-			return i, l
+	for i := range fp.Layers {
+		if fp.Layers[i].ItemID == item {
+			return i, fp.Layers[i]
 		}
 	}
 
@@ -115,7 +116,8 @@ func TestPlanOfABrushMaskIsAStrokesBitmap(t *testing.T) {
 	_, st := findPlan(t, fp, lid('b')+"~mask")
 	sp := st.Bitmap.Strokes
 
-	if st.Bitmap.Kind != "strokes" || sp.Width != 1280 || sp.Height != 720 || sp.Base != "none" || !sp.Strokes[0].Erase {
+	if st.Bitmap.Kind != "strokes" || sp.Width != 1280 || sp.Height != 720 || sp.Base != "none" ||
+		!sp.Strokes[0].Erase {
 		t.Fatalf("the brush is %+v", st.Bitmap)
 	}
 
@@ -167,8 +169,11 @@ func TestPlanCarriesTheStampsAndTheTextMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if strings.Contains(string(raw), `"heal"`) {
-		t.Error("the stamps must not reach the renderer's JSON")
+	if !strings.Contains(
+		string(raw),
+		`"heal"`,
+	) { // in the plan, so the digests that key the caches change with the stamps
+		t.Error("the stamps are not in the plan JSON, so a cache would not see them")
 	}
 }
 
@@ -217,18 +222,33 @@ func TestValidateRefusesWhatTheCommandsNeverWrite(t *testing.T) {
 			d.Layers[3].Gradient = g
 		}),
 		"a gradient on an image": mk(func(d *Document) {
-			d.Layers[1].Gradient = &Gradient{Kind: GradientRadial, Stops: []GradientStop{{Color: "#FFFFFF"}, {Offset: 1000, Color: "#000000"}}}
+			d.Layers[1].Gradient = &Gradient{
+				Kind:  GradientRadial,
+				Stops: []GradientStop{{Color: "#FFFFFF"}, {Offset: 1000, Color: "#000000"}},
+			}
 		}),
-		"a flipped group":        mk(func(d *Document) { d.Layers[4].FlipX = true }),
-		"a curve on a shape":     mk(func(d *Document) { d.Layers[3].CurveArc = 10 }),
-		"a curve out of range":   mk(func(d *Document) { d.Layers[2].CurveArc = 361 }),
-		"stamps on a text":       mk(func(d *Document) { d.Layers[2].Heal = []Stamp{{X: 1, Y: 1, FromX: 1, FromY: 1, Radius: 1}} }),
-		"a stamp outside":        mk(func(d *Document) { d.Layers[1].Heal = []Stamp{{X: 5, Y: 5, FromX: 100, FromY: 100, Radius: 20}} }),
-		"a frame with a feather": mk(func(d *Document) { d.Layers[1].Mask = &Mask{Kind: MaskFrameArch, W: 1000, H: 1000, Feather: 3} }),
+		"a flipped group":      mk(func(d *Document) { d.Layers[4].FlipX = true }),
+		"a curve on a shape":   mk(func(d *Document) { d.Layers[3].CurveArc = 10 }),
+		"a curve out of range": mk(func(d *Document) { d.Layers[2].CurveArc = 361 }),
+		"stamps on a text": mk(
+			func(d *Document) { d.Layers[2].Heal = []Stamp{{X: 1, Y: 1, FromX: 1, FromY: 1, Radius: 1}} },
+		),
+		"a stamp outside": mk(
+			func(d *Document) { d.Layers[1].Heal = []Stamp{{X: 5, Y: 5, FromX: 100, FromY: 100, Radius: 20}} },
+		),
+		"a frame with a feather": mk(
+			func(d *Document) { d.Layers[1].Mask = &Mask{Kind: MaskFrameArch, W: 1000, H: 1000, Feather: 3} },
+		),
 		"a brush with no stroke": mk(func(d *Document) { d.Layers[1].Mask = &Mask{Kind: MaskStrokes} }),
-		"strokes on a rect mask": mk(func(d *Document) { d.Layers[1].Mask = &Mask{Kind: MaskRect, W: 1000, H: 1000, Strokes: []Stroke{{}}} }),
+		"strokes on a rect mask": mk(
+			func(d *Document) { d.Layers[1].Mask = &Mask{Kind: MaskRect, W: 1000, H: 1000, Strokes: []Stroke{{}}} },
+		),
 		"a brush base that is new": mk(func(d *Document) {
-			d.Layers[1].Mask = &Mask{Kind: MaskStrokes, Base: "some", Strokes: []Stroke{{Points: []BrushPoint{{}}, Radius: 5}}}
+			d.Layers[1].Mask = &Mask{
+				Kind:    MaskStrokes,
+				Base:    "some",
+				Strokes: []Stroke{{Points: []BrushPoint{{}}, Radius: 5}},
+			}
 		}),
 	}
 
@@ -252,7 +272,11 @@ func TestValidateRefusesWhatTheCommandsNeverWrite(t *testing.T) {
 
 func TestSmartResizeKeepsTheZonesAndTheMargins(t *testing.T) {
 	d := baseDoc()
-	res, err := ApplyBatch(d, opsOf(`{"op": "canvas.smart_resize", "args": {"width": 1080, "height": 1920}}`), testEnv())
+	res, err := ApplyBatch(
+		d,
+		opsOf(`{"op": "canvas.smart_resize", "args": {"width": 1080, "height": 1920}}`),
+		testEnv(),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +332,7 @@ func TestSmartResizeIsDeterministicAndUndoable(t *testing.T) {
 
 	b, _ := ApplyBatch(Clone(d), opsOf(op), testEnv())
 
-	if string(Canonical(a.Doc)) != string(Canonical(b.Doc)) {
+	if !bytes.Equal(Canonical(a.Doc), Canonical(b.Doc)) {
 		t.Error("two resizes of the same document differ")
 	}
 
@@ -319,7 +343,19 @@ func TestSmartResizeIsDeterministicAndUndoable(t *testing.T) {
 
 func TestDistributeLeavesTheFirstAndTheLast(t *testing.T) {
 	d := threeBars()
-	res, err := ApplyBatch(d, opsOf(`{"op": "layer.distribute", "args": {"layer_ids": ["`+lid('c')+`", "`+lid('a')+`", "`+lid('b')+`"], "axis": "horizontal"}}`), testEnv())
+	res, err := ApplyBatch(
+		d,
+		opsOf(
+			`{"op": "layer.distribute", "args": {"layer_ids": ["`+lid(
+				'c',
+			)+`", "`+lid(
+				'a',
+			)+`", "`+lid(
+				'b',
+			)+`"], "axis": "horizontal"}}`,
+		),
+		testEnv(),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

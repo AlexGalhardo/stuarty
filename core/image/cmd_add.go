@@ -234,21 +234,21 @@ func applyAddText(c *command.Context, d *Document, a *addTextArgs) error {
 
 type addShapeArgs struct {
 	Shape       string    `json:"shape"                  enum:"rect,rounded_rect,ellipse,polygon,star,arrow,line,frame_arch,frame_circle,frame_star,frame_badge,frame_device"`
-	W           int       `json:"w"                                                       desc:"Pixels, 1 to 16384."                                                min:"1"      max:"16384"`
-	H           int       `json:"h"                                                       desc:"Pixels, 1 to 16384."                                                min:"1"      max:"16384"`
-	X           *int      `json:"x,omitempty"                                                                                                                       min:"-16384" max:"16384"`
-	Y           *int      `json:"y,omitempty"                                                                                                                       min:"-16384" max:"16384"`
-	Fill        string    `json:"fill,omitempty"                                          desc:"A colour; default #FFFFFF."`
-	StrokeColor string    `json:"stroke_color,omitempty"                                  desc:"A colour; default none."`
-	StrokeWidth *int      `json:"stroke_width,omitempty"                                  desc:"Pixels, 0 or more."                                                 min:"0"      max:"1000"`
-	Radius      *int      `json:"radius,omitempty"                                        desc:"Pixels; rounded_rect only."                                         min:"0"      max:"16384"`
-	Sides       *int      `json:"sides,omitempty"                                         desc:"Sides of a polygon or points of a star, 3 to 12."                   min:"3"      max:"12"`
-	InnerRatio  *int      `json:"inner_ratio,omitempty"                                   desc:"Thousandths: inner radius of a star, shaft of an arrow."            min:"100"    max:"900"`
-	Gradient    *Gradient `json:"gradient,omitempty"                                      desc:"A linear or radial gradient in place of the flat fill."`
-	Name        string    `json:"name,omitempty"                                                                                                                                 max:"120"`
-	ID          string    `json:"id,omitempty"                                                                                                                                               pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Parent      string    `json:"parent,omitempty"                                        desc:"A group; absent means the top level."                                                        pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Index       *int      `json:"index,omitempty"                                         desc:"Position among the siblings, 0 is the bottom; absent means on top." min:"0"      max:"500"`
+	W           int       `json:"w"                                                                                                                                           desc:"Pixels, 1 to 16384."                                                min:"1"      max:"16384"`
+	H           int       `json:"h"                                                                                                                                           desc:"Pixels, 1 to 16384."                                                min:"1"      max:"16384"`
+	X           *int      `json:"x,omitempty"                                                                                                                                                                                                           min:"-16384" max:"16384"`
+	Y           *int      `json:"y,omitempty"                                                                                                                                                                                                           min:"-16384" max:"16384"`
+	Fill        string    `json:"fill,omitempty"                                                                                                                              desc:"A colour; default #FFFFFF."`
+	StrokeColor string    `json:"stroke_color,omitempty"                                                                                                                      desc:"A colour; default none."`
+	StrokeWidth *int      `json:"stroke_width,omitempty"                                                                                                                      desc:"Pixels, 0 or more."                                                 min:"0"      max:"1000"`
+	Radius      *int      `json:"radius,omitempty"                                                                                                                            desc:"Pixels; rounded_rect only."                                         min:"0"      max:"16384"`
+	Sides       *int      `json:"sides,omitempty"                                                                                                                             desc:"Sides of a polygon or points of a star, 3 to 12."                   min:"3"      max:"12"`
+	InnerRatio  *int      `json:"inner_ratio,omitempty"                                                                                                                       desc:"Thousandths: inner radius of a star, shaft of an arrow."            min:"100"    max:"900"`
+	Gradient    *Gradient `json:"gradient,omitempty"                                                                                                                          desc:"A linear or radial gradient in place of the flat fill."`
+	Name        string    `json:"name,omitempty"                                                                                                                                                                                                                     max:"120"`
+	ID          string    `json:"id,omitempty"                                                                                                                                                                                                                                   pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Parent      string    `json:"parent,omitempty"                                                                                                                            desc:"A group; absent means the top level."                                                        pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Index       *int      `json:"index,omitempty"                                                                                                                             desc:"Position among the siblings, 0 is the bottom; absent means on top." min:"0"      max:"500"`
 }
 
 func applyAddShape(c *command.Context, d *Document, a *addShapeArgs) error {
@@ -291,7 +291,10 @@ func applyAddShape(c *command.Context, d *Document, a *addShapeArgs) error {
 	shapeDefaults(&l)
 
 	if l.Shape == ShapeLine && a.StrokeWidth != nil && *a.StrokeWidth < 1 {
-		return invalid("args.stroke_width", "A line is stroke_width thick, 1 to 1000.").WithHint("Give stroke_width 1 or more.")
+		return invalid(
+			"args.stroke_width",
+			"A line is stroke_width thick, 1 to 1000.",
+		).WithHint("Give stroke_width 1 or more.")
 	}
 
 	l.X = orElse(a.X, floorDiv(d.Width-a.W, 2))
@@ -318,10 +321,10 @@ func colourOr(path, v, def string) (string, *command.Error) {
 type addFillArgs struct {
 	Color    string    `json:"color"`
 	Gradient *Gradient `json:"gradient,omitempty" desc:"A linear or radial gradient in place of the flat colour."`
-	Name     string    `json:"name,omitempty"   max:"120"`
-	ID       string    `json:"id,omitempty"               pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
-	Parent   string    `json:"parent,omitempty"           pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$" desc:"A group; absent means the top level."`
-	Index    *int      `json:"index,omitempty"  max:"500"                                                        desc:"Position among the siblings, 0 is the bottom; absent means on top." min:"0"`
+	Name     string    `json:"name,omitempty"                                                                               max:"120"`
+	ID       string    `json:"id,omitempty"                                                                                           pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Parent   string    `json:"parent,omitempty"   desc:"A group; absent means the top level."                                         pattern:"^lyr_[0123456789abcdefghjkmnpqrstvwxyz]{10}$"`
+	Index    *int      `json:"index,omitempty"    desc:"Position among the siblings, 0 is the bottom; absent means on top." max:"500"                                                        min:"0"`
 }
 
 func applyAddFill(c *command.Context, d *Document, a *addFillArgs) error {

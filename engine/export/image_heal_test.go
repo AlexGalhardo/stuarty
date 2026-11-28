@@ -1,6 +1,7 @@
 package export
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/AlexGalhardo/stuarty/core/plan"
@@ -26,7 +27,7 @@ func TestHealedCopiesADiscAndLeavesTheSourceAlone(t *testing.T) {
 
 	out := healed(src, []plan.HealSpec{{X: 5, Y: 5, FromX: 14, FromY: 12, Radius: 3}})
 
-	if string(src.Pix) != string(orig) {
+	if !bytes.Equal(src.Pix, orig) {
 		t.Fatal("the shared source was changed")
 	}
 
@@ -85,7 +86,7 @@ func TestHealedStampsAreSequentialAndDeterministic(t *testing.T) {
 
 	a, b := healed(src, two), healed(src, two)
 
-	if string(a.Pix) != string(b.Pix) {
+	if !bytes.Equal(a.Pix, b.Pix) {
 		t.Error("two runs differ")
 	}
 

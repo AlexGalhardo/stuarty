@@ -400,7 +400,14 @@ func validateMask(m *Mask, prefix string, add func(path, format string, a ...any
 	}
 
 	switch m.Kind {
-	case MaskRect, MaskRoundedRect, MaskEllipse, MaskFrameArch, MaskFrameCircle, MaskFrameStar, MaskFrameBadge, MaskFrameDevice:
+	case MaskRect,
+		MaskRoundedRect,
+		MaskEllipse,
+		MaskFrameArch,
+		MaskFrameCircle,
+		MaskFrameStar,
+		MaskFrameBadge,
+		MaskFrameDevice:
 		inside := func(name string, v, lo int) {
 			if v < lo || v > 1000 {
 				add(prefix+"."+name, "%s is %d; it must be %d to 1000", name, v, lo)

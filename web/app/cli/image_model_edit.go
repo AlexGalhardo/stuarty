@@ -28,7 +28,11 @@ var imageModelEditCmd = &spec{
 	write:   true,
 	flags: []flagDef{
 		{Name: "image", Kind: kindString, Usage: "the image document (required)"},
-		{Name: "operation", Kind: kindString, Usage: "remove_background, inpaint_fill, magic_eraser, outpaint_expand, upscale or generate (required)"},
+		{
+			Name:  "operation",
+			Kind:  kindString,
+			Usage: "remove_background, inpaint_fill, magic_eraser, outpaint_expand, upscale or generate (required)",
+		},
 		{Name: "connection", Kind: kindString, Usage: "the connection to the provider (required)"},
 		{Name: "model", Kind: kindString, Usage: "the model id, as provider:models lists it (required)"},
 		{
@@ -43,10 +47,18 @@ var imageModelEditCmd = &spec{
 		},
 		{Name: "prompt-file", Kind: kindString, Usage: "generate only: a file that holds the prompt"},
 		{Name: "size", Kind: kindString, Usage: "generate only: width and height in pixels joined by x"},
-		{Name: "strokes", Kind: kindString, Usage: "inpaint_fill and magic_eraser: the region to change, a JSON array of brush strokes as layer.mask_set takes"},
+		{
+			Name:  "strokes",
+			Kind:  kindString,
+			Usage: "inpaint_fill and magic_eraser: the region to change, a JSON array of brush strokes as layer.mask_set takes",
+		},
 		{Name: "strokes-file", Kind: kindString, Usage: "inpaint_fill and magic_eraser: a file that holds the strokes"},
 		{Name: "base", Kind: kindString, Usage: "inpaint_fill and magic_eraser: none (default) or all"},
-		{Name: "expand", Kind: kindString, Usage: "outpaint_expand: pixels to add on the left, top, right and bottom, joined by commas"},
+		{
+			Name:  "expand",
+			Kind:  kindString,
+			Usage: "outpaint_expand: pixels to add on the left, top, right and bottom, joined by commas",
+		},
 		{Name: "scale", Kind: kindInt, Usage: "upscale only: 2 (default) or 4"},
 	},
 	run: func(ctx context.Context, c *call) (*output, error) {
