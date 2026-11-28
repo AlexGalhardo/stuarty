@@ -265,6 +265,8 @@ export interface ImageImportRequest {
 	height?: number;
 	wait_ms?: number;
 	base_revision?: number;
+	// Keep a copy of the file in the asset library as well (SDD-011 section 14.13); left out, it stays with the image.
+	save_to_library?: boolean;
 }
 
 export interface ImageImportResult {

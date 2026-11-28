@@ -47,6 +47,39 @@ test.describe("image import", () => {
 		await expect(page.getByTestId("image-frame")).toBeVisible();
 	});
 
+	test("Keep copy in library sends the file once and the library lists it", async ({
+		page,
+		request,
+	}) => {
+		// A picture no other test imports, so the library holds it only if this import kept it (epic 106 review).
+		const variant = 9000 + (Date.now() % 1000);
+		await page.goto("/edit-image");
+		await page.getByTestId("image-import-open").click();
+		const dialog = page.getByTestId("image-import-dialog");
+		await dialog
+			.getByTestId("image-import-file")
+			.setInputFiles(testPhoto(variant));
+		await dialog.getByTestId("image-import-submit").click();
+		const uploads: string[] = [];
+		page.on("request", (r) => {
+			if (r.method() === "POST" && r.url().includes("/api/v1/")) {
+				uploads.push(new URL(r.url()).pathname);
+			}
+		});
+		await dialog.getByTestId("library-copy-keep").click();
+
+		await page.waitForURL(/\/edit-image\/img_/);
+		expect(uploads.filter((p) => p.includes("/import"))).toEqual([
+			"/api/v1/images/import/file",
+		]);
+		const call = await caller(request, "agent");
+		const visual = (await call("GET", "/assets?section=visual&limit=500")) as {
+			assets: { name: string; projects: number }[];
+		};
+		const kept = visual.assets.find((a) => a.name === `photo-${variant}.png`);
+		expect(kept).toBeDefined();
+	});
+
 	test("a size chosen for the new image fits the picture in it", async ({
 		page,
 		request,

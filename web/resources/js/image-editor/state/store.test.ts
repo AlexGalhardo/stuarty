@@ -366,6 +366,33 @@ describe("the image store", () => {
 		expect(store.getState().doc?.revision).toBe(3);
 	});
 
+	test("the answer of the library copy question travels with the import, once", async () => {
+		const server = fakeApi(doc(1, [layer("a")]));
+		const sent: (boolean | undefined)[] = [];
+		const byPath = server.api.importImage;
+		const byFile = server.api.importFile;
+		server.api.importImage = async (request) => {
+			sent.push(request.save_to_library);
+			return byPath(request);
+		};
+		server.api.importFile = async (file, request) => {
+			sent.push(request.save_to_library);
+			return byFile(file, request);
+		};
+		const store = createImageStore(server.api, "img_aaaaaaaaaa");
+		await store.getState().open();
+		await store
+			.getState()
+			.importFile({ path: "/home/ana/a.png", saveToLibrary: true });
+		await store.getState().importFile({
+			file: new File([new Uint8Array([1])], "b.png"),
+			saveToLibrary: false,
+		});
+		await store.getState().importFile({ path: "/home/ana/c.png" });
+		expect(sent).toEqual([true, false, undefined]);
+		expect(server.imports).toHaveLength(3);
+	});
+
 	test("a file the server is still reading makes no layer and says so", async () => {
 		const server = fakeApi(doc(1, [layer("a")]));
 		server.api.importFile = async () => ({

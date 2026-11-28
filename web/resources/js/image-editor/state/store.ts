@@ -62,9 +62,10 @@ export type Operations =
 
 // What a person gives to put a file in this image: the path of a file on the machine of the server, or a file
 // chosen in the browser (SDD-021 section 10). The server decides everything about the file.
-export type ImportSource =
+export type ImportSource = (
 	| { path: string; name?: string }
-	| { file: File; name?: string };
+	| { file: File; name?: string }
+) & { saveToLibrary?: boolean };
 
 export interface ImageActions {
 	open(): Promise<void>;
@@ -295,6 +296,9 @@ export function createImageStore(api: ImageApi, imageId: string): ImageStore {
 							image_id: imageId,
 							base_revision: doc.revision,
 							...(source.name === undefined ? {} : { name: source.name }),
+							...(source.saveToLibrary === undefined
+								? {}
+								: { save_to_library: source.saveToLibrary }),
 						};
 						const result =
 							"path" in source

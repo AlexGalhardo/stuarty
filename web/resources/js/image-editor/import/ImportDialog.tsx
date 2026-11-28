@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n";
 import { AssetDropzone } from "../../assetlibrary/AssetDropzone";
-import { sendItems } from "../../assetlibrary/ImportFlow";
 import {
 	type ImportItem,
 	itemsOfFiles,
@@ -29,6 +28,8 @@ export interface ImportValues {
 	path?: string;
 	name?: string;
 	preset?: string;
+	// The answer of the library copy question: true keeps a copy in the asset library as well (epic 106).
+	saveToLibrary?: boolean;
 }
 
 const PRESETS = ["video_thumbnail", "square_post", "vertical_cover"] as const;
@@ -59,8 +60,6 @@ export default function ImportDialog({
 	const [missing, setMissing] = useState(false);
 	// The question of the library copy, asked once the person has chosen what to import (epic 106).
 	const [asking, setAsking] = useState<ImportItem[] | null>(null);
-	const [keeping, setKeeping] = useState(false);
-	const [keepFailure, setKeepFailure] = useState<Failure | null>(null);
 
 	function values(): ImportValues {
 		return {
@@ -77,29 +76,17 @@ export default function ImportDialog({
 			return;
 		}
 		setMissing(false);
-		setKeepFailure(null);
 		setAsking(
 			file === null ? itemsOfPaths([path.trim()]) : itemsOfFiles([file]),
 		);
 	}
 
-	// "Keep copy in library" puts the same bytes in the library first (the store keeps one copy of a file whatever
-	// the number of times it is sent), then the image takes the file as it always did; "Use only here" does the
-	// second step alone.
-	async function choose(saveToLibrary: boolean): Promise<void> {
+	// The answer travels with the import itself (`save_to_library`, SDD-011 section 14.13): the file is sent once,
+	// and the service keeps the library copy when the person asked for it.
+	function choose(saveToLibrary: boolean): void {
 		if (asking === null) return;
-		if (saveToLibrary) {
-			setKeeping(true);
-			const refused = await sendItems(asking, true);
-			setKeeping(false);
-			if (refused !== null) {
-				setKeepFailure(refused);
-				setAsking(null);
-				return;
-			}
-		}
 		setAsking(null);
-		onImport(values());
+		onImport({ ...values(), saveToLibrary });
 	}
 
 	return (
@@ -117,7 +104,7 @@ export default function ImportDialog({
 						<LibraryCopyBody
 							items={asking}
 							where="here"
-							busy={keeping || busy}
+							busy={busy}
 							onChoose={(save) => void choose(save)}
 							onCancel={() => setAsking(null)}
 						/>
@@ -225,7 +212,7 @@ export default function ImportDialog({
 							{t("ui.image.import.need_source")}
 						</p>
 					)}
-					<FailureNote failure={keepFailure ?? failure} />
+					<FailureNote failure={failure} />
 					<div className="flex justify-end gap-2">
 						<Button
 							type="button"
