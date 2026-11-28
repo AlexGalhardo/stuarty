@@ -4,6 +4,7 @@
 - Depends on: ADR-0036 (one provider layer), ADR-0032 (outbound only to connected destinations; costly generation waits for a person), ADR-0033 (the vault), ADR-0018 (jobs), SDD-000 (names), SDD-007 (threat model, untrusted text), SDD-014 (connections and vault), SDD-015 (approval and cost)
 - Implements: PRD-004 RF-360, RF-361, RF-362, RF-363, RF-364, RF-365; PRD-002 RF-133; NFR-063, NFR-064
 - Owner area: `core/provider/`, `service/providers/` and `service/providers/<name>/`, the provider operations and the job kinds in `service/`, the controllers, commands and the job arguments in `web/app/`, the provider cards of the Connections page
+- Proposed, not implemented: section 13 (a chat turn on a provider) is a proposal under ADR-0054, which the author has not accepted; every other section is the specification of what is built.
 
 ## Contents
 
@@ -19,6 +20,7 @@
 10. Surfaces
 11. Tests
 12. Sign-in connections (epic 12)
+13. A chat turn on a provider (proposed under ADR-0054, not implemented)
 
 ## 1. Overview
 
@@ -655,3 +657,62 @@ Three operations on `service.Service`, in `service/provider_signin_ops.go`, all 
 A real sign-in needs an account of the author: it is the manual check below, and not part of the suite.
 
 **Manual check (the author).** Run `stuarty serve` and open `http://127.0.0.1:7878`. On the Connections page, choose "Sign in with ChatGPT" (a Plus or Pro plan), name the agent on the page of OpenAI, accept, and expect to land on the sign-in page of Stuarty with "signed in". Open the models of the connection and run `stuarty text:generate` with one of them. For OpenRouter choose "Sign in with OpenRouter" and expect a connection whose models list shows prices. Then revoke access in the provider account and expect the next use (the models with a refresh, or a generation) to answer `needs_sign_in`, and the ChatGPT card to show "needs sign-in" once its token is renewed.
+
+## 13. A chat turn on a provider (proposed under ADR-0054, not implemented)
+
+**Status of this section.** Proposed by task 1 of epic 107 for the author to review; ADR-0054 is not accepted and nothing here is built. Section 1 still says what the product does today: no chat, no agent loop, no streaming of the answer to a person, one request and one answer. If ADR-0054 is changed or refused, this section changes or is removed with it. Names written here (`chat` as a capability, `chat.session`, `chat.step`) are not in SDD-000 and are added there only on acceptance.
+
+### 13.1 What a provider must offer
+
+A new capability, `chat`, and one interface, in the style of section 2:
+
+```go
+type ChatProvider interface {
+	Provider
+	// ChatStep makes one model request of a conversation: the history, the tools the model may call, and the
+	// largest answer it may write. It streams the answer; the result is complete when the stream is.
+	ChatStep(ctx context.Context, c connections.Credential, req ChatStepRequest) (ChatStepResult, error)
+}
+
+type ChatStepRequest struct {
+	Model     string        // required, as in section 3
+	System    string        // the fixed instructions of the chat, written by the product
+	History   []ChatMessage // text, tool calls the model made, and the results of those calls
+	Tools     []ChatTool    // name, description and the JSON schema of the arguments, as the MCP server lists them
+	MaxTokens int           // as in section 5
+	Emit      func(text string) // each chunk of the answer text, for the panel; called from the request's goroutine only
+}
+
+type ChatStepResult struct {
+	Text      string
+	ToolCalls []ChatToolCall // the id the provider gave, the tool name and the arguments as raw JSON
+	Finish    string         // stop, length, tool_calls or another short token
+	Usage     provider.Usage // input and output tokens, as section 5 records them
+}
+```
+
+- The runner is the only caller (SDD-017 section 14). It reaches the adapter only through `connections.Manager.With`, so the gate of section 1 rule 1 holds: the hosts of the connection only, and the key read in the closure.
+- **Each adapter speaks the wire the provider documents** for tool use, and its author reads the page on the day and records it in section 12.1 style, with the address and the date. This section does not state a wire format. The three the epic needs are: the Responses API for OpenAI (`store` false, `stream` true for a sign-in, section 12.1), Chat Completions with `tools` for OpenRouter (documented at <https://openrouter.ai/docs/guides/features/tool-calling>, read on 2026-11-28), and the Messages API for Anthropic. A provider whose page does not document tool use with the credential in hand is not given the capability.
+- **Tool support is per model.** The model list says which models take tools (OpenRouter publishes it in the catalogue as `supported_parameters`); a model with no such mark is refused with the reason `model_no_tools` (SDD-017 section 14.5), not tried.
+- **What the plan grants.** For a sign-in connection of `openai` the capability `chat` is added only when the author has confirmed that a plan token accepts tool use (ADR-0054 question 4). The pages read on 2026-11-28 do not mention tools, so until then `ChatProvider` is not implemented by a connection made by a sign-in, and the refusals of section 12.2 stand.
+- **Google** has no text adapter today (its adapter declares the capability `video` only). A `chat` capability for Gemini needs a text adapter first, which belongs to the provider work of epic 109; the page read for Gemini function calling (<https://aistudio.google.com/docs/function-calling>, 2026-11-28) documents the Interactions API, not `generateContent`.
+- `Emit` is called with text the model wrote. It is untrusted (section 9) and is scrubbed by the recorder before anything is stored or shown.
+
+### 13.2 Cost and ledger of a turn
+
+- **Before each step.** The estimate is the input tokens (`Estimate` of section 2, over the whole history and the tool definitions) at the price of the model, plus `MaxTokens` at the output price (sections 4.1 to 4.3). A model with no price is refused as in section 4.2 (`price_unknown`); a plan connection has the catalogue price zero of section 12.2. The estimate, with what the ledger already holds as spent or reserved, goes to `core/approval` `Decide` as the `Cost` of an action of kind `chat.step` (proposed), project and connection set, so the ceilings of SDD-015 section 6 apply as they apply to every costly action. A refusal ends the turn with `cost_ceiling` and sends nothing.
+- **The budget of the session.** The session has one approval request of kind `chat.session` (proposed), made when it starts, with the budget in `estimate` (SDD-015 section 3). A step whose estimate does not fit what remains of the budget is not sent (`budget_exhausted`). A rule the person wrote can approve the request, like any costly kind, and only with a per-item limit (SDD-015 section 2 item 3). The chat never decides the request (SDD-017 section 7).
+- **After each step.** The usage the provider reports is recorded as a ledger entry of the session (`kind` `chat.step`, the connection, the project, `request_id` the session's approval request), `settled` at the real cost, which may be above the estimate (SDD-015 section 6). The shape of a ledger entry that has no job is for SDD-015 to specify when ADR-0054 is accepted: today `job_id` is set for every entry. A step that fails after the provider may have billed is settled at what the provider reported, and at its estimate when it reported nothing, so spending is never lost.
+- **A plan.** A step on a sign-in connection is estimated and settled at zero, as a text generation is (section 12.2), and a `plan_limit` answer (section 12.1) ends the turn with that reason. The person is told the chat uses a plan and has no bill.
+- **Reading it.** `CostSummary` already sums by kind and connection; the Connections page shows a chat as its own line. The page adds nothing (SDD-012 section 1).
+
+### 13.3 Safety
+
+- The history is built by the runner from stored events; the prompt of the provider is never put in a log, a job input or an audit row (section 5, section 9).
+- The credential never enters the history, the tool definitions or an event. An answer, a model id or an error code that echoes the credential is replaced as in section 9 (`Credential.Echoes`), and the turn ends with `provider_unavailable`.
+- The tool definitions come from `tools/list` of Stuarty's own server with the session token, so the model is offered no tool the token cannot use. The project is never a parameter the model chooses: the token binds it (SDD-017 section 6.1).
+- Model output is untrusted text. It is never run, never written into a document by this layer, and a tool call it makes is validated by the MCP server like any caller's (SDD-007 section 16, proposed).
+
+### 13.4 Tests (to be written when ADR-0054 is accepted)
+
+A fake server per wire format with recorded exchanges and no network: one step, several steps with tool calls, a stream cut short, a refusal, a rate limit, a plan usage limit, an answer that echoes the key, an estimate above a ceiling, a step that fits the budget and one that does not, and a ledger entry per step. No test makes a paid call.
