@@ -82,7 +82,9 @@ func (s *svc) storeBody(
 		}, nil
 	}
 
-	hash, err = s.putImageFile(ctx, c, file.Body, name, limit)
+	hash, err = s.putImageFile(
+		ctx, c, file.Body, name, limit, req.SaveToLibrary != nil && *req.SaveToLibrary,
+	)
 	if err != nil {
 		// The cap of a file in a request is lower than the import limit of the server: say so, not a variable
 		// the caller never set.

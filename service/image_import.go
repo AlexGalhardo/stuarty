@@ -210,7 +210,7 @@ func (s *svc) storeImageFile(
 		}, nil
 	}
 
-	hash, err = s.putImageFile(ctx, c, file, name, s.limits.MaxImportBytes)
+	hash, err = s.putImageFile(ctx, c, file, name, s.limits.MaxImportBytes, req.SaveToLibrary != nil && *req.SaveToLibrary)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -228,6 +228,7 @@ func (s *svc) putImageFile(
 	r io.Reader,
 	name string,
 	limit int64,
+	keep bool,
 ) (string, error) {
 	if derr := s.checkDisk(); derr != nil {
 		return "", forCaller(c, derr)
@@ -272,8 +273,22 @@ func (s *svc) putImageFile(
 			}
 		}
 
-		return assetlib.RecordImport(ctx, tx.AssetLibrary(), c.OwnerUserID, hash,
-			asset.Origin{Kind: asset.Imported}, assetlib.ImportInfo{}, c.Actor, now)
+		if err := assetlib.RecordImport(ctx, tx.AssetLibrary(), c.OwnerUserID, hash,
+			asset.Origin{Kind: asset.Imported}, assetlib.ImportInfo{}, c.Actor, now); err != nil {
+			return err
+		}
+
+		if !keep {
+			return nil
+		}
+
+		if err := tx.AssetLibrary().PutLoose(ctx, assetlib.Loose{
+			Owner: c.OwnerUserID, Hash: hash, Name: name, Kind: ar.Kind, CreatedMs: now,
+		}); err != nil {
+			return err
+		}
+
+		return tx.AssetLibrary().Reindex(ctx, c.OwnerUserID, hash)
 	})
 	if werr != nil {
 		return "", forCaller(c, fromEngine(libraryRefusal(werr)))

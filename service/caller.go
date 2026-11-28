@@ -268,6 +268,9 @@ var Scopes = map[string]string{
 	"AssetTag":     ScopeMedia,
 	"AssetRename":  ScopeMedia,
 	"AssetReveal":  ScopeRead,
+	"AssetImport":  ScopeMedia,
+	"AssetUpload":  ScopeMedia,
+	"AssetUnlink":  ScopeMedia,
 
 	"ProviderList":     ScopeRead,
 	"ProviderModels":   ScopeRead,

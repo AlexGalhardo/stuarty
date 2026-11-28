@@ -283,14 +283,16 @@ func (r assetLibraryRepo) Reindex(ctx context.Context, owner, hash string) error
 		`INSERT INTO asset_search (owner_user_id, asset_hash, name, tags, description, origin)
  SELECT ?, a.id,
         COALESCE((SELECT group_concat(DISTINCT p.name) FROM project_assets p JOIN projects pr ON pr.id = p.project_id
-                  WHERE p.asset_hash = a.id AND COALESCE(pr.owner_user_id, '') = ?), a.original_name),
+                  WHERE p.asset_hash = a.id AND COALESCE(pr.owner_user_id, '') = ?),
+                 (SELECT l.name FROM library_assets l WHERE l.asset_hash = a.id AND l.owner_user_id = ?
+                  AND l.trashed_ms IS NULL), a.original_name),
         COALESCE((SELECT group_concat(t.tag, ' ') FROM asset_tags t
                   WHERE t.asset_hash = a.id AND t.owner_user_id = ?), ''),
         `+descriptionTerm+`,
         TRIM(COALESCE(i.source, '') || ' ' || COALESCE(i.provider, '') || ' ' || COALESCE(i.model, '') || ' ' ||
              `+promptTerm+` || ' ' || COALESCE(i.engine, '') || ' ' || COALESCE(i.engine_version, ''))
  FROM assets a LEFT JOIN asset_info i ON i.asset_hash = a.id AND i.owner_user_id = ?
- WHERE a.id = ?`, owner, owner, owner, owner, hash)
+ WHERE a.id = ?`, owner, owner, owner, owner, owner, hash)
 
 	return err
 }

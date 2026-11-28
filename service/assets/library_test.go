@@ -17,6 +17,9 @@ import (
 type memStore struct {
 	rows  map[string]assets.Row
 	names map[string]string
+	// kept and removed are the files kept with no project (loose_test.go).
+	kept    map[string]*assets.Loose
+	removed map[string]bool
 }
 
 func newStore() *memStore {

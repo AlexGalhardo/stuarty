@@ -10,6 +10,7 @@ type Holding struct {
 	ProjectID  string // the production that holds the timeline
 	TimelineID string
 	AssetID    string // the ast_ identifier in the timeline
+	Pending    bool   // the project holds it as an import not yet added to a timeline (state pending)
 }
 
 // Use is a production that uses a file.

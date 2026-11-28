@@ -32,7 +32,12 @@ type AssetRef struct {
 type AssetResult struct {
 	Envelope
 	LibraryAsset
-	Text string `json:"text"`
+	// Allocations is every place the file is used: the timelines and the pending imports of its projects, and the
+	// image documents; empty when the file is in the library only (SDD-011 section 14.13).
+	Allocations []asset.Allocation `json:"allocations"`
+	// LibraryOnly says the file is used nowhere.
+	LibraryOnly bool   `json:"library_only"`
+	Text        string `json:"text"`
 }
 
 // AssetUsesRequest asks for the projects that use a file.
@@ -141,7 +146,16 @@ func (s *svc) AssetGet(ctx context.Context, req AssetRef) (*AssetResult, error) 
 		return nil, ruleError(gerr)
 	}
 
-	return s.assetResult(&entry), nil
+	res := s.assetResult(&entry)
+	res.Allocations = s.allocationsOf(ctx, c, &h)
+	res.LibraryOnly = asset.LibraryOnly(res.Allocations)
+	res.Text += allocationsText(res.Allocations)
+
+	for i := range res.Uses {
+		res.Uses[i].Allocations = allocationsOfProject(res.Allocations, res.Uses[i].ProjectID)
+	}
+
+	return res, nil
 }
 
 // AssetUses lists the projects that use a file.
@@ -170,6 +184,12 @@ func (s *svc) AssetUses(ctx context.Context, req AssetUsesRequest) (*AssetUsesRe
 	}
 
 	all := assets.UsesOf(&h, s.useNames(ctx, &h))
+
+	allocations := s.allocationsOf(ctx, c, &h)
+	for i := range all {
+		all[i].Allocations = allocationsOfProject(allocations, all[i].ProjectID)
+	}
+
 	limit := clampLimit(req.Limit, maxLibraryAssets, maxLibraryAssets)
 	start := min(off, len(all))
 	end := min(start+limit, len(all))
@@ -289,6 +309,8 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 		return nil, terr
 	}
 
+	// A file the owner keeps in the library with no project has its own name row (SDD-005 section 5.5.2).
+	kept, isKept := s.looseOf(ctx, c, h.Hash)
 	names := s.useNames(ctx, &h)
 
 	var (
@@ -301,6 +323,10 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 
 		rows := make([]ProjectAssetRow, len(targets))
 		current := make([]string, len(targets))
+
+		if len(targets) == 0 && isKept {
+			current = []string{kept.Name}
+		}
 
 		for i, hd := range targets {
 			row, gerr := tx.Assets().GetProjectAsset(ctx, hd.TimelineID, hd.AssetID)
@@ -329,6 +355,12 @@ func (s *svc) AssetRename(ctx context.Context, req AssetRenameRequest) (*AssetRe
 			}
 
 			changed = append(changed, rows[i])
+		}
+
+		if isKept {
+			if lerr := tx.AssetLibrary().SetLooseName(ctx, c.OwnerUserID, h.Hash, renamed[0]); lerr != nil {
+				return lerr
+			}
 		}
 
 		if rerr := tx.AssetLibrary().Reindex(ctx, c.OwnerUserID, h.Hash); rerr != nil {

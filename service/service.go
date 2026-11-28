@@ -46,6 +46,7 @@ type Service interface {
 	BlogService
 	BriefingService
 	AssetLibraryService
+	AssetImportService
 	ChatService
 	InboxService
 	MotionService
