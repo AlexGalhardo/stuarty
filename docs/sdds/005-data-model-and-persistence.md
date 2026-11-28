@@ -1673,6 +1673,14 @@ Three states of a workspace must open:
 
 One row per screen recording: `id` (`rec_`), `project_id`, `state`, `review`, `source_kind`, `source_label` (sealed), `width`, `height`, `fps`, `encoder`, `started_at`, `ended_at`, `duration_ms`, `frames`, `dropped`, `bytes`, `stop_reason`, `error_code`, `error_message`, `asset_hash`, `asset_id`, `actor`, `created_at`, and, from epic 62, `tracks` (JSON text: the files of the recording and the asset each became), `pauses` (JSON text) and `events_count` (SDD-025 section 16.8), and, from epic 64, `plan` (JSON text, empty unless a person has still to start the recording), `marks` and `proposals` (JSON text lists; SDD-025 section 19.6; migration `20261125110000_recordings_agent_flow`). A row in `prepared` with a non-empty `plan` is not open: recovery and the limit of one recording at a time skip it. Indexes: `(project_id, created_at)` and `(state)`. The row is the truth about a recording; the file is `recordings/<id>/capture.mp4` until the recording is added to the project. At start-up the recovery of SDD-025 section 10 settles every row that is not final. The account creation seals `source_label` with the other columns (5.17.3).
 
+### 5.19 Provider chat sessions: profile and session columns, and the ledger index (ADR-0054, epic 107, accepted, not implemented yet)
+
+One additive migration, `20261128200000_chat_provider_sessions`, and nothing else is changed or rebuilt:
+
+- `agent_profiles` gains `mode` (`local_acp` by default, so every existing row is a local agent), `connection_id` and `model` (empty for a local agent). `command` stays required and is empty for a provider profile.
+- `chat_sessions` gains `mode` (`local_acp` by default), `connection_id`, `model`, `budget_request_id` (the approval request of the budget, empty for a local agent), `budget_micros` and `budget_currency`, and `max_steps` (0 means the constant of SDD-017 section 14.3). The `state` check is unchanged: a session that waits for its budget is `starting`, with the reason `budget_pending` in its first event. None of these columns holds a credential or text of the person.
+- `cost_ledger` gains the index `(request_id)`, which the session budget sums by (SDD-015 section 12). **No column of the ledger changes**: a step of a session is an entry with `request_id` of the budget, `kind` `chat.step` and `job_id` the step key `<session id>:<n>`, which is unique per step, so `Settle` and `Release` by job id settle one step. Every existing row, total and summary reads as before; a migration test over a ledger that already holds rows asserts it.
+
 ## 6. Workspace ownership
 
 ADR-0008 decides that one process owns a workspace. This section fixes how.
