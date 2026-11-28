@@ -5062,6 +5062,25 @@
       "connect_address": "Endereço base da API",
       "connect_key": "Chave de API",
       "connect_hint": "Guardada criptografada neste computador. Nunca é mostrada de novo e nenhum agente consegue lê-la.",
+      "connect_hosts": "Endereços dos arquivos gerados",
+      "connect_hosts_help": "O Stuarty busca um arquivo gerado só em um endereço listado aqui, sem a sua chave. Acrescente o endereço que um resultado citar quando o provedor não documentar nenhum.",
+      "connect_hosts_ph": "arquivos.exemplo.com, cdn.exemplo.com",
+      "key_hint": {
+        "higgsfield": "Cole o id da chave e o segredo da chave unidos por dois pontos, no formato id:segredo. Guardados criptografados neste computador; nenhum agente consegue lê-los."
+      },
+      "capabilities": "O que este provedor faz",
+      "capability": {
+        "text": "Texto",
+        "image": "Imagem",
+        "video": "Vídeo",
+        "voice": "Voz"
+      },
+      "filter": "Filtrar os provedores pelo que fazem",
+      "filter_all": "Todos",
+      "filter_text": "Texto",
+      "filter_image": "Imagem",
+      "filter_video": "Vídeo",
+      "filter_voice": "Voz",
       "connect_submit": "Guardar a chave",
       "check": "Verificar a chave",
       "models": "Mostrar os modelos",

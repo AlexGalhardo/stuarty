@@ -41,6 +41,21 @@ const messages = {
 	"ui.providers.set_price": "Set the price",
 	"ui.providers.spend": "Spent today: {amount}",
 	"ui.providers.spend_none": "Nothing spent today.",
+	"ui.providers.connect_hosts": "Hosts of the generated files",
+	"ui.providers.connect_hosts_help": "Where the files are fetched from.",
+	"ui.providers.connect_hosts_ph": "files.example.com",
+	"ui.providers.key_hint.higgsfield": "Paste id:secret.",
+	"ui.providers.capabilities": "What this provider makes",
+	"ui.providers.capability.text": "Text",
+	"ui.providers.capability.image": "Image",
+	"ui.providers.capability.video": "Video",
+	"ui.providers.capability.voice": "Voice",
+	"ui.providers.filter": "Filter the providers",
+	"ui.providers.filter_all": "All",
+	"ui.providers.filter_text": "Text",
+	"ui.providers.filter_image": "Image",
+	"ui.providers.filter_video": "Video",
+	"ui.providers.filter_voice": "Voice",
 };
 
 const provider: ProviderView = {
@@ -454,5 +469,67 @@ describe("the sign-in of a provider", () => {
 			expect(buttonWith(html, "Sign in again")).not.toContain('disabled=""');
 			expect(html).not.toContain("person-only");
 		});
+	});
+});
+
+// Epic 109: the cards of the providers that make images, video and voice.
+describe("the cards of the native media providers", () => {
+	const higgsfield: ProviderView = {
+		id: "higgsfield",
+		name: "Higgsfield",
+		capabilities: ["image", "video"],
+		credential_kinds: ["api_key"],
+		default_endpoint: "https://api.higgsfield.ai",
+		docs_url: "https://console.higgsfield.ai",
+		connections: [],
+	};
+	const fal: ProviderView = {
+		...higgsfield,
+		id: "fal",
+		name: "fal.ai",
+		default_endpoint: "https://queue.fal.run",
+		media_hosts: ["v3.fal.media", "fal.media"],
+	};
+
+	function html(providers: ProviderView[]): string {
+		return wrap(
+			<ProviderCards
+				providers={providers}
+				connections={[]}
+				cost={null}
+				onChanged={() => undefined}
+			/>,
+		);
+	}
+
+	test("a filter by what a provider makes, with every kind and All, and every card showing at first", () => {
+		const out = html([provider, higgsfield]);
+		for (const kind of ["all", "text", "image", "video", "voice"]) {
+			expect(out).toContain(`data-provider-filter="${kind}"`);
+		}
+		expect(out).toContain('data-provider="openai"');
+		expect(out).toContain('data-provider="higgsfield"');
+		expect(out).toContain('aria-pressed="true"');
+	});
+
+	test("each card has a neutral badge and the capabilities of the provider", () => {
+		const out = html([higgsfield]);
+		expect(out).toContain('data-capability="image"');
+		expect(out).toContain('data-capability="video"');
+		expect(out).not.toContain('data-capability="text"');
+		// The badge is the first letters of the name: no logo is drawn.
+		expect(out).toMatch(/aria-hidden="true"[^>]*>Hi</);
+	});
+
+	test("a provider that makes media has the hosts field, filled with the hosts its documentation names", () => {
+		const out = html([fal]);
+		expect(out).toContain('id="provider-hosts-fal"');
+		expect(out).toContain('value="v3.fal.media, fal.media"');
+		expect(html([provider])).not.toContain("provider-hosts-openai");
+	});
+
+	test("Higgsfield says what to paste as its key", () => {
+		expect(html([higgsfield])).toContain("Paste id:secret.");
+		expect(html([fal])).toContain("Stored encrypted.");
 	});
 });

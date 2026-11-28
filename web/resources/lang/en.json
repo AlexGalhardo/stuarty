@@ -5062,6 +5062,25 @@
       "connect_address": "Base address of the API",
       "connect_key": "API key",
       "connect_hint": "Stored encrypted on this machine. It is never shown again and no agent can read it.",
+      "connect_hosts": "Hosts of the generated files",
+      "connect_hosts_help": "Stuarty fetches a generated file only from a host listed here, without your key. Add the host a result names when the provider documents none.",
+      "connect_hosts_ph": "files.example.com, cdn.example.com",
+      "key_hint": {
+        "higgsfield": "Paste the key id and the key secret joined by a colon, as id:secret. Stored encrypted on this machine; no agent can read it."
+      },
+      "capabilities": "What this provider makes",
+      "capability": {
+        "text": "Text",
+        "image": "Image",
+        "video": "Video",
+        "voice": "Voice"
+      },
+      "filter": "Filter the providers by what they make",
+      "filter_all": "All",
+      "filter_text": "Text",
+      "filter_image": "Image",
+      "filter_video": "Video",
+      "filter_voice": "Voice",
       "connect_submit": "Save the key",
       "check": "Check the key",
       "models": "Show the models",
