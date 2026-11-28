@@ -1,0 +1,22 @@
+[
+  {
+    "type": "patch",
+    "collection": "items",
+    "id": "itm_c3d4e5f6g7",
+    "set": {
+      "start": 150
+    }
+  },
+  {
+    "type": "patch",
+    "collection": "items",
+    "id": "itm_m1n2p3q4r5",
+    "set": {
+      "duration": 150
+    },
+    "unset": [
+      "speed",
+      "speed_curve"
+    ]
+  }
+]

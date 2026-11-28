@@ -8,7 +8,7 @@
       "type": "string"
     },
     "direction": {
-      "description": "whip and wipe only: left (default), right, up or down.",
+      "description": "whip, wipe, whip_pan and slide_push only: left (default), right, up or down.",
       "enum": [
         "left",
         "right",
@@ -36,7 +36,7 @@
       "type": "string"
     },
     "kind": {
-      "description": "fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, or null to remove.",
+      "description": "fade, slide_left, slide_right, slide_up, slide_down, zoom, whip, dip, wipe, spin, shrink, grow, whip_pan, zoom_in, zoom_out, slide_push, glitch, light_leak, or null to remove.",
       "enum": [
         "fade",
         "slide_left",
@@ -50,6 +50,12 @@
         "spin",
         "shrink",
         "grow",
+        "whip_pan",
+        "zoom_in",
+        "zoom_out",
+        "slide_push",
+        "glitch",
+        "light_leak",
         null
       ],
       "type": [

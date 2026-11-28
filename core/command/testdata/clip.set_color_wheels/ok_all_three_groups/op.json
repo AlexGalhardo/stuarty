@@ -1,0 +1,19 @@
+{
+  "op": "clip.set_color_wheels",
+  "args": {
+    "item_id": "itm_m1n2p3q4r5",
+    "lift": {
+      "r": -4,
+      "g": 2,
+      "b": 8
+    },
+    "gamma": {
+      "g": 12
+    },
+    "gain": {
+      "r": 10,
+      "g": 4,
+      "b": -6
+    }
+  }
+}

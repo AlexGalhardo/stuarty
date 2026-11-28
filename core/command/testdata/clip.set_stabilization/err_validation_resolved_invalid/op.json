@@ -1,0 +1,20 @@
+{
+  "op": "clip.set_stabilization",
+  "args": {
+    "item_id": "itm_m1n2p3q4r5",
+    "resolved": {
+      "track": {
+        "version": 1,
+        "analysis": "stabilize",
+        "provider": "stuarty-analysis-1",
+        "source": {
+          "width": 1080,
+          "height": 1920
+        },
+        "start_ms": 0,
+        "end_ms": 3000,
+        "fps": 10
+      }
+    }
+  }
+}

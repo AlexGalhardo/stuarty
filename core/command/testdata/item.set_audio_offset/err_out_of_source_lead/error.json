@@ -1,0 +1,7 @@
+{
+  "code": "E_OUT_OF_SOURCE",
+  "message": "The lead reads 30 source frames before source_in 10.",
+  "hint": "Use a lead of at most \"10f\" (0.333s), what the source has before the first picture.",
+  "retryable": false,
+  "path": "args.lead"
+}

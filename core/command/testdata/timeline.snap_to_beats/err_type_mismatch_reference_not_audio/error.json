@@ -1,0 +1,7 @@
+{
+  "code": "E_TYPE_MISMATCH",
+  "message": "Item itm_m1n2p3q4r5 is a clip item, not music.",
+  "hint": "Name the audio item that audio.mark_beats marked.",
+  "retryable": false,
+  "path": "args.reference_id"
+}

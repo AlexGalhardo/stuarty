@@ -179,6 +179,7 @@ func (r *Registry) run(
 		return nil, AsError(cerr)
 	}
 	packMagnetTracks(work)
+	clampAudioOffsets(work)
 	if lerr := checkLocks(locks, work); lerr != nil {
 		return nil, lerr
 	}

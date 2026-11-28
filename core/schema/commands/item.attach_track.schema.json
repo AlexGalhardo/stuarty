@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {
+      "description": "false removes the attachment; default true.",
+      "type": "boolean"
+    },
+    "item_id": {
+      "description": "The item that follows: a clip, text, caption, shape or composition.",
+      "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    },
+    "offset_x": {
+      "description": "Project pixels from the object to the centre of the item, -4096 to 4096; default 0.",
+      "maximum": 4096,
+      "minimum": -4096,
+      "type": "number"
+    },
+    "offset_y": {
+      "description": "As offset_x, downwards; default 0.",
+      "maximum": 4096,
+      "minimum": -4096,
+      "type": "number"
+    },
+    "source_item_id": {
+      "description": "The clip that holds the moving object; not needed with enabled false.",
+      "pattern": "^itm_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "item_id"
+  ],
+  "type": "object"
+}

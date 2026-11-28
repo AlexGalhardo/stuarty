@@ -98,19 +98,37 @@ func (a *animated) transition(tr *timeline.Transition, p, width, height float64)
 		a.opacity *= p
 	case "grow":
 		a.scale *= 0.001 + 0.999*s
-	case "whip":
+	case "whip", "whip_pan":
 		s5 := 1 - math.Pow(1-p, 5)
+		a.slide(tr.Direction, 1-s5, width, height)
 
-		switch tr.Direction {
-		case "right":
-			a.x += (1 - s5) * width
-		case "up":
-			a.y -= (1 - s5) * height
-		case "down":
-			a.y += (1 - s5) * height
-		default:
-			a.x -= (1 - s5) * width
+		if tr.Kind == "whip_pan" {
+			a.opacity *= p
 		}
+	case "zoom_in":
+		a.scale *= 1 + 1.5*(1-s)
+		a.opacity *= p
+	case "zoom_out":
+		a.scale *= 0.25 + 0.75*s
+		a.opacity *= p
+	case "slide_push":
+		a.slide(tr.Direction, 1-p*p*(3-2*p), width, height)
+	case "light_leak":
+		a.opacity *= p
+	}
+}
+
+// slide moves the item by the fraction f of the frame towards the side the direction names (SDD-004 §3.2).
+func (a *animated) slide(direction string, f, width, height float64) {
+	switch direction {
+	case "right":
+		a.x += f * width
+	case "up":
+		a.y -= f * height
+	case "down":
+		a.y += f * height
+	default:
+		a.x -= f * width
 	}
 }
 

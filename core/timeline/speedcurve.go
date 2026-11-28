@@ -128,3 +128,40 @@ func (it *Item) SourceOffset(k int) int {
 	}
 	return off
 }
+
+// SpeedRampPreset is one named speed ramp (SDD-004 §3.21): the points of its curve, in thousandths.
+type SpeedRampPreset struct {
+	Name   string
+	Points [][2]int // {t, speed}, both in thousandths
+}
+
+// SpeedRampPresets are the presets of clip.set_speed_ramp, in the order of SDD-000 §21.
+var SpeedRampPresets = []SpeedRampPreset{
+	{"montage", [][2]int{{0, 1000}, {200, 500}, {500, 3000}, {800, 500}, {1000, 1000}}},
+	{"hero", [][2]int{{0, 1000}, {350, 350}, {650, 350}, {1000, 1000}}},
+	{"bullet", [][2]int{{0, 2000}, {400, 250}, {600, 250}, {1000, 2000}}},
+	{"jump_cut", [][2]int{{0, 1000}, {400, 1000}, {450, 4000}, {550, 4000}, {600, 1000}, {1000, 1000}}},
+	{"flash_in", [][2]int{{0, 4000}, {300, 1000}, {1000, 1000}}},
+	{"flash_out", [][2]int{{0, 1000}, {700, 1000}, {1000, 4000}}},
+}
+
+// SpeedRampCurve is the curve of a preset, or nil for a name that is not one.
+func SpeedRampCurve(name string) []SpeedPoint {
+	for _, p := range SpeedRampPresets {
+		if p.Name != name {
+			continue
+		}
+		out := make([]SpeedPoint, len(p.Points))
+		for i, pt := range p.Points {
+			num, den := pt[1], 1000
+			g := num
+			for r := den; r != 0; g, r = r, g%r {
+			}
+			out[i] = SpeedPoint{T: float64(pt[0]) / 1000, Speed: Rational{Num: num / g, Den: den / g}}
+		}
+
+		return out
+	}
+
+	return nil
+}

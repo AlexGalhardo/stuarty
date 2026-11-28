@@ -14,7 +14,7 @@ import (
 func init() {
 	Register(Define(Spec{
 		Name:    "settings.set_fps",
-		Summary: "Changes the project frame rate and rescales every time quantity.",
+		Summary: "Changes the project frame rate and rescales times.",
 		Description: "Rescales every time quantity q of the project to round(q * new / old), then repairs what rounding " +
 			"can break: durations that became 0, the source range, overlaps, keyframes, caption words, fades and " +
 			"transitions. effective.adjusted lists every item changed by a repair. A rate is 1 to 120 fps with a " +

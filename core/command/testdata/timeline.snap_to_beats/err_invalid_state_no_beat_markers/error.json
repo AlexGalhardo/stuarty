@@ -1,0 +1,7 @@
+{
+  "code": "E_INVALID_STATE",
+  "message": "Item itm_e5f6g7h8j9 has 0 markers; a montage needs at least 2 beats.",
+  "hint": "Run audio.mark_beats on the music first.",
+  "retryable": false,
+  "path": "args.reference_id"
+}

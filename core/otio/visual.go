@@ -24,6 +24,12 @@ var transitionKinds = []string{
 	"spin",
 	"shrink",
 	"grow",
+	"whip_pan",
+	"zoom_in",
+	"zoom_out",
+	"slide_push",
+	"glitch",
+	"light_leak",
 }
 
 // transitionProps keeps the transitions of an item in its vukem properties. A clip keeps its fades
@@ -174,7 +180,7 @@ func transitionOps(p *propReader, dur int) []propOp {
 			args["color"] = c
 		}
 
-		if dir, ok := sub.text("direction", "left", "right", "up", "down"); ok && (kind == "whip" || kind == "wipe") {
+		if dir, ok := sub.text("direction", "left", "right", "up", "down"); ok && timeline.DirectionTransition(kind) {
 			args["direction"] = dir
 		}
 

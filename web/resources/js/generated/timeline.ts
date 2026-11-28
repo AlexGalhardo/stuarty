@@ -60,7 +60,9 @@ export interface FontFile {
 }
 export interface Item {
   asset?: string;
+  audio_lead?: number;
   audio_muted?: boolean;
+  audio_tail?: number;
   blend?: "normal" | "multiply" | "screen" | "overlay" | "add";
   blur?: number;
   breaks?: number[];
@@ -114,6 +116,7 @@ export interface Item {
      */
     [k: string]: Keyframe[];
   };
+  lgg?: LiftGammaGain;
   link?: string;
   linked_item?: string;
   lut?: Lut;
@@ -148,6 +151,7 @@ export interface Item {
     | [SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint]
     | [SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint]
     | [SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint, SpeedPoint];
+  stabilization?: Stabilization;
   start: number;
   stroke_color?: string;
   stroke_width?: number;
@@ -157,6 +161,7 @@ export interface Item {
   timeline?: string;
   tint?: number;
   track: string;
+  track_attach?: TrackAttach;
   transition_in?: Transition;
   transition_out?: Transition;
   type: "clip" | "audio" | "text" | "caption" | "shape" | "composition";
@@ -261,6 +266,16 @@ export interface Keyframe {
   t: number;
   value: number;
 }
+export interface LiftGammaGain {
+  gain?: RGB;
+  gamma?: RGB;
+  lift?: RGB;
+}
+export interface RGB {
+  b?: number;
+  g?: number;
+  r?: number;
+}
 export interface Lut {
   asset: string;
   intensity: number;
@@ -312,6 +327,11 @@ export interface SpeedPoint {
   speed: Rational;
   t: number;
 }
+export interface Stabilization {
+  max_crop_pct: number;
+  smoothness: number;
+  zoom: number;
+}
 export interface CaptionStyle {
   align?: "left" | "center" | "right";
   background_color?: string;
@@ -335,6 +355,9 @@ export interface CaptionStyle {
   stroke_width?: number;
   uppercase?: boolean;
 }
+export interface TrackAttach {
+  source: string;
+}
 export interface Transition {
   color?: string;
   direction?: "left" | "right" | "up" | "down";
@@ -351,7 +374,13 @@ export interface Transition {
     | "wipe"
     | "spin"
     | "shrink"
-    | "grow";
+    | "grow"
+    | "whip_pan"
+    | "zoom_in"
+    | "zoom_out"
+    | "slide_push"
+    | "glitch"
+    | "light_leak";
 }
 export interface Wheels {
   highlights?: Wheel;

@@ -263,6 +263,21 @@ type Item struct {
 	Hsl    []HslBand `json:"hsl,omitempty"    minitems:"1" maxitems:"8"`
 	Wheels *Wheels   `json:"wheels,omitempty"`
 	Curves *Curves   `json:"curves,omitempty"`
+	// Clip only, optional and additive (SDD-001 §3.5, SDD-004 §3.18): the lift, gamma and gain of the three channels.
+	LGG *LiftGammaGain `json:"lgg,omitempty"`
+
+	// Clip only, optional and additive (SDD-001 §3.5, SDD-004 §3.20): the frames by which the audio starts before
+	// the picture (a J cut) and ends after it (an L cut).
+	AudioLead int `json:"audio_lead,omitempty" min:"0"`
+	AudioTail int `json:"audio_tail,omitempty" min:"0"`
+
+	// Clip only, optional and additive (SDD-001 §3.5, SDD-004 §3.19): the mark of the keyframes that
+	// clip.set_stabilization wrote.
+	Stabilization *Stabilization `json:"stabilization,omitempty"`
+
+	// Visual items, optional and additive (SDD-001 §3.4, SDD-004 §3.19): the mark of the x and y keyframes that
+	// item.attach_track wrote.
+	TrackAttach *TrackAttach `json:"track_attach,omitempty"`
 
 	// Text and caption. Style of a text item uses the TextStyle fields only.
 	Text  string        `json:"text,omitempty"  minlen:"1" maxlen:"2000"`
@@ -356,13 +371,46 @@ type Word struct {
 
 // Transition of an item entry or exit (SDD-001 §3.8).
 type Transition struct {
-	Kind     string `json:"kind"     enum:"fade,slide_left,slide_right,slide_up,slide_down,zoom,whip,dip,wipe,spin,shrink,grow"`
-	Duration int    `json:"duration"                                                                                            min:"1"`
+	Kind     string `json:"kind"     enum:"fade,slide_left,slide_right,slide_up,slide_down,zoom,whip,dip,wipe,spin,shrink,grow,whip_pan,zoom_in,zoom_out,slide_push,glitch,light_leak"`
+	Duration int    `json:"duration"                                                                                                                                                   min:"1"`
 	// Added after BETA (TASK-0278, SDD-004 §3.2): the colour of a dip, #RRGGBB or #RRGGBBAA, default
 	// black when absent, and the direction of a whip or a wipe, default left when absent.
 	Color     Color  `json:"color,omitempty"`
 	Direction string `json:"direction,omitempty" enum:"left,right,up,down"`
 	Extra     Extra  `json:"-"`
+}
+
+// RGB is one value for each colour channel, -100 to 100.
+type RGB struct {
+	R     int   `json:"r,omitempty" min:"-100" max:"100"`
+	G     int   `json:"g,omitempty" min:"-100" max:"100"`
+	B     int   `json:"b,omitempty" min:"-100" max:"100"`
+	Extra Extra `json:"-"`
+}
+
+// IsZero reports whether the three channels are 0.
+func (c RGB) IsZero() bool { return c.R == 0 && c.G == 0 && c.B == 0 }
+
+// LiftGammaGain are the three wheels of a clip (SDD-004 §3.18). A group with every channel at 0 is not stored.
+type LiftGammaGain struct {
+	Lift  *RGB  `json:"lift,omitempty"`
+	Gamma *RGB  `json:"gamma,omitempty"`
+	Gain  *RGB  `json:"gain,omitempty"`
+	Extra Extra `json:"-"`
+}
+
+// Stabilization marks the keyframes of a stabilized clip (SDD-004 §3.19): the keyframes are the effect.
+type Stabilization struct {
+	Smoothness int     `json:"smoothness"   min:"0" max:"100"`
+	MaxCropPct int     `json:"max_crop_pct" min:"0" max:"25"`
+	Zoom       float64 `json:"zoom"         min:"1" max:"1.25"`
+	Extra      Extra   `json:"-"`
+}
+
+// TrackAttach marks an item whose x and y keyframes follow the clip Source (SDD-004 §3.19).
+type TrackAttach struct {
+	Source string `json:"source" pattern:"^itm_[0-9a-hjkmnp-tv-z]{10}$"`
+	Extra  Extra  `json:"-"`
 }
 
 // Effect kinds (SDD-004 §3.13).

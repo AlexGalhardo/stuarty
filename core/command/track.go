@@ -25,7 +25,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "track.update",
-		Summary: "Sets a track's name, flags (hidden, muted, locked, solo, magnet) or volume.",
+		Summary: "Sets a track's name, flags or volume.",
 		Description: "Sets the given fields. hidden applies to visual tracks, the others to both kinds. locked refuses " +
 			"every edit of the items of the track (E_INVALID_STATE) until it is unlocked. solo plays only the soloed " +
 			"tracks: the picture of visual tracks when one is solo, and the sound of every track. volume is a factor " +
@@ -57,7 +57,7 @@ func init() {
 
 	Register(Define(Spec{
 		Name:    "track.set_caption_style",
-		Summary: "Merges a partial caption style into a track, or replaces it.",
+		Summary: "Merges or replaces a track's caption style.",
 		Description: "Sets the caption style of a visual track. The style is stored exactly as given, including keys equal " +
 			"to the default. A null value removes a key when merging. highlight is \"none\" or \"word\" (the active word is coloured with highlight_color). A bottom position anchors to the bottom of the safe area, not of the frame.",
 		Example: `{"track_id": "trk_a1b2c3d4e5", "style": {"size": 72, "position": "middle"}}`,

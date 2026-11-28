@@ -314,8 +314,8 @@ func (p *planner) mediaLayer(l Layer, it *timeline.Item, r int, a animated) (Lay
 	l.SourceFrame = sourceFrame(it, &asset, p.doc.Settings.FPS, r)
 	l.Crop = Rect{X: round3(crop.X), Y: round3(crop.Y), W: round3(crop.W), H: round3(crop.H)}
 	l.ColorMatrix = colorMatrixAt(it, r)
-	if len(it.Hsl) > 0 || it.Wheels != nil || it.Curves != nil {
-		l.Grade = &GradeSpec{Hsl: it.Hsl, Wheels: it.Wheels, Curves: it.Curves}
+	if len(it.Hsl) > 0 || it.Wheels != nil || it.Curves != nil || it.LGG != nil {
+		l.Grade = &GradeSpec{Hsl: it.Hsl, Wheels: it.Wheels, Curves: it.Curves, LGG: it.LGG}
 	}
 	if it.Lut != nil && it.Lut.Intensity > 0 {
 		l.Lut = &LutSpec{Asset: it.Lut.Asset, Intensity: it.Lut.Intensity}

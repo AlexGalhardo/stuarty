@@ -9,7 +9,7 @@ import (
 func init() {
 	Register(Define(Spec{
 		Name:    "clip.set_framing",
-		Summary: "Sets how a clip fits the frame and how much of each side is cropped.",
+		Summary: "Sets how a clip fits the frame, and its crop.",
 		Description: "Sets fit (cover, contain or none) and merges the given crop sides with the current ones. Each side " +
 			"is a fraction of the asset from 0 to 1; left plus right and top plus bottom must stay below 1. " +
 			"A side that has keyframes (crop_left, crop_top, crop_right, crop_bottom; see keyframe.set) cannot be set here.",

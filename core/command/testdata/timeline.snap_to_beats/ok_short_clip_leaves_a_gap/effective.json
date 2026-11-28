@@ -1,0 +1,18 @@
+{
+  "cuts": [
+    0,
+    30,
+    60,
+    90,
+    120
+  ],
+  "every": 2,
+  "gaps": [
+    {
+      "frames": 20,
+      "item_id": "itm_m1n2p3q4r5",
+      "start": 10
+    }
+  ],
+  "placed": 2
+}
