@@ -1,0 +1,29 @@
+{
+	"name": "sound",
+	"actor": "contract",
+	"fixtures": {},
+	"steps": [
+		{"call": "SoundCreate", "args": {"name": "Episode 12"}},
+		{"call": "SoundList", "args": {}},
+		{"call": "SoundEdit", "args": {"sound_id": "aud_0000000001", "base_revision": 1, "operations": [
+			{"op": "track.add", "args": {"kind": "voice", "name": "Voice", "id": "atk_aaaaaaaaaa"}}]}},
+		{"call": "SoundEdit", "args": {"sound_id": "aud_0000000001", "base_revision": 2, "operations": [
+			{"op": "marker.add", "args": {"at": 48000, "name": "Intro", "chapter": true, "id": "amk_aaaaaaaaaa"}},
+			{"op": "loudness.normalize", "args": {"preset": "podcast_stereo"}}]}},
+		{"call": "SoundCheckpointCreate", "args": {"sound_id": "aud_0000000001", "name": "with intro", "note": "the first chapter"}},
+		{"call": "SoundEdit", "args": {"sound_id": "aud_0000000001", "base_revision": 3, "operations": [
+			{"op": "marker.set", "args": {"marker_id": "amk_aaaaaaaaaa", "name": "Opening"}}]}},
+		{"call": "SoundEdit", "args": {"sound_id": "aud_0000000001", "base_revision": 99, "operations": [
+			{"op": "marker.remove", "args": {"marker_id": "amk_aaaaaaaaaa"}}]}, "expect_error": {"code": "E_VALIDATION"}},
+		{"call": "SoundCheckpointList", "args": {"sound_id": "aud_0000000001"}},
+		{"call": "SoundDiff", "args": {"sound_id": "aud_0000000001", "from": 2}},
+		{"call": "SoundUndo", "args": {"sound_id": "aud_0000000001"}},
+		{"call": "SoundRedo", "args": {"sound_id": "aud_0000000001"}},
+		{"call": "SoundRevert", "args": {"sound_id": "aud_0000000001", "checkpoint": "with intro"}},
+		{"call": "SoundCheckpointRename", "args": {"sound_id": "aud_0000000001", "name": "with intro", "new_name": "intro"}},
+		{"call": "SoundCheckpointRemove", "args": {"sound_id": "aud_0000000001", "name": "intro"}},
+		{"call": "SoundDescribe", "args": {"sound_id": "aud_0000000001"}},
+		{"call": "SoundAnalyze", "args": {"sound_id": "aud_0000000001"}},
+		{"call": "SoundDescribe", "args": {"sound_id": "aud_0000000002"}, "expect_error": {"code": "E_NOT_FOUND"}}
+	]
+}
