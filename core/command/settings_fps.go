@@ -234,6 +234,7 @@ func (c *Context) rescaleTimes(r rescaler, adjusted *[]adjustment) {
 		}
 		it.Start, it.Duration, it.SourceIn = r.of(it.Start), r.of(it.Duration), r.of(it.SourceIn)
 		it.FadeIn, it.FadeOut = r.of(it.FadeIn), r.of(it.FadeOut)
+		it.AudioLead, it.AudioTail = r.of(it.AudioLead), r.of(it.AudioTail)
 		zero("duration", &it.Duration)
 		mRescale(&it, r.of)
 		for _, t := range []struct {

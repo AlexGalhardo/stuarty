@@ -238,6 +238,17 @@ func (c *Context) silenceClip(id string) (timeline.Item, *Error) {
 	return it, err
 }
 
+// keepOuterSound keeps the J cut of a clip on the piece that starts where the clip did, and its L cut on the piece
+// that ends where the clip did: at any other edge it would play what was cut, or what the next piece plays.
+func keepOuterSound(cp, it *timeline.Item) {
+	if cp.SourceIn != it.SourceIn {
+		cp.AudioLead = 0
+	}
+	if cp.SourceIn+cp.SourceSpan() < it.SourceIn+it.SourceSpan() {
+		cp.AudioTail = 0
+	}
+}
+
 // silencePieces builds the items of postconditions 3 and 4 from the pieces of
 // speech; ids are those of the second and later pieces.
 func silencePieces(it *timeline.Item, pieces []piece, ids []string, ripple bool) []timeline.Item {
@@ -263,6 +274,7 @@ func silencePieces(it *timeline.Item, pieces []piece, ids []string, ripple bool)
 		if i < len(pieces)-1 {
 			cp.FadeOut, cp.TransitionOut = 0, nil
 		}
+		keepOuterSound(&cp, it)
 		kShift(&cp, d)
 		kCut(&cp, dur)
 		fitFix(&cp)
