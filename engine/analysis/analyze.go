@@ -33,6 +33,13 @@ const (
 	MaxRate = 30
 )
 
+// StillMS and StillRate are the range and the rate that read a still picture once: FFmpeg gives it a 25th of a
+// second, and a lower rate would round that to no picture.
+const StillMS = 1000
+
+// StillRate goes with StillMS.
+var StillRate = timeline.Rational{Num: 25, Den: 1}
+
 // Input is one analysis.
 type Input struct {
 	Analysis string // videoanalysis.AnalysisStabilize, AnalysisTrack or AnalysisColor

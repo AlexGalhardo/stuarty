@@ -3,6 +3,9 @@ package analysis
 import (
 	"context"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -511,6 +514,32 @@ func TestRunOnARealClip(t *testing.T) {
 		if analysis == videoanalysis.AnalysisColor && a.Levels.Samples < 1000 {
 			t.Fatalf("levels over %d pixels", a.Levels.Samples)
 		}
+	}
+
+	// A still picture has levels too.
+	still := filepath.Join(artifacts, "still.png")
+	picture := image.NewRGBA(image.Rect(0, 0, 64, 48))
+
+	for p := range 64 * 48 {
+		picture.SetRGBA(p%64, p/64, color.RGBA{R: 200, G: 100, B: 50, A: 255})
+	}
+
+	file, err := os.Create(still)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := errors.Join(png.Encode(file, picture), file.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	levels := input(videoanalysis.AnalysisColor)
+	levels.Source, levels.InputDirs, levels.WorkDir = still, []string{artifacts}, run
+	levels.SrcW, levels.SrcH, levels.EndMS, levels.Rate = 64, 48, StillMS, StillRate
+
+	if a, err := Run(context.Background(), r, &levels); err != nil || a.Validate() != nil ||
+		math.Abs(float64(a.Levels.R.P50-200)) > 2 || math.Abs(float64(a.Levels.B.P50-50)) > 2 {
+		t.Fatalf("a still picture: %+v, %v", a, err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
