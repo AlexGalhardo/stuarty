@@ -694,6 +694,51 @@ func rendererVectorCases() []vecCase {
 			vb("t", straightBitmap(24, 16, 8), 40, 30, 24, 16, 0, 1),
 			vm("c", opaque, 50, 12, 16, 12, 0, 0),
 		}},
+		{name: "transition-glitch", w: 96, h: 72, scale: 1, bg: "#202838", frame: 4, fw: 96, fh: 72, layers: []vecLayer{
+			vm("a", big, 48, 36, 96, 72, 0, 1),
+			with(vm("b", soft, 40, 36, 60, 48, 0, 1), func(l *plan.Layer) {
+				l.Transition = &plan.TransitionSpec{Kind: "glitch", Edge: "in", P: 9000}
+			}),
+			with(vm("c", big, 70, 40, 48, 36, 11, 0.9), func(l *plan.Layer) {
+				l.Transition = &plan.TransitionSpec{Kind: "glitch", Edge: "out", P: 31000}
+			}),
+		}},
+		{
+			name:  "transition-light-leak",
+			w:     96,
+			h:     72,
+			scale: 1,
+			bg:    "#202838",
+			frame: 4,
+			fw:    96,
+			fh:    72,
+			layers: []vecLayer{
+				vm("a", big, 48, 36, 96, 72, 0, 1),
+				with(vm("b", soft, 40, 36, 60, 48, 0, 1), func(l *plan.Layer) {
+					l.Transition = &plan.TransitionSpec{Kind: "light_leak", Edge: "in", P: 20000}
+				}),
+				with(vm("c", opaque, 70, 40, 48, 36, 0, 1), func(l *plan.Layer) {
+					l.Transition = &plan.TransitionSpec{Kind: "light_leak", Edge: "out", P: 44000}
+				}),
+			},
+		},
+		{name: "grade-lgg", w: 96, h: 72, scale: 1, bg: "#202838", layers: []vecLayer{
+			with(vm("a", cube, 32, 36, 64, 64, 0, 1), func(l *plan.Layer) {
+				l.Grade = &plan.GradeSpec{LGG: &timeline.LiftGammaGain{
+					Lift: &timeline.RGB{
+						R: -20,
+						B: 35,
+					},
+					Gamma: &timeline.RGB{G: 40, B: -25},
+					Gain:  &timeline.RGB{R: 60, G: -30, B: 15},
+				}}
+			}),
+			with(vm("b", soft, 70, 36, 40, 28, 12, 0.9), func(l *plan.Layer) {
+				l.Grade = &plan.GradeSpec{Hsl: hsl, Wheels: wheels, LGG: &timeline.LiftGammaGain{
+					Lift: &timeline.RGB{R: 100, G: 100, B: 100}, Gain: &timeline.RGB{R: -100, G: -100, B: -100},
+				}, Curves: curves}
+			}),
+		}},
 	}
 	return cases
 }
@@ -756,6 +801,10 @@ func transitionCode(kind string) uint8 {
 		return 2
 	case "wipe":
 		return 3
+	case "glitch":
+		return 4
+	case "light_leak":
+		return 5
 	}
 
 	panic("not a pixel transition: " + kind)
@@ -1045,5 +1094,21 @@ func encodeGrade(buf *bytes.Buffer, g *plan.GradeSpec) {
 		for _, p := range c {
 			w([2]float64{p.X, p.Y})
 		}
+	}
+
+	if g.LGG == nil {
+		w(uint8(0))
+		return
+	}
+
+	w(uint8(1))
+
+	for _, group := range []*timeline.RGB{g.LGG.Lift, g.LGG.Gamma, g.LGG.Gain} {
+		var c timeline.RGB
+		if group != nil {
+			c = *group
+		}
+
+		w([3]int8{int8(c.R), int8(c.G), int8(c.B)})
 	}
 }

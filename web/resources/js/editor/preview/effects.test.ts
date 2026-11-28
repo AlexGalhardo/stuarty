@@ -130,6 +130,20 @@ describe("the passes of a layer", () => {
 		expect(passes.after[0]?.p[1]).toBe(2);
 	});
 
+	test("a glitch and a light leak run before the mask with their progress and the pixel unit", () => {
+		for (const kind of ["glitch", "light_leak"] as const) {
+			const passes = effectPasses(
+				layer({ transition: [null, { kind, edge: "in", p: 20000 }] }),
+				11,
+				{ ...ctx, scale: 2, sourceRatio: 0.5 },
+			);
+			expect(passes.after).toEqual([]);
+			expect(passes.before).toHaveLength(1);
+			expect(passes.before[0]?.kind).toBe(FX[kind]);
+			expect(passes.before[0]?.p.slice(0, 2)).toEqual([20000, 1]);
+		}
+	});
+
 	test("a blur too short to change anything is not drawn", () => {
 		const passes = effectPasses(
 			layer({ effects: [{ kind: "motion_blur", amount: 0.01 }] }),

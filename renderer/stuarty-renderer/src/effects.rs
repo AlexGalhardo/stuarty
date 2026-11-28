@@ -8,7 +8,7 @@
 use crate::blur::blurred;
 use crate::compose::Placement;
 use crate::image::Image;
-use crate::math::{div255, mul, round_half_away, u8_of};
+use crate::math::{div255, div255_i64, mul, round_half_away, u8_of};
 
 /// The largest length, in pixels of the layer's own bitmap, of a motion blur, an RGB split or a
 /// whip blur: it bounds the memory a source drawn much smaller than it is stored can ask for.
@@ -56,6 +56,8 @@ pub enum TransitionKind {
 	Whip,
 	Dip,
 	Wipe,
+	Glitch,
+	LightLeak,
 }
 
 /// The direction of a whip or a wipe.
@@ -271,6 +273,10 @@ pub fn apply_effects(
 			let n = ((((65536 - t.p.clamp(0, 65536)) * size) >> 4) + 32768) >> 16;
 			let n = e.px(n as f64);
 			(img, p) = motion_blur(&mut e, img, p, n, c, s);
+		}
+		Some(t) if t.kind == TransitionKind::Glitch => img = glitch_mix(&img, t.p.clamp(0, 65536)),
+		Some(t) if t.kind == TransitionKind::LightLeak => {
+			img = light_leak_mix(&img, t.p.clamp(0, 65536));
 		}
 		Some(t) => img = dip_mix(&img, t.p.clamp(0, 65536), t.colour),
 		None => {}
@@ -569,6 +575,90 @@ pub fn dip_mix(src: &Image, progress: i64, col: [u8; 4]) -> Image {
 	out
 }
 
+/// The third argument of the hash of a glitch band.
+const GLITCH_SEED: u32 = 0x676C_6974;
+
+/// The glitch of SDD-004 section 3.17: horizontal bands of the layer are displaced and their channels split, less
+/// and less as `p` (16.16) comes to 1.
+pub fn glitch_mix(src: &Image, p: i64) -> Image {
+	let (w, h) = (src.w, src.h);
+	let q = 65536 - p;
+	let mut out = Image {
+		pix: src.pix.clone(),
+		w,
+		h,
+		opaque: false,
+	};
+	let band_h = (h / 24).max(1);
+	let mut band = 0;
+	while band * band_h < h {
+		let hv = hash3(band as u32, (p >> 4) as u32, GLITCH_SEED);
+		band += 1;
+		if i64::from(hv & 0xFFFF) >= q {
+			continue;
+		}
+		let v = i64::from(hv >> 16) - 32768;
+		let dx = (v * w as i64 * q) >> 33;
+		let s = (w as i64 * q) >> 21;
+		for y in (band - 1) * band_h..(band * band_h).min(h) {
+			for x in 0..w {
+				let mut px = [0_u8; 4];
+				let gx = x as i64 - dx;
+				if (0..w as i64).contains(&gx) {
+					let o = (y * w + gx as usize) * 4;
+					px[1] = src.pix[o + 1];
+					px[3] = src.pix[o + 3];
+				}
+				let rx = gx - s;
+				if (0..w as i64).contains(&rx) {
+					px[0] = src.pix[(y * w + rx as usize) * 4];
+				}
+				let bx = gx + s;
+				if (0..w as i64).contains(&bx) {
+					px[2] = src.pix[(y * w + bx as usize) * 4 + 2];
+				}
+				let o = (y * w + x) * 4;
+				out.pix[o..o + 4].copy_from_slice(&px);
+			}
+		}
+	}
+	out
+}
+
+/// The colour of the light of a light leak.
+const LEAK_COLOUR: [i64; 3] = [255, 150, 60];
+
+/// The light leak of SDD-004 section 3.17: a warm light from the top right corner that peaks at the middle of the
+/// transition, a screen limited by the alpha of each pixel.
+pub fn light_leak_mix(src: &Image, p: i64) -> Image {
+	let (w, h) = (src.w, src.h);
+	let mut out = Image {
+		pix: vec![0; src.pix.len()],
+		w,
+		h,
+		opaque: src.opaque,
+	};
+	let i = 2 * p.min(65536 - p);
+	let iq = (i * 255 + 32768) >> 16;
+	let den = (w + h).max(1) as i64;
+	for y in 0..h {
+		for x in 0..w {
+			let d = (w as i64 - 1 - x as i64) + y as i64;
+			let f = 255 - (d * 255) / den;
+			let g = div255_i64(div255_i64(f * f) * iq);
+			let o = (y * w + x) * 4;
+			let a = i64::from(src.pix[o + 3]);
+			for k in 0..3 {
+				let c = i64::from(src.pix[o + k]);
+				let l = div255_i64(LEAK_COLOUR[k] * g);
+				out.pix[o + k] = (c + div255_i64((a - c).max(0) * l)).min(255) as u8;
+			}
+			out.pix[o + 3] = src.pix[o + 3];
+		}
+	}
+	out
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -612,5 +702,52 @@ mod tests {
 		assert_eq!(dip_mix(&img, 65535, col).pix, img.pix);
 		let got = dip_mix(&img, 1, col);
 		assert_eq!(got.pix, [10, 20, 30, 255, 5, 10, 15, 128, 0, 0, 0, 0]);
+	}
+
+	fn gradient(w: usize, h: usize) -> Image {
+		let mut pix = Vec::new();
+		for y in 0..h {
+			for x in 0..w {
+				pix.extend_from_slice(&[(x * 5) as u8, (y * 7) as u8, 90, 255]);
+			}
+		}
+		Image {
+			pix,
+			w,
+			h,
+			opaque: true,
+		}
+	}
+
+	#[test]
+	fn a_glitch_fades_to_the_layer_and_is_the_same_every_time() {
+		let img = gradient(48, 48);
+		assert_eq!(glitch_mix(&img, 65536).pix, img.pix);
+		let a = glitch_mix(&img, 9000);
+		assert_ne!(a.pix, img.pix);
+		assert!(!a.opaque);
+		assert_eq!(a.pix, glitch_mix(&img, 9000).pix);
+		assert_eq!(a.pix.len(), img.pix.len());
+	}
+
+	#[test]
+	fn a_light_leak_peaks_in_the_middle_and_keeps_the_alpha() {
+		let img = gradient(32, 24);
+		assert_eq!(light_leak_mix(&img, 0).pix, img.pix);
+		assert_eq!(light_leak_mix(&img, 65536).pix, img.pix);
+		let mid = light_leak_mix(&img, 32768);
+		let early = light_leak_mix(&img, 8000);
+		// The top right corner is the brightest and the red leaks first.
+		let corner = (img.w - 1) * 4;
+		assert!(mid.pix[corner] > img.pix[corner]);
+		assert!(mid.pix[corner] >= early.pix[corner]);
+		assert!(mid.pix.chunks(4).all(|p| p[3] == 255));
+		let clear = Image {
+			pix: vec![0; 4 * 4],
+			w: 2,
+			h: 2,
+			opaque: false,
+		};
+		assert_eq!(light_leak_mix(&clear, 32768).pix, clear.pix);
 	}
 }

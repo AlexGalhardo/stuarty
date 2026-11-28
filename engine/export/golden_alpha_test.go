@@ -107,6 +107,14 @@ var requiredCases = []string{
 	"transition-spin",
 	"transition-shrink",
 	"transition-grow",
+	"transition-glitch",
+	"transition-light-leak",
+	"transition-zoom-in",
+	"transition-zoom-out",
+	"transition-whip-pan",
+	"transition-slide-push",
+	"speed-ramp-montage",
+	"grade-lgg",
 	"shadow",
 	"outline",
 	"transparent",
@@ -702,6 +710,29 @@ var alphaCases = map[string]func() alphaCase{
 	"transition-spin":   func() alphaCase { return transitionCase("spin") },
 	"transition-shrink": func() alphaCase { return transitionCase("shrink") },
 	"transition-grow":   func() alphaCase { return transitionCase("grow") },
+	"transition-glitch": func() alphaCase {
+		return transitionOf(timeline.Transition{Kind: "glitch", Duration: 8})
+	},
+	"transition-light-leak": func() alphaCase {
+		return transitionOf(timeline.Transition{Kind: "light_leak", Duration: 8})
+	},
+	"transition-zoom-in":  func() alphaCase { return transitionCase("zoom_in") },
+	"transition-zoom-out": func() alphaCase { return transitionCase("zoom_out") },
+	"transition-whip-pan": func() alphaCase {
+		return transitionOf(timeline.Transition{Kind: "whip_pan", Duration: 8, Direction: "right"})
+	},
+	"transition-slide-push": func() alphaCase {
+		return transitionOf(timeline.Transition{Kind: "slide_push", Duration: 8, Direction: "up"})
+	},
+	"speed-ramp-montage": func() alphaCase {
+		b := newCase("speed ramp montage", rate(30, 1))
+		b.clip(b.track(), b.video(portrait), 0, 40, func(it *timeline.Item) {
+			it.SpeedCurve = timeline.SpeedRampCurve("montage")
+			it.Speed = timeline.CurveMean(it.SpeedCurve)
+		})
+		return b.build(0, 8, 16, 24, 32, 39)
+	},
+	"grade-lgg": func() alphaCase { return gradeCase("grade lift gamma gain", gradeLGG) },
 	"transition-whip": func() alphaCase {
 		return transitionOf(timeline.Transition{Kind: "whip", Duration: 8, Direction: "right"})
 	},
@@ -1085,6 +1116,14 @@ func gradeWheels(it *timeline.Item) {
 		Shadows:    &timeline.Wheel{Hue: 220, Amount: 0.5, Luma: -0.1},
 		Midtones:   &timeline.Wheel{Hue: 30, Amount: 0.25, Luma: 0.05},
 		Highlights: &timeline.Wheel{Hue: 50, Amount: 0.6, Luma: 0.2},
+	}
+}
+
+func gradeLGG(it *timeline.Item) {
+	it.LGG = &timeline.LiftGammaGain{
+		Lift:  &timeline.RGB{R: -15, B: 30},
+		Gamma: &timeline.RGB{G: 35, B: -20},
+		Gain:  &timeline.RGB{R: 40, G: -25, B: 10},
 	}
 }
 

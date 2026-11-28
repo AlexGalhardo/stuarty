@@ -256,7 +256,7 @@ export interface PlanEffect {
 }
 
 export interface PlanTransition {
-	kind: "whip" | "dip" | "wipe";
+	kind: "whip" | "dip" | "wipe" | "glitch" | "light_leak";
 	edge: "in" | "out";
 	// The progress as 16.16 fixed point, strictly between 0 and 65536.
 	p: number;
@@ -639,6 +639,17 @@ export interface BatchResult {
 	items: BatchItem[];
 }
 
+// The arguments of a video_analysis job (SDD-004 section 3.19): the box is in ten-thousandths of the frame.
+export interface VideoAnalysisArgs {
+	asset_id: string;
+	analysis: "stabilize" | "track" | "color";
+	fps?: number;
+	start_ms?: number;
+	end_ms?: number;
+	box?: { x: number; y: number; width: number; height: number };
+	at_ms?: number;
+}
+
 export interface Job {
 	job_id: string;
 	kind: string;
@@ -655,6 +666,13 @@ export interface Job {
 			samples: number;
 			faces: number;
 			provider: string;
+			fps: number;
+		};
+		video_analysis?: {
+			asset_id: string;
+			analysis: string;
+			track: string;
+			samples: number;
 			fps: number;
 		};
 		generated?: GeneratedResult;
