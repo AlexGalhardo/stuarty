@@ -1,0 +1,12 @@
+{
+  "model": "gpt-image-1",
+  "prompt": "Remove the objects inside the masked area and fill it with what is naturally around it: the same background, texture, light and perspective. Leave everything outside the masked area exactly as it is.",
+  "images": [
+    { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" }
+  ],
+  "mask": { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" },
+  "background": "auto",
+  "output_format": "png",
+  "n": 1,
+  "size": "1536x1024"
+}

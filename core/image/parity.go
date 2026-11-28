@@ -1,6 +1,7 @@
 package image
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -222,6 +223,18 @@ func validateBrush(m *Mask, prefix string, add func(path, format string, a ...an
 	if total > MaxBrushPoints {
 		add(prefix+".strokes", "a brush has %d points; the limit is %d", total, MaxBrushPoints)
 	}
+}
+
+// BrushViolations lists what is wrong with a brush given on its own (the strokes of an operation with a model, SDD-016
+// section 6.5): the messages, with the path of the member after the prefix.
+func BrushViolations(prefix, base string, strokes []Stroke) []string {
+	m := Mask{Kind: MaskStrokes, Base: base, Strokes: strokes}
+
+	var out []string
+
+	validateBrush(&m, prefix, func(path, format string, a ...any) { out = append(out, path+": "+fmt.Sprintf(format, a...)) })
+
+	return out
 }
 
 // validateGradient lists what is wrong with a gradient.

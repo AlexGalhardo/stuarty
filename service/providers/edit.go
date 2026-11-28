@@ -45,3 +45,27 @@ func (r *Registry) Editor(kind string) (ImageEditor, bool) {
 
 	return g, ok
 }
+
+// ImageRetoucher is an ImageEditor that does the operations of epic 114 as well (SDD-016 section 2.4): inpaint,
+// erase, outpaint and upscale. An adapter that only removes backgrounds does not implement it.
+type ImageRetoucher interface {
+	ImageEditor
+	// Retouch sends one picture and, for the operations that have a region, a mask of the same size: a PNG whose
+	// fully transparent pixels are the region to change. No file of the result is larger than maxBytes.
+	Retouch(
+		ctx context.Context, c connections.Credential, req provider.EditRequest, src SourceImage, mask *SourceImage,
+		maxBytes int64,
+	) (ImageResult, error)
+}
+
+// Retoucher returns the image editor whose id is kind when it also retouches pictures.
+func (r *Registry) Retoucher(kind string) (ImageRetoucher, bool) {
+	e, ok := r.Editor(kind)
+	if !ok {
+		return nil, false
+	}
+
+	rt, ok := e.(ImageRetoucher)
+
+	return rt, ok
+}

@@ -552,7 +552,7 @@ func TestImageEdit_ArgumentsAreChecked(t *testing.T) {
 		mutate func(a *service.ImageModelArgs)
 		path   string
 	}{
-		"an unknown operation":       {func(a *service.ImageModelArgs) { a.Operation = "upscale" }, "args.operation"},
+		"an unknown operation":       {func(a *service.ImageModelArgs) { a.Operation = "sharpen" }, "args.operation"},
 		"no layer":                   {func(a *service.ImageModelArgs) { a.LayerID = "" }, "args.layer_id"},
 		"a layer that is not there":  {func(a *service.ImageModelArgs) { a.LayerID = "lyr_0000000001" }, "args.layer_id"},
 		"a prompt for a removal":     {func(a *service.ImageModelArgs) { a.Prompt = "x" }, "args.prompt"},

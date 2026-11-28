@@ -1,0 +1,12 @@
+{
+  "model": "gpt-image-1",
+  "prompt": "Extend this picture into the transparent area around it, continuing the scene naturally in the same style, light and perspective. Leave the existing picture exactly as it is. What to add: more sky",
+  "images": [
+    { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" }
+  ],
+  "mask": { "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==" },
+  "background": "auto",
+  "output_format": "png",
+  "n": 1,
+  "size": "1536x1024"
+}

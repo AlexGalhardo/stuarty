@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,7 +199,7 @@ func TestEditLimits(t *testing.T) {
 	a := openai.New()
 
 	l := a.EditLimits("gpt-image-1")
-	if len(l.Operations) != 1 || l.Operations[0] != provider.OperationRemoveBackground || len(l.Sizes) != 3 {
+	if !slices.Equal(l.Operations, provider.EditOperations) || len(l.Sizes) != 3 {
 		t.Errorf("gpt-image-1: %+v", l)
 	}
 
@@ -212,5 +213,73 @@ func TestEditLimits(t *testing.T) {
 
 	if _, ok := any(a).(providers.ImageEditor); !ok {
 		t.Fatal("the adapter implements ImageEditor")
+	}
+}
+
+func retouchExchange(fixture string) providertest.Exchange {
+	return providertest.Exchange{
+		Method: "POST", Path: "/v1/images/edits", Header: auth, WantBody: fixture, Response: "images_edit_b64.json",
+	}
+}
+
+// The operations of epic 114 are the same request with a mask for the ones that change a region, and the prompt
+// of the person or of the adapter (SDD-016 section 2.4).
+func TestRetouchSendsTheMaskAndThePrompt(t *testing.T) {
+	t.Parallel()
+
+	for name, c := range map[string]struct {
+		op, prompt, fixture string
+		mask                bool
+	}{
+		"inpaint":  {provider.OperationInpaintFill, "a red sofa", "images_retouch_inpaint_request.json", true},
+		"eraser":   {provider.OperationMagicEraser, "", "images_retouch_eraser_request.json", true},
+		"outpaint": {provider.OperationOutpaintExpand, "more sky", "images_retouch_outpaint_request.json", true},
+		"upscale":  {provider.OperationUpscale, "", "images_retouch_upscale_request.json", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			run(t, func(ctx context.Context, cr connections.Credential) {
+				var mask *providers.SourceImage
+				if c.mask {
+					m := source(t)
+					mask = &m
+				}
+
+				res, err := openai.New().Retouch(
+					ctx, cr, provider.EditRequest{Model: "gpt-image-1", Operation: c.op, Size: "1536x1024", Prompt: c.prompt},
+					source(t), mask, maxFile,
+				)
+				if err != nil || len(res.Files) != 1 || !bytes.HasPrefix(res.Files[0].Data, []byte("\x89PNG")) {
+					t.Fatalf("got %+v, %v", res, err)
+				}
+			}, retouchExchange(c.fixture))
+		})
+	}
+}
+
+func TestRetouchRefusesWhatItCannotSend(t *testing.T) {
+	t.Parallel()
+
+	run(t, func(ctx context.Context, c connections.Credential) {
+		a := openai.New()
+		req := provider.EditRequest{Model: "gpt-image-1", Operation: provider.OperationMagicEraser}
+		bad := func(r provider.EditRequest, src providers.SourceImage, mask *providers.SourceImage) {
+			t.Helper()
+
+			_, err := a.Retouch(ctx, c, r, src, mask, maxFile)
+
+			if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindBadRequest {
+				t.Fatalf("got %v", err)
+			}
+		}
+
+		bad(req, providers.SourceImage{}, nil)                                                               // no picture
+		bad(req, source(t), nil)                                                                             // an eraser needs a mask
+		bad(provider.EditRequest{Model: "m", Operation: provider.OperationRemoveBackground}, source(t), nil) // not its operation
+	})
+
+	if _, ok := any(openai.New()).(providers.ImageRetoucher); !ok {
+		t.Fatal("the adapter implements ImageRetoucher")
 	}
 }

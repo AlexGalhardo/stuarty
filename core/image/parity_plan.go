@@ -105,16 +105,21 @@ func (p *planner) maskStencil(l *Layer, dx, dy int, fp *plan.FramePlan) {
 func maskItem(id string) string { return id + "~mask" }
 
 // strokesSpec is the brush of the plan: points and lengths in pixels of the box.
-func strokesSpec(m *Mask, w, h float64) *plan.StrokesSpec {
+func strokesSpec(m *Mask, w, h float64) *plan.StrokesSpec { return BrushSpec(m.Base, m.Strokes, w, h) }
+
+// BrushSpec is the brush of the plan for strokes drawn on a picture of w by h pixels: the points and the lengths
+// of the strokes, which are thousandths of the box, in pixels (SDD-021 section 5). The service uses it to draw the
+// mask it sends to a provider with the same renderer (SDD-016 section 2.4).
+func BrushSpec(baseName string, strokes []Stroke, w, h float64) *plan.StrokesSpec {
 	base := BaseAll
-	if m.Base == BaseNone {
+	if baseName == BaseNone {
 		base = BaseNone
 	}
 
 	short := math.Min(w, h)
-	out := &plan.StrokesSpec{Width: w, Height: h, Base: base, Strokes: make([]plan.StrokeSpec, len(m.Strokes))}
+	out := &plan.StrokesSpec{Width: w, Height: h, Base: base, Strokes: make([]plan.StrokeSpec, len(strokes))}
 
-	for i, s := range m.Strokes {
+	for i, s := range strokes {
 		pts := make([][2]float64, len(s.Points))
 		for j, pt := range s.Points {
 			pts[j] = [2]float64{round3(w * float64(pt.X) / 1000), round3(h * float64(pt.Y) / 1000)}
