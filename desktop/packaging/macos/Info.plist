@@ -7,7 +7,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Stuarty</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.vukem.vukem-video.desktop</string>
+	<string>com.stuarty.desktop</string>
 	<key>CFBundleExecutable</key>
 	<string>stuarty-desktop</string>
 	<key>CFBundleIconFile</key>

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs after the files of the package are in place (pkgbuild --scripts). The package keeps the identifier
-# of Vukem Video (ADR-0044), so on a Mac that has it this is an upgrade: stop its server, which owns its
+# Runs after the files of the package are in place (pkgbuild --scripts). On a Mac that has Vukem Video
+# (ADR-0044) this is an upgrade: stop its server, which owns its
 # workspace until it ends, make the former command run stuarty, so what called vukem-video (an agent MCP
 # config, a script) keeps working, and remove the former launcher app now that the new one is in place.
 # The workspace folders are never touched.

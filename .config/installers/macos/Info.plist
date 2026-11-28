@@ -7,7 +7,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Stuarty</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.vukem.vukem-video.launcher</string>
+	<string>com.stuarty.launcher</string>
 	<key>CFBundleExecutable</key>
 	<string>stuarty-launcher</string>
 	<key>CFBundleIconFile</key>

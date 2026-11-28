@@ -6,8 +6,9 @@
 #
 # The image holds "Stuarty.app", whose executable is the desktop application, with the server next to
 # it (the application looks for stuarty in its own folder), and a link to /Applications. The
-# application is not signed or notarized (D-033): Gatekeeper warns at first open; control-click it and
-# choose Open, or run: xattr -d com.apple.quarantine "/Applications/Stuarty.app"
+# application has an ad hoc signature, with no certificate and no notarization (D-033): Gatekeeper warns at
+# first open; allow it in System Settings, Privacy & Security, or run:
+# xattr -dr com.apple.quarantine "/Applications/Stuarty.app"
 #
 # It also writes stuarty-desktop_<version>_darwin_<arch>.app.zip: a zip that holds exactly one
 # "Stuarty.app" at its top level, the artifact the launcher installs updates from (SDD-009 section
@@ -30,14 +31,6 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$out"
 
 install -m 0755 "$desktop" "$app/Contents/MacOS/stuarty-desktop"
 install -m 0755 "$server" "$app/Contents/MacOS/stuarty"
-# An installed Vukem Video replaces itself with the bundle of the update and starts it again from the path of
-# the program it ran, vukem-video-desktop, so that path must exist in the new bundle (ADR-0044). The shim
-# only starts the real program; a bundle with no such file is refused by the launcher of Vukem Video.
-cat >"$app/Contents/MacOS/vukem-video-desktop" <<'SHIM'
-#!/bin/sh
-exec "$(dirname "$0")/stuarty-desktop" "$@"
-SHIM
-chmod 0755 "$app/Contents/MacOS/vukem-video-desktop"
 install -m 0644 "$repo/LICENSE.md" "$app/Contents/Resources/LICENSE.md"
 install -m 0644 "$repo/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/THIRD_PARTY_NOTICES.md"
 cp -R "$repo/licenses" "$app/Contents/Resources/licenses"
@@ -56,6 +49,14 @@ cp "$iconset/icon_256x256.png" "$iconset/icon_128x128@2x.png"
 rm "$iconset/icon_64x64.png"
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/stuarty.icns"
 
+# The Go linker signs only the arm64 executable, not the bundle, and macOS reports such a bundle as damaged
+# once it is downloaded. Nested code is signed first. Only Mach-O programs may be in Contents/MacOS: the
+# signature of a script is kept in extended attributes, which the zip of the update does not carry.
+xattr -cr "$app"
+codesign --force --sign - --identifier com.stuarty.server "$app/Contents/MacOS/stuarty"
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+
 dmg="$out/stuarty-desktop-${version//./-}-${arch}.dmg"
 rm -f "$dmg"
 hdiutil create -quiet -volname "Stuarty" -srcfolder "$stage" -ov -format UDZO "$dmg"
@@ -63,6 +64,8 @@ hdiutil create -quiet -volname "Stuarty" -srcfolder "$stage" -ov -format UDZO "$
 zip="$out/stuarty-desktop_${version}_darwin_${arch}.app.zip"
 rm -f "$zip"
 # ditto keeps the executable bits and the bundle layout; --keepParent puts the .app at the top of the zip.
-ditto -c -k --keepParent "$app" "$zip"
+# Without --norsrc and --noextattr it adds "._" files, which the launcher extracts as files the seal of the
+# signature does not know.
+ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"
 echo "$dmg"
 echo "$zip"
