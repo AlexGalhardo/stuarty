@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -693,14 +695,27 @@ func (s *svc) SoundPreview(ctx context.Context, req SoundPreviewRequest) (*File,
 			withDetail("current_revision", row.Revision)
 	}
 
-	r, rerr := s.renderSound(ctx, c, row.ID, doc)
-	if rerr != nil {
-		return nil, rerr
-	}
+	// An edit that commits between the render and the stat drops the renders of the document (dropSoundRenders):
+	// the render is made again once, for the revision that was asked for, before it is called a failure.
+	var (
+		r    *soundRender
+		info os.FileInfo
+	)
 
-	info, serr := os.Stat(r.preview)
-	if serr != nil {
-		return nil, internalError()
+	for attempt := range 2 {
+		var rerr error
+
+		if r, rerr = s.renderSound(ctx, c, row.ID, doc); rerr != nil {
+			return nil, rerr
+		}
+
+		var serr error
+
+		if info, serr = os.Stat(r.preview); serr == nil {
+			break
+		} else if attempt == 1 || !errors.Is(serr, fs.ErrNotExist) {
+			return nil, internalError()
+		}
 	}
 
 	rel, _ := filepath.Rel(s.workspace, r.preview)

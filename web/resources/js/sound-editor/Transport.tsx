@@ -11,108 +11,210 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";
 import { previewUrl } from "./api/soundApi";
+import type { AudioEngine, InputTap } from "./audioEngine";
 import { belongsToAControl, nudgeSamples, shortcutOf } from "./keys";
-import { useSound, useSoundStore } from "./state/context";
+import { useAudioEngine, useSound, useSoundStore } from "./state/context";
 import { MAX_ZOOM, MIN_ZOOM } from "./state/store";
 import { formatTime } from "./timeline/geometry";
 
 // The seconds counted before a take starts, so the person is ready when the microphone opens.
 const COUNT_IN = 3;
 
-// The player: the rendered mix of the revision on screen, as the server draws it (SDD-026 section 9). The browser
-// plays a file, it mixes nothing. The playhead follows the player while it plays.
-function useMixPlayer(): {
+// How long the edits pause before the render of the new revision is asked for.
+const PREVIEW_DELAY_MS = 400;
+
+// A bar for a level that the engine hears: the signal that plays, or the microphone. It is a picture, drawn on
+// every frame from a number between 0 and 1 and shown with no figure and no unit (SDD-026 section 5.1): never a
+// measurement, never stored or sent. The text next to it says so.
+function LevelBar({
+	read,
+	label,
+	help,
+	testId,
+}: {
+	read: () => number;
+	label: string;
+	help?: string;
+	testId: string;
+}): ReactNode {
+	const bar = useRef<HTMLSpanElement>(null);
+	const readRef = useRef(read);
+	readRef.current = read;
+
+	useEffect(() => {
+		let frame = 0;
+		const draw = (): void => {
+			if (bar.current !== null) {
+				bar.current.style.transform = `scaleX(${readRef.current()})`;
+			}
+			frame = requestAnimationFrame(draw);
+		};
+		frame = requestAnimationFrame(draw);
+		return () => cancelAnimationFrame(frame);
+	}, []);
+
+	return (
+		<span
+			className="flex items-center gap-1.5 text-xs text-muted-foreground"
+			title={help}
+			data-testid={testId}
+		>
+			{label}
+			<span
+				aria-hidden="true"
+				className="relative h-2 w-20 overflow-hidden rounded-full bg-surface-sunken"
+			>
+				<span
+					ref={bar}
+					className="absolute inset-0 origin-left scale-x-0 rounded-full bg-accent"
+				/>
+			</span>
+		</span>
+	);
+}
+
+// The player: the render of the revision on screen, as the server draws it (SDD-026 section 9), through the
+// engine. The browser plays a file, it mixes nothing. The playhead follows the engine while it plays; a new
+// revision loads next to the one that plays and takes over at the playhead.
+function useMixPlayer(engine: AudioEngine): {
 	playing: boolean;
+	updating: boolean;
+	failed: boolean;
 	toggle(): void;
-	audio: ReactNode;
 } {
 	const store = useSoundStore();
-	const doc = useSound((s) => s.doc);
-	const el = useRef<HTMLAudioElement>(null);
-	const [playing, setPlaying] = useState(false);
-	const rate = doc?.sample_rate ?? 48000;
+	const soundId = useSound((s) => s.doc?.sound_id);
+	const revision = useSound((s) => s.doc?.revision);
+	const rate = useSound((s) => s.doc?.sample_rate ?? 48000);
+	const [state, setState] = useState({
+		playing: false,
+		updating: false,
+		failed: false,
+	});
 
+	// A render is a heavy call of the server, so a run of quick edits asks for one: the first revision at once, the
+	// others when the edits pause.
+	const first = useRef(true);
+	const [queued, setQueued] = useState(false);
+	useEffect(() => {
+		if (soundId === undefined || revision === undefined) return;
+		const url = previewUrl(soundId, revision);
+		if (first.current) {
+			first.current = false;
+			engine.load(url);
+			return;
+		}
+		setQueued(true);
+		const timer = window.setTimeout(() => {
+			setQueued(false);
+			engine.load(url);
+		}, PREVIEW_DELAY_MS);
+		return () => window.clearTimeout(timer);
+	}, [engine, soundId, revision]);
+
+	useEffect(() => {
+		const sync = (): void => {
+			setState((was) =>
+				was.playing === engine.playing &&
+				was.updating === engine.updating &&
+				was.failed === engine.failed
+					? was
+					: {
+							playing: engine.playing,
+							updating: engine.updating,
+							failed: engine.failed,
+						},
+			);
+		};
+		sync();
+		return engine.subscribe(sync);
+	}, [engine]);
+
+	const { playing } = state;
 	useEffect(() => {
 		if (!playing) return;
 		let frame = 0;
 		const tick = (): void => {
-			const audio = el.current;
-			if (audio !== null) {
-				store.getState().setPlayhead(Math.round(audio.currentTime * rate));
-			}
+			store.getState().setPlayhead(Math.round(engine.time * rate));
 			frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(frame);
-	}, [playing, rate, store]);
+	}, [engine, playing, rate, store]);
 
 	const toggle = (): void => {
-		const audio = el.current;
-		if (audio === null) return;
-		if (playing) {
-			audio.pause();
-			setPlaying(false);
+		if (engine.playing) {
+			engine.pause();
 			return;
 		}
-		audio.currentTime = store.getState().playhead / rate;
-		void audio.play().then(
-			() => setPlaying(true),
-			() => setPlaying(false),
-		);
+		void engine.play(store.getState().playhead / rate);
 	};
 
-	return {
-		playing,
-		toggle,
-		audio:
-			doc === null ? null : (
-				// biome-ignore lint/a11y/useMediaCaption: the mix of a document has no spoken track to caption
-				<audio
-					ref={el}
-					src={previewUrl(doc.sound_id, doc.revision)}
-					preload="auto"
-					onEnded={() => setPlaying(false)}
-					data-testid="sound-audio"
-					className="hidden"
-				/>
-			),
-	};
+	return { ...state, updating: state.updating || queued, toggle };
 }
 
 // Records a take from the microphone and puts it on the selected track at the playhead: a punch-in is a take
 // started with the playhead inside a clip. The file travels as the body of the import; the server ingests it.
-function RecordButton(): ReactNode {
+// While the microphone is open a bar shows its level; the mix can play during the take (on by default), and the
+// microphone can be heard in the output (off by default: the speakers entering the microphone make a feedback).
+function RecordButton({ engine }: { engine: AudioEngine }): ReactNode {
 	const t = useT();
 	const store = useSoundStore();
+	const rate = useSound((s) => s.doc?.sample_rate ?? 48000);
 	const [recording, setRecording] = useState(false);
 	const [denied, setDenied] = useState(false);
 	const [count, setCount] = useState<number | null>(null);
+	const [hearMix, setHearMix] = useState(true);
+	const [hearMic, setHearMic] = useState(false);
+	const [listening, setListening] = useState(false);
 	const recorder = useRef<MediaRecorder | null>(null);
-	const counting = useRef<{ timer: number; stream: MediaStream } | null>(null);
+	const counting = useRef<{ timer: number } | null>(null);
+	const input = useRef<InputTap | null>(null);
+	const stream = useRef<MediaStream | null>(null);
+	const mixStarted = useRef(false);
+	const hearMicRef = useRef(hearMic);
+	hearMicRef.current = hearMic;
+	const mixId = useId();
+	const micId = useId();
+	const hearMixRef = useRef(hearMix);
+	hearMixRef.current = hearMix;
+
+	const closeInput = (): void => {
+		input.current?.close();
+		input.current = null;
+		for (const track of stream.current?.getTracks() ?? []) track.stop();
+		stream.current = null;
+		setListening(false);
+	};
 
 	useEffect(
 		() => () => {
-			if (counting.current !== null) {
+			if (counting.current !== null)
 				window.clearInterval(counting.current.timer);
-				for (const track of counting.current.stream.getTracks()) track.stop();
-			}
+			input.current?.close();
+			for (const track of stream.current?.getTracks() ?? []) track.stop();
 		},
 		[],
 	);
 
-	const begin = (stream: MediaStream): void => {
+	useEffect(() => {
+		input.current?.hear(hearMic);
+	}, [hearMic]);
+
+	const begin = (source: MediaStream): void => {
 		const chunks: Blob[] = [];
-		const rec = new MediaRecorder(stream);
+		const rec = new MediaRecorder(source);
 		const at = store.getState().playhead;
 		const trackId = store.getState().selection.trackId ?? undefined;
 		rec.ondataavailable = (event) => chunks.push(event.data);
 		rec.onstop = () => {
-			for (const track of stream.getTracks()) track.stop();
+			closeInput();
 			const blob = new Blob(chunks, { type: rec.mimeType });
 			void store.getState().importFile(blob, `take-${Date.now()}.webm`, {
 				trackId,
@@ -122,12 +224,20 @@ function RecordButton(): ReactNode {
 		rec.start();
 		recorder.current = rec;
 		setRecording(true);
+		if (hearMixRef.current) {
+			mixStarted.current = true;
+			void engine.play(at / rate);
+		}
 	};
 
 	// The microphone is opened first, so a refusal is known before the count-in; the take starts when it ends.
 	const start = async (): Promise<void> => {
 		try {
-			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+			const source = await navigator.mediaDevices.getUserMedia({ audio: true });
+			stream.current = source;
+			input.current = await engine.openInput(source).catch(() => null);
+			input.current?.hear(hearMicRef.current);
+			setListening(input.current !== null);
 			setDenied(false);
 			setCount(COUNT_IN);
 			let left = COUNT_IN;
@@ -140,19 +250,23 @@ function RecordButton(): ReactNode {
 				window.clearInterval(timer);
 				counting.current = null;
 				setCount(null);
-				begin(stream);
+				begin(source);
 			}, 1000);
-			counting.current = { timer, stream };
+			counting.current = { timer };
 		} catch {
 			setDenied(true);
 		}
 	};
 
 	const stop = (): void => {
+		if (mixStarted.current) {
+			engine.pause();
+			mixStarted.current = false;
+		}
 		if (counting.current !== null) {
 			window.clearInterval(counting.current.timer);
-			for (const track of counting.current.stream.getTracks()) track.stop();
 			counting.current = null;
+			closeInput();
 			setCount(null);
 			return;
 		}
@@ -188,6 +302,41 @@ function RecordButton(): ReactNode {
 					{t("ui.sound.record.count_in", { n: count })}
 				</output>
 			)}
+			{listening && (
+				<LevelBar
+					read={() => input.current?.level() ?? 0}
+					label={t("ui.sound.record.input_level")}
+					testId="sound-input-level"
+				/>
+			)}
+			<span className="flex items-center gap-1.5 text-xs">
+				<Switch
+					id={mixId}
+					size="sm"
+					checked={hearMix}
+					onCheckedChange={setHearMix}
+					data-testid="sound-hear-mix"
+				/>
+				<label htmlFor={mixId}>{t("ui.sound.record.hear_mix")}</label>
+			</span>
+			<span
+				className="flex items-center gap-1.5 text-xs"
+				title={t("ui.sound.record.headphones")}
+			>
+				<Switch
+					id={micId}
+					size="sm"
+					checked={hearMic}
+					onCheckedChange={setHearMic}
+					data-testid="sound-hear-mic"
+				/>
+				<label htmlFor={micId}>{t("ui.sound.record.hear_mic")}</label>
+			</span>
+			{(hearMix || hearMic) && (
+				<span className="text-xs text-muted-foreground">
+					{t("ui.sound.record.headphones")}
+				</span>
+			)}
 			{denied && (
 				<span role="alert" className="text-xs text-destructive">
 					{t("ui.sound.record.denied")}
@@ -206,7 +355,8 @@ export default function Transport(): ReactNode {
 	const playhead = useSound((s) => s.playhead);
 	const zoom = useSound((s) => s.zoom);
 	const clipId = useSound((s) => s.selection.clipId);
-	const { playing, toggle, audio } = useMixPlayer();
+	const engine = useAudioEngine();
+	const { playing, updating, failed, toggle } = useMixPlayer(engine);
 	const toggleRef = useRef(toggle);
 	toggleRef.current = toggle;
 
@@ -257,15 +407,15 @@ export default function Transport(): ReactNode {
 					const far = shortcut.endsWith("_far");
 					const step = nudgeSamples(rate, state.zoom, far);
 					const back = shortcut.startsWith("back");
-					state.setPlayhead(
-						Math.max(0, state.playhead + (back ? -step : step)),
-					);
+					const next = Math.max(0, state.playhead + (back ? -step : step));
+					state.setPlayhead(next);
+					engine.seek(next / rate);
 				}
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [store, t]);
+	}, [store, t, engine]);
 
 	if (doc === null) return null;
 
@@ -281,7 +431,6 @@ export default function Transport(): ReactNode {
 			className="flex flex-wrap items-center gap-2 border-b border-border bg-ed-panel px-3 py-2"
 			data-testid="sound-transport"
 		>
-			{audio}
 			<Button
 				type="button"
 				size="sm"
@@ -302,6 +451,29 @@ export default function Transport(): ReactNode {
 			>
 				{formatTime(playhead, doc.sample_rate)}
 			</output>
+			<LevelBar
+				read={() => engine.level()}
+				label={t("ui.sound.preview.label")}
+				help={t("ui.sound.preview.help")}
+				testId="sound-preview-level"
+			/>
+			{updating && (
+				<output
+					data-testid="sound-preview-updating"
+					className="text-xs text-muted-foreground"
+				>
+					{t("ui.sound.preview.updating")}
+				</output>
+			)}
+			{failed && (
+				<span
+					role="alert"
+					data-testid="sound-preview-failed"
+					className="text-xs text-destructive"
+				>
+					{t("ui.sound.preview.failed")}
+				</span>
+			)}
 			<span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
 			<Button
 				type="button"
@@ -359,7 +531,7 @@ export default function Transport(): ReactNode {
 			>
 				<Redo2 aria-hidden="true" />
 			</Button>
-			<RecordButton />
+			<RecordButton engine={engine} />
 			<span className="ml-auto flex items-center gap-1">
 				<Button
 					type="button"

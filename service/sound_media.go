@@ -513,8 +513,11 @@ func (s *svc) renderSound(
 		var r soundRender
 		if json.Unmarshal(raw, &r) == nil {
 			r.raw, r.preview = filepath.Join(dir, key+".f32"), filepath.Join(dir, key+".wav")
-			if _, err := os.Stat(r.raw); err == nil {
-				return &r, nil
+			// Both files must be there: a render that lost one (an edit dropped the folder while it was read) is made again.
+			if _, rawErr := os.Stat(r.raw); rawErr == nil {
+				if _, prevErr := os.Stat(r.preview); prevErr == nil {
+					return &r, nil
+				}
 			}
 		}
 	}
