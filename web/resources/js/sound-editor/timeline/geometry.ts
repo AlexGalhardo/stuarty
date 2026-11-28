@@ -9,8 +9,8 @@ export const HEADER_WIDTH = 176;
 export const RULER_HEIGHT = 28;
 // The pointer must travel this far before a press on a clip is a drag.
 export const DRAG_SLOP_PX = 3;
-// The width of the handle at each edge of a clip.
-export const EDGE_PX = 8;
+// The width of the handle at each edge of a clip: the 24 pixels of the minimum pointer target (WCAG 2.5.8).
+export const EDGE_PX = 24;
 
 export function samplesToPx(
 	sample: number,

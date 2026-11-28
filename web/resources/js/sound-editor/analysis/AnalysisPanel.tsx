@@ -138,7 +138,7 @@ function Meters(): ReactNode {
 					))}
 				</div>
 				<div className="flex items-end gap-2">
-					<div className="flex w-28 flex-col gap-1">
+					<div className="flex w-40 flex-col gap-1">
 						<FieldLabel
 							htmlFor="sound-normalize-custom"
 							label={t("ui.sound.normalize.custom")}
