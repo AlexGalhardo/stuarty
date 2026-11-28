@@ -57,6 +57,7 @@ export default function AudioOffsetBar({ id }: { id: string }): ReactNode {
 			)}
 			{movable &&
 				EDGES.map((edge) => (
+					// biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a pointer handle that only keeps its click from the grid; the Audio tab has the same two times as fields.
 					<span
 						key={edge}
 						data-audio-offset-handle={edge}
@@ -65,6 +66,8 @@ export default function AudioOffsetBar({ id }: { id: string }): ReactNode {
 							"pointer-events-auto absolute bottom-0 flex h-3 w-6 max-w-1/4 cursor-col-resize items-end",
 							edge === "lead" ? "left-0" : "right-0 justify-end",
 						)}
+						// The grid takes a click as one on its empty space, which clears the selection.
+						onClick={(event) => event.stopPropagation()}
 						onPointerDown={(event) => {
 							if (event.button !== 0) return;
 							event.stopPropagation();
