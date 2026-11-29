@@ -1709,6 +1709,14 @@ export interface RecordingLevels {
 	system: number;
 }
 
+// What ends a recording that runs and the free space of the disk, as the service reports them (SDD-025 section 21.4).
+export interface RecordingLimits {
+	max_seconds: number;
+	max_bytes: number;
+	min_free_bytes: number;
+	free_bytes?: number;
+}
+
 export interface RecordingSourceInfo {
 	id: string;
 	// The title of a window: text from outside, shown as text, never as markup.
@@ -1855,6 +1863,7 @@ export interface Recording {
 	tracks?: RecordingTrack[];
 	events_count?: number;
 	levels?: RecordingLevels;
+	limits?: RecordingLimits;
 	upload?: RecordingUpload;
 	plan?: RecordingPlan;
 	marks?: RecordingMark[];
