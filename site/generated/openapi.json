@@ -1302,6 +1302,18 @@
         },
         "type": "object"
       },
+      "ChatConnection": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "type": "object"
+      },
       "ChatSession": {
         "properties": {
           "budget_currency": {
@@ -8044,7 +8056,7 @@
           },
           "chat_connections": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ChatConnection"
             },
             "type": "array"
           },

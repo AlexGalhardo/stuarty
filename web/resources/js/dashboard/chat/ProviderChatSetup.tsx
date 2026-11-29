@@ -19,16 +19,22 @@ const SELECT =
 
 interface Choice {
 	connectionId: string;
-	providerName: string;
+	text: string;
 }
 
-// The connections the service says a chat may use. It decides, so a ChatGPT sign-in is never in the list.
+// The connections the service says a chat may use. It decides, so a ChatGPT sign-in is never in the list. Each is
+// named by its label and its provider, with its id only when another one reads the same.
 export function chatChoices(list: ProviderListResult): Choice[] {
-	return list.providers.flatMap((p) =>
-		(p.chat_connections ?? []).map((id) => ({
-			connectionId: id,
-			providerName: p.name,
+	const choices = list.providers.flatMap((p) =>
+		(p.chat_connections ?? []).map((c) => ({
+			connectionId: c.id,
+			text: `${c.label} · ${p.name}`,
 		})),
+	);
+	return choices.map((choice) =>
+		choices.filter((other) => other.text === choice.text).length > 1
+			? { ...choice, text: `${choice.text} · ${choice.connectionId}` }
+			: choice,
 	);
 }
 
@@ -157,7 +163,7 @@ export default function ProviderChatSetup({
 							<option value="">{t("ui.chat.provider_pick")}</option>
 							{choices.map((c) => (
 								<option key={c.connectionId} value={c.connectionId}>
-									{c.providerName} · {c.connectionId}
+									{c.text}
 								</option>
 							))}
 						</select>

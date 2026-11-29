@@ -52,10 +52,40 @@ describe("the provider chat setup", () => {
 		};
 		expect(
 			chatChoices({
-				providers: [{ ...provider, chat_connections: ["con_key"] }, provider],
+				providers: [
+					{
+						...provider,
+						chat_connections: [{ id: "con_key", label: "Work" }],
+					},
+					provider,
+				],
 				prices: [],
 			}),
-		).toEqual([{ connectionId: "con_key", providerName: "OpenAI" }]);
+		).toEqual([{ connectionId: "con_key", text: "Work · OpenAI" }]);
+	});
+
+	test("names a connection by its label, with the id only when two read the same", () => {
+		const provider = {
+			id: "openai",
+			name: "OpenAI",
+			capabilities: ["chat"],
+			credential_kinds: ["api_key"],
+			default_endpoint: "",
+			docs_url: "",
+			connections: [],
+			chat_connections: [
+				{ id: "con_a", label: "Main" },
+				{ id: "con_b", label: "Main" },
+				{ id: "con_c", label: "Other" },
+			],
+		};
+		expect(
+			chatChoices({ providers: [provider], prices: [] }).map((c) => c.text),
+		).toEqual([
+			"Main · OpenAI · con_a",
+			"Main · OpenAI · con_b",
+			"Other · OpenAI",
+		]);
 	});
 
 	test("says that a ChatGPT sign-in cannot run a chat", () => {

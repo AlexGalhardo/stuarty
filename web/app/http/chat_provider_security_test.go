@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -335,15 +336,32 @@ func TestSecurity_T200_AMemberThatLooksLikeTheActionDoesNotMakeACallARead(t *tes
 	p.fake.script = func(int, providers.ChatStepRequest) (providers.ChatStepResult, error) {
 		return providers.ChatStepResult{
 			Finish: providers.ChatFinishToolCalls, Usage: usage(),
-			ToolCalls: []providers.ChatToolCall{call("l", "library", `{"action":"write","Action":"list"}`)},
+			ToolCalls: []providers.ChatToolCall{
+				call("l", "library", `{"action":"write","Action":"list"}`),
+				call("w", "library", `{"action":"list","action":"write"}`),
+			},
 		}, nil
 	}
 
 	s := p.started(t, p.createProject(t, "look"), 100_000, 0)
 	p.send(t, s.ID)
 
-	if asked := p.waitAsked(t, s.ID); asked.Detail == nil || !slices.Contains(asked.Detail.Operations, "write") {
+	// The call with the look-alike does not run and asks nothing; the other is the write its last member says.
+	asked := p.waitAsked(t, s.ID)
+	if asked.Detail == nil || !slices.Equal(asked.Detail.Operations, []string{"write"}) {
 		t.Errorf("the card says what the call does: %+v", asked)
+	}
+
+	var tools []*chat.Tool
+
+	for _, ev := range p.transcript(t, s.ID) {
+		if ev.Kind == chat.KindToolCall {
+			tools = append(tools, ev.Tool)
+		}
+	}
+
+	if len(tools) != 2 || tools[0].Status != chat.ToolFailed || tools[1].CallID != asked.CallID {
+		t.Errorf("the first call fails and the confirmation is of the second: %+v, %+v", tools, asked)
 	}
 }
 
@@ -409,6 +427,16 @@ func TestSecurity_T202_TwoReservationsCannotOverspendOneBudget(t *testing.T) {
 	}
 }
 
+// escaped writes every character of an ASCII text as a JSON escape.
+func escaped(text string) string {
+	var out strings.Builder
+	for _, r := range text {
+		fmt.Fprintf(&out, `\u%04x`, r)
+	}
+
+	return out.String()
+}
+
 // The credential of the connection never reaches an event, a transcript or its export, and never goes back to
 // the model, even when the provider echoes it (SDD-016 section 9, T-55).
 func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t *testing.T) {
@@ -422,6 +450,10 @@ func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t
 		{Text: "my key is " + key},
 		{ToolCalls: []providers.ChatToolCall{call("e1", "library", `{"action":"write","body":"`+key+`"}`)}},
 		{Text: "fine", Raw: json.RawMessage(`["` + key + `"]`)},
+		// Each character written as an escape: the text holds no part of the key, and the value is the key.
+		{ToolCalls: []providers.ChatToolCall{
+			call("e2", "library", `{"action":"write","body":"`+escaped(key)+`"}`),
+		}},
 	}
 
 	p := newProviderChat(t, false)
