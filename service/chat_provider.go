@@ -14,6 +14,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/agenthost"
 	"github.com/AlexGalhardo/stuarty/service/approval"
 	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/connections/oauth"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 )
 
@@ -95,6 +96,24 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 // ChatGPT (D-164 question 4). The pages of the provider say nothing of tool use with a plan token (SDD-016 section
 // 12.1), so the service refuses it, and the screen does not offer it.
 func refusesChat(kind string, signedIn bool) bool { return signedIn && kind == "openai" }
+
+// offersChat reports whether a screen may offer a connection for a chat. It reads how the credential was made from
+// the vault as it is stored, so it renews nothing and opens no connection; providerMode decides again when a profile
+// is written and when a session starts. A credential that cannot be read is not offered.
+func (s *svc) offersChat(ctx context.Context, kind, connectionID string) bool {
+	if _, ok := s.providers.Chat(kind); !ok || s.network {
+		return false
+	}
+
+	signedIn := false
+	err := s.conns.WithStored(ctx, connectionID, chatStepTimeout, func(c connections.Credential) error {
+		_, signedIn = oauth.ParseEnvelope(c.Secret)
+
+		return nil
+	})
+
+	return err == nil && !refusesChat(kind, signedIn)
+}
 
 // providerProfile makes the provider profile of AgentProfileSet: a connection and a model, no command.
 func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSetRequest) (*agenthost.Profile, error) {

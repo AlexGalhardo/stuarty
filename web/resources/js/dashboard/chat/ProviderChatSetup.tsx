@@ -21,6 +21,16 @@ interface Choice {
 	providerName: string;
 }
 
+// The connections the service says a chat may use. It decides, so a ChatGPT sign-in is never in the list.
+export function chatChoices(list: ProviderListResult): Choice[] {
+	return list.providers.flatMap((p) =>
+		(p.chat_connections ?? []).map((id) => ({
+			connectionId: id,
+			providerName: p.name,
+		})),
+	);
+}
+
 // The first way to connect an agent: chat with a provider the person already connected (SDD-017 section 14,
 // ADR-0054). It lists the connections of the providers that can run a chat, reads the models of the one picked
 // and saves a profile that names the connection and the model: no program, no path. Sign in with ChatGPT is not
@@ -51,16 +61,7 @@ export default function ProviderChatSetup({
 		listProviders()
 			.then((list) => {
 				if (!alive) return;
-				setChoices(
-					list.providers
-						.filter((p) => p.capabilities.includes("chat"))
-						.flatMap((p) =>
-							p.connections.map((id) => ({
-								connectionId: id,
-								providerName: p.name,
-							})),
-						),
-				);
+				setChoices(chatChoices(list));
 			})
 			.catch(() => {
 				if (alive) setLoadFailed(true);

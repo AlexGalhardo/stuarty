@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { PersonOnlyNote, useSession } from "@/lib/session";
+import { parseMicros } from "../approval/money";
 import ActivityStrip from "./ActivityStrip";
 import ChatEventView from "./ChatEventView";
 import { canSend, isBusy, isVisible, openRequests } from "./chatState";
@@ -64,8 +65,9 @@ export default function ChatConversation({
 		profiles?.profiles.some(
 			(p) => p.name === chosen && (p.mode === "api_key" || p.mode === "oauth"),
 		) === true;
-	const budgetMicros =
-		Math.max(0, Math.round(Number.parseFloat(budget) * 1_000_000)) || 0;
+	// what is not an amount starts nothing: sent as 0, the service would take it as its default budget
+	const budgetMicros = parseMicros(budget) ?? 0;
+	const budgetMissing = providerChosen && budgetMicros <= 0;
 	// What drives a chat is refused to a session that is not a person's; reading and exporting it are not.
 	const personOnly = privileged ? undefined : `${ids}-person-only`;
 
@@ -146,6 +148,7 @@ export default function ChatConversation({
 						placeholder={t("ui.chat.budget_ph")}
 						inputMode="decimal"
 						value={budget}
+						aria-invalid={budgetMissing}
 						onChange={(event) => setBudget(event.target.value)}
 					/>
 					<p className="text-xs text-text-muted">{t("ui.chat.budget_help")}</p>
@@ -169,7 +172,11 @@ export default function ChatConversation({
 				<Button
 					size="sm"
 					disabled={
-						!privileged || chat.busy || chat.projectId === null || chosen === ""
+						!privileged ||
+						chat.busy ||
+						chat.projectId === null ||
+						chosen === "" ||
+						budgetMissing
 					}
 					aria-describedby={personOnly}
 					onClick={() =>

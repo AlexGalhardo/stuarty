@@ -11,9 +11,12 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/chat"
+	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/service"
+	"github.com/AlexGalhardo/stuarty/service/agenthost"
 	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/connections/oauth"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 	"github.com/AlexGalhardo/stuarty/service/vault"
 )
@@ -26,6 +29,8 @@ const fakeKind = "faketools"
 
 // fakeChat is a provider that answers each step from a script and records what it was sent.
 type fakeChat struct {
+	// kind is the id of the provider it stands for, fakeKind when empty.
+	kind   string
 	mu     sync.Mutex
 	script func(n int, req providers.ChatStepRequest) (providers.ChatStepResult, error)
 	// gate, when set, runs before the script: a test blocks the request here.
@@ -33,9 +38,17 @@ type fakeChat struct {
 	seen []providers.ChatStepRequest
 }
 
+func (f *fakeChat) id() string {
+	if f.kind != "" {
+		return f.kind
+	}
+
+	return fakeKind
+}
+
 func (f *fakeChat) Descriptor() providers.Descriptor {
 	return providers.Descriptor{
-		ID: fakeKind, Name: "Fake tools", Capabilities: []string{provider.CapabilityChat},
+		ID: f.id(), Name: "Fake tools", Capabilities: []string{provider.CapabilityChat},
 		CredentialKinds: []string{provider.CredentialAPIKey}, DefaultEndpoint: "http://127.0.0.1:9/v1",
 		DocsURL: "https://example.invalid/keys",
 	}
@@ -73,8 +86,9 @@ func (f *fakeChat) calls() int {
 
 type providerChat struct {
 	*chatHarness
-	fake *fakeChat
-	conn string
+	fake  *fakeChat
+	conn  string
+	conns *connections.Manager
 }
 
 func person() context.Context {
@@ -86,7 +100,14 @@ func person() context.Context {
 func newProviderChat(t *testing.T, network bool) *providerChat {
 	t.Helper()
 
-	p := &providerChat{fake: &fakeChat{}}
+	return newProviderChatOf(t, network, fakeKind)
+}
+
+// newProviderChatOf is newProviderChat with a fake that stands for the provider kind.
+func newProviderChatOf(t *testing.T, network bool, kind string) *providerChat {
+	t.Helper()
+
+	p := &providerChat{fake: &fakeChat{kind: kind}}
 
 	p.chatHarness = newChatHarness(t, func(o *service.Options) {
 		m := connections.NewManager(connections.Options{
@@ -103,7 +124,9 @@ func newProviderChat(t *testing.T, network bool) *providerChat {
 			t.Fatal(err)
 		}
 
-		o.Connections, o.Providers = m, reg
+		m.SetRefresher(oauth.NewRefresher(nil, time.Now))
+
+		o.Connections, o.Providers, p.conns = m, reg, m
 
 		if network {
 			o.Doctor.Mode = service.ModeNetwork
@@ -111,7 +134,7 @@ func newProviderChat(t *testing.T, network bool) *providerChat {
 	})
 
 	conn, err := p.svc.ConnectionCreate(person(), service.ConnectionCreateRequest{
-		Kind: fakeKind, Label: "fake", Endpoint: "http://127.0.0.1:9/v1", Accepts: []string{"text"},
+		Kind: kind, Label: "fake", Endpoint: "http://127.0.0.1:9/v1", Accepts: []string{"text"},
 		Secret: "sk-fake-CANARY-1234567890",
 	})
 	if err != nil {
@@ -122,7 +145,7 @@ func newProviderChat(t *testing.T, network bool) *providerChat {
 
 	in, out := int64(1_000_000), int64(2_000_000)
 	if _, err := p.svc.ProviderPriceSet(person(), service.ProviderPriceSetRequest{
-		Provider: fakeKind, Model: "m1", Currency: "USD", InputMicrosPerMTok: &in, OutputMicrosPerMTok: &out,
+		Provider: kind, Model: "m1", Currency: "USD", InputMicrosPerMTok: &in, OutputMicrosPerMTok: &out,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -394,6 +417,140 @@ func TestSecurity_T207_ANetworkServerRefusesAProviderChat(t *testing.T) {
 	var se *service.Error
 	if !errors.As(err, &se) || se.Code != service.CodeAgentUnavailable || se.Details["reason"] != chat.ReasonLocalOnly {
 		t.Fatalf("the profile of a provider session on a network server must be refused as local_only: %v", err)
+	}
+
+	// A profile written before the workspace went to a network does not start either, and nothing is offered.
+	if err := p.store.Chat().ProfileSet(context.Background(), agenthost.Profile{
+		Name: "fake-chat", Args: []string{}, Mode: chat.ModeAPIKey, ConnectionID: p.conn, Model: "m1",
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: p.createProject(t, "net"), Profile: "fake-chat",
+	})
+	if !errors.As(err, &se) || se.Details["reason"] != chat.ReasonLocalOnly {
+		t.Errorf("a session on a network server = %v, want local_only", err)
+	}
+
+	if got := p.offered(t); len(got) != 0 {
+		t.Errorf("a network server offers no connection for a chat: %v", got)
+	}
+}
+
+// offered is the connections the service says a chat may use.
+func (p *providerChat) offered(t *testing.T) []string {
+	t.Helper()
+
+	list, err := p.svc.ProviderList(person(), service.ProviderListRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out []string
+	for i := range list.Providers {
+		out = append(out, list.Providers[i].ChatConnections...)
+	}
+
+	return out
+}
+
+// The whole refusal of a ChatGPT sign-in, with the credential of one in the vault: it is not offered, a profile over
+// it is refused, and a profile and a session made while the connection had a key stop when it becomes a sign-in. The
+// sign-in of OpenRouter runs a chat, in the mode its credential has when the session starts (D-164 question 4).
+func TestSecurity_T207_AStoredChatGPTSignInIsNeitherOfferedNorRun(t *testing.T) {
+	t.Parallel()
+
+	signIn := func(p *providerChat, kind string) {
+		raw, err := json.Marshal(oauth.Envelope{
+			Format: oauth.EnvelopeFormat, Version: 1, Provider: kind, AccessToken: "tok-CANARY-abcdefgh",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := p.conns.UpdateSecret(context.Background(), p.conn, func([]byte) ([]byte, error) {
+			return raw, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reason := func(err error) any {
+		var se *service.Error
+		if !errors.As(err, &se) {
+			return err
+		}
+
+		return se.Details["reason"]
+	}
+
+	p := newProviderChatOf(t, false, "openai")
+	if got := p.offered(t); len(got) != 1 || got[0] != p.conn {
+		t.Fatalf("a key of OpenAI is offered: %v", got)
+	}
+
+	s := p.started(t, p.createProject(t, "gpt"), 100_000, 0)
+	signIn(p, "openai")
+
+	if got := p.offered(t); len(got) != 0 {
+		t.Errorf("a ChatGPT sign-in must not be offered: %v", got)
+	}
+
+	if err := p.profile(t); reason(err) != chat.ReasonSignInNotSupported {
+		t.Errorf("a profile over a ChatGPT sign-in = %v", reason(err))
+	}
+
+	if _, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: p.createProject(t, "gpt2"), Profile: "fake-chat",
+	}); reason(err) != chat.ReasonSignInNotSupported {
+		t.Errorf("a session over a ChatGPT sign-in = %v", reason(err))
+	}
+
+	p.send(t, s.ID)
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonSignInNotSupported); err != nil || p.fake.calls() != 0 {
+		t.Errorf("nothing may be sent with the plan token: %v, %d calls", err, p.fake.calls())
+	}
+
+	if used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID); err != nil || used != 0 {
+		t.Errorf("a step that was never sent is released: used %d, %v", used, err)
+	}
+
+	r := newProviderChatOf(t, false, "openrouter")
+	if err := r.profile(t); err != nil {
+		t.Fatal(err)
+	}
+
+	signIn(r, "openrouter")
+
+	got, err := r.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: r.createProject(t, "or"), Profile: "fake-chat",
+	})
+	if err != nil || got.Mode != chat.ModeOAuth || len(r.offered(t)) != 1 {
+		t.Fatalf("a session over an OpenRouter sign-in = %+v, %v", got, err)
+	}
+}
+
+// A negative budget or number of steps is refused; only 0 is the default.
+func TestProviderChat_ANegativeBudgetOrStepsIsRefused(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	if err := p.profile(t); err != nil {
+		t.Fatal(err)
+	}
+
+	project := p.createProject(t, "neg")
+
+	for _, req := range []service.ChatSessionStartRequest{{BudgetMicros: -1}, {MaxSteps: -1}} {
+		req.ProjectID, req.Profile = project, "fake-chat"
+
+		var se *service.Error
+		if _, err := p.svc.ChatSessionStart(person(), req); !errors.As(err, &se) ||
+			se.Code != command.CodeValidation {
+			t.Errorf("%+v = %v, want E_VALIDATION", req, err)
+		}
 	}
 }
 

@@ -8039,6 +8039,12 @@
             },
             "type": "array"
           },
+          "chat_connections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "connections": {
             "items": {
               "type": "string"

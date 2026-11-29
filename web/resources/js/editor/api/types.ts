@@ -1567,6 +1567,8 @@ export interface ProviderView {
 	// The hosts the documentation names for the files the provider makes (SDD-016 section 2.5).
 	media_hosts?: string[];
 	connections: string[];
+	// Those a provider chat may use: the service leaves out a ChatGPT sign-in, and all of them on a network server.
+	chat_connections?: string[];
 }
 
 export interface ProviderListResult {
