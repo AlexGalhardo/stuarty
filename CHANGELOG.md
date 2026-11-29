@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-11-29
+
+### Added
+
+- **core:** Validate Drive, Figma and external MCP connections ([981d11a](https://github.com/AlexGalhardo/stuarty/commit/981d11aec43af3234975dfd83838eccaa5d34a1b))
+- **service:** Add the Google Drive and Figma connectors ([f869c4c](https://github.com/AlexGalhardo/stuarty/commit/f869c4cc5d5ed5f09f834f2ebdca5b921358b7d6))
+- **service:** Add the external MCP client and the guards of its connections ([c8006a4](https://github.com/AlexGalhardo/stuarty/commit/c8006a4a33af71b4179f802b6cfc3f6489385d80))
+- **service:** Report the limits and the free space of a recording that runs ([5a558ca](https://github.com/AlexGalhardo/stuarty/commit/5a558ca993d0d2b88e93bed0e5f5274de539536a))
+- **web:** Build the setup, live, review and facts stages of frames 24a to 24f ([b4e434f](https://github.com/AlexGalhardo/stuarty/commit/b4e434fc472ffbbf2032d722d2c28f6dead6cfd7))
+- **service:** Let a person send a standalone take to a project ([6c4f5d8](https://github.com/AlexGalhardo/stuarty/commit/6c4f5d848966ea56ca7a1cb947318cea60b4f2c9))
+- **web:** Build what frames 24a to 24f still missed on the record page ([1460bfd](https://github.com/AlexGalhardo/stuarty/commit/1460bfdbd32eade79e47605578808581caa2e1a3))
+
+### Fixed
+
+- **service:** Never remove the render of the current revision of a sound ([23e8fef](https://github.com/AlexGalhardo/stuarty/commit/23e8fef687ce0e302098955f812783cf2b7a3b40))
+- **mcp:** Carry every sound option and refuse a wrong one by its path ([52b5d0d](https://github.com/AlexGalhardo/stuarty/commit/52b5d0d4c48ab86a5169b7d511d2c02645bf629a))
+- **web:** Keep the preview of a sound in step with play, scrub and a new revision ([8d9d412](https://github.com/AlexGalhardo/stuarty/commit/8d9d41221c4c380eb5c282069b9bd01f0b6321cf))
+- **web:** Always let the microphone go and ask for no preview of an empty sound ([89fd457](https://github.com/AlexGalhardo/stuarty/commit/89fd457fe732f5e2287044922db55c929696e4f7))
+- **web:** Select a clip with a click and make the sound studio fit a phone ([0f1386c](https://github.com/AlexGalhardo/stuarty/commit/0f1386c04180c3d48f7ae8aa10c46055fd93a658))
+- **core:** Read an external connection document in one way only ([ec72543](https://github.com/AlexGalhardo/stuarty/commit/ec72543de22bab3b8f1ed244f019690d445a4afa))
+- **service:** Guard every change a person decided on an external connection ([3c8e651](https://github.com/AlexGalhardo/stuarty/commit/3c8e6513542777a8aa24260227b5accd349757e9))
+- **service:** Tie a Drive upload to what was approved and to what Drive kept ([89d768f](https://github.com/AlexGalhardo/stuarty/commit/89d768f9a0ad78d0013c37f07dbacd5c0f710661))
+- **service:** Renew a Figma token once and never over a newer sign-in ([9c44eec](https://github.com/AlexGalhardo/stuarty/commit/9c44eecca2eaa35cfea6101459e9610952b5dfc0))
+- **service:** End every MCP server for certain and read its messages one way ([a517197](https://github.com/AlexGalhardo/stuarty/commit/a517197790902da1941eb69a7f8ce85f60c3fd17))
+- **core:** Correct the licence of ArtCraft ([ed83242](https://github.com/AlexGalhardo/stuarty/commit/ed832426799ae201af1956255760fde68e85250a))
+- **service:** Bound the wait, keep the cost and follow the documented answers ([117f19c](https://github.com/AlexGalhardo/stuarty/commit/117f19c9da9a837dc12c0e32c5935f9028359537))
+- **service:** Record what an image that failed cost and name its host ([76ebae5](https://github.com/AlexGalhardo/stuarty/commit/76ebae5323ef36fd65d97ff8e63a69c32f6e906a))
+- **service:** Do not say a provider answered when its test made no request ([5c584a9](https://github.com/AlexGalhardo/stuarty/commit/5c584a95fa8e172c809046b4040f6e955593d063))
+- **web:** Connect a provider in a dialog and show what the service says ([4964707](https://github.com/AlexGalhardo/stuarty/commit/4964707120689878bd6983737018258340aad64f))
+- **service:** Never search a relative folder for a local agent ([680ae27](https://github.com/AlexGalhardo/stuarty/commit/680ae270ea79a5c3b329fa98872befe479d61ee2))
+- **service:** Harden the steps of a provider chat and say why a turn ended ([369e77f](https://github.com/AlexGalhardo/stuarty/commit/369e77f76051f324881d01fc1ca7d38b9748ebdf))
+- **service:** Offer only the connections a chat may use and refuse a budget that is not one ([a1f4dcf](https://github.com/AlexGalhardo/stuarty/commit/a1f4dcf1b0b383d3ffa8a0e4efc27148244ef4cd))
+- **service:** Fit the context, read the tool mark and withdraw the budget of an ended chat ([b70d584](https://github.com/AlexGalhardo/stuarty/commit/b70d584578370e8ec6b6086ada498b223034f396))
+- **web:** Show the provider session, its budget and its switch, and the sign-in first ([9063bfd](https://github.com/AlexGalhardo/stuarty/commit/9063bfd932ad26da15194f6712f3b861f8a8d53e))
+- **service:** Tell an open session from one that cannot open ([13ef02d](https://github.com/AlexGalhardo/stuarty/commit/13ef02d13dcc702fe188bdcd3d31e7e8f34d7b32))
+- **service:** Count the chat steps in the daily limit of a rule ([b1afe62](https://github.com/AlexGalhardo/stuarty/commit/b1afe62273a018c530268e4148cda11a8887b685))
+- **service:** End a full provider chat and read the MCP answer by its id ([fa5a641](https://github.com/AlexGalhardo/stuarty/commit/fa5a64172e48bde443aeebd2cda72ff27f37513d))
+- **web:** Pick a chat connection by its label and test the budget field ([14c4c4b](https://github.com/AlexGalhardo/stuarty/commit/14c4c4ba834204acae3716ba5fb377cb5c76a50f))
+- **service:** Never trash a standalone session when a recording leaves it ([af05994](https://github.com/AlexGalhardo/stuarty/commit/af05994da8a976d0c04bcc52abf6a8ef436d96fe))
+- **service:** Decide about one recording at a time and keep its timeline ([897c972](https://github.com/AlexGalhardo/stuarty/commit/897c972f4cf9e5d4ed6bd921e87fd7788072026b))
+- **web:** Name the timeline of a take in every call of the polish ([2da10df](https://github.com/AlexGalhardo/stuarty/commit/2da10df0ea3b62af49fd16da1b3126afeb60c2cd))
+- **service:** Say what the project of a recording is in every answer ([2e16978](https://github.com/AlexGalhardo/stuarty/commit/2e16978c60556c2749214034260e13cebd7b00be))
+- **web:** Show the project a take goes to before the person confirms ([649b579](https://github.com/AlexGalhardo/stuarty/commit/649b5794b560501fff80e111279f485f5d10863f))
+- **service:** Say whether native capture is here in the list of recordings ([ffeed75](https://github.com/AlexGalhardo/stuarty/commit/ffeed7561368cffc5771d6343aa89a1147cfbd39))
+- **web:** Ask for the capture sources only where native capture is here ([bb77bb8](https://github.com/AlexGalhardo/stuarty/commit/bb77bb88ba5b48445822e2476d01f455e8fab6e0))
+- **service:** Write the text of the recording list once and keep an old server's silence ([31cb0ef](https://github.com/AlexGalhardo/stuarty/commit/31cb0efa4099f242902ffee60e71e28e184e027a))
+- **web:** Keep the takes while the helper is asked and drop the answers of an old opening ([ad80199](https://github.com/AlexGalhardo/stuarty/commit/ad8019945328dd5e92f1da3f2a33d1af30bbe9a9))
+- **service:** Put the hosted agent in its job object before it runs on Windows ([9dc1a6e](https://github.com/AlexGalhardo/stuarty/commit/9dc1a6e2a67c04e38e17dc509d62495c72f53898))
+
+### Security
+
+- **security:** Count the threats of the external connections ([b8815ed](https://github.com/AlexGalhardo/stuarty/commit/b8815ed883d32e20dd998c0ca56a9a3b1bf751aa))
+- **security:** Count the threat of the host of a generated file ([0918781](https://github.com/AlexGalhardo/stuarty/commit/0918781943c543e4a02380a38cace95882d7c3f7))
+- **security:** Key each tool call by its place and check the arguments that run ([6b351ce](https://github.com/AlexGalhardo/stuarty/commit/6b351ceaa81da30961896d2f889c7b808136f15d))
+- **security:** Find the key of a provider however its answer is decoded ([849f6c0](https://github.com/AlexGalhardo/stuarty/commit/849f6c0f4d060cd892892331ccb281acad9a27e0))
+- **security:** Build the escapes of the cases in code and list the new label ([7d1c146](https://github.com/AlexGalhardo/stuarty/commit/7d1c146065273a19e15d300ae11b021545a51310))
+- **security:** Count the threat of a take that goes to another project ([c25f89a](https://github.com/AlexGalhardo/stuarty/commit/c25f89a6a4dc07fcc76908dd0173b0b05dad54c5))
+
 ## [0.63.0] - 2026-11-28
 
 ### Added
@@ -3060,7 +3118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...HEAD
+[0.64.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.61.0...v0.62.0
 [0.61.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.60.0...v0.61.0
