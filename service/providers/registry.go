@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"sync"
 	"time"
@@ -319,12 +320,35 @@ func withoutEchoes(cred connections.Credential, models []Model) []Model {
 // connector makes a provider the connector of its kind: its test is the read of the catalogue.
 type connector struct{ p Provider }
 
+// asked is a client that remembers whether a request was made with it.
+type asked struct {
+	connections.Doer
+
+	yes bool
+}
+
+func (a *asked) Do(req *http.Request) (*http.Response, error) {
+	a.yes = true
+
+	return a.Doer.Do(req)
+}
+
 // Test reads the catalogue, a request that spends nothing. The message is written by the product from
-// the outcome; no body of the provider is forwarded.
+// the outcome; no body of the provider is forwarded. A provider whose catalogue is a documented list makes no
+// request, so its test says that the key was not checked, with no status (SDD-016 section 2.5).
 func (c connector) Test(ctx context.Context, cred connections.Credential) (connections.TestResult, error) {
+	client := &asked{Doer: cred.Client}
+	cred.Client = client
+
 	models, err := c.p.Models(ctx, cred)
 	if err == nil {
 		models = finish(models)
+
+		if !client.yes {
+			return connections.TestResult{OK: true, Message: connections.SafeMessage(cred, fmt.Appendf(nil,
+				"the key was not checked: this provider has no check that costs nothing, so the first generation "+
+					"checks it; %d models are known.", len(models)))}, nil
+		}
 
 		return connections.TestResult{
 			OK:     true,

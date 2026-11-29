@@ -319,6 +319,7 @@ func providerError(err error) error {
 			"the generated file is at %s, a host the connection does not list.",
 			he.Host,
 		).
+			withDetail("reason", "media_host").
 			withDetail("host", he.Host).
 			withHint("check that the host belongs to the provider; then a person connects the provider again on the " +
 				"Connections page with that host in the hosts of the generated files, and removes the old connection")

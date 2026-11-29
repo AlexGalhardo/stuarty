@@ -259,6 +259,7 @@ func TestNativeGenerate_AnImageOnAnUnlistedHostIsChargedAndNamesTheHost(t *testi
 	if done.State != service.JobFailed || done.Error == nil ||
 		done.Error.Code != service.CodeConnectionDestination ||
 		!strings.Contains(done.Error.Message, "cdn.example.test") ||
+		done.Error.Details["reason"] != "media_host" || done.Error.Details["host"] != "cdn.example.test" ||
 		!strings.Contains(done.Error.Hint, "Connections page") {
 		t.Fatalf("job = %+v (%+v)", done, done.Error)
 	}
@@ -300,6 +301,32 @@ func TestNativeGenerate_ACancelledImageRecordsWhatMayBeCharged(t *testing.T) {
 
 	if spent := n.spentToday(); spent != nativePrice || n.submits.Load() != 1 {
 		t.Errorf("spent %d with %d submissions, want %d with 1", spent, n.submits.Load(), nativePrice)
+	}
+}
+
+// The test of a provider with a documented list of models makes no request, so it does not say that the provider
+// answered; one that reads an endpoint does.
+func TestConnectionTest_AKeyThatWasNotSentIsNotSaidToBeChecked(t *testing.T) {
+	t.Parallel()
+
+	n := newNativeEnv(t)
+
+	for _, kind := range []string{higgsfield.ID, fal.ID, replicate.ID, runway.ID, luma.ID, ideogram.ID} {
+		res, err := n.svc.ConnectionTest(n.as(ui), service.ConnectionRef{ID: n.connect(kind, "m", provider.UnitImage)})
+		if err != nil || !res.OK || res.Status != 0 || !strings.Contains(res.Message, "was not checked") {
+			t.Errorf("%s: %+v, %v; want it to say the key was not checked", kind, res, err)
+		}
+	}
+
+	if hits := n.hits.Load(); hits != 0 {
+		t.Fatalf("%d requests were made", hits)
+	}
+
+	for _, kind := range []string{bfl.ID, recraft.ID, elevenlabs.ID} {
+		res, err := n.svc.ConnectionTest(n.as(ui), service.ConnectionRef{ID: n.connect(kind, "m", provider.UnitImage)})
+		if err != nil || res.OK || res.Status != http.StatusNotFound {
+			t.Errorf("%s: %+v, %v; want the status the provider answered", kind, res, err)
+		}
 	}
 }
 
