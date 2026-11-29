@@ -62,7 +62,9 @@ func (*Adapter) Models(context.Context, connections.Credential) ([]providers.Mod
 // VideoLimits implements providers.VideoGenerator: gen4.5 makes 2 to 10 seconds in the two ratios the adapter
 // maps. The first frame is not offered (SDD-016 section 2.5).
 func (*Adapter) VideoLimits(string) provider.VideoLimits {
-	return provider.VideoLimits{MinSeconds: 2, MaxSeconds: 10, Aspects: []string{"16:9", "9:16"}, NoFirstFrame: true}
+	return provider.VideoLimits{
+		MinSeconds: 2, MaxSeconds: 10, Aspects: []string{"16:9", "9:16"}, NoFirstFrame: true, MaxPrompt: maxPrompt,
+	}
 }
 
 var ratios = map[string]string{"16:9": "1280:720", "9:16": "720:1280"}

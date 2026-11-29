@@ -1592,6 +1592,28 @@ export interface ModelView {
 	capability?: "text" | "image" | "voice" | "video";
 	// The catalogue says it takes no tools, so the service refuses it for a chat.
 	no_tools?: boolean;
+	// The limits the provider documents for the model, laid over those of the product (SDD-016 section 5.6); absent
+	// for a model that makes no image, clip or speech.
+	limits?: ModelLimits;
+}
+
+export interface ModelLimits {
+	image?: {
+		prompt_chars: number;
+		// Present only when the model makes just these sizes.
+		sizes?: string[];
+		min_side: number;
+		max_side: number;
+		max_count: number;
+	};
+	video?: {
+		prompt_chars: number;
+		min_seconds: number;
+		max_seconds: number;
+		aspects: string[];
+		first_frame: boolean;
+	};
+	voice?: { text_chars: number; formats: string[] };
 }
 
 export interface ProviderModelsResult {

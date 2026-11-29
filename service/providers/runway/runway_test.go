@@ -208,3 +208,21 @@ func TestErrorsNeverCarryTheKeyOrTheBody(t *testing.T) {
 		}, providertest.JSON("POST", "/v1/text_to_video", auth, status, `{"error":"ECHO `+secret+`"}`))
 	}
 }
+
+// The documentation caps promptText at 1000 UTF-16 code units, so the limits the screen shows and the check before a
+// person is asked say 1000 characters, not the 4000 of the product.
+func TestVideoLimits_SayTheLongestPromptOfTheDocumentation(t *testing.T) {
+	t.Parallel()
+
+	l := (&runway.Adapter{}).VideoLimits(runway.Model)
+	if b := l.Bounds(); b.PromptChars != 1000 || b.MaxSeconds != 10 || b.FirstFrame {
+		t.Errorf("bounds = %+v", b)
+	}
+
+	long := vreq
+	long.Prompt = strings.Repeat("a", 1001)
+
+	if f := provider.ValidateVideo(long, l); f == nil || f.Path != "prompt" {
+		t.Errorf("a prompt of 1001 characters must be refused before a person is asked: %v", f)
+	}
+}

@@ -5012,6 +5012,20 @@
       }
     },
     "generate": {
+      "limits": {
+        "title": "O que este modelo aceita",
+        "none": "O provedor não documenta limites para este modelo. Ele decide e avisa se recusar o pedido.",
+        "prompt": "Prompt: até {chars} caracteres.",
+        "text": "Texto: até {chars} caracteres.",
+        "sizes": "Tamanhos: {sizes}.",
+        "sizes_any": "Qualquer tamanho de {min} a {max} pixels por lado.",
+        "count": "Até {count} por pedido.",
+        "seconds": "Duração: de {min} a {max} segundos.",
+        "aspects": "Proporções: {aspects}.",
+        "frame": "Pode partir de uma imagem da produção.",
+        "no_frame": "Não aceita primeiro quadro.",
+        "formats": "Formatos: {formats}."
+      },
       "open": {
         "visual": "Gerar uma imagem",
         "video": "Gerar um clipe de vídeo",

@@ -239,6 +239,13 @@ test.describe("Generate images and voice", () => {
 			await dialog.getByLabel("Project").selectOption({ label: project });
 			await dialog.getByLabel("Connection").selectOption(connectionId);
 			await expect(dialog.getByLabel("Model")).toHaveValue(imageModel);
+			// The limits of the model are what the service says, before anything is asked of the provider.
+			const limits = dialog.getByTestId("generate-limits");
+			await expect(limits).toContainText("Prompt: up to 4000 characters.");
+			await expect(limits).toContainText(
+				"Sizes: 1024x1024, 1536x1024, 1024x1536.",
+			);
+			await expect(limits).toContainText("Up to 10 per request.");
 			await dialog.getByLabel("What to draw").fill("A red fox in the snow");
 			await dialog.getByLabel("How many").fill("2");
 
@@ -286,6 +293,9 @@ test.describe("Generate images and voice", () => {
 			await voice.getByLabel("Project").selectOption({ label: project });
 			await voice.getByLabel("Connection").selectOption(connectionId);
 			await expect(voice.getByLabel("Model")).toHaveValue(voiceModel);
+			await expect(voice.getByTestId("generate-limits")).toContainText(
+				"Formats: mp3, wav, flac, opus, aac.",
+			);
 			await expect(voice.getByLabel("Voice")).toHaveValue("alloy");
 			await voice.getByLabel("Format").selectOption("wav");
 			await voice

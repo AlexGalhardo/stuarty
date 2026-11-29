@@ -5012,6 +5012,20 @@
       }
     },
     "generate": {
+      "limits": {
+        "title": "What this model accepts",
+        "none": "The provider documents no limits for this model. It decides, and says so if it refuses a request.",
+        "prompt": "Prompt: up to {chars} characters.",
+        "text": "Text: up to {chars} characters.",
+        "sizes": "Sizes: {sizes}.",
+        "sizes_any": "Any size from {min} to {max} pixels on a side.",
+        "count": "Up to {count} per request.",
+        "seconds": "Length: {min} to {max} seconds.",
+        "aspects": "Aspect ratios: {aspects}.",
+        "frame": "Can start from an image of the production.",
+        "no_frame": "Does not take a first frame.",
+        "formats": "Formats: {formats}."
+      },
       "open": {
         "visual": "Generate an image",
         "video": "Generate a video clip",

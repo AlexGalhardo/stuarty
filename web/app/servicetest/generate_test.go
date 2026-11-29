@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1026,6 +1027,43 @@ func TestProviderModels_ShowsTheCapabilityHint(t *testing.T) {
 
 	if got[imageModel] != "image" || got[voiceModel] != "voice" || got["gpt-test"] != "text" {
 		t.Errorf("capabilities = %v", got)
+	}
+}
+
+// The catalogue says what each model of a provider may be asked for before anything is generated, from the limits
+// the adapter documents and with no request to the provider (SDD-016 section 5.6): the screen keeps no list.
+func TestProviderModels_SaysTheLimitsOfEachModelAndNoneForATextModel(t *testing.T) {
+	t.Parallel()
+
+	g := newGenEnv(t, mediaCfg{})
+
+	res, err := g.svc.ProviderModels(g.as(token), service.ProviderModelsRequest{ConnectionID: g.conn})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := map[string]*provider.ModelLimits{}
+	for _, m := range res.Models {
+		got[m.ID] = m.Limits
+	}
+
+	img := got[imageModel]
+	if img == nil || img.Image == nil || img.Video != nil || img.Voice != nil {
+		t.Fatalf("an image model has the limits of images only: %+v", img)
+	}
+
+	if want := []string{"1024x1024", "1536x1024", "1024x1536"}; !slices.Equal(img.Image.Sizes, want) ||
+		img.Image.MaxCount != 10 || img.Image.PromptChars != provider.MaxImagePrompt {
+		t.Errorf("image limits = %+v", img.Image)
+	}
+
+	if v := got[voiceModel]; v == nil || v.Voice == nil || v.Image != nil || v.Voice.TextChars <= 0 ||
+		!slices.Contains(v.Voice.Formats, "mp3") {
+		t.Errorf("voice limits = %+v", v)
+	}
+
+	if got["gpt-test"] != nil {
+		t.Errorf("a text model has no media limits: %+v", got["gpt-test"])
 	}
 }
 

@@ -1,5 +1,7 @@
+import { renderToString } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
+import { I18nProvider } from "@/lib/i18n";
 import type { Transport } from "../editor/api/transport";
 import type { ModelView, ProviderView } from "../editor/api/types";
 import {
@@ -7,6 +9,7 @@ import {
 	choicesOf,
 	firstFrames,
 	libraryOf,
+	ModelLimitsNote,
 	orderedModels,
 } from "./GenerateDialog";
 
@@ -260,5 +263,115 @@ describe("the first frames of a production (VV-334)", () => {
 		});
 		expect(await firstFrames(transport, "prj_x")).toEqual(["ast_here"]);
 		expect(paths).not.toContain("/assets/sha256%3Ab");
+	});
+});
+
+const limitMessages = {
+	"ui.generate.limits.title": "What this model accepts",
+	"ui.generate.limits.none": "No limits documented.",
+	"ui.generate.limits.prompt": "Prompt: up to {chars} characters.",
+	"ui.generate.limits.text": "Text: up to {chars} characters.",
+	"ui.generate.limits.sizes": "Sizes: {sizes}.",
+	"ui.generate.limits.sizes_any": "Any size from {min} to {max}.",
+	"ui.generate.limits.count": "Up to {count} per request.",
+	"ui.generate.limits.seconds": "Length: {min} to {max} seconds.",
+	"ui.generate.limits.aspects": "Aspect ratios: {aspects}.",
+	"ui.generate.limits.frame": "Can start from an image.",
+	"ui.generate.limits.no_frame": "Takes no first frame.",
+	"ui.generate.limits.formats": "Formats: {formats}.",
+};
+
+function limitsOf(m: ModelView | undefined, kind: "image" | "video" | "voice") {
+	return renderToString(
+		<I18nProvider messages={limitMessages} locale="en" locales={["en"]}>
+			<ModelLimitsNote model={m} kind={kind} />
+		</I18nProvider>,
+	);
+}
+
+// The limits are the service's (SDD-016 section 5.6): the dialog words what it was told and keeps no list.
+describe("the limits of the chosen model", () => {
+	test("an image model says its prompt, its sizes and its count as the service gave them", () => {
+		const html = limitsOf(
+			{
+				...model("gpt-image-test", "image"),
+				limits: {
+					image: {
+						prompt_chars: 4000,
+						sizes: ["1024x1024", "1536x1024"],
+						min_side: 64,
+						max_side: 4096,
+						max_count: 3,
+					},
+				},
+			},
+			"image",
+		);
+		expect(html).toContain("Prompt: up to 4000 characters.");
+		expect(html).toContain("Sizes: 1024x1024, 1536x1024.");
+		expect(html).toContain("Up to 3 per request.");
+	});
+
+	test("a model that takes any size says the range, not a list", () => {
+		const html = limitsOf(
+			{
+				...model("m", "image"),
+				limits: {
+					image: {
+						prompt_chars: 4000,
+						min_side: 64,
+						max_side: 4096,
+						max_count: 10,
+					},
+				},
+			},
+			"image",
+		);
+		expect(html).toContain("Any size from 64 to 4096.");
+		expect(html).not.toContain("Sizes:");
+	});
+
+	test("a clip model says its length, its aspects and whether it takes a first frame", () => {
+		const html = limitsOf(
+			{
+				...model("gen4.5", "video"),
+				limits: {
+					video: {
+						prompt_chars: 1000,
+						min_seconds: 2,
+						max_seconds: 10,
+						aspects: ["16:9", "9:16"],
+						first_frame: false,
+					},
+				},
+			},
+			"video",
+		);
+		expect(html).toContain("Prompt: up to 1000 characters.");
+		expect(html).toContain("Length: 2 to 10 seconds.");
+		expect(html).toContain("Aspect ratios: 16:9, 9:16.");
+		expect(html).toContain("Takes no first frame.");
+	});
+
+	test("a voice model says the length of the text and its formats", () => {
+		const html = limitsOf(
+			{
+				...model("tts", "voice"),
+				limits: { voice: { text_chars: 4096, formats: ["mp3", "wav"] } },
+			},
+			"voice",
+		);
+		expect(html).toContain("Text: up to 4096 characters.");
+		expect(html).toContain("Formats: mp3, wav.");
+	});
+
+	test("only the limits of the kind of the dialog are shown, and a model with none says so", () => {
+		const m: ModelView = {
+			...model("gpt-test", "text"),
+			limits: { voice: { text_chars: 10, formats: ["mp3"] } },
+		};
+		expect(limitsOf(m, "image")).toContain("No limits documented.");
+		expect(limitsOf(m, "image")).not.toContain("Formats");
+		expect(limitsOf(undefined, "image")).toBe("");
 	});
 });
