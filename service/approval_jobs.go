@@ -569,15 +569,41 @@ func (s *svc) releaseUnrun(ctx context.Context, j *JobRow) {
 // unless an earlier run that a shutdown interrupted left work at a provider: then the kind abandons that work and
 // what it says is owed is recorded (SDD-015 section 6).
 func (s *svc) settleQueuedCancel(ctx context.Context, k *ApprovableKind, j *JobRow) {
+	cost := s.lockedOwed(ctx, j)
 	if k.Abandon != nil {
-		if cost := k.Abandon(ctx, j); cost != nil {
-			s.finishCost(ctx, j, cost)
+		cost = k.Abandon(ctx, j)
+	}
 
-			return
-		}
+	if cost != nil {
+		s.finishCost(ctx, j, cost)
+
+		return
 	}
 
 	s.releaseUnrun(ctx, j)
+}
+
+// lockedOwed is what a job cancelled while the studio is locked owes when its kind has no way to know what an
+// earlier run left at a provider: its input cannot be read, so a job that ran before owes its approved estimate and
+// one that never ran owes nothing (SDD-005 section 14.9 item 4).
+func (s *svc) lockedOwed(ctx context.Context, j *JobRow) *core.Money {
+	if !j.InputLocked || j.Attempts == 0 {
+		return nil
+	}
+
+	return s.estimateOf(ctx, j)
+}
+
+// estimateOf is the estimate the person approved for a job, or nil when it has no request.
+func (s *svc) estimateOf(ctx context.Context, j *JobRow) *core.Money {
+	req, err := s.store.Approvals().RequestOfJob(ctx, j.ID)
+	if err != nil {
+		return nil
+	}
+
+	estimate := req.Estimate
+
+	return &estimate
 }
 
 // kindOf is the registered approvable kind of a job kind, or nil.

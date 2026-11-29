@@ -179,9 +179,20 @@ func newVideoEnv(tb testing.TB) *videoEnv {
 func newVideoEnvWith(tb testing.TB, pinned bool) *videoEnv {
 	tb.Helper()
 
+	return newVideoEnvIn(tb, pinned, nil)
+}
+
+// newVideoEnvIn is newVideoEnvWith in a workspace that has an account, when st is not nil.
+func newVideoEnvIn(tb testing.TB, pinned bool, st *studio, tune ...func(*mediaCfg)) *videoEnv {
+	tb.Helper()
+
 	v := &videoEnv{maker: newClipMaker()}
 
-	cfg := mediaCfg{realIngest: pinned, realExport: pinned}
+	cfg := mediaCfg{realIngest: pinned, realExport: pinned, studio: st}
+	for _, fn := range tune {
+		fn(&cfg)
+	}
+
 	cfg.ingest = func(_ context.Context, in ingest.Input) (*ingest.Result, error) {
 		res, err := fakeResult(v.ws, in)
 		if err != nil {

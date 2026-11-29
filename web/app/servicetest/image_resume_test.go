@@ -334,6 +334,16 @@ func newWrappedResumeEnv(
 ) *resumeEnv {
 	tb.Helper()
 
+	return newResumeEnvIn(tb, spec, wide, wrap, nil)
+}
+
+// newResumeEnvIn is newWrappedResumeEnv in a workspace that has an account, when st is not nil.
+func newResumeEnvIn(
+	tb testing.TB, spec resumeSpec, wide bool, wrap func(providers.ImageTaskGenerator) providers.ImageTaskGenerator,
+	st *studio, tune ...func(*mediaCfg),
+) *resumeEnv {
+	tb.Helper()
+
 	r := &resumeEnv{
 		spec: spec, fallback: "pending", confirm: true, release: make(chan struct{}), wrap: wrap,
 		states: map[string]string{},
@@ -344,7 +354,10 @@ func newWrappedResumeEnv(
 	// A held request is let go before the server closes, whatever the transport did with its connection.
 	tb.Cleanup(func() { close(r.release) })
 
-	var cfg mediaCfg
+	cfg := mediaCfg{studio: st}
+	for _, fn := range tune {
+		fn(&cfg)
+	}
 
 	// A generated image is an image once it is ingested, as the editor needs it to be.
 	cfg.ingest = func(_ context.Context, in ingest.Input) (*ingest.Result, error) {

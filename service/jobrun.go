@@ -36,6 +36,7 @@ const (
 	staleQueuedAge     = time.Minute
 	msgShutdown        = "interrupted by shutdown"
 	msgRestarted       = "restarted after an interruption"
+	msgWaitingSignIn   = "waiting for the sign-in"
 )
 
 // emitJob publishes job.updated: on the stream of the project of the job, or,
@@ -149,6 +150,15 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 		return err
 	}
 
+	// The input of this kind is sealed and the studio is locked, so nothing can be known of what the job needs or did:
+	// it is neither claimed, failed nor settled, takes no slot and keeps its reservation. The sign-in hands it to the
+	// queue again (SDD-005 section 14.9).
+	if job.InputLocked && job.State == JobQueued && !job.CancelRequested {
+		s.logJob(ctx, slog.LevelDebug, "job waits for the sign-in", &job)
+
+		return nil
+	}
+
 	if sem := s.sems[job.Kind]; sem != nil {
 		select {
 		case sem <- struct{}{}:
@@ -190,31 +200,22 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 
 	fresh, gerr := s.store.Jobs().Get(ctx, jobID)
 	if gerr != nil {
-		fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-		defer fcancel()
-
-		_ = s.finishFailed(fctx, &job, JobFailed, internalError())
-		if s.kindOf(job.Kind) != nil {
-			s.finishCost(fctx, &job, nil)
-		}
+		s.failUnread(ctx, &job)
 
 		return gerr
 	}
 
 	job = fresh
 
-	// The input of this kind holds the words of the person and the studio is locked: the job cannot run, and a
-	// person starts it again after signing in (SDD-007 section 3.9 item 4).
+	// The studio locked between the claim and this read: the job goes back to the queue as it was, with nothing
+	// settled, and waits for the sign-in as above (SDD-005 section 14.9 item 2).
 	if job.InputLocked {
 		fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 		defer fcancel()
 
-		ferr := s.finishFailed(fctx, &job, JobFailed, lockedError())
-		if s.kindOf(job.Kind) != nil {
-			s.finishCost(fctx, &job, nil)
-		}
+		s.requeueJob(fctx, &job, msgWaitingSignIn)
 
-		return ferr
+		return nil
 	}
 
 	jctx, cancel := context.WithCancel(ctx)
@@ -273,6 +274,14 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 			// The ledger is settled after the outcome is final: a run a shutdown interrupted is requeued
 			// and keeps its reservation (SDD-015 section 6).
 			serr := s.settle(ctx, jctx, &job, result, herr)
+
+			// A run that ended with no error did what it was asked, whatever state the job reaches (the studio may
+			// have locked before the result could be sealed): it is settled at the cost it reports or at its
+			// estimate, and its reservation is never released (SDD-015 section 6).
+			if herr == nil && cost == nil {
+				cost = s.estimateOf(ctx, &job)
+			}
+
 			s.finishCost(ctx, &job, cost)
 
 			return serr
@@ -282,6 +291,27 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 	}
 
 	return s.settle(ctx, jctx, &job, result, herr)
+}
+
+// failUnread ends a job that was claimed and could not be read. This claim ran nothing, but an earlier one may have:
+// its work is not known, so a job of a kind that spends owes its estimate, and one that never ran gives its
+// reservation back (SDD-015 section 6).
+func (s *svc) failUnread(ctx context.Context, job *JobRow) {
+	fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer fcancel()
+
+	_ = s.finishFailed(fctx, job, JobFailed, internalError())
+
+	if s.kindOf(job.Kind) == nil {
+		return
+	}
+
+	var owed *core.Money
+	if job.Attempts > 0 {
+		owed = s.estimateOf(fctx, job)
+	}
+
+	s.finishCost(fctx, job, owed)
 }
 
 // settleUnclaimed handles a delivery that found the job not queued: another
@@ -400,7 +430,12 @@ func (s *svc) finishFailed(ctx context.Context, job *JobRow, state string, e *Er
 // requeueInterrupted puts a job a shutdown interrupted back in the queue; the
 // next start runs it from the beginning (SDD-005 section 14.5).
 func (s *svc) requeueInterrupted(ctx context.Context, job *JobRow) {
-	ok, err := s.store.Jobs().Requeue(ctx, job.ID, msgShutdown, s.nowMs())
+	s.requeueJob(ctx, job, msgShutdown)
+}
+
+// requeueJob puts a running job back in the queue with a message that says why.
+func (s *svc) requeueJob(ctx context.Context, job *JobRow, message string) {
+	ok, err := s.store.Jobs().Requeue(ctx, job.ID, message, s.nowMs())
 	if err != nil || !ok {
 		return
 	}

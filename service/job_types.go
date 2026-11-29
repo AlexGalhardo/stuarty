@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
@@ -17,6 +18,14 @@ const (
 	// JobImageExport records an ImageExport: an image belongs to no project, so the job has none (D-111).
 	JobImageExport = "image.export"
 )
+
+// JobKindsInClear are the kinds whose input and result hold only ids, paths and options, so they are never sealed
+// (SDD-005 section 5.17.2). The input of every other kind may hold the words of the person, and with an account it
+// cannot be read while the studio is locked: such a job waits for the sign-in (SDD-005 section 14.9).
+var JobKindsInClear = []string{JobIngest, JobExport, JobExportBatch, JobFrame, JobImageExport}
+
+// JobSealed says whether the input of a job of the kind is sealed when the workspace has an account.
+func JobSealed(kind string) bool { return !slices.Contains(JobKindsInClear, kind) }
 
 // Job states.
 const (

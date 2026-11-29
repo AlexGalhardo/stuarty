@@ -669,6 +669,7 @@ func New(o Options) (Service, error) {
 	if o.Lifecycle != nil {
 		o.Lifecycle.OnLock(s.dropContent)
 		o.Lifecycle.OnUnlock(s.openContent)
+		o.Lifecycle.OnUnlock(s.handSealedJobsToTheQueue)
 	}
 
 	if s.conns == nil {

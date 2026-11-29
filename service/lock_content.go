@@ -62,6 +62,40 @@ func (s *svc) openContent() {
 	}
 }
 
+// handSealedJobsToTheQueue runs when a person has unlocked the studio, after the other functions of the sign-in: a job
+// whose input is sealed that the queue delivered while the studio was locked was not claimed (SDD-005 section 14.9),
+// and its message is gone, so every queued job of a kind with a sealed input gets a new one, whatever its age. The
+// claim makes a second message harmless, so a job that also has its old message, a second sign-in and a delivery at
+// the same moment run it once.
+func (s *svc) handSealedJobsToTheQueue() {
+	if s.enqueue == nil {
+		return
+	}
+
+	err := s.store.Write(context.Background(), func(ctx context.Context, tx Tx) error {
+		queued, err := tx.Jobs().QueuedBefore(ctx, s.nowMs()+1)
+		if err != nil {
+			return err
+		}
+
+		for i := range queued {
+			if !JobSealed(queued[i].Kind) {
+				continue
+			}
+
+			if err := s.enqueueKind(ctx, tx, &queued[i]); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		s.logger().Error("jobs: the jobs that waited for the sign-in could not be handed to the queue; "+
+			"the recovery at the next start does it", "err", err)
+	}
+}
+
 func (s *svc) logger() *slog.Logger {
 	if s.log != nil {
 		return s.log

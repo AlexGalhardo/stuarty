@@ -77,6 +77,8 @@ type mediaCfg struct {
 	jobWait time.Duration
 	// with changes the options of the service before it is built, after the helper set its own.
 	with func(e *env, o *service.Options)
+	// studio gives the workspace an account that a test locks and unlocks (queue_account_env_test.go).
+	studio *studio
 }
 
 // mediaEnv is an env whose service has the media and job machinery, with a
@@ -123,6 +125,10 @@ func newMediaEnv(tb testing.TB, cfg mediaCfg) *mediaEnv {
 
 		if cfg.wrapStore != nil {
 			o.Store = cfg.wrapStore(o.Store)
+		}
+
+		if cfg.studio != nil {
+			o.Store = cfg.studio.attach(e, o)
 		}
 
 		o.Transcriber = cfg.transcriber
@@ -206,6 +212,10 @@ func newMediaEnv(tb testing.TB, cfg mediaCfg) *mediaEnv {
 		}
 
 		o.Enqueue = gated{inner: jobs.Dispatcher{Queue: m.queue}, hold: &m.hold}
+
+		if cfg.studio != nil {
+			o.Enqueue = cfg.studio.watch(o.Enqueue)
+		}
 	})
 
 	r, ok := service.RunnerOf(m.svc)

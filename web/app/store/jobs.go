@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/AlexGalhardo/stuarty/service"
@@ -21,10 +20,11 @@ const jobColumns = `id, kind, project_id, asset_hash, actor, state, progress, me
 
 // jobKindsInClear are the kinds whose input and result hold only ids, paths and options. Every other kind (a
 // generation, a draft, a transcription, a publication) keeps the words of the person there, or what a model wrote,
-// so its two columns are sealed (SDD-005 section 5.17.2). A new kind is sealed unless it is added here.
-var jobKindsInClear = []string{"ingest", "export", "export_batch", "frame", "image.export"}
+// so its two columns are sealed (SDD-005 section 5.17.2). The list is the service's, which hands the jobs of the
+// others to the queue when the studio opens (SDD-005 section 14.9). A new kind is sealed unless it is added there.
+var jobKindsInClear = service.JobKindsInClear
 
-func jobSealed(kind string) bool { return !slices.Contains(jobKindsInClear, kind) }
+func jobSealed(kind string) bool { return service.JobSealed(kind) }
 
 // jobClearFilter is the SQL form of jobSealed, for the migration.
 func jobClearFilter() string {

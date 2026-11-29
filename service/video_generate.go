@@ -83,6 +83,12 @@ func (s *svc) videoGenerateKind() ApprovableKind {
 // in its input: the task goes on at the provider, so the provider is asked to stop it, and the clip is owed unless
 // it confirms that nothing is charged (SDD-016 section 6.4).
 func (s *svc) abandonVideo(ctx context.Context, job *JobRow) *core.Money {
+	// The studio is locked: the task id cannot be read, so a job that ran before may have one at the provider that
+	// nobody can ask to stop, and owes its estimate; one that never ran has none (SDD-005 section 14.9 item 4).
+	if job.InputLocked {
+		return s.lockedOwed(ctx, job)
+	}
+
 	var in generateInput
 	if json.Unmarshal(job.Input, &in) != nil || in.TaskID == "" || in.Video == nil {
 		return nil
