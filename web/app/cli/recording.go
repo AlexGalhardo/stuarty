@@ -231,13 +231,7 @@ var recordingListCmd = &spec{
 			return nil, err
 		}
 
-		lines := []string{fmt.Sprintf("%d recording(s)", len(res.Recordings))}
-
-		for i := range res.Recordings {
-			lines = append(lines, res.Recordings[i].Text)
-		}
-
-		return &output{value: res, text: strings.Join(lines, "\n")}, nil
+		return &output{value: res, text: res.Text}, nil
 	},
 }
 

@@ -3,6 +3,8 @@ package servicetest
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 
@@ -90,6 +92,47 @@ func TestRecordingListAHelperThatIsNotInstalledIsAReasonNotAnError(t *testing.T)
 			p.starts.Load(),
 		)
 	}
+}
+
+// The capturer of the product looks at the file each time: a helper put in its place or taken away while the server
+// runs shows in the next list, and the sources agree with the list when there is none.
+func TestRecordingListFollowsTheHelperFileOfTheProduct(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stuarty-capture.exe")
+	m := newMediaEnv(t, mediaCfg{with: func(_ *env, o *service.Options) {
+		// with no Runner, anything that tried to start the helper would panic
+		o.Capture = service.NewLiveCapturer(&capturehost.Live{HelperPath: path})
+	}})
+
+	missing := func(when string) {
+		t.Helper()
+
+		list, err := m.svc.RecordingList(m.as(agent), service.RecordingListRequest{})
+		if err != nil || list.Capture != (service.CaptureState{Reason: "helper_missing"}) {
+			t.Fatalf("%s: capture = %+v, %v", when, list, err)
+		}
+
+		_, err = m.svc.RecordingSources(m.as(agent), service.RecordingSourcesRequest{})
+		if se := serviceError(t, err); se.Code != "E_CAPTURE_UNAVAILABLE" || se.Details["reason"] != "helper_missing" {
+			t.Errorf("%s: sources = %+v", when, se)
+		}
+	}
+
+	missing("before it is installed")
+
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := m.svc.RecordingList(m.as(agent), service.RecordingListRequest{})
+	if err != nil || list.Capture != (service.CaptureState{Available: true}) {
+		t.Fatalf("installed: capture = %+v, %v", list, err)
+	}
+
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	missing("after it is removed")
 }
 
 func TestRecordingListAWorkingHelperIsAvailableAndIsNotStarted(t *testing.T) {

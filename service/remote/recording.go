@@ -66,15 +66,26 @@ func (c *Client) RecordingGet(ctx context.Context, req service.RecordingRef) (*s
 	return get[service.Recording](ctx, c, "/recordings/"+segment(req.ID), nil)
 }
 
-// RecordingList implements service.Service.
+// RecordingList implements service.Service. A server older than `capture` and `text` sends neither: capture stays
+// unknown (left out), and the text is made from the recordings, as the server makes it now (SDD-025 section 21.8).
 func (c *Client) RecordingList(
 	ctx context.Context, req service.RecordingListRequest,
 ) (*service.RecordingListResult, error) {
-	if req.ProjectID == "" {
-		return get[service.RecordingListResult](ctx, c, "/recordings", nil)
+	path := "/recordings"
+	if req.ProjectID != "" {
+		path = "/projects/" + segment(req.ProjectID) + "/recordings"
 	}
 
-	return get[service.RecordingListResult](ctx, c, "/projects/"+segment(req.ProjectID)+"/recordings", nil)
+	res, err := get[service.RecordingListResult](ctx, c, path, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if res.Text == "" {
+		res.Text = service.RecordingListText(res.Recordings)
+	}
+
+	return res, nil
 }
 
 // RecordingConfirm implements service.Service.
