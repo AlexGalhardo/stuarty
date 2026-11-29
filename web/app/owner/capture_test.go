@@ -3,7 +3,11 @@ package owner
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	"github.com/AlexGalhardo/stuarty/engine/ffmpeg"
+	"github.com/AlexGalhardo/stuarty/service/config"
 )
 
 func TestLocateCaptureHelper(t *testing.T) {
@@ -50,5 +54,36 @@ func TestRecordingSeconds(t *testing.T) {
 		if _, err := recordingSeconds(raw); err == nil {
 			t.Errorf("%q must be refused", raw)
 		}
+	}
+}
+
+// The reason there is no capture is what RecordingList answers without an error (SDD-025 section 21.8), so each
+// reason is settled where the owner decides it.
+func TestBuildCaptureSaysWhyThereIsNone(t *testing.T) {
+	network := (&Owner{mode: config.ModeNetwork}).buildCapture(
+		Config{Getenv: func(string) string { return "" }},
+		nil,
+		nil,
+		ffmpeg.DetectOptions{},
+		"",
+	)
+	if network.capturer != nil || network.reason != "network_mode" {
+		t.Errorf("network mode: %+v", network)
+	}
+
+	local := (&Owner{mode: config.ModeLocal}).buildCapture(
+		Config{Getenv: func(string) string { return "" }},
+		nil,
+		nil,
+		ffmpeg.DetectOptions{},
+		"",
+	)
+	want := "platform"
+	if runtime.GOOS == "windows" {
+		want = "ffmpeg_missing"
+	}
+
+	if local.capturer != nil || local.reason != want {
+		t.Errorf("local without FFmpeg: %+v, want %q", local, want)
 	}
 }

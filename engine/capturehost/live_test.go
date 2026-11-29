@@ -80,6 +80,25 @@ func TestLiveRefusesAHelperThatIsNotThere(t *testing.T) {
 	}
 }
 
+// Installed answers whether the helper is there and runs nothing: with no Runner a start would fail, so a true
+// answer here cannot have started anything.
+func TestLiveInstalledLooksAtTheFileAndStartsNothing(t *testing.T) {
+	for _, path := range []string{"", "relative/stuarty-capture.exe", filepath.Join(t.TempDir(), "missing.exe")} {
+		if (&Live{HelperPath: path}).Installed() {
+			t.Errorf("%q is not installed", path)
+		}
+	}
+
+	file := filepath.Join(t.TempDir(), "stuarty-capture.exe")
+	if err := os.WriteFile(file, []byte("x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if !(&Live{HelperPath: file}).Installed() {
+		t.Error("a file where the helper is looked for is installed")
+	}
+}
+
 func TestLiveSourcesUsesTheConfiguredHelper(t *testing.T) {
 	env := newEnv(t, "")
 	live := &Live{Runner: env.r, HelperPath: env.path}
