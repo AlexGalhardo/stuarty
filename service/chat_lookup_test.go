@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -41,6 +42,44 @@ func TestExtraSearchDirsNameTheFoldersOfTheInstallers(t *testing.T) {
 
 	if exts := shimExtensions("linux"); len(exts) != 1 || exts[0] != "" {
 		t.Errorf("a Unix program has no extension: %v", exts)
+	}
+}
+
+// With no variable set, no folder is relative: a relative one would be searched in the working directory of the
+// server, where a program of somebody else may be.
+func TestSecurity_T72_AnUnsetVariableAddsNoRelativeFolderToTheSearch(t *testing.T) {
+	t.Parallel()
+
+	none := func(string) string { return "" }
+
+	if dirs := extraSearchDirs("windows", "", none); len(dirs) != 0 {
+		t.Errorf("with no variable and no home there is nothing to search: %v", dirs)
+	}
+
+	for _, dir := range extraSearchDirs("linux", "", none) {
+		if !strings.HasPrefix(filepath.ToSlash(dir), "/") {
+			t.Errorf("the folder %q is relative", dir)
+		}
+	}
+}
+
+func TestRunnableNeedsARegularFileAndAnExecuteBitOutsideWindows(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		goos string
+		mode os.FileMode
+		want bool
+	}{
+		{"windows", 0o644, true},
+		{"linux", 0o755, true},
+		{"linux", 0o644, false},
+		{"windows", os.ModeDir | 0o755, false},
+		{"darwin", os.ModeDir | 0o755, false},
+	} {
+		if got := runnable(tc.goos, tc.mode); got != tc.want {
+			t.Errorf("runnable(%s, %v) = %v, want %v", tc.goos, tc.mode, got, tc.want)
+		}
 	}
 }
 
