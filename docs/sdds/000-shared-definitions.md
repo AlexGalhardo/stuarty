@@ -797,6 +797,6 @@ Names are final; the behaviour is in SDD-014 section 14 and SDD-007 sections 6.1
 | `drive.export` | job kind | the upload of a finished export to Drive; a kind that needs approval (SDD-015 section 5): it is `waiting_approval` until a person, or a rule a person wrote, approves it |
 | `google_drive:<file id>`, `figma:<file key>:<node id>` | library `origin.source` | the source of an asset imported from Drive or Figma, with the origin kind `imported` (section 16) |
 | `network_text` | untrusted source | also the tool names, descriptions and results of an external MCP server (SDD-007 section 8) |
-| `E_PRIVILEGED_SESSION` | existing code | answered to every caller but a person in a browser session that writes a stdio MCP server (SDD-014 section 14.4) |
+| `E_PRIVILEGED_SESSION` | existing code | answered to every caller but a person in a browser session that adds, changes or removes a stdio MCP server, makes a write that SDD-014 section 14.6 keeps for a person, or calls `McpExtToolCall` |
 
 No variable, event, table or workspace file is added. A Drive import is bounded by `STUARTY_MAX_IMPORT_BYTES` (section 10). The working directory of a local MCP server is an empty temporary folder made for the process and removed when it ends.
