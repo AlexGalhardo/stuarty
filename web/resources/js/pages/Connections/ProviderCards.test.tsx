@@ -9,7 +9,11 @@ import type {
 	ModelView,
 	ProviderView,
 } from "../../editor/api/types";
-import ProviderCards, { ConnectForm, ModelRow } from "./ProviderCards";
+import ProviderCards, {
+	ChatCard,
+	ConnectForm,
+	ModelRow,
+} from "./ProviderCards";
 import { testResultText } from "./testResult";
 
 const PAYLOAD = "<img src=x onerror=window.__pwned=1>";
@@ -564,4 +568,97 @@ test("the test of a connection says the destination answered only when it was as
 	expect(testResultText(t, { ok: true, status: 0 })).toBe(
 		"ui.connections.test_not_checked",
 	);
+});
+
+const chatMessages = {
+	"ui.providers.chat.title": "Use in chat",
+	"ui.providers.chat.intro": "Opening the chat starts nothing.",
+	"ui.providers.chat.offered": "Connections that can run a chat",
+	"ui.providers.chat.none": "No connection can run a chat yet.",
+	"ui.providers.chat.refused": "Not offered for a chat",
+	"ui.providers.chat.open": "Open the chat",
+	"ui.agent_failure.sign_in_not_supported":
+		"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+	"ui.agent_failure.local_only":
+		"A chat on a connected provider is offered only when Stuarty runs on your own machine.",
+};
+
+function chatCard(providers: ProviderView[], open?: () => void): string {
+	return renderToString(
+		<I18nProvider messages={chatMessages} locale="en" locales={["en"]}>
+			<ChatCard providers={providers} onOpenChat={open} />
+		</I18nProvider>,
+	);
+}
+
+// SDD-017 section 14: the card lists what the service says a chat may use, by label, and the reason it gives for
+// the rest; the label is text a person typed and is never markup.
+describe("the card that uses a connection in chat", () => {
+	test("lists the connections the service offers, by label and provider, and the button that opens the chat", () => {
+		const html = chatCard(
+			[
+				{
+					...provider,
+					chat_connections: [{ id: "con_1", label: "Work key" }],
+				},
+			],
+			() => undefined,
+		);
+		expect(html).toContain("Use in chat");
+		expect(html).toContain("Work key");
+		expect(html).toContain("OpenAI");
+		expect(html).toContain('data-testid="connections-open-chat"');
+		expect(html).not.toContain("connections-chat-none");
+		expect(html).not.toContain("connections-chat-refused");
+	});
+
+	test("says why a connection is refused, with the sentence of the reason the service gave", () => {
+		const html = chatCard(
+			[
+				{
+					...provider,
+					chat_refused: [
+						{ id: "con_9", label: "Plan", reason: "sign_in_not_supported" },
+					],
+				},
+			],
+			() => undefined,
+		);
+		expect(html).toContain("Not offered for a chat");
+		expect(html).toContain("Plan");
+		expect(html).toContain(
+			"Sign in with ChatGPT cannot run a chat with Stuarty&#x27;s tools.",
+		);
+		expect(html).toContain("connections-chat-none");
+	});
+
+	test("a server on a network offers none and says it is for your own machine", () => {
+		const html = chatCard([
+			{
+				...provider,
+				chat_refused: [{ id: "con_1", label: "Key", reason: "local_only" }],
+			},
+		]);
+		expect(html).toContain("only when Stuarty runs on your own machine");
+		expect(html).not.toContain("connections-open-chat");
+	});
+
+	test("the label of a connection is text, never markup", () => {
+		const html = chatCard(
+			[
+				{
+					...provider,
+					chat_connections: [{ id: "con_1", label: PAYLOAD }],
+					chat_refused: [{ id: "con_2", label: PAYLOAD, reason: "local_only" }],
+				},
+			],
+			() => undefined,
+		);
+		expect(html).toContain("&lt;img src=x onerror=window.__pwned=1&gt;");
+		expect(html).not.toContain("<img");
+	});
+
+	test("shows nothing where no chat can be opened and nothing is known", () => {
+		expect(chatCard([provider])).toBe("");
+	});
 });

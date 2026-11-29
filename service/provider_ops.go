@@ -22,6 +22,17 @@ type ProviderView struct {
 	// ChatConnections are those of Connections that a provider chat may use (SDD-017 section 14.1): none on a server
 	// shared on a network, and never one made by Sign in with ChatGPT.
 	ChatConnections []ChatConnection `json:"chat_connections"`
+	// ChatRefused are those of Connections that the provider could run a chat over, if they were not refused: each
+	// with the reason (`local_only` or `sign_in_not_supported`, the reasons of SDD-017 section 14.5) a profile or a
+	// session over it gets, so the Connections page says why a connection is not offered.
+	ChatRefused []ChatRefusal `json:"chat_refused"`
+}
+
+// ChatRefusal is a connection a provider chat may not use, with the reason in plain terms of core/chat.
+type ChatRefusal struct {
+	ID     string `json:"id"`
+	Label  string `json:"label" untrusted:"true"`
+	Reason string `json:"reason"`
 }
 
 // ChatConnection is a connection a provider chat may use, with the label the person gave it, to pick it by.
@@ -119,15 +130,24 @@ func (s *svc) ProviderList(ctx context.Context, _ ProviderListRequest) (*Provide
 
 	for i := range descriptors {
 		d := &descriptors[i]
-		v := ProviderView{Descriptor: *d, Connections: []string{}, ChatConnections: []ChatConnection{}}
+		v := ProviderView{
+			Descriptor: *d, Connections: []string{}, ChatConnections: []ChatConnection{}, ChatRefused: []ChatRefusal{},
+		}
 
 		for i := range conns {
 			if conns[i].Kind == d.ID {
 				v.Connections = append(v.Connections, conns[i].ID)
 
-				if s.offersChat(ctx, d.ID, conns[i].ID) {
+				offered, reason := s.chatOffer(ctx, d.ID, conns[i].ID)
+
+				switch {
+				case offered:
 					v.ChatConnections = append(
 						v.ChatConnections, ChatConnection{ID: conns[i].ID, Label: conns[i].Label},
+					)
+				case reason != "":
+					v.ChatRefused = append(
+						v.ChatRefused, ChatRefusal{ID: conns[i].ID, Label: conns[i].Label, Reason: reason},
 					)
 				}
 			}

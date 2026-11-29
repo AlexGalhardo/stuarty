@@ -976,3 +976,64 @@ func TestSecurity_T204_AForgedOrMismatchedToolCallNeverRuns(t *testing.T) {
 		t.Fatalf("each call gets a result, got %d", results)
 	}
 }
+
+// refused is what ProviderList says about the connections a chat may not use: the id and the reason.
+func (p *providerChat) refused(t *testing.T) map[string]string {
+	t.Helper()
+
+	list, err := p.svc.ProviderList(person(), service.ProviderListRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out := map[string]string{}
+
+	for i := range list.Providers {
+		for _, c := range list.Providers[i].ChatRefused {
+			if c.Label != "fake" {
+				t.Errorf("a refused connection is named by its label: %+v", c)
+			}
+
+			out[c.ID] = c.Reason
+		}
+	}
+
+	return out
+}
+
+// The Connections page says why a connection is not offered for a chat, with the reason the service itself gives when
+// a profile or a session is refused: a ChatGPT sign-in and a server on a network. An offered connection is not listed.
+func TestProviderChat_ProviderListSaysWhyAConnectionIsNotOffered(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChatOf(t, false, "openai")
+	if got := p.refused(t); len(got) != 0 {
+		t.Errorf("a key of OpenAI is offered, not refused: %v", got)
+	}
+
+	raw, err := json.Marshal(oauth.Envelope{
+		Format: oauth.EnvelopeFormat, Version: 1, Provider: "openai", AccessToken: "tok-CANARY-abcdefgh",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.conns.UpdateSecret(context.Background(), p.conn, func([]byte) ([]byte, error) {
+		return raw, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := p.refused(t); got[p.conn] != chat.ReasonSignInNotSupported || len(got) != 1 {
+		t.Errorf("a ChatGPT sign-in = %v, want sign_in_not_supported", got)
+	}
+
+	if got := p.offered(t); len(got) != 0 {
+		t.Errorf("a refused connection is not offered: %v", got)
+	}
+
+	n := newProviderChat(t, true)
+	if got := n.refused(t); got[n.conn] != chat.ReasonLocalOnly || len(got) != 1 {
+		t.Errorf("a network server = %v, want local_only", got)
+	}
+}

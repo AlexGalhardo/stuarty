@@ -40,6 +40,7 @@ import type {
 	ProviderSignIn,
 	ProviderView,
 } from "../../editor/api/types";
+import { useOptionalShell } from "../../shell/ShellContext";
 import BlogSection from "./BlogSection";
 import ProviderCards from "./ProviderCards";
 import SocialSection from "./SocialSection";
@@ -189,6 +190,9 @@ export function ConnectionRow({
 // and is never shown again.
 export default function Connections(): ReactNode {
 	const t = useT();
+	// The "Use in chat" card opens the panel of the shell, whose setup is where a connection is picked and a budget
+	// is shown; nothing is started here.
+	const shell = useOptionalShell();
 	const [items, setItems] = useState<Connection[] | null>(null);
 	const [providers, setProviders] = useState<ProviderView[]>([]);
 	const [signIns, setSignIns] = useState<ProviderSignIn[]>([]);
@@ -325,6 +329,9 @@ export default function Connections(): ReactNode {
 						signIns={signIns}
 						cost={cost}
 						onChanged={() => void load()}
+						onOpenChat={
+							shell === null ? undefined : () => shell.setChatOpen(true)
+						}
 					/>
 				)}
 				<SocialSection />

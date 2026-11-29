@@ -5221,6 +5221,14 @@
       "key_hint": {
         "higgsfield": "Cole o id da chave e o segredo da chave unidos por dois pontos, no formato id:segredo. Guardados criptografados neste computador; nenhum agente consegue lê-los."
       },
+      "chat": {
+        "title": "Usar no chat",
+        "intro": "Converse com o Stuarty sobre um projeto por uma conexão que você já tem. Abrir o chat não inicia nada e não pede nada a um provedor: você define e aprova um orçamento antes de a primeira mensagem ser enviada.",
+        "offered": "Conexões que podem rodar um chat",
+        "none": "Nenhuma conexão pode rodar um chat ainda. Conecte a OpenAI ou a Anthropic com uma chave de API, ou o OpenRouter com a chave ou o login, abaixo.",
+        "refused": "Não oferecidas para o chat",
+        "open": "Abrir o chat"
+      },
       "capabilities": "O que este provedor faz",
       "capability": {
         "text": "Texto",

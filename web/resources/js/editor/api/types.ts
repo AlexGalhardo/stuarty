@@ -1570,6 +1570,8 @@ export interface ProviderView {
 	connections: string[];
 	// Those a provider chat may use: the service leaves out a ChatGPT sign-in, and all of them on a network server.
 	chat_connections?: { id: string; label: string }[];
+	// Those the provider could run a chat over but the service refuses, each with the reason it gives (SDD-017 section 14.5).
+	chat_refused?: { id: string; label: string; reason: string }[];
 }
 
 export interface ProviderListResult {
