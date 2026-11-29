@@ -66,7 +66,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0016 | CLI on vukem commands, JSON output, exit codes 0, 1, 2 |
 | 0017 | HTTP API under `/api/v1` and server-sent events |
 | 0018 | jobs: own table over the vukem queue, with progress and cancellation (amended by 0046) |
-| 0019 | authentication: local trust on loopback, login and scoped keys on the network (amended by 0034 and 0052) |
+| 0019 | authentication: local trust on loopback, login and scoped keys on the network (amended by 0034, by 0052 and by its own amendment of 2026-11-29, keys in local mode) |
 | 0020 | agent safety: trash, limits, marked untrusted text (item 1, no outbound capability, superseded by 0032) |
 | 0021 | transcription behind a provider interface; whisper.cpp local by default (part of 0036) |
 | 0022 | templates are parameterized projects |

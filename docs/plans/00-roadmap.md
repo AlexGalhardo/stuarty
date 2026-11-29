@@ -197,12 +197,12 @@ Every UI epic in this section updates `docs/design/final/stuarty-redesign-final-
 
 ### 1.10 Follow-ups of author decision D-166
 
-`119` and `121` change different modules, and their edits to shared files are ordered as `.agents/rules/plans.md` section 4 says. `120` starts with an amendment of ADR-0019, and no code is written before the author approves it.
+`119` and `121` change different modules, and their edits to shared files are ordered as `.agents/rules/plans.md` section 4 says. `120` starts with an amendment of ADR-0019, which the author approved on 2026-11-29 (D-168), before any code.
 
 | Epic | Title | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | TODO |
-| [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 | TODO |
+| [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 (given, D-168) | TODO (task 1 done 2026-11-29) |
 | [121](121-local-models-page.md) | Local models page: local tools and models, with their size, licence and state, and the install | M | none | TODO |
 
 ## 2. Dependency graph
