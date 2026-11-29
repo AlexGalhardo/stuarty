@@ -8,7 +8,12 @@ import {
 	useState,
 } from "react";
 
-import { type Failure, FailureNote, failureOf } from "@/components/Failure";
+import {
+	type Failure,
+	FailureNote,
+	failureOf,
+	failureOfJob,
+} from "@/components/Failure";
 import { FieldLabel } from "@/components/FieldHelp";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
@@ -728,14 +733,7 @@ export function GenerateDialog({
 								</>
 							)}
 						{job.state === "failed" && job.error !== undefined && (
-							<FailureNote
-								failure={{
-									code: job.error.code,
-									message: job.error.message,
-									hint: job.error.hint,
-									details: job.error.details,
-								}}
-							/>
+							<FailureNote failure={failureOfJob(job.error)} />
 						)}
 					</div>
 				)}

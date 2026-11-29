@@ -2,7 +2,7 @@ import { Link } from "@inertiajs/react";
 import { Loader2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 
-import { FailureNote } from "@/components/Failure";
+import { FailureNote, failureOfJob } from "@/components/Failure";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/lib/i18n";
@@ -107,14 +107,7 @@ export function ModelJobStrip(): ReactNode {
 				</>
 			)}
 			{job.state === "failed" && job.error !== undefined && (
-				<FailureNote
-					failure={{
-						code: job.error.code,
-						message: job.error.message,
-						hint: job.error.hint,
-						details: job.error.details,
-					}}
-				/>
+				<FailureNote failure={failureOfJob(job.error)} />
 			)}
 			{final && (
 				<Button
