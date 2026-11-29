@@ -412,4 +412,211 @@ describe("play pressed while the render fails", () => {
 		await vi.advanceTimersByTimeAsync(800);
 		expect(elements[1].paused).toBe(true);
 	});
+
+	test("the render of an edit that comes instead plays from the same time", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		await engine.play(0);
+		elements[0].currentTime = 4;
+		// As a browser does: an element with no source forgets its time.
+		elements[0].load = () => {
+			elements[0].currentTime = 0;
+		};
+		elements[0].dispatchEvent(new Event("error"));
+		expect(engine.time).toBe(4);
+
+		engine.load("/preview?rev=2");
+		expect(engine.playing).toBe(true);
+		elements[1].canPlay();
+		expect(elements[1].currentTime).toBe(4);
+		expect(elements[1].paused).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(elements).toHaveLength(2);
+	});
+
+	test("a player that the browser paused is not started by a render that comes later", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		await engine.play(0);
+		elements[0].pause();
+		elements[0].dispatchEvent(new Event("error"));
+		expect(engine.playing).toBe(false);
+		await vi.advanceTimersByTimeAsync(800);
+		expect(elements[1].paused).toBe(true);
+	});
+
+	test("the old render that stops loading while the new one comes does not lose the place", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		await engine.play(0);
+		elements[0].currentTime = 6;
+		elements[0].load = () => {
+			elements[0].currentTime = 0;
+		};
+		engine.load("/preview?rev=2");
+		elements[0].dispatchEvent(new Event("error"));
+		expect(engine.playing).toBe(true);
+		expect(engine.time).toBe(6);
+		elements[1].canPlay();
+		expect(elements[1].currentTime).toBe(6);
+		expect(elements[1].paused).toBe(false);
+	});
+});
+
+describe("a burst of the playhead, and what happens next to it", () => {
+	test("is not playing for the page, moves with the playhead and leaves the time where it was put", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		let heard = false;
+		engine.subscribe(() => {
+			heard = heard || engine.playing;
+		});
+		await engine.scrub(7);
+		expect(elements[0].paused).toBe(false);
+		elements[0].currentTime = 7.05;
+		await engine.scrub(8);
+		expect(elements[0].currentTime).toBe(8);
+		elements[0].currentTime = 8.09;
+		await vi.advanceTimersByTimeAsync(200);
+		expect(elements[0].paused).toBe(true);
+		expect(engine.time).toBe(8);
+		expect(heard).toBe(false);
+	});
+
+	test("a press of play at any moment of it plays and is not stopped by it", async () => {
+		for (const after of [0, 79, 81, 85]) {
+			const { engine, elements } = build();
+			engine.load("/preview?rev=1");
+			await engine.scrub(7);
+			await vi.advanceTimersByTimeAsync(after);
+			expect(await engine.play(2)).toBe(true);
+			await vi.advanceTimersByTimeAsync(500);
+			expect(elements[0].paused, `${after} ms after the burst`).toBe(false);
+			expect(elements[0].currentTime).toBe(2);
+		}
+	});
+
+	test("a press of play right after it was asked for wins, and so does a pause", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		const scrub = engine.scrub(7);
+		await engine.play(2);
+		await scrub;
+		await vi.advanceTimersByTimeAsync(500);
+		expect(elements[0].paused).toBe(false);
+		expect(elements[0].currentTime).toBe(2);
+
+		const again = engine.play();
+		engine.pause();
+		expect(await again).toBe(false);
+		expect(elements[0].paused).toBe(true);
+	});
+
+	test("the render of an edit that is ready during it does not start to play", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		await engine.scrub(7);
+		engine.load("/preview?rev=2");
+		elements[1].canPlay();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(elements[1].paused).toBe(true);
+		expect(engine.time).toBe(7);
+	});
+});
+
+describe("what the engine holds and lets go", () => {
+	test("the render that takes over while play waits for the graph is the one that plays", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		engine.load("/preview?rev=2");
+		const played = engine.play(3);
+		elements[1].canPlay();
+		expect(await played).toBe(true);
+		expect(elements[1].paused).toBe(false);
+		expect(elements[1].currentTime).toBe(3);
+		expect(elements[0].paused).toBe(true);
+	});
+
+	test("the source of a render that was replaced leaves the graph", async () => {
+		const { engine, elements, context } = build();
+		const cut: FakeNode[] = [];
+		(
+			context as unknown as { createMediaElementSource: () => FakeNode }
+		).createMediaElementSource = () => {
+			const node = new FakeNode();
+			node.disconnect = () => {
+				cut.push(node);
+			};
+			return node;
+		};
+		engine.load("/preview?rev=1");
+		await engine.play(0);
+		engine.load("/preview?rev=2");
+		expect(cut).toHaveLength(0);
+		elements[1].canPlay();
+		expect(cut).toHaveLength(1);
+		engine.dispose();
+		expect(cut).toHaveLength(2);
+	});
+
+	test("a sound with nothing to play has no render, and the next one is the source again", async () => {
+		const { engine, elements } = build();
+		engine.load("/preview?rev=1");
+		await engine.play(5);
+		engine.clear();
+		expect(elements[0].released).toBe(true);
+		expect(engine.playing).toBe(false);
+		expect(engine.time).toBe(0);
+		expect(await engine.play(0)).toBe(false);
+		engine.load("/preview?rev=3");
+		expect(engine.updating).toBe(false);
+		expect(await engine.play(0)).toBe(true);
+	});
+
+	test("a context that never starts does not hold the player or a take", async () => {
+		const { engine, context } = build();
+		const suspended = context as unknown as {
+			resume: () => Promise<void>;
+			createMediaStreamSource: () => FakeNode;
+		};
+		suspended.resume = () => new Promise(() => {});
+		suspended.createMediaStreamSource = () => new FakeNode();
+		engine.load("/preview?rev=1");
+		expect(await engine.play(0)).toBe(true);
+		expect(await engine.openInput({} as MediaStream)).not.toBeNull();
+	});
+
+	test("an engine that is disposed of while its graph is made makes nothing more, and can be used again", async () => {
+		const { engine, context } = build();
+		const closed = vi.fn(() => Promise.resolve());
+		(context as unknown as { close: () => Promise<void> }).close = closed;
+		const opened = engine.openInput({} as MediaStream);
+		engine.dispose();
+		expect(await opened).toBeNull();
+		expect(closed).toHaveBeenCalledTimes(1);
+		expect(lastWorklets).toHaveLength(0);
+		engine.dispose();
+
+		engine.load("/preview?rev=1");
+		expect(await engine.play(0)).toBe(true);
+		expect(lastWorklets).toHaveLength(1);
+	});
+
+	test("an input that is closed twice is closed once", async () => {
+		const built = build();
+		const cut = vi.fn();
+		(
+			built.context as unknown as { createMediaStreamSource: () => FakeNode }
+		).createMediaStreamSource = () => {
+			const node = new FakeNode();
+			node.disconnect = cut;
+			return node;
+		};
+		const input = await built.engine.openInput({} as MediaStream);
+		input?.close();
+		const once = cut.mock.calls.length;
+		input?.close();
+		expect(cut).toHaveBeenCalledTimes(once);
+	});
 });
