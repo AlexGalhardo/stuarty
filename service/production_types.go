@@ -97,6 +97,10 @@ type ProjectItemAddRequest struct {
 	FPS       string `json:"fps,omitempty"`       // kind timeline
 	JobID     string `json:"job_id,omitempty"`    // kind output: a succeeded export job of this project
 	DryRun    bool   `json:"dry_run,omitempty"`
+
+	// onlyFirstTimeline is set only by RecordingConfirm: when the project has an active timeline already, that one
+	// is the answer and nothing is added. No request can set it.
+	onlyFirstTimeline bool
 }
 
 // ProjectItemMoveRequest moves an item to a position.

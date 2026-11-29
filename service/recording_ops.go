@@ -187,8 +187,8 @@ type RecordingPlaceRequest struct {
 type Recording struct {
 	ID        string `json:"recording_id"`
 	ProjectID string `json:"project_id"`
-	// TimelineID is the timeline the recording is added to and placed on, the first one of its project; it is left
-	// out while the project has none. RecordingGet, RecordingList and RecordingConfirm set it (section 21.2).
+	// TimelineID is the timeline that holds an added recording, or the first one of the project, where another will
+	// be added; it is left out while the project has none. RecordingPlace uses it by default. RecordingGet, RecordingList and RecordingConfirm set it (section 21.2).
 	TimelineID string          `json:"timeline_id,omitempty"`
 	State      string          `json:"state"`
 	Review     string          `json:"review,omitempty"`
@@ -1177,6 +1177,9 @@ func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording
 		return nil, privilegedError("RecordingCancel")
 	}
 
+	// The update reads the row again, so a confirm that came first keeps the take.
+	defer s.recLocks.lock(req.ID)()
+
 	got, uerr := s.updateRecording(ctx, req.ID, func(x *recordings.Row) error {
 		if !recording.CanDelete(recording.State(x.State), recording.Review(x.Review)) {
 			return newError(command.CodeInvalidState, "the recording is %s and cannot be deleted.", x.State).
@@ -1221,10 +1224,7 @@ func (s *svc) RecordingGet(ctx context.Context, req RecordingRef) (*Recording, e
 // placedView is liveView with the timeline the recording is added to and placed on.
 func (s *svc) placedView(ctx context.Context, r recordings.Row) *Recording {
 	v := s.liveView(r)
-
-	if tls, err := s.store.Productions().ActiveTimelines(ctx, r.ProjectID); err == nil && len(tls) > 0 {
-		v.TimelineID = tls[0].TimelineID
-	}
+	v.TimelineID = s.timelineOfRecording(ctx, r)
 
 	return v
 }
@@ -1277,6 +1277,8 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest)
 	if err != nil {
 		return nil, err
 	}
+
+	defer s.recLocks.lock(req.ID)()
 
 	r, err := s.recordingFor(ctx, c, req.ID)
 	if err != nil {
@@ -1380,6 +1382,8 @@ func (s *svc) RecordingDismiss(ctx context.Context, req RecordingRef) (*Recordin
 		return nil, err
 	}
 
+	defer s.recLocks.lock(req.ID)()
+
 	r, err := s.recordingFor(ctx, c, req.ID)
 	if err != nil {
 		return nil, err
@@ -1424,7 +1428,7 @@ func (s *svc) RecordingPlace(ctx context.Context, req RecordingPlaceRequest) (*E
 
 	// Without a timeline the take goes on the one it was added to, also in a project that has several.
 	if req.TimelineID == "" {
-		req.TimelineID = s.placedView(ctx, r).TimelineID
+		req.TimelineID = s.timelineOfRecording(ctx, r)
 	}
 
 	pg, err := s.ProjectGet(

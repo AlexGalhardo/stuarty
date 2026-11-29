@@ -84,6 +84,10 @@ func (s *svc) changeProduction(
 	return head, change, nil
 }
 
+func isActiveTimeline(r ItemRow) bool {
+	return r.Kind == string(project.Timeline) && r.State != ProjectTrashed
+}
+
 func idsOf(rows []ItemRow) []string {
 	ids := make([]string, len(rows))
 	for i := range rows {
@@ -171,6 +175,12 @@ func (s *svc) ProjectItemAdd(ctx context.Context, req ProjectItemAddRequest) (*P
 
 	head, change, err := s.changeProduction(ctx, c, "project.item.add", req.ProjectID, req.DryRun,
 		func(ctx context.Context, tx Tx, head *ProductionHead, rows []ItemRow) (*productionChange, error) {
+			if req.onlyFirstTimeline {
+				if i := slices.IndexFunc(rows, isActiveTimeline); i >= 0 {
+					return &productionChange{rows: rows, itemID: rows[i].ID}, nil
+				}
+			}
+
 			if v := project.CheckRoom(coreItems(rows), project.Kind(req.Kind)); v != nil {
 				return nil, violation(v)
 			}
