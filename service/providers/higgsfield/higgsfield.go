@@ -303,6 +303,11 @@ func (a *Adapter) imageStatus(ans *statusAnswer) (providers.ImageStatus, error) 
 	return providers.ImageStatus{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 }
 
+// CheckImageTask implements providers.ImageTaskGenerator.
+func (*Adapter) CheckImageTask(_ connections.Credential, task providers.ImageTask) error {
+	return imageTask(task)
+}
+
 // SubmitImage implements providers.ImageTaskGenerator: POST /{model path}, with one idempotency key for the call.
 func (*Adapter) SubmitImage(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest,

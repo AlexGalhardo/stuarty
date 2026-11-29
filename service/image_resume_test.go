@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AlexGalhardo/stuarty/service/providers"
 )
 
 // The pieces of the resumable image (SDD-016 section 6.7) that need no provider: what is saved, how it is checked
@@ -120,6 +122,25 @@ func TestImageResume_SavingKeepsTheRestOfTheInputAndStoresOnlyTheTasks(t *testin
 
 	if err := s.saveImageState(context.Background(), j); err != nil || strings.Contains(string(saved), `"tasks"`) {
 		t.Errorf("a run with no task saved %s (%v)", saved, err)
+	}
+}
+
+// What a provider answers never says that the price of an image was recorded or that nothing was charged.
+func TestImageResume_AProviderCannotAnswerWithTheWordsOfTheProduct(t *testing.T) {
+	t.Parallel()
+
+	for _, code := range []string{codeNotResubmitted, codeRefusedBefore} {
+		own := &providers.Error{Kind: providers.KindUnavailable, Code: code}
+		answer := &providers.Error{Kind: providers.KindUnavailable, Code: code, Status: 500}
+		plain := &providers.Error{Kind: providers.KindUnavailable, Status: 500}
+
+		if providerSentence(answer) != providerSentence(plain) || providerHint(answer) != providerHint(plain) {
+			t.Errorf("%s: an answer reads %q, %q", code, providerSentence(answer), providerHint(answer))
+		}
+
+		if providerSentence(own) == providerSentence(plain) || providerHint(own) == providerHint(plain) {
+			t.Errorf("%s: the error of the product has no words of its own", code)
+		}
 	}
 }
 

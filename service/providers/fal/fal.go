@@ -371,6 +371,11 @@ func (a *Adapter) imageStatus(st *statusAnswer) (providers.ImageStatus, error) {
 	return providers.ImageStatus{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 }
 
+// CheckImageTask implements providers.ImageTaskGenerator.
+func (*Adapter) CheckImageTask(_ connections.Credential, task providers.ImageTask) error {
+	return imageTask(task)
+}
+
 // SubmitImage implements providers.ImageTaskGenerator: POST {queue}/{model}. The task is the request id and the
 // owner and the app, which status, result and cancel use.
 func (*Adapter) SubmitImage(

@@ -305,6 +305,13 @@ func (s *svc) readGenerateInput(run *JobRun) (generateInput, error) {
 // runImage is the job once approved: one request through the connection, the files checked and stored as assets
 // with the origin generated, and the real cost, the price the person saw times the images that arrived.
 func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
+	return s.withImageTasks(ctx, &run, func(tasks *imageTaskRun) (JobOutcome, error) {
+		return s.generateImages(ctx, run, tasks)
+	})
+}
+
+// generateImages is runImage with the run through tasks, or nil for a provider that answers at once.
+func (s *svc) generateImages(ctx context.Context, run JobRun, tasks *imageTaskRun) (JobOutcome, error) {
 	in, err := s.readGenerateInput(&run)
 	if err != nil {
 		return JobOutcome{}, err
@@ -319,12 +326,10 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	var res providers.ImageResult
 
-	if tasks, isTask := s.providers.ImageTasks(in.Provider); isTask {
+	if tasks != nil {
 		// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7). The
-		// disk is checked before each submission, not here.
-		res, err = s.runImageTasks(ctx, &imageTaskRun{
-			run: &run, gen: tasks, connectionID: in.ConnectionID, req: req, st: &in.imageResume, limit: limit,
-		})
+		// disk is checked before the submissions, not here.
+		res, err = s.runImageTasks(ctx, tasks)
 		if err != nil {
 			return billedOutcome(&res, in.Price), err
 		}
@@ -386,6 +391,11 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 			Prompt: cut(req.Prompt, asset.MaxPrompt), CostMicros: originCost(each), Source: "job " + run.ID,
 		})
 		if serr != nil {
+			// A shutdown stopped the store of an image that is paid for: the next run fetches it again.
+			if tasks != nil && imageRunsAgain(ctx, &run) {
+				return JobOutcome{}, ctx.Err()
+			}
+
 			out.Notes = append(out.Notes, fmt.Sprintf("image %d was not stored: %s", i+1, serr.Message))
 
 			continue

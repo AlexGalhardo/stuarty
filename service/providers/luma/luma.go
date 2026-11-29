@@ -264,6 +264,11 @@ func (a *Adapter) imageStatus(ans *generation) (providers.ImageStatus, error) {
 	return providers.ImageStatus{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 }
 
+// CheckImageTask implements providers.ImageTaskGenerator.
+func (*Adapter) CheckImageTask(_ connections.Credential, task providers.ImageTask) error {
+	return imageTask(task)
+}
+
 // SubmitImage implements providers.ImageTaskGenerator: POST /v1/generations with type image.
 func (*Adapter) SubmitImage(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest,

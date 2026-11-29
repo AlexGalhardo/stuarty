@@ -63,6 +63,9 @@ func FailedSubmission(err error) ImageResult {
 // GenerateImages, the one-call form of the same four members, which a job does not use for it.
 type ImageTaskGenerator interface {
 	ImageGenerator
+	// CheckImageTask checks a task read back from a job with no request, as every member that takes one does first:
+	// a job checks all of its tasks with it before it sends anything.
+	CheckImageTask(c connections.Credential, task ImageTask) error
 	// SubmitImage starts the generation of one image and returns its task. It is the only call that spends, it is
 	// never retried, and req.Count is 1.
 	SubmitImage(ctx context.Context, c connections.Credential, req provider.ImageRequest) (ImageTask, error)

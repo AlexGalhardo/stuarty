@@ -522,6 +522,7 @@ type svc struct {
 	keys       KeyStore
 	conns      *connections.Manager
 	kinds      map[string]*ApprovableKind
+	abandoned  sync.Map // the *sync.Once of each image job whose tasks were abandoned, by its id
 	social     *social.Registry
 	blog       *destinations.Registry
 	flows      *oauth.Flows

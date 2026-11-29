@@ -107,7 +107,10 @@ func TestImageSubmit_TheEndOfTheContextCountsFromTheMomentTheRequestLeaves(t *te
 					cancel()
 
 					_, err := f.adapter().SubmitImage(ended, c, f.req)
-					if _, lost := errors.AsType[*providers.SubmittedError](err); err == nil || lost || hits.Load() != 0 {
+					if _, lost := errors.AsType[*providers.SubmittedError](
+						err,
+					); err == nil || lost ||
+						hits.Load() != 0 {
 						t.Errorf("before the send: %v (lost %v) with %d requests", err, lost, hits.Load())
 					}
 

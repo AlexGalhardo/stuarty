@@ -23,6 +23,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/providers/fal"
 	"github.com/AlexGalhardo/stuarty/service/providers/higgsfield"
 	"github.com/AlexGalhardo/stuarty/service/providers/luma"
+	"github.com/AlexGalhardo/stuarty/service/providers/recraft"
 	"github.com/AlexGalhardo/stuarty/service/providers/replicate"
 	"github.com/AlexGalhardo/stuarty/service/vault"
 )
@@ -249,19 +250,87 @@ type resumeEnv struct {
 	beforeAnswer atomic.Pointer[func(n int32)]
 	jobID        atomic.Value
 	release      chan struct{}
+	// park holds the reads of a task, which are then not counted, and parked is how many were held.
+	park   atomic.Bool
+	parked atomic.Int32
 
 	mu       sync.Mutex
 	fallback string
 	confirm  bool
 	// submitOverride is what the submissions answer, when it is set.
 	submitOverride string
+	// states is the state of a task that is not the one of the others, by its id.
+	states map[string]string
+
+	// refuseSubmit makes the nth submission (1 based) answer 422.
+	refuseSubmit atomic.Int32
+	// Hooks of the store of the service: what they return, or how long they wait, is the fault of a test.
+	saveInput    atomic.Pointer[func(json.RawMessage) error]
+	write        atomic.Pointer[func()]
+	beforeCancel atomic.Pointer[func()]
+	cancelRow    atomic.Pointer[func(*service.JobRow)]
+	// wrap replaces the adapter that is registered, when it is set.
+	wrap func(providers.ImageTaskGenerator) providers.ImageTaskGenerator
+}
+
+// faultyStore is the store of the service with the hooks of a test.
+type faultyStore struct {
+	service.Store
+	r *resumeEnv
+}
+
+func (s faultyStore) Write(ctx context.Context, fn func(context.Context, service.Tx) error) error {
+	if hook := s.r.write.Load(); hook != nil {
+		(*hook)()
+	}
+
+	return s.Store.Write(ctx, fn)
+}
+
+func (s faultyStore) Jobs() service.JobRepo { return faultyJobs{s.Store.Jobs(), s.r} }
+
+type faultyJobs struct {
+	service.JobRepo
+	r *resumeEnv
+}
+
+func (j faultyJobs) SaveInput(ctx context.Context, id string, in json.RawMessage, now int64) (bool, error) {
+	if hook := j.r.saveInput.Load(); hook != nil {
+		if err := (*hook)(in); err != nil {
+			return false, err
+		}
+	}
+
+	return j.JobRepo.SaveInput(ctx, id, in, now)
+}
+
+func (j faultyJobs) RequestCancel(ctx context.Context, id string, now int64) (service.JobRow, error) {
+	if hook := j.r.beforeCancel.Load(); hook != nil {
+		(*hook)()
+	}
+
+	row, err := j.JobRepo.RequestCancel(ctx, id, now)
+	if hook := j.r.cancelRow.Load(); hook != nil && err == nil {
+		(*hook)(&row)
+	}
+
+	return row, err
 }
 
 func newResumeEnv(tb testing.TB, spec resumeSpec, wide bool) *resumeEnv {
 	tb.Helper()
 
+	return newWrappedResumeEnv(tb, spec, wide, nil)
+}
+
+func newWrappedResumeEnv(
+	tb testing.TB, spec resumeSpec, wide bool, wrap func(providers.ImageTaskGenerator) providers.ImageTaskGenerator,
+) *resumeEnv {
+	tb.Helper()
+
 	r := &resumeEnv{
-		spec: spec, fallback: "pending", confirm: true, release: make(chan struct{}),
+		spec: spec, fallback: "pending", confirm: true, release: make(chan struct{}), wrap: wrap,
+		states: map[string]string{},
 	}
 
 	r.srv = httptest.NewServer(http.HandlerFunc(r.handle))
@@ -291,17 +360,27 @@ func newResumeEnv(tb testing.TB, spec resumeSpec, wide bool) *resumeEnv {
 			m, providers.NewPriceBook(filepath.Join(string(e.dir), "providers", providers.PriceFile)), e.clock.now,
 		)
 
-		var p providers.Provider = spec.adapter()
-		if wide {
-			p = wideAdapter{spec.adapter()}
+		gen := spec.adapter()
+		if r.wrap != nil {
+			gen = r.wrap(gen)
 		}
 
-		if err := reg.Register(p); err != nil {
-			tb.Fatal(err)
+		var p providers.Provider = gen
+		if wide {
+			p = wideAdapter{gen}
+		}
+
+		// Recraft answers with the image in the request: it is the provider a changed job may be pointed at.
+		for _, one := range []providers.Provider{p, recraft.New()} {
+			if err := reg.Register(one); err != nil {
+				tb.Fatal(err)
+			}
 		}
 
 		o.Connections, o.Providers = m, reg
 	}
+
+	cfg.wrapStore = func(s service.Store) service.Store { return faultyStore{s, r} }
 
 	r.mediaEnv = newMediaEnv(tb, cfg)
 	r.hold.Store(true)
@@ -394,6 +473,12 @@ func (r *resumeEnv) handle(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 
+		if r.refuseSubmit.Load() == n {
+			write(http.StatusUnprocessableEntity, `{}`)
+
+			return
+		}
+
 		if status := r.submitStatus.Load(); status != 0 {
 			write(int(status), `{}`)
 
@@ -411,6 +496,9 @@ func (r *resumeEnv) handle(w http.ResponseWriter, req *http.Request) {
 		}
 
 		write(200, r.spec.submitBody(taskNumber(n), base))
+	case (isPoll || isResult) && r.park.Load():
+		r.parked.Add(1)
+		r.holdRequest(req)
 	case isPoll || isResult:
 		id := pollID
 		if !isPoll {
@@ -418,6 +506,13 @@ func (r *resumeEnv) handle(w http.ResponseWriter, req *http.Request) {
 		}
 
 		state := r.stateNow()
+
+		r.mu.Lock()
+		// The task of fal.ai is the id with the owner and the app, and its address has the id alone.
+		if own := r.states[id]; own != "" {
+			state = own
+		}
+		r.mu.Unlock()
 
 		if isPoll {
 			r.polls.Add(1)
@@ -500,9 +595,23 @@ func (r *resumeEnv) interrupt(id, what string, cond func() bool) {
 	go func() { ended <- r.runner.RunJob(ctx, id) }()
 
 	eventually(r.t, what, cond)
+
+	// The run is stopped while the one request it makes is held. A read that was cut on its way could reach the
+	// server after the run ended, and would be counted as one of the next run.
+	if r.holdSubmit.Load() == 0 && !r.holdFile.Load() {
+		held := r.parked.Load()
+
+		r.park.Store(true)
+		eventually(r.t, what+", and a read that is held", func() bool { return r.parked.Load() > held })
+	}
+
 	stop()
 
-	if err := <-ended; !errors.Is(err, context.Canceled) {
+	err := <-ended
+
+	r.park.Store(false)
+
+	if !errors.Is(err, context.Canceled) {
 		r.t.Fatalf("the interrupted run returned %v", err)
 	}
 

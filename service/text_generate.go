@@ -329,8 +329,11 @@ func providerError(err error) error {
 }
 
 func providerSentence(pe *providers.Error) string {
-	if pe.Code == codeNotResubmitted {
+	switch ownImageCode(pe) {
+	case codeNotResubmitted:
 		return "the image was not asked for again after a restart, because the provider may have started it."
+	case codeRefusedBefore:
+		return "the image was not asked for after a restart, because a request of the job had been refused or not sent."
 	}
 
 	switch pe.Kind {
@@ -356,8 +359,11 @@ func providerSentence(pe *providers.Error) string {
 }
 
 func providerHint(pe *providers.Error) string {
-	if pe.Code == codeNotResubmitted {
+	switch ownImageCode(pe) {
+	case codeNotResubmitted:
 		return "the provider may have charged for it and the price is recorded; ask again as a new job to get the image"
+	case codeRefusedBefore:
+		return "that request cost nothing; check the model and the key, and ask again as a new job to get the image"
 	}
 
 	switch pe.Kind {

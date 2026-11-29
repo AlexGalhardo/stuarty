@@ -206,6 +206,13 @@ func readTask(c connections.Credential, task providers.ImageTask) (string, error
 	return target, nil
 }
 
+// CheckImageTask implements providers.ImageTaskGenerator.
+func (*Adapter) CheckImageTask(c connections.Credential, task providers.ImageTask) error {
+	_, err := readTask(c, task)
+
+	return err
+}
+
 // SubmitImage implements providers.ImageTaskGenerator: POST /v1/{model}. The task is the id and the polling
 // address the answer names, which the documentation says must be used (SDD-016 section 2.5 rule 2).
 func (*Adapter) SubmitImage(

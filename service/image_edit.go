@@ -500,6 +500,13 @@ func (s *svc) readImageEditInput(run *JobRun) (imageEditInput, error) {
 // asset with the origin generated, one batch committed to the document as the actor that asked, and the real
 // cost, the price the person saw times the images that arrived.
 func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) {
+	return s.withImageTasks(ctx, &run, func(tasks *imageTaskRun) (JobOutcome, error) {
+		return s.editImage(ctx, run, tasks)
+	})
+}
+
+// editImage is runImageEdit with the run through tasks, or nil for an operation or a provider that answers at once.
+func (s *svc) editImage(ctx context.Context, run JobRun, tasks *imageTaskRun) (JobOutcome, error) {
 	in, err := s.readImageEditInput(&run)
 	if err != nil {
 		return JobOutcome{}, err
@@ -507,15 +514,14 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 
 	limit := s.generationLimit(maxGeneratedImage)
 
-	// An image that is a task checks the disk before each submission, not before it polls a task it already has.
-	_, byTask := s.providers.ImageTasks(in.Provider)
-	if byTask = byTask && in.Operation == provider.OperationGenerate; !byTask {
+	// An image that is a task checks the disk before its submission, not before it polls a task it already has.
+	if tasks == nil {
 		if lerr := s.checkFreeSpace(limit); lerr != nil {
 			return JobOutcome{}, lerr
 		}
 	}
 
-	res, err := s.askForTheImage(ctx, &run, &in, limit)
+	res, err := s.askForTheImage(ctx, &run, &in, tasks, limit)
 	if err != nil {
 		return billedOutcome(&res, in.Price), err
 	}
@@ -598,6 +604,7 @@ func (s *svc) askForTheImage(
 	ctx context.Context,
 	run *JobRun,
 	in *imageEditInput,
+	tasks *imageTaskRun,
 	limit int64,
 ) (providers.ImageResult, error) {
 	var res providers.ImageResult
@@ -663,14 +670,11 @@ func (s *svc) askForTheImage(
 			return res, providerGone(in.Provider)
 		}
 
-		if tasks, isTask := s.providers.ImageTasks(in.Provider); isTask {
+		if tasks != nil {
 			// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7).
 			var err error
 
-			res, err = s.runImageTasks(ctx, &imageTaskRun{
-				run: run, gen: tasks, connectionID: in.ConnectionID, req: *in.Image, st: &in.imageResume, limit: limit,
-			})
-			if err != nil {
+			if res, err = s.runImageTasks(ctx, tasks); err != nil {
 				return res, err
 			}
 
