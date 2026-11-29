@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
@@ -116,6 +118,10 @@ type statusAnswer struct {
 	} `json:"video"`
 }
 
+// reserved are the first segments of the endpoints of the API that are not models: a model id is a path at
+// Higgsfield, and one such as "requests/<id>/cancel" would be another operation.
+var reserved = []string{"requests", "estimate", "files", "webhooks"}
+
 // idempotencyKey is one key per submission, so a request the network repeats is the same request at the provider.
 func idempotencyKey() string {
 	var b [16]byte
@@ -127,7 +133,7 @@ func idempotencyKey() string {
 
 func submit(ctx context.Context, c connections.Credential, model string, body map[string]any) (string, error) {
 	path, ok := wire.ModelPath(model)
-	if !ok {
+	if first, _, _ := strings.Cut(model, "/"); !ok || slices.Contains(reserved, strings.ToLower(first)) {
 		return "", &providers.Error{Kind: providers.KindBadRequest}
 	}
 
@@ -267,36 +273,42 @@ func (a *Adapter) GenerateImages(
 
 	var ans statusAnswer
 
-	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
-		var serr error
+	// Once submitted, a request that ends with no file may have been charged, unless the billing page says not.
+	owed := providers.ImageResult{Billed: 1}
 
-		ans, serr = status(ctx, c, id)
-		if serr != nil {
-			return false, serr
-		}
+	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (rerr error) {
+		ans, rerr = status(ctx, c, id)
 
+		return rerr
+	}, func() (bool, error) {
 		switch ans.Status {
 		case "queued", "in_progress":
 			return false, nil
 		case "completed":
 			return true, nil
 		case "nsfw":
+			owed.Billed = 0
+
 			return false, &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK}
+		case "failed", "canceled":
+			owed.Billed = 0
+
+			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
 		}
 
-		return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
+		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	})
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	if len(ans.Images) == 0 || ans.Images[0].URL == "" {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	data, err := wire.Media(ctx, c, ans.Images[0].URL, maxBytes, "image/")
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil

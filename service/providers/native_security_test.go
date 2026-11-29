@@ -175,7 +175,7 @@ func TestSecurity_T189_BflPollingAddressesAreCheckedBeforeTheKeyIsSent(t *testin
 	for _, evilPoll := range []string{
 		"https://evil.example.test/v1/get_result?id=1", "https://api.bfl.ai.evil.example.test/v1/get_result?id=1",
 		"https://user:pw@api.bfl.ai/v1/get_result?id=1", "http://api.bfl.ai/v1/get_result?id=1", "https://api.bfl.ai:8443/v1/get_result?id=1",
-		"{{ENDPOINT}}/admin",
+		"{{ENDPOINT}}/admin", "{{ENDPOINT}}/v1/../admin", "{{ENDPOINT}}/v1/%2e%2e/admin", "{{ENDPOINT}}/v1/a%2f..%2fb",
 	} {
 		rec := providertest.Serve(t, "testdata",
 			jsonOK("POST", "/v1/flux-2-pro", `{"id":"`+rid+`","polling_url":"`+evilPoll+`"}`))
@@ -557,5 +557,22 @@ func TestSecurity_T193_AModelOrATaskIdTypedByAPersonNeverBecomesAnotherPath(t *t
 		if _, ok := wire.ModelPath(id); ok {
 			t.Errorf("%q was accepted as a path", id)
 		}
+	}
+
+	// At Higgsfield a model id is the whole path, so one that names another operation of the API is refused too.
+	rec := providertest.Serve(t, "testdata")
+
+	connectionstest.New(t, higgsfield.ID, rec.Endpoint(""), nativeSecret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			for _, id := range []string{"requests/" + rid + "/cancel", "Requests/x", "estimate/higgsfield-ai/soul", "requests"} {
+				req := provider.ImageRequest{Model: id, Prompt: "x", Count: 1}
+				if _, err := higgsfield.New().GenerateImages(ctx, c, req, 1<<20); err == nil {
+					t.Errorf("the model %q was requested", id)
+				}
+			}
+		})
+
+	if len(rec.Requests) != 0 {
+		t.Errorf("%d requests were made", len(rec.Requests))
 	}
 }

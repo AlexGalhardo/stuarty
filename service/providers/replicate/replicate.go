@@ -265,35 +265,41 @@ func (a *Adapter) GenerateImages(
 
 	var ans prediction
 
-	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
-		var rerr error
+	// Once created, a prediction that ends with no file may have been charged; only an aborted one never ran.
+	owed := providers.ImageResult{Billed: 1}
 
+	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (rerr error) {
 		ans, rerr = read(ctx, c, id)
-		if rerr != nil {
-			return false, rerr
-		}
 
+		return rerr
+	}, func() (bool, error) {
 		switch ans.Status {
 		case "starting", "processing":
 			return false, nil
 		case "succeeded":
 			return true, nil
+		case "failed", "canceled":
+			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
+		case "aborted":
+			owed.Billed = 0
+
+			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
 		}
 
-		return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
+		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	})
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	u := outputURL(ans.Output)
 	if u == "" {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	data, err := wire.Media(ctx, c, u, maxBytes, "image/")
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil

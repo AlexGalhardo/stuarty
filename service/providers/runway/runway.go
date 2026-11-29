@@ -7,7 +7,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"unicode/utf8"
+	"strings"
+	"unicode/utf16"
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/service/connections"
@@ -27,7 +28,7 @@ const Version = "2024-11-06"
 // Model is the one model whose request shape was confirmed.
 const Model = "gen4.5"
 
-// maxPrompt is the longest promptText of gen4.5.
+// maxPrompt is the longest promptText of gen4.5, in UTF-16 code units.
 const maxPrompt = 1000
 
 // Adapter is the Runway provider.
@@ -70,6 +71,11 @@ type taskAnswer struct {
 	ID     string   `json:"id"`
 	Status string   `json:"status"`
 	Output []string `json:"output"`
+	// FailureCode is why a task failed, and Cost what a task that ended cost ("fully refunded tasks report 0").
+	FailureCode string `json:"failureCode"`
+	Cost        *struct {
+		Credits *float64 `json:"credits"`
+	} `json:"cost"`
 }
 
 // Submit implements providers.VideoGenerator: POST /v1/text_to_video.
@@ -77,7 +83,7 @@ func (*Adapter) Submit(
 	ctx context.Context, c connections.Credential, req provider.VideoRequest, _ *providers.VideoFrame,
 ) (string, error) {
 	ratio, ok := ratios[req.Aspect]
-	if !ok || req.Model != Model || utf8.RuneCountInString(req.Prompt) > maxPrompt {
+	if !ok || req.Model != Model || len(utf16.Encode([]rune(req.Prompt))) > maxPrompt {
 		return "", &providers.Error{Kind: providers.KindBadRequest}
 	}
 
@@ -114,7 +120,8 @@ func read(ctx context.Context, c connections.Credential, id string) (taskAnswer,
 }
 
 // Poll implements providers.VideoGenerator: PENDING, THROTTLED and RUNNING are pending, SUCCEEDED is done, FAILED
-// is charged (the documentation does not say that a failed task is refunded) and CANCELLED is a failure.
+// and CANCELLED are failures, and a failure of content moderation is a refusal. A task that ended says what it
+// cost: it is free only when that is zero (a SAFETY.INPUT failure and a task canceled while running are charged).
 func (*Adapter) Poll(ctx context.Context, c connections.Credential, id string) (providers.VideoStatus, error) {
 	ans, err := read(ctx, c, id)
 	if err != nil {
@@ -126,14 +133,17 @@ func (*Adapter) Poll(ctx context.Context, c connections.Credential, id string) (
 		return providers.VideoStatus{State: providers.VideoPending}, nil
 	case "SUCCEEDED":
 		return providers.VideoStatus{State: providers.VideoDone}, nil
-	case "FAILED":
+	case "FAILED", "CANCELLED":
+		kind := providers.KindUnavailable
+		if strings.HasPrefix(ans.FailureCode, "SAFETY.") ||
+			strings.HasPrefix(ans.FailureCode, "INPUT_PREPROCESSING.SAFETY.") {
+			kind = providers.KindRefused
+		}
+
 		return providers.VideoStatus{
-			State: providers.VideoFailed, Charged: true,
-			Err: &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK},
-		}, nil
-	case "CANCELLED":
-		return providers.VideoStatus{
-			State: providers.VideoFailed, Err: &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK},
+			State:   providers.VideoFailed,
+			Charged: ans.Cost == nil || ans.Cost.Credits == nil || *ans.Cost.Credits != 0,
+			Err:     &providers.Error{Kind: kind, Status: http.StatusOK},
 		}, nil
 	}
 
@@ -163,7 +173,8 @@ func (*Adapter) Fetch(
 }
 
 // Cancel implements providers.VideoGenerator: DELETE /v1/tasks/{id}, which cancels a task that is pending,
-// throttled or running. The sentence on a refund was not confirmed, so it is never a confirmation.
+// throttled or running. The documentation says that neither a refund nor a successful cancellation guarantees that
+// the generation stops, so it is never a confirmation.
 func (*Adapter) Cancel(ctx context.Context, c connections.Credential, id string) (bool, error) {
 	if !provider.ValidTaskID(id) {
 		return false, &providers.Error{Kind: providers.KindBadRequest}
