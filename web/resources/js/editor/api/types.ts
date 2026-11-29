@@ -1741,9 +1741,10 @@ export interface CaptureState {
 	reason?: string;
 }
 
+// A server older than `capture` does not send it: nobody said whether native capture is here.
 export interface RecordingListResult {
 	recordings: Recording[];
-	capture: CaptureState;
+	capture?: CaptureState;
 }
 
 export interface RecordingStartRequest {

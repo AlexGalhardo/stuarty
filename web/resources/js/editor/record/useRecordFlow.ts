@@ -72,9 +72,9 @@ export interface RecordFlow {
 	reset(): void;
 }
 
-// One recording at a time (SDD-025 section 9.1). On opening, the dialog asks the service for the sources and for
-// the recordings of the project: one still running, or one finished and waiting for a person, is picked up again,
-// so closing the dialog never loses a take. While a recording runs it asks again every second; the clock it shows
+// One recording at a time (SDD-025 section 9.1). On opening, the dialog asks the service for the recordings of the
+// project, and for the sources unless they say that native capture is not here: a recording still running, or one
+// finished and waiting for a person, is picked up again, so closing the dialog never loses a take. While a recording runs it asks again every second; the clock it shows
 // is the one the service reports.
 //
 // The studio page works on the recordings of every project: there `projectId` is only where the next take goes, so
@@ -98,6 +98,9 @@ export function useRecordFlow(
 	const [notice, setNotice] = useState<string | null>(null);
 	const [recent, setRecent] = useState<Recording[]>([]);
 	const alive = useRef(true);
+	// the opening whose answers count: they are dropped when the recorder was opened again or the person went on to a
+	// take meanwhile, so a late answer never replaces a newer screen or the sources a person picks from
+	const loads = useRef(0);
 	// the recording this tab is making in the browser, if any: it outlives the dialog being closed
 	const browser = useRef<BrowserRecording | null>(null);
 
@@ -115,13 +118,17 @@ export function useRecordFlow(
 	}, []);
 
 	const load = useCallback(async (): Promise<void> => {
+		loads.current += 1;
+		const mine = loads.current;
+		const latest = (): boolean => alive.current && loads.current === mine;
 		setView({ step: "loading" });
 		setFailure(null);
 		try {
-			const opened = await openRecording(client, scope);
-			if (!alive.current) return;
+			const opened = await openRecording(client, scope, ({ recordings }) => {
+				if (workspace && latest()) setRecent(recordings);
+			});
+			if (!latest()) return;
 			const { list } = opened;
-			if (workspace) setRecent(list.recordings);
 			if (opened.kind === "waiting") {
 				const own = browser.current;
 				if (own !== null && own.recordingId === opened.recording.recording_id) {
@@ -146,7 +153,7 @@ export function useRecordFlow(
 				});
 			} else setView({ step: "unavailable", reason: opened.reason });
 		} catch (error) {
-			if (!alive.current) return;
+			if (!latest()) return;
 			setView({ step: "loading" });
 			setFailure(failureOf(error));
 		}
@@ -208,7 +215,10 @@ export function useRecordFlow(
 		setBusy(true);
 		try {
 			const next = await call();
-			if (next !== null && alive.current) setView(next);
+			if (next !== null && alive.current) {
+				loads.current += 1;
+				setView(next);
+			}
 		} catch (error) {
 			if (alive.current) setFailure(failureOf(error));
 		} finally {
