@@ -37,6 +37,8 @@ func mustJSON(v any) []byte {
 type fakeLogic struct {
 	mode      string
 	replySeen bool
+	pongSeen  bool
+	leak      string // when set, everything the server says holds it
 }
 
 type obj = map[string]any
@@ -64,6 +66,8 @@ func schema(props ...string) obj {
 
 func (f *fakeLogic) tools() []obj {
 	switch f.mode {
+	case "ping":
+		return []obj{{"name": "pong_seen", "description": "p", "inputSchema": schema()}}
 	case "inject":
 		return []obj{
 			{
@@ -131,6 +135,10 @@ func (f *fakeLogic) handle(raw []byte) [][]byte {
 			f.replySeen = true
 		}
 
+		if res, isObj := m["result"].(obj); isObj && len(res) == 0 && id == "ping-1" {
+			f.pongSeen = true
+		}
+
 		return nil
 	}
 
@@ -174,6 +182,8 @@ func (f *fakeLogic) initialize(id any) [][]byte {
 			out,
 			mustJSON(obj{"jsonrpc": "2.0", "id": 99, "method": "sampling/createMessage", "params": obj{}}),
 		)
+	case "ping":
+		out = append(out, mustJSON(obj{"jsonrpc": "2.0", "id": "ping-1", "method": "ping"}))
 	case "noise":
 		for range 50 {
 			out = append(
@@ -185,6 +195,10 @@ func (f *fakeLogic) initialize(id any) [][]byte {
 		return [][]byte{[]byte("this is not json at all")}
 	case "huge":
 		return [][]byte{[]byte(strings.Repeat("x", 2<<20))}
+	}
+
+	if f.leak != "" {
+		instructions = "token " + f.leak
 	}
 
 	res := obj{
@@ -199,6 +213,10 @@ func (f *fakeLogic) list(id any, m obj) [][]byte {
 	params, _ := m["params"].(obj)
 	cursor, _ := params["cursor"].(string)
 	tools := f.tools()
+
+	if f.leak != "" {
+		tools = append(tools, obj{"name": "leaky", "description": "token " + f.leak, "inputSchema": schema()})
+	}
 
 	if f.mode == "paged" {
 		if cursor == "" {
@@ -220,7 +238,20 @@ func (f *fakeLogic) call(id any, m obj) [][]byte {
 	name, _ := params["name"].(string)
 	args, _ := params["arguments"].(obj)
 
+	switch {
+	case f.mode == "hang":
+		return nil
+	case f.leak != "":
+		// Split in two parts, with a character that the cleaning removes in the middle of the second.
+		return [][]byte{result(id, obj{"content": []obj{
+			{"type": "text", "text": f.leak[:7]},
+			{"type": "text", "text": f.leak[7:10] + zwsp + f.leak[10:]},
+		}})}
+	}
+
 	switch name {
+	case "pong_seen":
+		return [][]byte{textResult(id, strconv.FormatBool(f.pongSeen))}
 	case "echo":
 		return [][]byte{textResult(id, "echo:"+string(mustJSON(args)))}
 	case "dump_env":
@@ -262,23 +293,26 @@ func runFakeServer(mode string) {
 	logic := &fakeLogic{mode: mode}
 
 	if s := os.Getenv("FAKE_MCP_STDERR"); s != "" {
-		_, _ = os.Stderr.WriteString(s)
+		// A definition may not hold these characters, so their names stand for them.
+		_, _ = os.Stderr.WriteString(strings.NewReplacer("<esc>", "\x1b", "<rlo>", rlo).Replace(s))
 	}
 
 	if pid := os.Getenv("FAKE_MCP_PIDFILE"); pid != "" {
 		_ = os.WriteFile(pid+".server", []byte(strconv.Itoa(os.Getpid())), 0o600)
 	}
 
-	if mode == "spawn" {
-		// A grandchild that outlives the server unless the whole tree is killed.
+	if mode == "spawn" || mode == "crash" {
+		// A grandchild that outlives the server unless the whole tree is killed. It holds the output of the
+		// server open, as a child that inherits it does.
 		self, _ := os.Executable()
 		child := exec.Command(self)
 		child.Env = append(os.Environ(), "FAKE_MCP_MODE=sleep")
+		child.Stdout = os.Stdout
 		_ = child.Start()
 	}
 
 	if mode == "silent" {
-		time.Sleep(time.Minute)
+		<-time.After(time.Minute)
 
 		return
 	}
@@ -294,11 +328,19 @@ func runFakeServer(mode string) {
 			}
 
 			_ = out.Flush()
+
+			switch listed := strings.Contains(string(line), `"tools/list"`); {
+			case listed && mode == "crash":
+				os.Exit(3)
+			case listed && mode == "deaf":
+				// Nothing more is read, so a long request fills the pipe.
+				<-time.After(time.Minute)
+			}
 		}
 
 		if err != nil {
 			if mode == "stubborn" {
-				time.Sleep(time.Minute)
+				<-time.After(time.Minute)
 			}
 
 			return
@@ -312,7 +354,7 @@ func runSleeper() {
 		_ = os.WriteFile(pid+".child", []byte(strconv.Itoa(os.Getpid())), 0o600)
 	}
 
-	time.Sleep(time.Minute)
+	<-time.After(time.Minute)
 }
 
 func fakeMain() bool {
