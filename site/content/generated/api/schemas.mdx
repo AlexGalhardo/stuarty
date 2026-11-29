@@ -479,6 +479,13 @@ The types named in the tables of the operations. The arguments of each editing c
 | `untrusted_notice` | `string` | no |  |
 | `updated_at` | `string (date-time)` | no |  |
 
+### ChatConnection
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | no |  |
+| `label` | `string` | no |  |
+
 ### ChatSession
 
 | Name | Type | Required | Description |
@@ -2804,7 +2811,7 @@ The types named in the tables of the operations. The arguments of each editing c
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `capabilities` | array of `string` | no |  |
-| `chat_connections` | array of `string` | no |  |
+| `chat_connections` | array of [`ChatConnection`](/docs/api/schemas#chatconnection) | no |  |
 | `connections` | array of `string` | no |  |
 | `credential_kinds` | array of `string` | no |  |
 | `default_endpoint` | `string` | no |  |
