@@ -128,7 +128,7 @@ export function PreparedPlans({
 										data-record-prepared-start={recording.recording_id}
 										onClick={() => onStart(recording.recording_id)}
 									>
-										{t("ui.editor.record.start")}
+										{t("ui.record.prepared_start")}
 									</Button>
 									<Button
 										type="button"

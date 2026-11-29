@@ -225,11 +225,13 @@ export default function Index(): ReactNode {
 									),
 								].join(", "),
 							})
-						: t(
-								view.step === "browser"
-									? "ui.record.description_browser"
-									: "ui.record.description",
-							)
+						: setup
+							? t(
+									view.step === "browser"
+										? "ui.record.description_browser"
+										: "ui.record.description",
+								)
+							: undefined
 				}
 				actions={
 					setup && (
