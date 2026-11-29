@@ -154,8 +154,9 @@ func describeErrorStatuses(doc *openapi.Document) {
 // is missing, or the project named in the body does not exist (VV-139).
 var notFoundOperations = []string{"projects.bundle.import", "templates.import", "templates.save", "fonts.import"}
 
-// networkOnlyPrefixes are the operations of the keys and the users, which answer 404 in local mode.
-var networkOnlyPrefixes = []string{"keys.", "users."}
+// networkOnlyPrefixes are the operations of the users, which answer 404 in local mode. The keys exist in both modes
+// (SDD-007 section 3.11) and answer 404 for a key that does not exist.
+var networkOnlyPrefixes = []string{"users."}
 
 // describeReturnedStatuses declares the statuses the framework cannot derive from the handlers
 // (VV-139): 403 on every route that needs a scope, 429 on every route that the rate limiters count,
@@ -184,7 +185,7 @@ func describeReturnedStatuses(doc *openapi.Document) {
 				op.Responses["429"] = problem
 			}
 
-			if slices.Contains(notFoundOperations, ep.ID) {
+			if slices.Contains(notFoundOperations, ep.ID) || strings.HasPrefix(ep.ID, "keys.") {
 				op.Responses["404"] = problem
 			}
 

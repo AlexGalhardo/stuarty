@@ -50,7 +50,55 @@ func SnapshotDatabase(ctx context.Context, dbPath, dest string) error {
 		return fmt.Errorf("store: snapshot: %w", err)
 	}
 
+	if err := dropInstallationKeys(ctx, dest); err != nil {
+		_ = os.Remove(dest)
+
+		return fmt.Errorf("store: snapshot: %w", err)
+	}
+
 	return os.Chmod(dest, 0o600)
+}
+
+// installationKeyOwner is the owner of the API keys of local mode (service.InstallationKeyOwner; the store does
+// not import the service).
+const installationKeyOwner = "installation"
+
+// dropInstallationKeys leaves the keys of local mode out of a backup: their rows in api_keys and in the token
+// table, and then compacts the copy so that the deleted rows do not stay in its free pages. A backup holds no
+// credential, as it holds no token file and no master key, so a restore brings back no key and cannot bring
+// back one that was revoked after the copy (SDD-007 section 3.11 item 14). The keys of network mode are users'
+// and are copied as they were. A copy made before the tables existed has nothing to drop.
+func dropInstallationKeys(ctx context.Context, dest string) error {
+	path := filepath.ToSlash(dest)
+
+	db, err := database.Open(ctx, "file:"+path)
+	if err != nil {
+		return fmt.Errorf("open the copy: %w", err)
+	}
+
+	defer func() { _ = db.Close() }()
+
+	for _, table := range []string{"api_keys", "access_tokens"} {
+		var one int
+
+		switch err := db.QueryRowContext(ctx,
+			`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&one); {
+		case errors.Is(err, sql.ErrNoRows):
+			continue
+		case err != nil:
+			return err
+		}
+
+		if _, err := db.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, installationKeyOwner); err != nil {
+			return fmt.Errorf("drop the keys of the installation: %w", err)
+		}
+	}
+
+	if _, err := db.ExecContext(ctx, `VACUUM`); err != nil {
+		return fmt.Errorf("compact the copy: %w", err)
+	}
+
+	return nil
 }
 
 // DatabaseHasAccount reports whether the database file at dbPath holds a local account (ADR-0052). It only reads:

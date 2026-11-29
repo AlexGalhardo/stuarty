@@ -26529,7 +26529,6 @@
     },
     "/api/v1/keys": {
       "get": {
-        "description": "Network mode only: local mode answers 404.",
         "operationId": "keys.list",
         "responses": {
           "200": {
@@ -26566,7 +26565,6 @@
         "summary": "List your API keys (a logged-in session only; network mode)"
       },
       "post": {
-        "description": "Network mode only: local mode answers 404.",
         "operationId": "keys.create",
         "requestBody": {
           "content": {
@@ -26650,7 +26648,6 @@
     },
     "/api/v1/keys/{key_id}": {
       "delete": {
-        "description": "Network mode only: local mode answers 404.",
         "operationId": "keys.revoke",
         "parameters": [
           {

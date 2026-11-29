@@ -194,8 +194,8 @@ type Service interface {
 	// serves the bytes.
 	OpenFile(ctx context.Context, ref FileRef) (*File, error)
 
-	// KeyCreate, KeyList and KeyRevoke manage the API keys of network mode, for
-	// a person who logged in; a key cannot call them (SDD-007 section 4.2).
+	// KeyCreate, KeyList and KeyRevoke manage the API keys, for a person who logged in (network mode) or a person
+	// in a privileged browser session (local mode); a key cannot call them (SDD-007 sections 4.2 and 3.11).
 	KeyCreate(ctx context.Context, req KeyCreateRequest) (*KeyCreateResult, error)
 	KeyList(ctx context.Context, req KeyListRequest) (*KeyListResult, error)
 	KeyRevoke(ctx context.Context, req KeyRevokeRequest) (*Key, error)
@@ -446,8 +446,8 @@ type Options struct {
 	Tools *Tools
 	// Doctor is what the diagnostic report learns from the process.
 	Doctor DoctorOptions
-	// Keys stores the API keys of network mode; without one the key operations
-	// answer E_NOT_FOUND, as in local mode.
+	// Keys stores the API keys of the mode: the keys of users in network mode, the keys of the installation in
+	// local mode (SDD-007 section 3.11); without one the key operations answer E_NOT_FOUND.
 	Keys KeyStore
 	// Connections is the registry of the destinations the user connected and the holder of their
 	// credentials; without one the service builds a registry over the store with a vault in the

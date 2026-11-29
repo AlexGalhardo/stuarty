@@ -76,7 +76,9 @@ func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens, extra ...vuke
 	hub := events.New(st, events.Options{})
 	tb.Cleanup(hub.Close)
 
-	svc, err := service.New(service.Options{Store: st, Publish: hub.Publish, Gate: acc})
+	localKeys := auth.NewLocalKeys(st.DB(), nil, nil)
+
+	svc, err := service.New(service.Options{Store: st, Publish: hub.Publish, Gate: acc, Keys: localKeys.Store()})
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -91,7 +93,7 @@ func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens, extra ...vuke
 	deps := &httpapi.Deps{
 		MCP: mcpHandler, Events: hub, Service: svc, Registry: command.Default(), Workspace: dir, Token: canary,
 		Sessions: auth.NewSessions(clk.now), Launch: auth.NewLaunch(clk.now), LauncherSecret: launcherSecret,
-		Now: clk.now, Account: acc, AgentTokens: tokens,
+		Now: clk.now, Account: acc, AgentTokens: tokens, LocalKeys: localKeys,
 	}
 
 	h.app = vukemtest.New(tb, func(opts ...vukem.Option) (*vukem.App, error) {

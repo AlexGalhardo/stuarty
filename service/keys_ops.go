@@ -9,7 +9,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/command"
 )
 
-// Limits of API keys (SDD-007 section 4.2).
+// Limits of API keys (SDD-007 sections 4.2 and 3.11).
 const (
 	keyNameMax         = 60
 	keyDefaultDays     = 90
@@ -18,7 +18,22 @@ const (
 	maxActiveKeys      = 50
 	maxKeyCreations    = 10
 	keyCreationsWindow = time.Hour
+	// maxInstallationKeys is the number of live keys of local mode: one person has fewer scripts than a
+	// server has users (SDD-007 section 3.11 item 4).
+	maxInstallationKeys = 25
 )
+
+// keyPersonHint says where a person manages the keys that a key, the local token or an agent cannot.
+const keyPersonHint = "a person creates, lists and revokes keys in the API keys page of the Stuarty app; the local " +
+	"token, API keys and the agent surfaces cannot manage keys"
+
+// InstallationKeyOwner is the owner of every key of local mode, which has no users. No user id can equal it
+// (SDD-000 section 2), and each mode reads only its own owners (SDD-007 section 3.11 item 3).
+const InstallationKeyOwner = "installation"
+
+// installationScopes are the scopes a key of local mode may hold, when it is made and when it is used: a key
+// is never an administrator and never reads the posts of the blog (SDD-007 section 3.11 item 5).
+var installationScopes = []string{ScopeRead, ScopeEdit, ScopeMedia, ScopeRender}
 
 // Key is an API key as a client sees it: never the secret and never its hash.
 type Key struct {
@@ -59,10 +74,13 @@ type KeyLimitError struct {
 
 func (e *KeyLimitError) Error() string { return "service: a key limit was reached" }
 
-// KeyStore is where the keys of network mode live (SDD-007 section 4.2). The
+// KeyStore is where the keys of one mode live (SDD-007 sections 4.2 and 3.11). The
 // service validates and decides; the store holds the rows and issues the
 // secret, which only the web layer can do because the generator is vukem's.
 type KeyStore interface {
+	// Installation is true for the store of local mode, whose keys belong to the installation
+	// (InstallationKeyOwner), and false for the store of network mode, whose keys belong to users.
+	Installation() bool
 	// CreateKey checks the limits of k and, in the same step, issues the secret
 	// and records the key; it returns *KeyLimitError when a limit is reached.
 	CreateKey(ctx context.Context, k NewKey) (secret string, key Key, err error)
@@ -100,34 +118,62 @@ type KeyRevokeRequest struct {
 	KeyID string `json:"key_id"`
 }
 
-// keyCaller is the check that the three key operations share: a person who
-// logged in, in network mode. A key can never manage keys (T-33), and local
-// mode has no users, so there is nothing to find there.
-func (s *svc) keyCaller(ctx context.Context, method string) (Caller, error) {
-	c, err := s.authorize(ctx, method, "")
-	if err != nil {
-		return Caller{}, err
+// keyCaller is the check that the three key operations share, and the owner of the keys the caller manages. In
+// network mode it is a person who logged in, and the owner is the user. In local mode it is a person in a
+// privileged browser session, and every other caller is E_PRIVILEGED_SESSION before the scope is looked at; the
+// owner is the installation (SDD-007 section 3.11 item 1). A key can never manage keys (T-33, T-300).
+func (s *svc) keyCaller(ctx context.Context, method string) (Caller, string, error) {
+	if s.keys == nil {
+		if _, err := s.authorize(ctx, method, ""); err != nil {
+			return Caller{}, "", err
+		}
+
+		return Caller{}, "", newError(command.CodeNotFound, "API keys are not available here.")
 	}
 
-	if c.OwnerUserID == "" || s.keys == nil {
-		return Caller{}, newError(command.CodeNotFound, "API keys exist in network mode only.")
+	if s.keys.Installation() {
+		return s.installationKeyCaller(ctx, method)
+	}
+
+	c, err := s.authorize(ctx, method, "")
+	if err != nil {
+		return Caller{}, "", err
+	}
+
+	if c.OwnerUserID == "" {
+		return Caller{}, "", newError(command.CodeNotFound, "API keys of users exist in network mode only.")
 	}
 
 	if !c.Browser {
-		return Caller{}, newError(CodeForbidden, "only a person who logged in can manage API keys.").
+		return Caller{}, "", newError(CodeForbidden, "only a person who logged in can manage API keys.").
 			withHint("log in in the browser; a key cannot create, list or revoke keys")
 	}
 
-	return c, nil
+	return c, c.OwnerUserID, nil
+}
+
+// installationKeyCaller is keyCaller of local mode: the studio must be open, the caller must be a person (the
+// order of person()), then the scope read that every person holds.
+func (s *svc) installationKeyCaller(ctx context.Context, method string) (Caller, string, error) {
+	c, err := s.person(ctx, method)
+	if err != nil {
+		return Caller{}, "", err
+	}
+
+	if c.OwnerUserID != "" {
+		return Caller{}, "", newError(command.CodeNotFound, "API keys of the installation exist in local mode only.")
+	}
+
+	return c, InstallationKeyOwner, nil
 }
 
 func (s *svc) KeyCreate(ctx context.Context, req KeyCreateRequest) (*KeyCreateResult, error) {
-	c, err := s.keyCaller(ctx, "KeyCreate")
+	c, owner, err := s.keyCaller(ctx, "KeyCreate")
 	if err != nil {
 		return nil, err
 	}
 
-	days, verr := validateKey(c, &req)
+	days, verr := validateKey(c, &req, s.keys.Installation())
 	if verr != nil {
 		return nil, verr
 	}
@@ -143,13 +189,18 @@ func (s *svc) KeyCreate(ctx context.Context, req KeyCreateRequest) (*KeyCreateRe
 
 	now := s.now()
 
+	maxActive := maxActiveKeys
+	if s.keys.Installation() {
+		maxActive = maxInstallationKeys
+	}
+
 	secret, key, kerr := s.keys.CreateKey(ctx, NewKey{
-		KeyID: s.newIDs("key"), UserID: c.OwnerUserID, Name: req.Name, Scopes: req.Scopes,
+		KeyID: s.newIDs("key"), UserID: owner, Name: req.Name, Scopes: req.Scopes,
 		ProjectID: req.ProjectID, TTL: time.Duration(days) * 24 * time.Hour,
-		Now: now, MaxActive: maxActiveKeys, MaxRecent: maxKeyCreations, Window: keyCreationsWindow,
+		Now: now, MaxActive: maxActive, MaxRecent: maxKeyCreations, Window: keyCreationsWindow,
 	})
 	if limit, ok := errors.AsType[*KeyLimitError](kerr); ok {
-		return nil, keyLimitError(limit, now)
+		return nil, keyLimitError(limit, now, maxActive)
 	}
 
 	if kerr != nil {
@@ -161,7 +212,7 @@ func (s *svc) KeyCreate(ctx context.Context, req KeyCreateRequest) (*KeyCreateRe
 
 // validateKey checks the body of KeyCreate against the creator and returns the
 // lifetime in days. The scopes are sorted and de-duplicated in place.
-func validateKey(c Caller, req *KeyCreateRequest) (int, *Error) {
+func validateKey(c Caller, req *KeyCreateRequest, installation bool) (int, *Error) {
 	if n := len([]rune(req.Name)); n < 1 || n > keyNameMax {
 		return 0, newError(command.CodeValidation, "the name must have 1 to %d characters.", keyNameMax).
 			withPath("name")
@@ -175,6 +226,11 @@ func validateKey(c Caller, req *KeyCreateRequest) (int, *Error) {
 	for _, sc := range req.Scopes {
 		if !slices.Contains(AllScopes, sc) {
 			return 0, newError(command.CodeValidation, "the scope %q is not known.", sc).withPath("scopes")
+		}
+
+		if installation && !slices.Contains(installationScopes, sc) {
+			return 0, newError(command.CodeValidation, "a key of this installation cannot have the %q scope.", sc).
+				withPath("scopes").withHint("choose from %v", installationScopes)
 		}
 
 		if !slices.Contains(c.Scopes, sc) {
@@ -214,12 +270,12 @@ func keyLifetimeCap(admin bool) int {
 }
 
 func (s *svc) KeyList(ctx context.Context, _ KeyListRequest) (*KeyListResult, error) {
-	c, err := s.keyCaller(ctx, "KeyList")
+	_, owner, err := s.keyCaller(ctx, "KeyList")
 	if err != nil {
 		return nil, err
 	}
 
-	keys, lerr := s.keys.ListKeys(ctx, c.OwnerUserID)
+	keys, lerr := s.keys.ListKeys(ctx, owner)
 	if lerr != nil {
 		return nil, internalError()
 	}
@@ -232,13 +288,12 @@ func (s *svc) KeyList(ctx context.Context, _ KeyListRequest) (*KeyListResult, er
 }
 
 func (s *svc) KeyRevoke(ctx context.Context, req KeyRevokeRequest) (*Key, error) {
-	c, err := s.keyCaller(ctx, "KeyRevoke")
+	c, owner, err := s.keyCaller(ctx, "KeyRevoke")
 	if err != nil {
 		return nil, err
 	}
 
-	owner := c.OwnerUserID
-	if slices.Contains(c.Scopes, ScopeAdmin) {
+	if !s.keys.Installation() && slices.Contains(c.Scopes, ScopeAdmin) {
 		owner = ""
 	}
 
@@ -254,7 +309,7 @@ func (s *svc) KeyRevoke(ctx context.Context, req KeyRevokeRequest) (*Key, error)
 	return &key, nil
 }
 
-func keyLimitError(l *KeyLimitError, now time.Time) *Error {
+func keyLimitError(l *KeyLimitError, now time.Time, maxActive int) *Error {
 	if l.Rate {
 		wait := max(l.Oldest.Add(keyCreationsWindow).Sub(now), time.Second)
 		e := newError(CodeRateLimited, "%d keys were created in the last hour; the limit is %d.",
@@ -264,9 +319,9 @@ func keyLimitError(l *KeyLimitError, now time.Time) *Error {
 		return e.withLimit("keys_created_per_hour", l.Recent, maxKeyCreations)
 	}
 
-	e := newError("E_LIMIT_EXCEEDED", "You have %d active keys; the limit is %d.", l.Active, maxActiveKeys).
+	e := newError("E_LIMIT_EXCEEDED", "You have %d active keys; the limit is %d.", l.Active, maxActive).
 		withHint("revoke a key you no longer use")
-	e.Details = map[string]any{"limit": "keys", "value": l.Active, "ceiling": maxActiveKeys}
+	e.Details = map[string]any{"limit": "keys", "value": l.Active, "ceiling": maxActive}
 
 	return e
 }

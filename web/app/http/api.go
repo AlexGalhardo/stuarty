@@ -47,6 +47,9 @@ type Deps struct {
 	// Auth is the credential side of network mode: users, the session guard and
 	// the keys. It is required with Network and unused without it.
 	Auth *auth.Network
+	// LocalKeys is the credential side of the API keys of local mode (SDD-007 section 3.11); nil accepts none, as
+	// before. It is unused in network mode.
+	LocalKeys *auth.LocalKeys
 	// Account is the local account (ADR-0052); nil in network mode, where its routes answer E_NOT_FOUND. With
 	// it, a launch code never privileges a session: only the password does (SDD-007 section 3.9 item 5).
 	Account *account.Manager
@@ -361,6 +364,10 @@ func (h *apiHandler) bearerCaller(w http.ResponseWriter, r *http.Request, header
 	}
 
 	if !ok || !auth.TokenMatches(h.Token, token) {
+		if ok && h.isKey(token) {
+			return h.keyBearer(w, r, token)
+		}
+
 		h.unauthorized(w, r, &service.Error{Code: service.CodeUnauthorized, Message: "the token is not valid."})
 
 		return service.Caller{}, false
@@ -374,6 +381,49 @@ func (h *apiHandler) bearerCaller(w http.ResponseWriter, r *http.Request, header
 	}
 
 	return service.Caller{Actor: actor, Scopes: service.AllScopes}, true
+}
+
+// isKey says whether a bearer credential has the form of an API key of the installation, which this server can check.
+func (h *apiHandler) isKey(token string) bool {
+	return h.LocalKeys != nil && strings.HasPrefix(token, auth.KeyPrefix)
+}
+
+// keyBearer is the caller of an API key of local mode (SDD-007 section 3.11 item 7). A wrong, expired, revoked or
+// other-mode key is the same 401 as a wrong token, with the same body whatever the reason, and no fall back to the
+// cookie. A live key reaches the API and MCP only: it is refused on a page, a static file or an account route.
+func (h *apiHandler) keyBearer(w http.ResponseWriter, r *http.Request, token string) (service.Caller, bool) {
+	caller, err := h.LocalKeys.Caller(r.Context(), token)
+
+	switch {
+	case errors.Is(err, auth.ErrBadKey):
+		h.unauthorized(w, r, &service.Error{Code: service.CodeUnauthorized, Message: "the token is not valid."})
+
+		return service.Caller{}, false
+	case err != nil:
+		web.Fail(w, r, &service.Error{Code: command.CodeInternal, Message: "the key could not be checked."})
+
+		return service.Caller{}, false
+	case !keyRoute(r):
+		web.Fail(w, r, &service.Error{
+			Code: service.CodeForbidden, Message: "a key reaches the API and the MCP endpoint only.",
+			Hint: "use the local token or the app for this route",
+		})
+
+		return service.Caller{}, false
+	}
+
+	return caller, true
+}
+
+// keyRoute says whether a request is one a key of local mode may make: the HTTP API, the MCP endpoint and the
+// OpenAPI document. The path is cleaned the way the router does, so a dot segment reaches no other route.
+func keyRoute(r *http.Request) bool {
+	p := r.URL.Path
+	if p != path.Clean(p) {
+		return false
+	}
+
+	return strings.HasPrefix(p, BasePath+"/") || p == "/mcp" || p == "/openapi.json"
 }
 
 // agentGrant is the grant of a bearer credential that is a live session token.
@@ -549,6 +599,12 @@ func (h *apiHandler) revalidateLocalCaller(r *http.Request) (service.Caller, boo
 		token, ok := auth.Bearer(header)
 		if g, found := h.agentGrant(token, ok); found {
 			return auth.AgentCaller(g, false), true
+		}
+
+		if ok && !auth.TokenMatches(h.Token, token) && h.isKey(token) {
+			caller, err := h.LocalKeys.Caller(r.Context(), token)
+
+			return caller, err == nil && keyRoute(r)
 		}
 
 		if !ok || !auth.TokenMatches(h.Token, token) {

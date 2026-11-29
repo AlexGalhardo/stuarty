@@ -139,6 +139,9 @@ func (s *svc) person(ctx context.Context, method string) (Caller, error) {
 
 // privilegedHints say where a person does what an agent was refused; the method not listed is about approvals.
 var privilegedHints = map[string]string{
+	"KeyCreate": keyPersonHint,
+	"KeyList":   keyPersonHint,
+	"KeyRevoke": keyPersonHint,
 	"RecordingStart": "a person starts a recording in the record dialog of the Stuarty app; the local token, API " +
 		"keys and the agent surfaces cannot start a capture of the screen (ADR-0051)",
 	"RecordingResume": "a person resumes a paused recording in the record dialog of the Stuarty app; resuming " +

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,7 +53,16 @@ func (c *clock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
+// skewClock is the real clock plus an offset a test moves: the clock of the service and of the keys.
+type skewClock struct{ offset atomic.Int64 }
+
+func (c *skewClock) now() time.Time { return time.Now().Add(time.Duration(c.offset.Load())) }
+
+func (c *skewClock) advance(d time.Duration) { c.offset.Add(int64(d)) }
+
 type harness struct {
+	skew   *skewClock
+	keys   service.KeyStore // the keys of local mode, as the owner wires them
 	t      testing.TB
 	app    *vukemtest.App
 	vapp   *vukem.App
@@ -136,7 +146,13 @@ func newHarnessBuilt(
 	hub := events.New(st, eo)
 	tb.Cleanup(hub.Close)
 
-	opts := service.Options{Store: st, Publish: hub.Publish}
+	// The keys of local mode are wired as the owner wires them; with none created, nothing changes (SDD-007 3.11).
+	// Their clock is the real one until a test moves it (skew), so the expiry and the windows of the keys can be
+	// crossed without waiting.
+	skew := &skewClock{}
+	localKeys := auth.NewLocalKeys(st.DB(), skew.now, nil)
+
+	opts := service.Options{Store: st, Publish: hub.Publish, Keys: localKeys.Store(), Now: skew.now}
 	if mutate != nil {
 		mutate(dir, &opts)
 	}
@@ -157,6 +173,8 @@ func newHarnessBuilt(
 		dir:    dir,
 		store:  st,
 		clock:  &clock{t: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)},
+		skew:   skew,
+		keys:   localKeys.Store(),
 	}
 
 	mcpHandler, err := mcp.Handler(svc, mcp.Options{Version: "test"})
@@ -171,6 +189,7 @@ func newHarnessBuilt(
 		Registry:  command.Default(),
 		Workspace: dir,
 		Token:     canary,
+		LocalKeys: localKeys,
 		Sessions: auth.NewSessions(
 			h.clock.now,
 		),
