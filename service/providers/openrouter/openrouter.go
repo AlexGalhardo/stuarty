@@ -7,6 +7,7 @@ import (
 	"context"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
@@ -60,6 +61,7 @@ type modelsAnswer struct {
 			Prompt     string `json:"prompt"`
 			Completion string `json:"completion"`
 		} `json:"pricing"`
+		SupportedParameters []string `json:"supported_parameters"`
 	} `json:"data"`
 }
 
@@ -78,6 +80,7 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 		m := &ans.Data[i]
 		model := providers.Model{
 			ID: m.ID, Name: m.Name, ContextTokens: m.ContextLength, OutputTokens: m.TopProvider.MaxCompletionTokens,
+			NoTools: !slices.Contains(m.SupportedParameters, "tools"),
 		}
 
 		if model.Name == "" {

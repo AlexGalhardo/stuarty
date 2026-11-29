@@ -56,6 +56,8 @@ func (e *StepError) Error() string { return "agenthost: the model request ended:
 // budget, the call through the gate of the connection, and the settlement with the real usage.
 type ModelGateway interface {
 	Step(ctx context.Context, in StepRequest) (StepOutcome, error)
+	// Ended is told that the session of a budget request ended, whatever the state of the request.
+	Ended(budgetRequest string)
 }
 
 // providerState is what a provider session holds besides the common state.

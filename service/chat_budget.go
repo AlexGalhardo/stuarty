@@ -260,6 +260,78 @@ func (s *svc) ChatBudgetLeft(ctx context.Context, sess *ChatStepSession) (int64,
 	return max(sess.BudgetMicros-used, 0), nil
 }
 
+// chatBudgetWithdraw rejects the request of a budget that no session waits for, so a person is not asked to approve
+// a chat that is gone. A request that was decided is left as it is, and nothing is written. It tells the session
+// nothing: it ended, or never started.
+func (s *svc) chatBudgetWithdraw(ctx context.Context, requestID string) {
+	// Read first: a session that ends because its request was rejected ends inside the hooks of that commit.
+	if row, err := s.store.Approvals().GetRequest(ctx, requestID); err != nil || row.State != approval.StatePending {
+		return
+	}
+
+	if err := s.store.Write(ctx, func(ctx context.Context, tx Tx) error {
+		row, err := tx.Approvals().GetRequest(ctx, requestID)
+		if err != nil {
+			return err
+		}
+
+		const why = "the chat ended before its budget was decided"
+
+		now := s.nowMs()
+
+		ok, err := tx.Approvals().Decide(ctx, row.ID, approval.StateRejected, "system", "", why, now)
+		if err != nil || !ok {
+			return err
+		}
+
+		row.State, row.DecidedBy, row.Reason, row.DecidedMs = approval.StateRejected, "system", why, &now
+		view := approval.View(&row)
+
+		tx.AfterCommit(func() {
+			s.emit(Event{Type: EventApprovalDecided, Approval: &view, Owner: row.OwnerUserID, At: s.now()})
+		})
+
+		return s.auditApproval(ctx, tx, now, "system", "approval.cancel", &row, map[string]any{"reason": why})
+	}); err != nil {
+		s.log.WarnContext(ctx, "the budget request of a chat that ended was not withdrawn", "error", err)
+	}
+}
+
+// sweepChatBudgets withdraws the budget requests a dead server left waiting: their sessions ended with it.
+func (s *svc) sweepChatBudgets(ctx context.Context) {
+	var ids []string
+
+	for {
+		rows, total, err := s.store.Approvals().ListRequests(ctx, approval.Filter{
+			State: approval.StatePending, Offset: len(ids), Limit: maxApprovalLimit,
+		})
+		if err != nil {
+			s.log.WarnContext(ctx, "the budget requests of the last run were not read", "error", err)
+
+			return
+		}
+
+		for i := range rows {
+			id := ""
+			if rows[i].Kind == KindChatSession {
+				id = rows[i].ID
+			}
+
+			ids = append(ids, id)
+		}
+
+		if len(rows) == 0 || len(ids) >= total {
+			break
+		}
+	}
+
+	for _, id := range ids {
+		if id != "" {
+			s.chatBudgetWithdraw(ctx, id)
+		}
+	}
+}
+
 // sweepChatSteps settles, at their estimate, the steps a dead server left reserved: no live session owns them, and
 // the provider may have billed the request. It runs once at start-up (SDD-015 section 12).
 func (s *svc) sweepChatSteps(ctx context.Context) {

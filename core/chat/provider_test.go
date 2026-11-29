@@ -61,6 +61,31 @@ func TestClipToolResult(t *testing.T) {
 	}
 }
 
+func TestDropResultsDropsTheOldestUntilItFits(t *testing.T) {
+	t.Parallel()
+
+	mark := len(DroppedResult)
+
+	for _, tc := range []struct {
+		total int
+		old   []int
+		limit int
+		n     int
+		fits  bool
+	}{
+		{100, []int{50}, 100, 0, true},
+		{2000, []int{1000 + mark, 500 + mark}, 1000, 1, true},
+		{2000, []int{1000 + mark, 500 + mark}, 600, 2, true},
+		{2000, []int{1000 + mark}, 600, 1, false},
+		{2000, []int{1, 1000 + mark}, 1000, 2, true},
+		{2000, nil, 1000, 0, false},
+	} {
+		if n, fits := DropResults(tc.total, tc.old, tc.limit); n != tc.n || fits != tc.fits {
+			t.Errorf("DropResults(%d, %v, %d) = %d, %v", tc.total, tc.old, tc.limit, n, fits)
+		}
+	}
+}
+
 func TestClassifyCall(t *testing.T) {
 	t.Parallel()
 

@@ -48,6 +48,8 @@ type ModelView struct {
 	PriceSource string `json:"price_source"`
 	// Capability is the hint of the adapter: text, image, voice or empty (SDD-016 section 2.2).
 	Capability string `json:"capability,omitempty"`
+	// NoTools is true when the catalogue says the model takes no tools: a provider chat refuses it.
+	NoTools bool `json:"no_tools,omitempty"`
 }
 
 // ProviderModelsResult is the catalogue of a connection, read from its provider.
@@ -171,7 +173,7 @@ func (s *svc) ProviderModels(ctx context.Context, req ProviderModelsRequest) (*P
 		price, source := provider.ResolvePrice(user, m.Price)
 		v := ModelView{
 			ID: m.ID, Name: m.Name, ContextTokens: m.ContextTokens, OutputTokens: m.OutputTokens, PriceSource: source,
-			Capability: m.Capability,
+			Capability: m.Capability, NoTools: m.NoTools,
 		}
 
 		if source != provider.SourceNone {
