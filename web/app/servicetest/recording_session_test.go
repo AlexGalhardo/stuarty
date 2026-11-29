@@ -43,7 +43,7 @@ func (r *recEnv) sessionIsActive(t *testing.T, session string) {
 }
 
 // leaveSession is every way a recording leaves a session without becoming part of it.
-func leaveSession(r *recEnv, t *testing.T) map[string]func(session string) {
+func leaveSession(t *testing.T, r *recEnv) map[string]func(session string) {
 	t.Helper()
 
 	cancel := func(ctx context.Context, id string) {
@@ -84,18 +84,18 @@ func leaveSession(r *recEnv, t *testing.T) map[string]func(session string) {
 }
 
 func TestARecordingThatLeavesAnEmptySessionKeepsIt(t *testing.T) {
-	for name := range leaveSession(nil, t) {
+	for name := range leaveSession(t, nil) {
 		t.Run(name, func(t *testing.T) {
 			r := newRecEnv(t)
 			session := r.emptySession(t)
-			leaveSession(r, t)[name](session)
+			leaveSession(t, r)[name](session)
 			r.sessionIsActive(t, session)
 		})
 	}
 }
 
 func TestARecordingThatLeavesASessionWithATextKeepsIt(t *testing.T) {
-	for name := range leaveSession(nil, t) {
+	for name := range leaveSession(t, nil) {
 		t.Run(name, func(t *testing.T) {
 			r := newRecEnv(t)
 			session := r.emptySession(t)
@@ -106,7 +106,7 @@ func TestARecordingThatLeavesASessionWithATextKeepsIt(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			leaveSession(r, t)[name](session)
+			leaveSession(t, r)[name](session)
 			r.sessionIsActive(t, session)
 		})
 	}
@@ -114,7 +114,7 @@ func TestARecordingThatLeavesASessionWithATextKeepsIt(t *testing.T) {
 
 // Another take of the session still enters it, whatever happens to the first one.
 func TestAnotherRecordingOfTheSessionIsStillConfirmed(t *testing.T) {
-	for name := range leaveSession(nil, t) {
+	for name := range leaveSession(t, nil) {
 		for _, review := range []string{"pending", "dismissed"} {
 			t.Run(name+" beside a "+review+" take", func(t *testing.T) {
 				r := newRecEnv(t)
@@ -129,7 +129,7 @@ func TestAnotherRecordingOfTheSessionIsStillConfirmed(t *testing.T) {
 					}
 				}
 
-				leaveSession(r, t)[name](session)
+				leaveSession(t, r)[name](session)
 
 				got, err := r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: wanted})
 				if err != nil || got.Review != "added" || got.ProjectID != session {
@@ -160,8 +160,8 @@ func TestARecordingStillToComeKeepsItsSession(t *testing.T) {
 
 	running := r.emptySession(t)
 	old := r.readyIn(t, running)
-	leaveSession(r, t)["deleted"](uploading)
-	leaveSession(r, t)["deleted"](planned)
+	leaveSession(t, r)["deleted"](uploading)
+	leaveSession(t, r)["deleted"](planned)
 
 	live := r.start(t, running)
 	if _, err = r.svc.RecordingCancel(personCtx(), service.RecordingRef{ID: old}); err != nil {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,8 +85,21 @@ func (s *svc) changeProduction(
 	return head, change, nil
 }
 
-func isActiveTimeline(r ItemRow) bool {
-	return r.Kind == string(project.Timeline) && r.State != ProjectTrashed
+// keptTimeline answers a request for the first timeline only with the active one the project already has, and writes
+// nothing. It is nil when the item has to be added. The caller runs it in the transaction that adds the item.
+func keptTimeline(req *ProjectItemAddRequest, rows []ItemRow) *productionChange {
+	if !req.onlyFirstTimeline {
+		return nil
+	}
+
+	i := slices.IndexFunc(rows, func(r ItemRow) bool {
+		return r.Kind == string(project.Timeline) && r.State != ProjectTrashed
+	})
+	if i < 0 {
+		return nil
+	}
+
+	return &productionChange{rows: rows, itemID: rows[i].ID}
 }
 
 func idsOf(rows []ItemRow) []string {
@@ -175,10 +189,8 @@ func (s *svc) ProjectItemAdd(ctx context.Context, req ProjectItemAddRequest) (*P
 
 	head, change, err := s.changeProduction(ctx, c, "project.item.add", req.ProjectID, req.DryRun,
 		func(ctx context.Context, tx Tx, head *ProductionHead, rows []ItemRow) (*productionChange, error) {
-			if req.onlyFirstTimeline {
-				if i := slices.IndexFunc(rows, isActiveTimeline); i >= 0 {
-					return &productionChange{rows: rows, itemID: rows[i].ID}, nil
-				}
+			if kept := keptTimeline(&req, rows); kept != nil {
+				return kept, nil
 			}
 
 			if v := project.CheckRoom(coreItems(rows), project.Kind(req.Kind)); v != nil {
@@ -194,11 +206,7 @@ func (s *svc) ProjectItemAdd(ctx context.Context, req ProjectItemAddRequest) (*P
 			switch project.Kind(req.Kind) {
 			case project.Text:
 				it.Body = req.Text
-				it.TextKind = req.TextKind
-
-				if it.TextKind == "" {
-					it.TextKind = string(writing.DefaultKind)
-				}
+				it.TextKind = cmp.Or(req.TextKind, string(writing.DefaultKind))
 			case project.Timeline:
 				// The first timeline of a project has the id of the project (SDD-005 section 5.12), also when it
 				// is added after the project was made (epic 56): the rows, the URLs and the logs that name a
