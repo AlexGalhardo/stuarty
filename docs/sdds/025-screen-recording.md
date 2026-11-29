@@ -530,3 +530,18 @@ Surfaces:
 2. **Active recording stage**: live timer, pause/resume/stop/cancel controls, audio level meters, and `useUnsavedGuard` protection against accidental navigation while capturing.
 3. **Post-take review & polish stage**: confirms and places the take, offers one-click polish actions (layout, background, auto-zoom/cursor polish via existing core commands), and provides direct links to open the take in `/editor/{project_id}` (full document navigation), export, or promote to a project.
 4. **Recent recordings**: workspace-wide list from `GET /api/v1/recordings` with status, duration, source kind, direct link to `/editor/{project_id}`, and delete action.
+
+### 21.4 Limits and free space of a running recording
+
+While a recording is `recording` or `paused`, the `Recording` carries `limits`: `max_seconds` (`STUARTY_MAX_RECORDING_SECONDS`, 14,400 by default), `max_bytes` (`STUARTY_MAX_IMPORT_BYTES`), `min_free_bytes` (`STUARTY_MIN_FREE_BYTES`) and, when the disk of the workspace can be read, `free_bytes`. It is absent once the recording ended. It is the same value on HTTP, the CLI (`recording:show`, `recording:list`) and MCP (`job_get` with `recordings`); it adds no operation and no name to SDD-000. The studio page draws the free space and the longest recording from it and computes no limit.
+
+### 21.5 Where the frames and the specification differ
+
+The order of `AGENTS.md` section 10 applies: a specification wins over a frame on behaviour; the frame is fixed in its own change.
+
+- **Frame 24a, Gradiente and Formato 9:16.** D-166 removes the gradient and the corner radius of the recording background, so the page offers a plain colour or none. Recording has no output format (the format of a take is the size of its source), so the page draws no Formato control.
+- **Frame 24b, the table of every system.** The page shows one row of facts for the system it runs on, from what the service (`RecordingSources`) or the browser (capability, Permissions API) reports. It does not draw a table of other systems.
+- **Frame 24c, marked takes.** A person marks a take with `RecordingMark` (`good`, `bad`, `mistake`); the marks come back in `marks`.
+- **Frame 24d, confirm entry into the project.** It belongs to the flow inside a project, where the take waits for a person to add it. On `/record` the take is already in its standalone session, so the page goes to the polish stage; "Save to project" there is `StandalonePromote`.
+- **Frame 24e, an agent prepared the recording.** Native capture only: `RecordingPrepare` needs a listed source. Nothing is captured until a person presses Start (ADR-0051).
+- **Previews.** The level of a microphone and the preview of a camera before recording come from the browser streams the person starts with a button, are shown and are never stored; the desktop helper reports levels only while it records.
