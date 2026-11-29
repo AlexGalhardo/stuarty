@@ -205,6 +205,18 @@ Every UI epic in this section updates `docs/design/final/stuarty-redesign-final-
 | [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 (given, D-168) | TODO (task 1 done 2026-11-29) |
 | [121](121-local-models-page.md) | Local models page: local tools and models, with their size, licence and state, and the install | M | none | TODO |
 
+### 1.11 Follow-ups of author decision D-168
+
+Each epic starts with its specification. `122` and `123` both change SDD-015 and the provider chat, so they run one after the other. So do `125` and `126` (the recording operations and the Record page), `119` and `124` (the paid tasks of the providers), and `123` and `124` (the connections and SDD-016). Edits to shared files are ordered as `.agents/rules/plans.md` section 4 says.
+
+| Epic | Title | Size | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| [122](122-daily-limit-of-chat-rules.md) | A daily limit of a chat rule that also counts what is left of each open budget | M | 107 | TODO |
+| [123](123-stored-model-catalogue.md) | A model catalogue stored with its date, so prices survive a restart | L | 107, 109 | TODO |
+| [124](124-hosts-of-an-existing-connection.md) | Change the file hosts of an existing connection, and fetch a paid video again | L | 109, 119 | TODO |
+| [125](125-format-of-a-standalone-recording.md) | Choose the format of a standalone recording | M | 117 | TODO |
+| [126](126-move-a-recording-session-to-a-project.md) | Take an edited recording session to a project, with its edit and history | XL | 117 | TODO |
+
 ## 2. Dependency graph
 
 ```text
