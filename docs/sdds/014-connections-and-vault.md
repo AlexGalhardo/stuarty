@@ -3,7 +3,7 @@
 - Status: Draft (2026-11-19). Written by epic 04; the code follows in the same epic.
 - Depends on: ADR-0032 (outbound only to connected destinations), ADR-0033 (the vault), ADR-0019, ADR-0020, SDD-000 (names), SDD-007 (threat model, scope matrix, secrets, outbound paths)
 - Implements: PRD-003 RF-206, RF-216, RF-220, NFR-046; PRD-002 RF-130, RF-137
-- Owner area: `service/vault/`, `service/connections/`, `internal/outbound/`, the connection controllers, commands and tool in `web/app/`, the Connections page
+- Owner area: `service/vault/`, `service/connections/`, `internal/outbound/`, the connection controllers, commands and tool in `web/app/`, the Connections page; `core/connection/`, `service/connectors/` and `service/mcpclient/` (section 14, epic 110)
 
 ## Contents
 
@@ -20,6 +20,7 @@
 11. Tests
 12. Google sign-in on a server (epic 24)
 13. Sign-in credentials and their refresh (epic 12)
+14. Google Drive, Figma and external MCP servers (epic 110)
 
 ## 1. Overview
 
@@ -218,3 +219,134 @@ A connection to an AI provider can be made by a sign-in in the browser (SDD-016 
 - **Who may.** Beginning, completing and removing a sign-in are for a privileged browser session (`Caller.Browser`); an agent, the CLI and the local token read that the connection exists (`ConnectionList`, `ProviderSignInList`) and cannot start, complete or remove one (T-75).
 
 The rows of SDD-007 are T-75 (a stolen or replayed state), T-76 (interception of the code), T-77 (a token in a log, a result or a file) and T-78 (a refresh race).
+
+## 14. Google Drive, Figma and external MCP servers (epic 110)
+
+Three kinds of connection join the registry of section 2: `google_drive`, `figma` and `mcp_server`. They are the destinations of D-160: files from the user's Drive, frames from the user's Figma files, and the tools of creative MCP servers the user runs. The user brings their own access (ADR-0035): their own Google Cloud project, their own Figma app or personal access token, their own MCP server. No central Stuarty service is involved, and nothing is bundled or installed (ADR-0032, ADR-0033).
+
+Status of this section: the rules, the pure validation (`core/connection`), the three connectors (`service/connectors/gdrive`, `service/connectors/figma`, `service/mcpclient`) and the internal service code are written by epic 110 tasks 1 to 4. The operations of section 14.6 are named here and wired to the surfaces by task 5; until then no surface offers them and `Manager.Kinds` does not list the three kinds. The attachment of external servers to hosted agent sessions (section 14.5) is specified and not implemented.
+
+### 14.1 The three kinds
+
+| Kind | `endpoint` | Default `hosts` | `accepts` | Credential document (the vault entry, section 14.7) |
+| --- | --- | --- | --- | --- |
+| `google_drive` | `https://www.googleapis.com` | `www.googleapis.com`, `oauth2.googleapis.com` | `image`, `video`, `audio`: what Drive may receive, an export | `stuarty-gdrive` |
+| `figma` | `https://api.figma.com` | `api.figma.com`; the host of the rendered images is **not** a default (section 14.3) | `image`, `document` | `stuarty-figma` |
+| `mcp_server` | the URL of the server for the transport `http`; the placeholder `http://localhost/` for `stdio` (a stdio server never receives the gated client, so the host is never dialled) | the host of the URL; `localhost` for `stdio` | `text`, `image`, `metadata`, `document`: what a tool call may be given | `stuarty-mcp-server` |
+
+- The hosts of a `google_drive` connection are exactly the two above (plus a loopback host, for the fake server of a test). A host that Google does not document is refused when the connection is created: no wildcard, no other host (D-166). The browser of the person opens `accounts.google.com`; the server never does, so it is not a host of the connection.
+- The hosts of a `figma` connection are `api.figma.com` plus the render host the person adds, a DNS name that is not loopback (section 14.3).
+- Every request of the three goes through `connections.Manager.With` and so through the gate of section 6, with the exact host, at every request and every redirect (none is followed). A host learned from a response is never added to a list, and is never dialled unless a person already listed it.
+- These kinds count in the 50 connections of section 2, and at most 16 of them are `mcp_server`.
+
+### 14.2 Google Drive
+
+Read on 2026-11-28 from the pages of Google under `developers.google.com/workspace/drive/api/`: `reference/rest/v3/files/list`, `reference/rest/v3/files/get`, `reference/rest/v3/files` (the resource), `guides/search-files`, `guides/fields-parameter` and `guides/manage-uploads`. The OAuth endpoints are those the YouTube connector already uses (SDD-020 section 6): authorize `https://accounts.google.com/o/oauth2/v2/auth` (opened by the browser of the person), token `https://oauth2.googleapis.com/token`.
+
+- **Sign-in.** The authorization code flow with PKCE of section 13, with the person's own client id and secret, for the access the person chose:
+
+  | Choice | Scopes asked | Used for |
+  | --- | --- | --- |
+  | browse and import (default) | `https://www.googleapis.com/auth/drive.readonly` | list and download any file the account can read |
+  | also export | `https://www.googleapis.com/auth/drive.readonly` and `https://www.googleapis.com/auth/drive.file` | the upload of a finished export; `drive.file` reaches only the files the app created |
+
+  The choice is the member `allow_export` of the credential document and nothing in a request can raise it. With `allow_export` false the upload is refused before any request (`ErrExportDisabled`). Both scopes are among those the pages of `files.list` and `files.get` accept; the page that explains the scopes (`guides/choose-scopes`) answered 404 on the day it was read, so which scopes are restricted and need Google's security review is not confirmed here.
+- **List.** `GET https://www.googleapis.com/drive/v3/files` with `q`, `pageSize`, `pageToken`, `fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum)`, `supportsAllDrives=true` and `includeItemsFromAllDrives=true`. The query is built by `core/connection` (`DriveQuery`): `'<folder id>' in parents` when a folder is named, `trashed = false`, and `name contains '<text>'` when the person searched; a backslash and a single quote in a value are escaped with a backslash, as the guide shows. The page size is 1 to 100 (default 50; the documented maximum is 1000). The answer is read to at most 4 MiB. The product keeps the folders (`application/vnd.google-apps.folder`) and the files whose `mimeType` starts with `video/`, `image/` or `audio/`; it filters on the client because the pages read do not show which operators the `mimeType` term accepts. A Google Docs, Sheets or Slides file (`application/vnd.google-apps.*`) is never importable: the page of `files.get` says it cannot be downloaded with `alt=media`. The documentation read does not name an alias for the top folder of a Drive, so with no folder the list is a search across the whole Drive.
+- **Download.** `GET /drive/v3/files/{id}?fields=id,name,mimeType,size,md5Checksum,trashed,capabilities/canDownload&supportsAllDrives=true`, then `GET /drive/v3/files/{id}?alt=media&supportsAllDrives=true`. The file is refused when it is a folder, not video, image or audio, trashed, not downloadable, or when its `size` is above the import ceiling (`STUARTY_MAX_IMPORT_BYTES`, section 10 of SDD-000). The stream is read through a limit of one byte more than the ceiling, so a server that lies about the size is still cut. The bytes go to the caller's writer and from there through the normal ingest (SDD-011) with the origin `imported` and the source `google_drive:<file id>`.
+- **Upload (export).** `POST https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable` with the metadata `{"name": "...", "parents": ["<folder id>"]}` and the headers `X-Upload-Content-Type` and `X-Upload-Content-Length`; the `Location` header of the `200` answer is the session address, which must be on the host of the upload address (any other host ends the upload); then `PUT` to the session address with `Content-Range: bytes first-last/total` in chunks of 8 MiB (a multiple of 256 KiB, as the page requires); `308` asks for the next chunk and `200` or `201` ends it. A chunk that fails is not resent blindly: the upload asks for the state with an empty `PUT` and `Content-Range: bytes */total` and resumes from the `Range` of the `308`, up to 5 times. The pages read do not say that `parents` is accepted in the metadata of an upload (the resource page lists it as a field of the file): the connector sends it, and a refusal by Drive is reported as it is.
+- **The approval gate (ADR-0032).** An upload writes outside the machine, so it waits for a person: `DriveExport` is a job of the approvable kind `drive.export` (SDD-015 section 5) that is `waiting_approval` until a person, or a rule a person wrote, approves it, whoever asked, an agent included. The connector refuses to upload without proof of that approval: `gdrive.Upload` takes an `Approval` that only `gdrive.Approved(id)` makes, called by the runner of the approved job, and a zero `Approval` is `ErrNotApproved` before any request is built (T-223). A library asset has no project and a job of the queue belongs to one today: task 5 decides whether the job of an asset takes the project of the export or a project-independent form, and records it here.
+- **Test of the connection.** A list of one file (`pageSize=1`, `fields=files(id)`): it proves the sign-in works and reads no name.
+- **Errors.** A Drive answer becomes a kind (`auth` for 401 and for 403 with no quota reason, `quota` for 403 `rateLimitExceeded` or `userRateLimitExceeded` and for 429, `not_found` for 404, `invalid` for another 4xx, `unavailable` for 5xx and for a network failure) and a short reason code; the body of the answer is never in an error, a log or a result.
+
+### 14.3 Figma
+
+Read on 2026-11-28 from the pages of Figma under `developers.figma.com/docs/rest-api/`: `file-endpoints`, `oauth-apps`, `personal-access-tokens`, `scopes`, `users-endpoints` and `file-node-types`.
+
+- **Sign-in, token.** A personal access token goes in the header `X-Figma-Token`. The token is made on Figma's site with its own scopes; the product needs `file_content:read` and, for the test of the connection, `current_user:read`.
+- **Sign-in, OAuth.** The person's own Figma app. Authorize `https://www.figma.com/oauth` with `client_id`, `redirect_uri`, `scope`, `state`, `response_type=code` and a PKCE `code_challenge` (only `S256`; "highly recommended"). Token: `POST https://api.figma.com/v1/oauth/token`; refresh: `POST https://api.figma.com/v1/oauth/refresh`; both with `Authorization: Basic <base64(client_id:client_secret)>` and a form body, which is why the Figma connector has its own exchange instead of the generic one of section 13 (that one puts the client in the body). An authorization code lasts 30 seconds and an access token 90 days by default; a refresh answers an access token and no new refresh token, and it replaces the access token of that user and app. The scopes asked are `file_content:read` and `current_user:read`. The access token is sent as `Authorization: Bearer <token>`. The tokens live in the vault entry, never in the record. The pages read do not give the sign-in of Figma for Government; its hosts are not supported.
+- **Frames.** `GET https://api.figma.com/v1/files/{key}?depth=2` returns the file: a page is a node of type `CANVAS`, and the frames are the children of a page of type `FRAME`, `SECTION`, `COMPONENT` or `COMPONENT_SET`; the id, name, type and the size of `absoluteBoundingBox` are kept. The answer is read to at most 16 MiB.
+- **Render.** `GET https://api.figma.com/v1/images/{key}?ids=<comma list>&format=png|jpg&scale=<0.01 to 4>` answers `{"err": null or text, "images": {"<node id>": "<url>" or null}}`; a null is a node that failed to render. The product imports `png` and `jpg` only; `svg` and `pdf` are not images of the library. At most 50 ids per request (a limit of this product). Figma renders up to 32 megapixels and scales larger images down.
+- **The image host is not documented.** The pages read name no host for the URLs in `images`, and say only that the assets expire after 30 days. The epic names `figma-alpha-api.s3.us-west-2.amazonaws.com`; no page read confirms it, so it is not a default. The connector downloads an image only when the URL is `https`, has no userinfo, and its host is **exactly** one of the `hosts` of the connection (D-166): a host in a response never widens the list. When the host is not listed, the import fails with the reason `image_host_not_listed` and the host name, cleaned and shown as untrusted text, so that the person can check it against Figma's own documentation and add it to the connection on purpose. Until Figma documents the host this is a question for the author (recorded in `development/QUESTIONS.md`).
+- **No credential to the image host.** The token or the Bearer header is sent to `api.figma.com` only; the request to the image URL carries no `Authorization` and no `X-Figma-Token`. A redirect from the image host is returned to the caller, not followed (section 6).
+- **The download** is read through a limit of 64 MiB (a limit of this product: a render is at most 32 megapixels), its first bytes must be those of a PNG or a JPEG whatever the headers say, and the library takes it through the normal ingest with the origin `imported` and the source `figma:<file key>:<node id>`. Adding it to an open image document as a layer is the existing import of a library asset (SDD-021), done by the caller after the asset exists: the connector never edits an image.
+- **Test of the connection.** `GET /v1/me` (scope `current_user:read`); only the status is read, because the fields of the answer are on a page that was not read. A 403 says the token is invalid, expired, or without that scope.
+- **Errors.** As Drive: `auth` for 401 and 403, `not_found` for 404, `invalid` for 400 (the `err` text is not shown), `quota` for 429, `unavailable` for 5xx and for a network failure.
+
+### 14.4 External MCP servers
+
+Read on 2026-11-28: the Model Context Protocol specification of 2025-11-25 (`modelcontextprotocol.io/specification/2025-11-25/` pages `basic/transports`, `basic/lifecycle` and `server/tools`).
+
+**The client.** JSON-RPC 2.0 over two transports:
+
+- **stdio.** The client starts the server as a child process; one JSON message per line on its standard input and output, with no embedded newline; the standard error is for logs only and is never parsed (a tail of 4 KiB is kept for the person); a line on the standard output that is not a JSON message is a protocol failure. Shutdown: the standard input is closed, the client waits 2 seconds, then the whole process tree is killed (a process group on Unix, a job object on Windows).
+- **Streamable HTTP.** Every message is a `POST` to the one endpoint of the connection with `Accept: application/json, text/event-stream` and `Content-Type: application/json`; a request is answered with `application/json` or with a `text/event-stream` that carries the response (both are read); a notification is answered `202`; the header `MCP-Session-Id` that the answer to `initialize` may carry is sent on every later request, with `MCP-Protocol-Version` set to the negotiated version; on `404` for a request that carried a session the client starts a new session once; at the end it sends `DELETE` with the session id and accepts `405`. The legacy HTTP+SSE transport of 2024-11-05 is not supported. Every request goes through `Manager.With`: the host must be in the list of the connection, over `https`, or `http` for loopback (OpenPencil documents `127.0.0.1:<port>/mcp` for its running app). The optional bearer token is the `token` of the credential document.
+
+**The calls.** `initialize` with `protocolVersion` `2025-11-25`, empty capabilities (no `roots`, `sampling` or `elicitation`: a request of the server is answered with the JSON-RPC error `-32601`) and `clientInfo` `{"name": "stuarty", "version": "<version>"}`; the version in the answer must be one the client supports (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`), else the client disconnects; then the notification `notifications/initialized`; `tools/list`, followed through `nextCursor` up to 10 pages and 200 tools; `tools/call` with `name` and `arguments`. Timeouts: 30 seconds to start and to `initialize`, 60 seconds for a call (a request that is not answered is cancelled with `notifications/cancelled` and the connection is closed). A line, a message or an event is at most 1 MiB; a tool result kept for the caller is at most 256 KiB (the rest is cut and says so); a message with another id than the request is ignored, at most 1000 of them.
+
+**Everything an external server says is untrusted text** (SDD-007 section 8, source `network_text`): its name and version, instructions, tool names, titles, descriptions, schemas, annotations and every part of a result. The client returns them as plain strings, cleaned of control, bidirectional and invisible characters and cut to a budget (name 128, title 200, description 1000 characters, 200 tools; a schema is not returned, only its property names); the surfaces delimit them as untrusted text and the Connections page draws them as text nodes (T-222). Tool annotations are the claim of the server (the specification says clients must treat them as untrusted) and are never used to widen what a tool may do. A result part of a type other than `text` (`image`, `audio`, `resource_link`, `resource`) is reported as its type and size and never fetched: a `resource_link` is never dereferenced.
+
+**What may be called.** A connection has `allowed_tools` (at most 100 names of `[A-Za-z0-9_.-]{1,128}`): only those names can be called through Stuarty, and an empty list means none (the person turns tools on after reading their descriptions in the test). `read_only` true refuses, besides, every tool whose annotation `readOnlyHint` is not true, which can only narrow. The rule is `core/connection.CanCall`, and the client applies it to the list it has just read from the server, so a name the server did not list is not called. Calls from the Connections page and the CLI are made by a person only (section 14.6); an agent reaches an external tool only through the attachment of section 14.5.
+
+**Local servers (stdio).** Arbitrary code execution by design, so, as for the agent profile of SDD-017 section 3:
+
+1. Written only by a person in a browser session with the `admin` scope: every other caller gets `E_PRIVILEGED_SESSION` (T-220). A definition is never read from a project, a bundle, a template, a skill or an import.
+2. `command` is one executable: an absolute path of a regular file, resolved when the definition is written (a bare name is looked up once with `exec.LookPath` and the absolute result is stored and shown); a relative path with a separator is refused; at most 1024 characters, no control character; the name of a shell (`sh`, `bash`, `zsh`, `dash`, `fish`, `csh`, `ksh`, `cmd`, `powershell`, `pwsh`) is refused, since it would turn the arguments into a script. `args` are at most 32 strings of at most 1024 characters, no control character, passed as an array and never joined into a line (SDD-007 section 6.1).
+3. The environment of the child is built, not inherited: the allowlist of the platform (`PATH`, `SystemRoot`, `TEMP`, `TMP`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `LANG`, `LC_ALL`) copied from the process, plus the `env` of the definition: at most 16 entries, names of `[A-Z_][A-Z0-9_]{0,63}`, values of at most 1024 characters with no NUL, and no name that starts with `STUARTY_` or `VUKEM_`, is `APP_KEY`, or contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL` or `AUTH`. A credential an MCP server needs is not given through the environment.
+4. The working directory is an empty temporary folder made for the process and removed when it ends; the server is given no path of the workspace.
+5. One process tree per server, killed when the call ends, at the timeouts, when the connection is removed and at shutdown; an orphan is a defect (T-221).
+6. The full command (path and arguments) is shown before it is saved and wherever it is listed. On Windows the process has no console window (`CREATE_NO_WINDOW`).
+7. Stuarty never downloads, installs or starts a server on its own, and looks nothing up on the search path to offer a preset: `op` is also the name of another well-known program, and a name match proves nothing.
+
+**Presets.** `core/connection` lists the presets as data: `openpencil`, `artcraft` and `custom`. A preset names the product, its home page and the transports the documentation confirms, and sets no command and no secret.
+
+| Preset | What the documentation says (read 2026-11-28) | What the preset sets |
+| --- | --- | --- |
+| `openpencil` (`github.com/ZSeven-W/openpencil`, MIT) | the README says the app has a built-in MCP server: stdio through the desktop binary (`--mcp <path>`), and a live HTTP endpoint at `127.0.0.1:<port>/mcp` from the running app; the meaning of `<path>` and the name of the binary are not given | transport `http`, with the address shape `http://127.0.0.1:<port>/mcp` and the port left to the person; for stdio nothing: the person gives the binary and the arguments |
+| `artcraft` (`github.com/storytold/artcraft`, Apache-2.0; home page `getartcraft.com`) | no page read says that ArtCraft serves MCP: its README does not mention it, and a rule of its `AGENTS.md` speaks of an `<app>-cli mcp` entry point without naming a command | no transport, no command, no address: an entry the person fills in, marked `confirmed: false`; the products PhotoCraft and VectorCraft of the epic are not named in the README read |
+| `custom` | any server that follows the specification | nothing |
+
+**The health check (`Test`)** runs `initialize`, `notifications/initialized` and `tools/list`, answers the server name and version, the protocol version and the tool names with their descriptions, all as untrusted text, and closes the connection and the process.
+
+### 14.5 Attachment to hosted agent sessions (specified, not implemented)
+
+A connection of kind `mcp_server` has the setting `share_with_agents`, **off by default** and set only by a person. When it is on, a hosted agent session (SDD-017) may be given the server as an additional MCP server of the session, next to Stuarty's own. Rules for the code that does not exist yet, because it belongs to `service/agenthost/`, which is under review: every external tool call of a session is outside the read-only list of SDD-017 section 14.4, so it waits for the person unless a rule the person wrote covers that exact tool; the server is run by Stuarty (a stdio server under the policy above), never by the agent; the session sees tool names as untrusted text; the panel shows the setting, the server name and the list of enabled tools. `share_with_agents` is carried by the credential document now so that no later migration is needed.
+
+### 14.6 Service operations (reserved names)
+
+The names below are the contract for task 5. They are not yet in the `service.Service` interface and not in the table of SDD-000 section 1 (section 23 of SDD-000 lists them). The pure parts are in `core/connection` and the connectors, so the surfaces add no rule.
+
+| Operation | Scope | What it does |
+| --- | --- | --- |
+| `DriveList` | read | one page of folders and media files of a `google_drive` connection (`connection_id`, `folder_id`, `query`, `cursor`) |
+| `DriveImport` | media | downloads one file into the asset library through the normal ingest |
+| `DriveExport` | render | starts the approval-gated job `drive.export` |
+| `FigmaFrameList` | read | the pages and frames of a file (`connection_id`, `file_key`) |
+| `FigmaFrameImport` | media | renders frames and imports each into the library (`node_ids`, `format`, `scale`) |
+| `McpExtList`, `McpExtToolList` | read | the definitions without any token, and the tools found by the last test, as untrusted text |
+| `McpExtSet`, `McpExtRemove` | admin | writes or removes a definition; `E_PRIVILEGED_SESSION` for stdio unless the caller is a person in a browser session |
+| `McpExtTest` | admin | the health check |
+| `McpExtToolCall` | admin, a person in a browser session | calls one allowed tool with a JSON object as arguments; the result is untrusted text |
+
+A project-limited key is refused for all of them, as in section 5. The error code for a remote failure is added to SDD-000 section 8 together with its strings by task 5 (the catalogue of the page is checked against those strings, so the name is not written there before they exist); until then the internal code reports a kind (`auth`, `quota`, `not_found`, `invalid`, `too_large`, `unavailable`, `not_approved`, `refused`) and a short reason, never a body.
+
+### 14.7 The credential documents
+
+The vault entry of each kind is a JSON document of at most 16 KiB with a `format` member. `core/connection` validates it when the connection is created and again when it is read; one that does not validate is not used. None of it is in a record, a result, a log, an audit row, a job input or the bundle.
+
+| `format` | Members |
+| --- | --- |
+| `stuarty-gdrive` | `client_id`, `client_secret`, `refresh_token` (empty until the sign-in is finished), `allow_export`, `account` (shown on the card) |
+| `stuarty-figma` | `auth` (`token` or `oauth`), then `token`, or `client_id`, `client_secret`, `access_token`, `refresh_token`, `expires_at` (RFC 3339) |
+| `stuarty-mcp-server` | `transport` (`stdio` or `http`), `preset`, `command`, `args`, `env`, `token`, `read_only`, `allowed_tools`, `share_with_agents` |
+
+The definition of a stdio server is kept in the vault with the rest, so that no table changes and it is read through the one place that reads credentials; the view a surface gets is built by the service without `token`.
+
+### 14.8 Tests
+
+| What | Test |
+| --- | --- |
+| Validation of the three kinds and of the definitions | `go test ./core/connection/...` |
+| Drive and Figma against fake servers, with the size caps, the host checks and the approval gate | `go test ./service/connectors/...` |
+| The MCP client over stdio and HTTP with a fake helper built in the repository, and the process policy | `go test ./service/mcpclient/...` |
+| A non-person cannot register a stdio server | `TestSecurity_T220_*` |
+| The threats of SDD-007 section 2 from T-220 | their `TestSecurity_` tests |
