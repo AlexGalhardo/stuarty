@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
@@ -183,18 +184,28 @@ func (s *svc) startProviderSession(
 			"read the models of the connection, or ask a person to set a price on the Connections page")
 	}
 
+	if req.BudgetMicros < 0 {
+		return nil, newError(command.CodeValidation, "the budget of a chat cannot be negative.").
+			withPath("budget_micros").withDetail("reason", "budget_micros")
+	}
+
+	if req.MaxSteps < 0 {
+		return nil, newError(command.CodeValidation, "the steps of a chat cannot be negative.").
+			withPath("max_steps").withDetail("reason", "max_steps")
+	}
+
 	budget := req.BudgetMicros
-	if budget <= 0 {
+	if budget == 0 {
 		budget = defaultChatBudgetMicros
 	}
 
 	id := s.newIDs(chat.SessionPrefix)
-	money := core.Money{Micros: budget, Currency: price.Currency}
+	cost := core.Money{Micros: budget, Currency: price.Currency}
 
 	requestID, approved, err := s.chatBudgetAsk(ctx, c, chatBudgetRequest{
-		SessionID: id, ProjectID: head.ID, ConnectionID: conn.ID, Budget: money,
-		Summary: fmt.Sprintf("Chat with %s, model %s, in a project: up to %d micros of %s for this session.",
-			conn.Kind, safeModel(profile.Model), budget, price.Currency),
+		SessionID: id, ProjectID: head.ID, ConnectionID: conn.ID, Budget: cost,
+		Summary: fmt.Sprintf("Chat with %s, model %s, in a project: up to %s for this session.",
+			conn.Kind, safeModel(profile.Model), money(budget, price.Currency)),
 	})
 	if err != nil {
 		return nil, err
@@ -204,8 +215,12 @@ func (s *svc) startProviderSession(
 		return nil, agentsUnavailable()
 	}
 
+	// The mode is the credential of the connection now, not the one it had when the profile was written.
+	running := *profile
+	running.Mode = mode
+
 	if _, err := s.agents.Start(ctx, agenthost.StartRequest{
-		SessionID: id, ProjectID: head.ID, Profile: *profile, OwnerUserID: c.OwnerUserID, StartedBy: c.Actor,
+		SessionID: id, ProjectID: head.ID, Profile: running, OwnerUserID: c.OwnerUserID, StartedBy: c.Actor,
 		Context: chatContext(head),
 		Budget: agenthost.BudgetInfo{
 			RequestID: requestID, Micros: budget, Currency: price.Currency, MaxSteps: req.MaxSteps, Approved: approved,
@@ -279,7 +294,11 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 	// From here the reservation is settled or released whatever happens to the context: a cancel must not lose it.
 	done := context.WithoutCancel(ctx)
 
-	var res providers.ChatStepResult
+	var (
+		res    providers.ChatStepResult
+		asked  bool
+		echoed bool
+	)
 
 	callErr := s.conns.WithTimeout(ctx, sess.ConnectionID, chatStepTimeout, func(c connections.Credential) error {
 		if refusesChat(conn.Kind, c.SignedIn) {
@@ -288,16 +307,15 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 
 		var cerr error
 
+		asked = true
 		res, cerr = chatter.ChatStep(ctx, c, in.Req)
-		// A server that speaks the protocol may repeat the key it was sent (SDD-016 section 9).
-		if cerr == nil && c.Echoes(res.Text) {
-			res.Text = connections.EchoedAnswer
-		}
+		echoed = cerr == nil && stepEchoes(c, &res)
 
 		return providers.SignInAware(cerr, c)
 	})
 	if callErr != nil {
-		if sent(callErr) {
+		// A connection that could not be opened (removed, or a sign-in that could not be renewed) sent nothing.
+		if asked && sent(callErr) {
 			_ = s.ChatStepSettle(done, sess.ID, in.N, estimate.Micros)
 		} else {
 			_ = s.ChatStepRelease(done, sess.ID, in.N)
@@ -316,9 +334,31 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 		s.log.WarnContext(ctx, "a chat step was not settled", "session", sess.ID, "error", err)
 	}
 
+	// The step was billed and is settled, but nothing of it is kept, shown, run or sent back.
+	if echoed {
+		return agenthost.StepOutcome{}, &agenthost.StepError{Reason: chat.ReasonProviderUnavailable}
+	}
+
 	return agenthost.StepOutcome{
 		Result: res, CostMicros: actual, EstimateMicros: estimate.Micros, Currency: sess.BudgetCurrency,
 	}, nil
+}
+
+// stepEchoes reports whether any part of an answer holds the credential it was asked with (SDD-016 section 13.3): a
+// server that speaks the protocol may repeat the key it was sent. Not only the text: the arguments of a call are
+// written into the project, and the raw turn goes back to the provider.
+func stepEchoes(c connections.Credential, res *providers.ChatStepResult) bool {
+	if c.Echoes(res.Text) || c.Echoes(string(res.Raw)) {
+		return true
+	}
+
+	for _, call := range res.ToolCalls {
+		if c.Echoes(call.ID) || c.Echoes(call.Name) || c.Echoes(string(call.Arguments)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 var errChatSignIn = errors.New("service: a sign-in with ChatGPT cannot run a chat")
@@ -399,7 +439,18 @@ func providerReason(err error) string {
 
 			return chat.ReasonRateLimited
 		case providers.KindBadRequest:
-			return chat.ReasonModelNoTools
+			// Only an unknown model, or one with no place that takes tools, is about the tools. Any other refusal (no
+			// credit, a request that is not valid) is not, and does not end the session.
+			switch {
+			case pe.Status == http.StatusNotFound:
+				return chat.ReasonModelNoTools
+			case pe.Status == http.StatusRequestEntityTooLarge, pe.Code == "context_length_exceeded":
+				return chat.ReasonContextFull
+			}
+
+			return chat.ReasonProviderRefused
+		case providers.KindRefused:
+			return chat.ReasonProviderRefused
 		case providers.KindUnreadable:
 			return chat.ReasonModelUnreadable
 		}

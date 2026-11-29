@@ -91,6 +91,8 @@ const (
 	ReasonStepLimit           = "step_limit"
 	ReasonTimeLimit           = "time_limit"
 	ReasonContextFull         = "context_full"
+	ReasonAnswerCut           = "answer_cut"
+	ReasonProviderRefused     = "provider_refused"
 	ReasonLocalOnly           = "local_only"
 	ReasonSignInNotSupported  = "sign_in_not_supported"
 	ReasonCancelled           = "cancelled"
@@ -109,8 +111,9 @@ var reasonKeys = []string{
 	ReasonConnectionMissing, ReasonNeedsSignIn, ReasonProviderAuth, ReasonRateLimited, ReasonPlanLimit,
 	ReasonProviderUnavailable, ReasonModelNoTools, ReasonModelUnreadable, ReasonPriceUnknown, ReasonBudgetPending,
 	ReasonBudgetExhausted, ReasonBudgetRejected, ReasonCostCeiling, ReasonStepLimit, ReasonTimeLimit,
-	ReasonContextFull, ReasonLocalOnly, ReasonSignInNotSupported, ReasonCancelled, ReasonLocked, ReasonAgentNotFound,
-	ReasonAgentSignInRequired, ReasonAgentProtocol, ReasonAgentNoHTTPMCP,
+	ReasonContextFull, ReasonAnswerCut, ReasonProviderRefused, ReasonLocalOnly, ReasonSignInNotSupported,
+	ReasonCancelled, ReasonLocked, ReasonAgentNotFound, ReasonAgentSignInRequired, ReasonAgentProtocol,
+	ReasonAgentNoHTTPMCP,
 }
 
 // Reasons lists every reason, for the tests of the language files.

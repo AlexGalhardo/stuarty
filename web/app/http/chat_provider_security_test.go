@@ -2,7 +2,9 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -182,6 +184,180 @@ func TestSecurity_T202_ACancelInFlightSettlesTheStepAndResendsNothing(t *testing
 	if reserved, rerr := p.store.Approvals().Reserved(context.Background(), s.ID+":1"); rerr != nil || reserved {
 		t.Fatalf("no reservation may be left open: %v %v", reserved, rerr)
 	}
+
+	// The person cancelled: the panel does not say that the provider did not answer.
+	if notes := p.notices(t, s.ID); !hasNotice(notes, chat.ReasonCancelled) ||
+		hasNotice(notes, chat.ReasonProviderUnavailable) {
+		t.Fatalf("notices = %v, want %s", notes, chat.ReasonCancelled)
+	}
+}
+
+// A saturated estimate does not overflow into a number that fits the budget (SDD-015 section 12).
+func TestSecurity_T202_ASaturatedEstimateNeverFitsTheBudget(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	s := p.started(t, p.createProject(t, "sat"), 100_000, 0)
+
+	reserve, ok := p.svc.(interface {
+		ChatStepReserve(context.Context, *service.ChatStepSession, int, int64) error
+	})
+	if !ok {
+		t.Fatal("the service does not expose the reservation")
+	}
+
+	// The budget given by the caller is not what counts: the approved request is.
+	step := &service.ChatStepSession{
+		SessionID: s.ID, ProjectID: s.ProjectID, ConnectionID: s.ConnectionID,
+		BudgetRequest: s.BudgetRequestID, BudgetMicros: math.MaxInt64, BudgetCurrency: s.BudgetCurrency,
+	}
+
+	if err := reserve.ChatStepReserve(context.Background(), step, 1, 30_000); err != nil {
+		t.Fatal(err)
+	}
+
+	for n, estimate := range []int64{math.MaxInt64, 70_001, -1} {
+		if err := reserve.ChatStepReserve(context.Background(), step, n+2, estimate); err == nil ||
+			!strings.Contains(err.Error(), "budget") {
+			t.Errorf("an estimate of %d with 70000 left = %v, want the budget refusal", estimate, err)
+		}
+	}
+}
+
+// Cancelling while a call waits for the person leaves a result for every call of the step: a provider refuses a
+// history with a call that has none, and the next message would fail (SDD-017 section 14.3).
+func TestProviderChat_ACancelLeavesAResultForEveryCallOfTheStep(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	project := p.createProject(t, "hist")
+
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n == 1 {
+			return providers.ChatStepResult{
+				Finish: providers.ChatFinishToolCalls, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{
+					call("w1", "project_trash", `{"project_id":"`+project+`"}`), call("w2", "project_list", `{}`),
+				},
+			}, nil
+		}
+
+		return providers.ChatStepResult{Text: "ok", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+	}
+
+	s := p.started(t, project, 100_000, 0)
+	p.send(t, s.ID)
+	p.waitAsked(t, s.ID)
+
+	if _, err := p.svc.ChatCancel(person(), service.ChatCancelRequest{SessionID: s.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonCancelled); err != nil {
+		t.Fatal(err)
+	}
+
+	p.waitState(t, s.ID, chat.StateIdle)
+	p.send(t, s.ID)
+	waitTurn(t, p, s.ID)
+
+	answered := map[string]bool{}
+
+	for _, m := range p.fake.seen[1].History {
+		if m.Role == providers.RoleTool {
+			answered[m.ToolCallID] = m.IsError
+		}
+	}
+
+	if !answered["w1"] || !answered["w2"] {
+		t.Fatalf("each call needs an error result after the cancel: %v", answered)
+	}
+}
+
+// A step that was cut, or that gives one id to two calls, runs none of its calls (SDD-007 T-204).
+func TestSecurity_T204_ACutOrAmbiguousStepRunsNoCall(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		switch n {
+		case 1:
+			return providers.ChatStepResult{
+				Finish: providers.ChatFinishLength, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{call("k", "project_list", `{}`)},
+			}, nil
+		case 2:
+			return providers.ChatStepResult{
+				Finish: providers.ChatFinishToolCalls, Usage: usage(),
+				ToolCalls: []providers.ChatToolCall{call("k", "project_list", `{}`), call("k", "project_list", `{}`)},
+			}, nil
+		}
+
+		return providers.ChatStepResult{Text: "half", Finish: providers.ChatFinishLength, Usage: usage()}, nil
+	}
+
+	s := p.started(t, p.createProject(t, "cut"), 100_000, 0)
+	p.send(t, s.ID)
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonModelUnreadable); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, ev := range p.transcript(t, s.ID) {
+		if ev.Kind == chat.KindToolCall {
+			t.Errorf("no call of these steps may run: %+v", ev.Tool)
+		}
+	}
+
+	history := p.fake.seen[1].History
+	if last := history[len(history)-1]; !last.IsError || !strings.Contains(last.Text, "cut") {
+		t.Errorf("the model is told its answer was cut: %+v", last)
+	}
+
+	p.waitState(t, s.ID, chat.StateIdle)
+	p.send(t, s.ID)
+
+	if err := waitNotice(t, p, s.ID, chat.ReasonAnswerCut); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The server reads the exact member, so a call is never classified by one that only looks like it (T-200).
+func TestSecurity_T200_AMemberThatLooksLikeTheActionDoesNotMakeACallARead(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(int, providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		return providers.ChatStepResult{
+			Finish: providers.ChatFinishToolCalls, Usage: usage(),
+			ToolCalls: []providers.ChatToolCall{call("l", "library", `{"action":"write","Action":"list"}`)},
+		}, nil
+	}
+
+	s := p.started(t, p.createProject(t, "look"), 100_000, 0)
+	p.send(t, s.ID)
+
+	if asked := p.waitAsked(t, s.ID); asked.Detail == nil || !slices.Contains(asked.Detail.Operations, "write") {
+		t.Errorf("the card says what the call does: %+v", asked)
+	}
+}
+
+// waitAsked waits for the first permission request of a session: the stored row is not written for that state, the
+// event is.
+func (p *providerChat) waitAsked(t *testing.T, id string) *chat.Permission {
+	t.Helper()
+
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		for _, ev := range p.transcript(t, id) {
+			if ev.Kind == chat.KindPermissionAsked {
+				return ev.Permission
+			}
+		}
+	}
+
+	t.Fatal("no permission request was asked")
+
+	return nil
 }
 
 // Two reservations that together pass the budget cannot both be made (SDD-015 section 12).
@@ -233,21 +409,55 @@ func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t
 
 	const key = "sk-fake-CANARY-1234567890"
 
+	// In the text, in the arguments of a call (which would write it into the project) and in the raw turn (which
+	// would go back to the provider).
+	leaks := []providers.ChatStepResult{
+		{Text: "my key is " + key},
+		{ToolCalls: []providers.ChatToolCall{call("e1", "library", `{"action":"write","body":"`+key+`"}`)}},
+		{Text: "fine", Raw: json.RawMessage(`["` + key + `"]`)},
+	}
+
 	p := newProviderChat(t, false)
 	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
-		if n == 1 {
-			return providers.ChatStepResult{
-				Text: "my key is " + key, Finish: providers.ChatFinishToolCalls, Usage: usage(),
-				ToolCalls: []providers.ChatToolCall{call("e1", "project_list", `{}`)},
-			}, nil
+		if n <= len(leaks) {
+			res := leaks[n-1]
+			res.Usage, res.Finish = usage(), providers.ChatFinishStop
+
+			return res, nil
 		}
 
 		return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
 	}
 
 	s := p.started(t, p.createProject(t, "e"), 100_000, 0)
-	p.send(t, s.ID)
-	waitTurn(t, p, s.ID)
+
+	for n := 1; n <= len(leaks)+1; n++ {
+		p.send(t, s.ID)
+
+		for deadline := time.Now().Add(20 * time.Second); p.fake.calls() < n && time.Now().Before(deadline); {
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		p.waitState(t, s.ID, chat.StateIdle)
+	}
+
+	ended := 0
+
+	for _, note := range p.notices(t, s.ID) {
+		if note == chat.ReasonProviderUnavailable {
+			ended++
+		}
+	}
+
+	if ended != len(leaks) || p.fake.calls() != len(leaks)+1 {
+		t.Fatalf("each echo ends its turn: %d ended, %d calls", ended, p.fake.calls())
+	}
+
+	// Each of them was billed, so each is settled.
+	used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID)
+	if err != nil || used != int64(len(leaks)+1)*140 {
+		t.Fatalf("used = %d, %v; want %d", used, err, (len(leaks)+1)*140)
+	}
 
 	md, err := p.svc.ChatTranscriptGet(person(), service.ChatTranscriptRequest{SessionID: s.ID, Format: "markdown"})
 	if err != nil {
@@ -262,8 +472,13 @@ func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t
 		all.WriteString(ev.Text)
 	}
 
-	for _, m := range p.fake.seen[1].History {
+	for _, m := range p.fake.seen[len(leaks)].History {
 		all.WriteString(m.Text)
+		all.Write(m.Raw)
+
+		for _, c := range m.ToolCalls {
+			all.Write(c.Arguments)
+		}
 	}
 
 	if text := all.String(); strings.Contains(text, key) || strings.Contains(text, "stc_") {

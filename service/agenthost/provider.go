@@ -64,7 +64,9 @@ type providerState struct {
 	history    []providers.ChatMessage
 	steps      int
 	turnCancel context.CancelFunc
-	autoEdits  bool
+	// cancelled is the turn the person cancelled last.
+	cancelled int
+	autoEdits bool
 }
 
 func (s *liveSession) isProvider() bool { return s.req.Profile.Mode.Provider() }
@@ -88,66 +90,68 @@ func (s *liveSession) openProvider(ctx context.Context) error {
 		return s.failStart(&StartError{Reason: ReasonStartFailed, Detail: "the server cannot host a provider session"})
 	}
 
-	secret, revoke, err := o.Tokens.Issue(Grant{
-		SessionID: s.req.SessionID, ProjectID: s.req.ProjectID, Owner: s.req.OwnerUserID, Scopes: GrantScopes(),
-	}, o.Now().Add(s.h.lim.Lifetime))
-	if err != nil {
-		return s.failStart(&StartError{Reason: ReasonStartFailed, Detail: "the session token could not be issued"})
-	}
-
-	client, cerr := newMCPClient(o.MCPURL(), secret)
-	if cerr != nil {
-		revoke()
-
+	// Checked before the session waits, so a server that cannot host it says so at the start.
+	if _, err := newMCPClient(o.MCPURL(), ""); err != nil {
 		return s.failStart(&StartError{Reason: ReasonStartFailed, Detail: "the MCP address is not a loopback one"})
 	}
 
-	s.mu.Lock()
-	if s.state == chat.StateEnded {
-		s.mu.Unlock()
-		revoke()
-		s.save()
-
-		return errEndedWhileStarting()
-	}
-
-	s.revoke = revoke
-	s.prov = &providerState{mcp: client}
-	s.mu.Unlock()
-
-	s.rec.AddSecret(secret)
-
 	if s.req.Budget.Approved {
-		s.becomeIdle()
-	} else {
-		s.rec.Notice(chat.ReasonMessageKey(chat.ReasonBudgetPending))
-		s.save()
+		if err := s.activate(); err != nil {
+			return s.failStart(err)
+		}
+
+		return nil
 	}
+
+	s.rec.Notice(chat.ReasonMessageKey(chat.ReasonBudgetPending))
+	s.save()
 
 	return nil
 }
 
-// becomeIdle moves a session that waited for its budget (or has just opened) to idle and starts its timers.
-func (s *liveSession) becomeIdle() {
+// activate opens a session whose budget is approved: it issues the session token, becomes idle and starts its
+// timers. The token is made here and not when the session was asked for, so the hours a person takes to decide are
+// not taken from its life. It does nothing for a session that is already open or that ended.
+func (s *liveSession) activate() *StartError {
+	o := &s.h.o
+
+	secret, revoke, err := o.Tokens.Issue(Grant{
+		SessionID: s.req.SessionID, ProjectID: s.req.ProjectID, Owner: s.req.OwnerUserID, Scopes: GrantScopes(),
+	}, o.Now().Add(s.h.lim.Lifetime))
+	if err != nil {
+		return &StartError{Reason: ReasonStartFailed, Detail: "the session token could not be issued"}
+	}
+
+	client, err := newMCPClient(o.MCPURL(), secret)
+	if err != nil {
+		revoke()
+
+		return &StartError{Reason: ReasonStartFailed, Detail: "the MCP address is not a loopback one"}
+	}
+
+	s.rec.AddSecret(secret)
+
 	s.mu.Lock()
 
 	next, err := chat.Next(s.state, chat.InputStarted)
 	if err != nil {
 		s.mu.Unlock()
+		revoke()
 
-		return
+		return nil
 	}
 
 	s.state = next
-
-	if s.state != chat.StateEnded {
-		s.idle = time.AfterFunc(s.h.lim.Idle, func() { s.end(chat.EndIdle) })
-		s.life = time.AfterFunc(s.h.lim.Lifetime, func() { s.end(chat.EndTimeout) })
-	}
+	s.revoke = revoke
+	s.prov = &providerState{mcp: client}
+	s.idle = time.AfterFunc(s.h.lim.Idle, func() { s.end(chat.EndIdle) })
+	s.life = time.AfterFunc(s.h.lim.Lifetime, func() { s.end(chat.EndTimeout) })
 	s.mu.Unlock()
 
 	s.rec.State(chat.StateInfo{State: chat.StateIdle})
 	s.save()
+
+	return nil
 }
 
 // BudgetDecided tells a session that waited for its budget what the person decided: approved, it starts to take
@@ -159,7 +163,9 @@ func (h *Host) BudgetDecided(id string, approved bool) {
 	}
 
 	if approved {
-		s.becomeIdle()
+		if serr := s.activate(); serr != nil {
+			_ = s.failStart(serr)
+		}
 
 		return
 	}
@@ -214,13 +220,18 @@ var ErrNotProvider = errors.New("agenthost: the session does not run on a provid
 
 // runProviderTurn is the turn of a provider session.
 func (s *liveSession) runProviderTurn(gen int, blocks []string) {
-	ctx, cancel := context.WithTimeout(s.ctx, chat.MaxTurn)
+	ctx, cancel := context.WithTimeout(s.ctx, min(s.h.lim.Turn, chat.MaxTurn))
+	defer cancel()
 
 	s.mu.Lock()
 	s.prov.turnCancel = cancel
+	early := s.prov.cancelled == gen
 	s.mu.Unlock()
 
-	defer cancel()
+	// The person cancelled between the send and here, when there was nothing to cancel yet.
+	if early {
+		cancel()
+	}
 
 	reason := s.providerLoop(ctx, strings.Join(blocks, "\n\n"))
 
@@ -275,29 +286,61 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 		res := out.Result
 		s.recordStep(prov.steps, &out)
 
-		prov.history = append(prov.history, providers.ChatMessage{
-			Role: providers.RoleAssistant, Text: res.Text, ToolCalls: res.ToolCalls, Raw: res.Raw,
-		})
+		// Two calls with one id cannot each be given their result: nothing of the step runs or is kept.
+		if repeatedID(res.ToolCalls) {
+			return chat.ReasonModelUnreadable
+		}
+
+		cut := res.Finish == providers.ChatFinishLength
+
+		// A provider refuses a history with an empty turn of the model.
+		if res.Text != "" || len(res.ToolCalls) > 0 {
+			prov.history = append(prov.history, providers.ChatMessage{
+				Role: providers.RoleAssistant, Text: res.Text, ToolCalls: res.ToolCalls, Raw: res.Raw,
+			})
+		}
 
 		if len(res.ToolCalls) == 0 {
-			if res.Finish == providers.ChatFinishLength {
-				return chat.ReasonContextFull
+			if cut {
+				return chat.ReasonAnswerCut
 			}
 
 			return ""
 		}
 
+		// Every call gets a result, also after a cancel: a provider refuses a history with a call that has none, and
+		// the next message of the person would fail.
 		for _, call := range res.ToolCalls {
-			result, isErr := s.runToolCall(ctx, call, known)
+			result, isErr := "The person cancelled this message: the call did not run.", true
+
+			switch {
+			case ctx.Err() != nil:
+			case cut:
+				result = "The answer was cut before its calls were complete, so none ran. Write a shorter call."
+			default:
+				result, isErr = s.runToolCall(ctx, prov.steps, call, known)
+			}
+
 			prov.history = append(prov.history, providers.ChatMessage{
 				Role: providers.RoleTool, ToolCallID: call.ID, ToolName: call.Name, Text: result, IsError: isErr,
 			})
-
-			if ctx.Err() != nil {
-				return reasonOf(ctx, ctx.Err())
-			}
 		}
 	}
+}
+
+// repeatedID reports whether two calls of a step have the same id.
+func repeatedID(calls []providers.ChatToolCall) bool {
+	seen := make(map[string]bool, len(calls))
+
+	for _, c := range calls {
+		if seen[c.ID] {
+			return true
+		}
+
+		seen[c.ID] = true
+	}
+
+	return false
 }
 
 // stepMaxTokens is the most a model may write in one step.
@@ -306,13 +349,15 @@ const stepMaxTokens = 4096
 func reasonOf(ctx context.Context, err error) string {
 	var se *StepError
 
+	// The context first: the request that a cancel or the time limit stopped fails as any failed request does, and
+	// the person would read that the provider did not answer.
 	switch {
-	case errors.As(err, &se):
-		return se.Reason
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return chat.ReasonTimeLimit
-	case errors.Is(err, context.Canceled), ctx.Err() != nil:
+	case ctx.Err() != nil:
 		return chat.ReasonCancelled
+	case errors.As(err, &se):
+		return se.Reason
 	}
 
 	return chat.ReasonProviderUnavailable
@@ -342,11 +387,16 @@ func (s *liveSession) recordStep(n int, out *StepOutcome) {
 // failure. The server, not the model, decides whether the call needs the confirmation of a person.
 func (s *liveSession) runToolCall(
 	ctx context.Context,
+	step int,
 	call providers.ChatToolCall,
 	known map[string]bool,
 ) (string, bool) {
-	title := "stuarty/" + call.Name
+	name, _ := chat.Clip(chat.CleanText(call.Name), 64)
+	title := "stuarty/" + name
 	action := actionOf(call.Arguments)
+
+	// A provider may use an id again in a later step: the step keeps the event of the earlier call as it is.
+	call.ID, _ = chat.Clip(chat.CleanText(fmt.Sprintf("%d:%s", step, call.ID)), 128)
 
 	s.rec.Tool(Update{Kind: chat.KindToolCall, Tool: &chat.Tool{
 		CallID: call.ID, Title: title, Kind: "other", Action: s.rec.Scrub(action), Status: chat.ToolPending,
@@ -374,6 +424,11 @@ func (s *liveSession) runToolCall(
 		return fail("The person did not allow this call.")
 	}
 
+	// The person may have allowed the call and cancelled the message at the same time.
+	if ctx.Err() != nil {
+		return fail("The person cancelled this message: the call did not run.")
+	}
+
 	s.rec.Tool(Update{
 		Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: call.ID, Status: chat.ToolInProgress},
 		HasTool: map[string]bool{"status": true},
@@ -383,7 +438,9 @@ func (s *liveSession) runToolCall(
 	prov := s.prov
 	s.mu.Unlock()
 
-	text, isErr, err := prov.mcp.callTool(ctx, call.Name, call.Arguments)
+	// A call that began is left to finish: an operation is not stopped half way (SDD-017 section 14.3). It is bounded
+	// by the timeout of the client, and a cancel takes effect when it returns.
+	text, isErr, err := prov.mcp.callTool(context.WithoutCancel(ctx), call.Name, call.Arguments)
 	if err != nil {
 		return fail("The tool could not be reached.")
 	}
@@ -408,15 +465,19 @@ func (s *liveSession) runToolCall(
 // actionOf reads the action member of the arguments, at most 32 characters: the name the server classifies
 // the call by. It decides nothing else.
 func actionOf(args json.RawMessage) string {
-	var a struct {
-		Action string `json:"action"`
-	}
-
-	if json.Unmarshal(args, &a) != nil || len(a.Action) > 32 {
+	// The exact member: decoded into a struct, "Action" would also be read as the action, and a call could be
+	// classified by a member that the server does not run.
+	var members map[string]json.RawMessage
+	if json.Unmarshal(args, &members) != nil {
 		return ""
 	}
 
-	return a.Action
+	var action string
+	if json.Unmarshal(members["action"], &action) != nil || len(action) > 32 {
+		return ""
+	}
+
+	return action
 }
 
 // confirmed asks the person, in the panel, to allow a call that is not a read, unless the person turned the
@@ -437,6 +498,8 @@ func (s *liveSession) confirmed(ctx context.Context, call providers.ChatToolCall
 	p := &pendingPerm{
 		id: s.h.newID(chat.PermissionPrefix), options: opts, title: title, toolKind: "other", callID: call.ID,
 		ch: make(chan permResult, 1), skill: s.rec.Scrub(s.skillNow()), asked: s.h.o.Now().UTC(),
+		// What the call is about, by the allowlist of the card (SDD-017 section 7.1): a title alone does not say it.
+		detail: s.rec.ScrubDetail(chat.ReadDetail(title, call.Arguments)),
 	}
 
 	s.mu.Lock()
@@ -455,7 +518,7 @@ func (s *liveSession) confirmed(ctx context.Context, call providers.ChatToolCall
 
 	s.h.changed()
 	s.rec.Permission(chat.Permission{
-		RequestID: p.id, CallID: p.callID, Title: p.title, ToolKind: p.toolKind, Options: p.options,
+		RequestID: p.id, CallID: p.callID, Title: p.title, ToolKind: p.toolKind, Options: p.options, Detail: p.detail,
 	})
 	s.rec.State(chat.StateInfo{State: chat.StateAwaitingPermission})
 
@@ -514,6 +577,7 @@ func (s *liveSession) finishProviderTurn(gen int, reason string) {
 // cancelProviderTurn cancels the request in flight and the open confirmations of the turn.
 func (s *liveSession) cancelProviderTurn() {
 	s.mu.Lock()
+	s.prov.cancelled = s.turn
 	cancel := s.prov.turnCancel
 	s.mu.Unlock()
 

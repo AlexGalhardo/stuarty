@@ -173,7 +173,7 @@ func (*Adapter) ChatStep(
 		}
 	}
 
-	if len(out.ToolCalls) > 0 {
+	if len(out.ToolCalls) > 0 && out.Finish != providers.ChatFinishLength {
 		out.Finish = providers.ChatFinishToolCalls
 	}
 

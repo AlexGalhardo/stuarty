@@ -174,7 +174,9 @@ func (s *svc) ChatStepReserve(ctx context.Context, sess *ChatStepSession, n int,
 			return err
 		}
 
-		if used+estimate > sess.BudgetMicros {
+		// The budget is the amount that was approved. It is compared by a difference: a saturated estimate added to
+		// what is used would overflow to a negative number, which fits any budget.
+		if estimate < 0 || estimate > req.Estimate.Micros-used {
 			return errBudgetExhausted
 		}
 

@@ -1,6 +1,9 @@
 package chat
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -104,6 +107,46 @@ func TestReasonsAreKnownAndHaveKeys(t *testing.T) {
 
 	if ReasonEnds(ReasonStepLimit) || ReasonEnds(ReasonTimeLimit) || !ReasonEnds(ReasonNeedsSignIn) {
 		t.Error("a limit ends the turn only; a lost connection ends the session")
+	}
+}
+
+// Every reason, and every way a session ends, has a sentence in both languages: without one the panel shows the key.
+func TestEveryReasonAndEndHasASentenceInBothLanguages(t *testing.T) {
+	t.Parallel()
+
+	ends := []EndReason{
+		EndUser, EndExited, EndProtocol, EndTimeout, EndIdle, EndFlood, EndShutdown, EndStartFailed, EndLocked,
+		EndBudgetRejected, EndConnection,
+	}
+
+	for _, file := range []string{"en.json", "pt-BR.json"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "web", "resources", "lang", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var lang struct {
+			UI struct {
+				Failure map[string]string `json:"agent_failure"`
+				Chat    map[string]any    `json:"chat"`
+			} `json:"ui"`
+		}
+
+		if err := json.Unmarshal(raw, &lang); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, r := range Reasons() {
+			if lang.UI.Failure[r] == "" {
+				t.Errorf("%s has no ui.agent_failure.%s", file, r)
+			}
+		}
+
+		for _, e := range ends {
+			if s, _ := lang.UI.Chat["ended_"+string(e)].(string); s == "" {
+				t.Errorf("%s has no ui.chat.ended_%s", file, e)
+			}
+		}
 	}
 }
 
