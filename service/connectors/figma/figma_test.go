@@ -328,7 +328,7 @@ func TestSecurity_T224_AnImageIsFetchedOnlyFromAListedHostAndWithoutTheCredentia
 
 	e, ok := errors.AsType[*Error](err)
 	if !ok || e.Reason != ReasonImageHostNotListed || e.Host != "" {
-		t.Fatalf("an unlisted host: %v (host %q)", err, e.Host)
+		t.Fatalf("an unlisted host: %v", err)
 	}
 
 	if f.count("/img/") != 0 {
@@ -359,6 +359,17 @@ func TestSecurity_T224_AnImageIsFetchedOnlyFromAListedHostAndWithoutTheCredentia
 	_, err = c.Fetch(context.Background(), cred, "https://exa mple.com/x.png")
 	if err == nil {
 		t.Error("a host with a space was accepted")
+	}
+
+	// A listed host gets the request without the token, also when the sign-in is OAuth.
+	for _, secret := range []string{tokenSecret(), oauthSecret("at-canary", "rt", "")} {
+		if _, err := c.Fetch(context.Background(), f.cred(secret, "127.0.0.1"), f.srv.URL+"/img/ok.png"); err != nil {
+			t.Fatal(err)
+		}
+
+		if h := f.last("/img/ok.png").header; h.Get("Authorization") != "" || h.Get("X-Figma-Token") != "" {
+			t.Errorf("the image host was sent a credential: %v", h)
+		}
 	}
 }
 
@@ -426,7 +437,7 @@ func TestOAuthRefreshesAnExpiringTokenWithBasicAuthAndKeepsIt(t *testing.T) {
 	cred.Rotate = func(update func([]byte) ([]byte, error)) error {
 		var err error
 
-		stored, err = update(nil)
+		stored, err = update(cred.Secret)
 
 		return err
 	}

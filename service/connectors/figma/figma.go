@@ -14,7 +14,6 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -28,8 +27,13 @@ const (
 	maxFileBody  = 16 << 20
 	maxJSONBody  = 1 << 20
 	maxErrBody   = 64 << 10
-	maxFrames    = 5000
+	maxFrames    = 5000 // pages and frames together
+	maxName      = 255
 	refreshAhead = 60 * time.Second
+	// defaultLife is the life of an access token whose answer gives none that makes sense, above maxLife
+	// included: it is short, so that the token is renewed and not used after its end.
+	defaultLife = time.Hour
+	maxLife     = 366 * 24 * time.Hour
 	// MaxImageBytes is the largest rendered image kept: Figma renders at most 32 megapixels.
 	MaxImageBytes = 64 << 20
 	// MaxImportBytes is the most one import keeps in all its images.
@@ -121,11 +125,18 @@ func gateError(err error) bool {
 		errors.Is(err, outbound.ErrNotPublic)
 }
 
-// transport turns a failure to reach the network into an error; the refusal of the gate and the end of
-// the context pass through, because the service maps them to their own codes.
+// transport turns a failure to reach the network into an error. The refusal of the gate and the end of
+// the context keep their identity, because the service maps them to their own codes, but not the error
+// that carries them: the text of a *url.Error holds the address, and the address of a rendered image is
+// text of an answer that can carry its own signature.
 func transport(err error) error {
-	if gateError(err) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return err
+	for _, known := range []error{
+		outbound.ErrNoConnection, outbound.ErrDestination, outbound.ErrNotPublic, context.Canceled,
+		context.DeadlineExceeded,
+	} {
+		if errors.Is(err, known) {
+			return known
+		}
 	}
 
 	return fail(KindUnavailable, "network", 0)
@@ -207,16 +218,12 @@ func (c *Client) credential(ctx context.Context, cred connections.Credential) (*
 		return &auth{header: "Authorization", value: "Bearer " + s.AccessToken}, nil
 	}
 
-	if s.RefreshToken == "" {
-		return nil, fail(KindAuth, "needs_sign_in", 0)
-	}
-
-	renewed, err := c.refresh(ctx, cred, &s)
+	token, err := c.refresh(ctx, cred)
 	if err != nil {
 		return nil, err
 	}
 
-	return &auth{header: "Authorization", value: "Bearer " + renewed.AccessToken}, nil
+	return &auth{header: "Authorization", value: "Bearer " + token}, nil
 }
 
 func (c *Client) expiring(expiresAt string) bool {
@@ -229,7 +236,12 @@ func (c *Client) expiring(expiresAt string) bool {
 	return err != nil || !c.cfg.Now().Add(refreshAhead).Before(t)
 }
 
-var reasonCode = regexp.MustCompile(`^[A-Za-z0-9_]{1,40}$`)
+// tokenCodes are the error codes of RFC 6749 section 5.2. A code is matched against the list and not only
+// by its shape, because a client secret can have the shape of a code and an answer can echo it.
+var tokenCodes = map[string]bool{
+	"invalid_request": true, "invalid_client": true, "invalid_grant": true, "unauthorized_client": true,
+	"unsupported_grant_type": true, "invalid_scope": true,
+}
 
 // tokenAnswer is the answer of the token and refresh endpoints (the page oauth-apps, 2026-11-28).
 type tokenAnswer struct {
@@ -272,11 +284,16 @@ func (c *Client) tokenCall(
 
 	var a tokenAnswer
 
-	_ = json.Unmarshal(body, &a)
+	// A member of the wrong type fails the decoding after others were set: none of them is used then.
+	unreadable := json.Unmarshal(body, &a) != nil
+	if res.StatusCode == http.StatusOK && (unreadable || !coreconn.ValidToken(a.AccessToken) ||
+		a.RefreshToken != "" && !coreconn.ValidToken(a.RefreshToken)) {
+		return tokenAnswer{}, fail(KindUnavailable, "unreadable", res.StatusCode)
+	}
 
-	if res.StatusCode != http.StatusOK || a.AccessToken == "" {
+	if res.StatusCode != http.StatusOK {
 		reason := "refused"
-		if reasonCode.MatchString(a.Error) {
+		if !unreadable && tokenCodes[a.Error] {
 			reason = a.Error
 		}
 
@@ -291,30 +308,88 @@ func (c *Client) tokenCall(
 	return a, nil
 }
 
-// refresh renews the access token (POST /v1/oauth/refresh). The answer carries no new refresh token,
-// and the new access token replaces the old one, so it is written to the vault before use.
-func (c *Client) refresh(
-	ctx context.Context,
-	cred connections.Credential,
-	s *coreconn.FigmaSecret,
-) (coreconn.FigmaSecret, error) {
-	a, err := c.tokenCall(ctx, cred.Client, "/v1/oauth/refresh", url.Values{"refresh_token": {s.RefreshToken}}, s)
-	if err != nil {
-		return *s, err
+// refresh returns an access token that is good now, renewed when it has to be (POST /v1/oauth/refresh). A
+// new access token replaces the old one at Figma, so two renewals at once would leave one caller with a
+// dead token. The renewal therefore runs under the lock of the connection, over the document the vault
+// holds at that moment: a second caller finds the token the first one stored, and a sign-in made in the
+// meantime is never overwritten. The new token is in the vault before it is used.
+func (c *Client) refresh(ctx context.Context, cred connections.Credential) (string, error) {
+	var (
+		token    string
+		renewErr error
+	)
+
+	update := func(current []byte) ([]byte, error) {
+		var next []byte
+
+		token, next, renewErr = c.renew(ctx, cred.Client, current)
+
+		return next, renewErr
 	}
 
-	next := *s
-	next.AccessToken = a.AccessToken
-	next.ExpiresAt = c.cfg.Now().Add(time.Duration(a.ExpiresIn) * time.Second).UTC().Format(time.RFC3339)
-
+	var err error
 	if cred.Rotate != nil {
-		err := cred.Rotate(func([]byte) ([]byte, error) { return next.Marshal() })
-		if err != nil {
-			return next, fail(KindUnavailable, "vault", 0)
-		}
+		err = cred.Rotate(update)
+	} else {
+		_, err = update(cred.Secret)
 	}
 
-	return next, nil
+	switch {
+	case renewErr != nil:
+		return "", renewErr
+	case err != nil:
+		return "", fail(KindUnavailable, "vault", 0)
+	default:
+		return token, nil
+	}
+}
+
+// renew returns the access token of a document and, when it had to be renewed, the new document.
+func (c *Client) renew(ctx context.Context, cl connections.Doer, current []byte) (string, []byte, error) {
+	s, ferr := coreconn.ParseFigmaSecret(current)
+
+	switch {
+	case ferr != nil || s.Auth != coreconn.FigmaAuthOAuth:
+		return "", nil, fail(KindAuth, "bad_credential", 0)
+	case s.AccessToken != "" && !c.expiring(s.ExpiresAt):
+		return s.AccessToken, nil, nil
+	case s.RefreshToken == "":
+		return "", nil, fail(KindAuth, "needs_sign_in", 0)
+	}
+
+	a, err := c.tokenCall(ctx, cl, "/v1/oauth/refresh", url.Values{"refresh_token": {s.RefreshToken}}, &s)
+	if err != nil {
+		return "", nil, err
+	}
+
+	doc, err := c.withTokens(s, a)
+
+	return a.AccessToken, doc, err
+}
+
+// withTokens is the document with the tokens of an answer. It is read again before it is returned: a
+// document that cannot be read would lose the sign-in once it replaced the one in the vault.
+func (c *Client) withTokens(s coreconn.FigmaSecret, a tokenAnswer) ([]byte, error) {
+	life := time.Duration(a.ExpiresIn) * time.Second
+	if a.ExpiresIn <= 0 || a.ExpiresIn > int64(maxLife/time.Second) {
+		life = defaultLife
+	}
+
+	s.AccessToken, s.ExpiresAt = a.AccessToken, c.cfg.Now().Add(life).UTC().Format(time.RFC3339)
+	if a.RefreshToken != "" {
+		s.RefreshToken = a.RefreshToken
+	}
+
+	doc, err := s.Marshal()
+	if err != nil {
+		return nil, fail(KindUnavailable, "unreadable", 0)
+	}
+
+	if _, ferr := coreconn.ParseFigmaSecret(doc); ferr != nil {
+		return nil, fail(KindUnavailable, "unreadable", 0)
+	}
+
+	return doc, nil
 }
 
 // Exchange trades the authorization code for tokens (POST /v1/oauth/token) and returns the new
@@ -329,9 +404,13 @@ func (c *Client) Exchange(
 		return nil, fail(KindAuth, "bad_credential", 0)
 	}
 
-	form := url.Values{"redirect_uri": {redirectURI}, "code": {code}, "grant_type": {"authorization_code"}}
-	if verifier != "" {
-		form.Set("code_verifier", verifier)
+	// PKCE is not optional here: without the verifier, a code that was intercepted would be enough.
+	if code == "" || verifier == "" || redirectURI == "" {
+		return nil, fail(KindInvalid, "exchange", 0)
+	}
+
+	form := url.Values{
+		"redirect_uri": {redirectURI}, "code": {code}, "grant_type": {"authorization_code"}, "code_verifier": {verifier},
 	}
 
 	a, err := c.tokenCall(ctx, cred.Client, "/v1/oauth/token", form, &s)
@@ -343,10 +422,7 @@ func (c *Client) Exchange(
 		return nil, fail(KindAuth, "no_refresh_token", http.StatusOK)
 	}
 
-	s.AccessToken, s.RefreshToken = a.AccessToken, a.RefreshToken
-	s.ExpiresAt = c.cfg.Now().Add(time.Duration(a.ExpiresIn) * time.Second).UTC().Format(time.RFC3339)
-
-	return s.Marshal()
+	return c.withTokens(s, a)
 }
 
 // Test implements connections.Connector: GET /v1/me. Only the status is read, because the fields of the
@@ -389,7 +465,7 @@ func refusal(err error) (connections.TestResult, error) {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return connections.TestResult{
 			Status:  e.Status,
-			Message: "Figma does not accept the sign-in: " + e.Kind + ".",
+			Message: "the test of Figma failed: " + e.Kind + ".",
 		}, nil
 	}
 

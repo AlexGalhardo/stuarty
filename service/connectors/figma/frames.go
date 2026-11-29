@@ -12,6 +12,7 @@ import (
 
 	coreconn "github.com/AlexGalhardo/stuarty/core/connection"
 	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/untrusted"
 )
 
 // Frame is a frame, section or component at the top level of a page. The name is text of the file, so
@@ -35,6 +36,8 @@ type Page struct {
 type FileFrames struct {
 	Name  string `json:"name"  untrusted:"true"`
 	Pages []Page `json:"pages"`
+	// Truncated says that the file has more pages or frames than the 5000 that are kept.
+	Truncated bool `json:"truncated"`
 }
 
 type node struct {
@@ -95,31 +98,55 @@ func (c *Client) ListFrames(ctx context.Context, cred connections.Credential, fi
 	return collect(doc.Name, &doc.Document), nil
 }
 
+// cleanName is a name as the product holds it: cleaned of control, bidirectional and invisible characters
+// and cut. It is still untrusted text.
+func cleanName(name string) string {
+	kept, _ := untrusted.Cut(untrusted.Clean(name), maxName)
+
+	return kept
+}
+
+// collect keeps the pages and frames whose id is one (a name that poses as an id is free text), up to
+// maxFrames in all.
 func collect(name string, root *node) FileFrames {
-	out := FileFrames{Name: name}
+	out := FileFrames{Name: cleanName(name)}
 	total := 0
+
+	full := func() bool {
+		out.Truncated = out.Truncated || total == maxFrames
+		total = min(total+1, maxFrames)
+
+		return out.Truncated
+	}
 
 	for i := range root.Children {
 		page := &root.Children[i]
-		if page.Type != "CANVAS" {
+		if page.Type != "CANVAS" || !coreconn.ValidFigmaNodeID(page.ID) {
 			continue
 		}
 
-		p := Page{ID: page.ID, Name: page.Name}
+		if full() {
+			return out
+		}
+
+		p := Page{ID: page.ID, Name: cleanName(page.Name)}
 
 		for j := range page.Children {
 			n := &page.Children[j]
-			if !frameTypes[n.Type] || total >= maxFrames {
+			if !frameTypes[n.Type] || !coreconn.ValidFigmaNodeID(n.ID) {
 				continue
 			}
 
-			f := Frame{ID: n.ID, Name: n.Name, Type: n.Type}
+			if full() {
+				break
+			}
+
+			f := Frame{ID: n.ID, Name: cleanName(n.Name), Type: n.Type}
 			if n.Box != nil {
 				f.Width, f.Height = n.Box.Width, n.Box.Height
 			}
 
 			p.Frames = append(p.Frames, f)
-			total++
 		}
 
 		out.Pages = append(out.Pages, p)
