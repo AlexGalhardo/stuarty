@@ -3,6 +3,7 @@ package agenthost
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -940,15 +941,43 @@ func readPid(t *testing.T, path string) int {
 
 	// The fake agent writes the file before it ends the turn, and the tests read it after the
 	// turn ended.
-	raw, err := os.ReadFile(path)
+	pid, err := readPidWithin(path, 30*time.Second, nil)
 	if err != nil {
-		t.Fatalf("the pid file %s was not written: %v", path, err)
-	}
-
-	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if err != nil {
-		t.Fatalf("the pid file %s is not a pid: %v", path, err)
+		t.Fatalf("the pid file %s: %v", path, err)
 	}
 
 	return pid
+}
+
+// readPidWithin reads the pid in the file. A file that the system still holds for another program
+// (isBusy) or that has nothing in it yet is not ready: it is read again until the limit, and onNotReady,
+// if given, is called before each new try. Any other error is returned at once.
+func readPidWithin(path string, limit time.Duration, onNotReady func()) (int, error) {
+	end := time.Now().Add(limit)
+
+	for {
+		raw, err := os.ReadFile(path)
+		if err == nil && len(strings.TrimSpace(string(raw))) > 0 {
+			pid, convErr := strconv.Atoi(strings.TrimSpace(string(raw)))
+			if convErr != nil {
+				return 0, fmt.Errorf("not a pid: %w", convErr)
+			}
+
+			return pid, nil
+		}
+
+		if err != nil && !isBusy(err) {
+			return 0, err
+		}
+
+		if time.Now().After(end) {
+			return 0, fmt.Errorf("not ready within %v (%v)", limit, err)
+		}
+
+		if onNotReady != nil {
+			onNotReady()
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
 }
