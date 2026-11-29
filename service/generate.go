@@ -412,14 +412,8 @@ func (s *svc) generateImages(ctx context.Context, run JobRun, tasks *imageTaskRu
 			Prompt: cut(req.Prompt, asset.MaxPrompt), CostMicros: originCost(each), Source: "job " + run.ID,
 		})
 		if serr != nil {
-			// A shutdown stopped the store of an image that is paid for: the next run fetches it again.
-			if tasks != nil && imageRunsAgain(ctx, &run) {
-				return JobOutcome{}, ctx.Err()
-			}
-
-			// The lock of the studio stopped it: the run after the sign-in fetches it again.
-			if tasks != nil && s.studioLocked(ctx, run.ID) {
-				return JobOutcome{}, &waitSignInError{ran: true}
+			if again := s.storedLater(ctx, &run, tasks); again != nil {
+				return JobOutcome{}, again
 			}
 
 			out.Notes = append(out.Notes, fmt.Sprintf("image %d was not stored: %s", i+1, serr.Message))
@@ -435,6 +429,21 @@ func (s *svc) generateImages(ctx context.Context, run JobRun, tasks *imageTaskRu
 	done.Repeatable = tasks != nil
 
 	return done, err
+}
+
+// storedLater is the error of a run that could not store an image that is paid for and that another run fetches
+// again: a shutdown or the lock of the studio stopped it, and its task is saved. It is nil otherwise.
+func (s *svc) storedLater(ctx context.Context, run *JobRun, tasks *imageTaskRun) error {
+	switch {
+	case tasks == nil:
+		return nil
+	case imageRunsAgain(ctx, run):
+		return ctx.Err()
+	case s.studioLocked(ctx, run.ID):
+		return &waitSignInError{ran: true}
+	}
+
+	return nil
 }
 
 // billedOutcome is the outcome of a request for images that failed: what the provider charged, or may have charged,

@@ -141,7 +141,8 @@ func TestTheWorkersOfOneQueueNeverStarveTheOther(t *testing.T) {
 
 				for deadline := time.Now().Add(30 * time.Second); !cond(); time.Sleep(5 * time.Millisecond) {
 					if time.Now().After(deadline) {
-						t.Fatalf("%s never happened: %d and %d jobs began", what, h.running("first"), h.running("second"))
+						t.Fatalf("%s never happened: %d and %d jobs began",
+							what, h.running("first"), h.running("second"))
 					}
 				}
 			}
@@ -165,7 +166,9 @@ func TestTheWorkersOfOneQueueNeverStarveTheOther(t *testing.T) {
 
 			workers := map[string]int{service.QueueKindFrame: 4, service.QueueKindGenerate: jobs.MaxGenerations}
 
-			until("every worker of the first queue being busy", func() bool { return h.running("first") == workers[first] })
+			until("every worker of the first queue being busy", func() bool {
+				return h.running("first") == workers[first]
+			})
 			send(second, "second", 1)
 			until("the job of the other queue", func() bool { return h.running("second") == 1 })
 
