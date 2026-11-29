@@ -67,19 +67,29 @@ func (t *httpTransport) post(ctx context.Context, line []byte) (*http.Response, 
 
 	res, err := t.cl.Do(req)
 	if err != nil {
-		switch {
-		case gateError(err):
-			return nil, err
-		case errors.Is(err, context.DeadlineExceeded):
-			return nil, fail(KindTimeout, "http")
-		case errors.Is(err, context.Canceled):
-			return nil, err
-		default:
-			return nil, fail(KindUnavailable, "network")
-		}
+		return nil, transportError(err, fail(KindUnavailable, "network"))
 	}
 
 	return res, nil
+}
+
+// transportError is the error of a request that failed, or of a body that could not be read. The refusal
+// of the gate and the cancel of the caller keep their identity, because the service maps them to their
+// own codes, but not the error that carries them, whose text holds the address. Anything else is other.
+func transportError(err error, other *Error) error {
+	for _, known := range []error{
+		outbound.ErrNoConnection, outbound.ErrDestination, outbound.ErrNotPublic, context.Canceled,
+	} {
+		if errors.Is(err, known) {
+			return known
+		}
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fail(KindTimeout, "http")
+	}
+
+	return other
 }
 
 // statusError turns a status that is not a success into an error. The body is not read for anything
@@ -113,6 +123,23 @@ func (t *httpTransport) request(ctx context.Context, id int64, method string, pa
 		return nil, fail(KindTooLarge, "request")
 	}
 
+	raw, err := t.exchange(ctx, id, method, line)
+
+	// A request that ended here may still run on the server: closing the connection does not cancel it.
+	if e, ok := errors.AsType[*Error](err); errors.Is(err, context.Canceled) || ok && e.Kind == KindTimeout {
+		if cancel, cerr := cancelLine(id, method); cerr == nil {
+			short, stop := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			_ = t.send(short, cancel)
+
+			stop()
+		}
+	}
+
+	return raw, err
+}
+
+// exchange posts a request and reads its answer.
+func (t *httpTransport) exchange(ctx context.Context, id int64, method string, line []byte) (json.RawMessage, error) {
 	res, err := t.post(ctx, line)
 	if err != nil {
 		return nil, err
@@ -124,12 +151,14 @@ func (t *httpTransport) request(ctx context.Context, id int64, method string, pa
 		return nil, t.statusError(res)
 	}
 
-	if method == "initialize" {
-		if sid := res.Header.Get(headerSession); validSession(sid) {
-			t.mu.Lock()
-			t.session = sid
-			t.mu.Unlock()
+	if sid := res.Header.Get(headerSession); method == methodInitialize && sid != "" {
+		if !validSession(sid) {
+			return nil, fail(KindProtocol, "session_id")
 		}
+
+		t.mu.Lock()
+		t.session = sid
+		t.mu.Unlock()
 	}
 
 	mt, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
@@ -138,7 +167,7 @@ func (t *httpTransport) request(ctx context.Context, id int64, method string, pa
 	case "application/json":
 		return t.readJSON(res.Body, id)
 	case "text/event-stream":
-		return t.readStream(res.Body, id)
+		return t.readStream(ctx, res.Body, id)
 	default:
 		return nil, fail(KindProtocol, "content_type")
 	}
@@ -162,15 +191,15 @@ func validSession(s string) bool {
 func (t *httpTransport) readJSON(r io.Reader, id int64) (json.RawMessage, error) {
 	body, err := io.ReadAll(io.LimitReader(r, int64(t.lim.MaxLine)+1))
 	if err != nil {
-		return nil, fail(KindUnavailable, "read")
+		return nil, transportError(err, fail(KindUnavailable, "read"))
 	}
 
 	if len(body) > t.lim.MaxLine {
 		return nil, fail(KindTooLarge, "response")
 	}
 
-	var m message
-	if json.Unmarshal(body, &m) != nil || !m.answers(id) {
+	m, err := parseMessage(body)
+	if err != nil || !m.answers(id) {
 		return nil, fail(KindProtocol, "response")
 	}
 
@@ -178,9 +207,12 @@ func (t *httpTransport) readJSON(r io.Reader, id int64) (json.RawMessage, error)
 }
 
 // readStream reads Server-Sent Events until the response to the request arrives. An event is at most
-// MaxLine, the stream at most MaxStream, and the messages that are not the answer at most MaxNoise.
-func (t *httpTransport) readStream(r io.Reader, id int64) (json.RawMessage, error) {
-	br := bufio.NewReaderSize(io.LimitReader(r, t.lim.MaxStream), 64<<10)
+// MaxLine, the stream at most MaxStream, and the messages that are not the answer at most MaxNoise. A
+// request of the server is answered with a message of its own. A stream that ends before the response is
+// an error: it is not resumed.
+func (t *httpTransport) readStream(ctx context.Context, r io.Reader, id int64) (json.RawMessage, error) {
+	limited := &io.LimitedReader{R: r, N: t.lim.MaxStream}
+	br := bufio.NewReaderSize(limited, 64<<10)
 
 	var data bytes.Buffer
 
@@ -198,13 +230,26 @@ func (t *httpTransport) readStream(r io.Reader, id int64) (json.RawMessage, erro
 		}
 
 		// A blank line ends an event; so does the end of the stream.
-		answer, ferr := t.finishEvent(&data, id, &noise)
-		if ferr != nil {
-			return nil, ferr
-		}
+		m, ferr := finishEvent(&data)
 
-		if answer != nil {
-			return answer.outcome()
+		switch {
+		case err != nil && limited.N <= 0:
+			return nil, fail(KindTooLarge, "stream")
+		case ferr != nil:
+			return nil, ferr
+		case m != nil && m.answers(id):
+			return m.outcome()
+		case m != nil:
+			noise++
+			if noise > t.lim.MaxNoise {
+				return nil, fail(KindProtocol, "noise")
+			}
+
+			if m.isServerRequest() {
+				if serr := t.send(ctx, replyTo(m)); serr != nil {
+					return nil, serr
+				}
+			}
 		}
 
 		if err != nil {
@@ -230,9 +275,9 @@ func (t *httpTransport) addData(data *bytes.Buffer, line []byte) error {
 	return nil
 }
 
-// finishEvent reads the event the data holds: the answer to the request, or nil for anything else. An
-// event with no data is the priming event of the specification, not a message.
-func (t *httpTransport) finishEvent(data *bytes.Buffer, id int64, noise *int) (*message, error) {
+// finishEvent reads the message of the event the data holds. An event with no data is the priming event
+// of the specification, and has none.
+func finishEvent(data *bytes.Buffer) (*message, error) {
 	payload := bytes.TrimSpace(data.Bytes())
 	defer data.Reset()
 
@@ -240,32 +285,20 @@ func (t *httpTransport) finishEvent(data *bytes.Buffer, id int64, noise *int) (*
 		return nil, nil //nolint:nilnil // no event is not a failure
 	}
 
-	var m message
-	if json.Unmarshal(payload, &m) != nil {
+	m, err := parseMessage(payload)
+	if err != nil {
 		return nil, fail(KindProtocol, "event")
 	}
 
-	if m.answers(id) {
-		return &m, nil
-	}
-
-	*noise++
-	if *noise > t.lim.MaxNoise {
-		return nil, fail(KindProtocol, "noise")
-	}
-
-	return nil, nil //nolint:nilnil // not the answer; keep reading
+	return &m, nil
 }
 
 func streamFailure(err error) error {
-	switch {
-	case errors.Is(err, errLineTooLong):
+	if errors.Is(err, errLineTooLong) {
 		return fail(KindTooLarge, "event")
-	case errors.Is(err, context.DeadlineExceeded):
-		return fail(KindTimeout, "http")
-	default:
-		return fail(KindProtocol, "no_response")
 	}
+
+	return transportError(err, fail(KindProtocol, "no_response"))
 }
 
 func (t *httpTransport) notify(ctx context.Context, method string, params any) error {
@@ -274,6 +307,11 @@ func (t *httpTransport) notify(ctx context.Context, method string, params any) e
 		return fail(KindProtocol, "encode")
 	}
 
+	return t.send(ctx, line)
+}
+
+// send posts a message that has no answer: a notification, or the response to a request of the server.
+func (t *httpTransport) send(ctx context.Context, line []byte) error {
 	res, err := t.post(ctx, line)
 	if err != nil {
 		return err
@@ -302,7 +340,8 @@ func (t *httpTransport) reset() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.session = ""
+	// The version is of the session too: initialize carries neither.
+	t.session, t.version = "", ""
 }
 
 // close ends the session with DELETE, as the specification asks; a server may answer 405, and a failure

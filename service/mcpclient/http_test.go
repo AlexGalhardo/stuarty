@@ -41,7 +41,8 @@ type fakeHTTP struct {
 	calls      int
 	expired    bool
 	alwaysGone bool
-	other      string // the address a redirect points at
+	other      string     // the address a redirect points at
+	next       *fakeLogic // when set, how the server behaves from its second session on
 }
 
 func newHTTP(t *testing.T, mode string) *fakeHTTP {
@@ -116,7 +117,11 @@ func (f *fakeHTTP) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !hasID {
+	if !hasID || method == "" {
+		f.mu.Lock()
+		f.logic.handle(body)
+		f.mu.Unlock()
+
 		w.WriteHeader(http.StatusAccepted)
 
 		return
@@ -125,6 +130,10 @@ func (f *fakeHTTP) serve(w http.ResponseWriter, r *http.Request) {
 	if method == "initialize" {
 		f.mu.Lock()
 		f.generation++
+
+		if f.next != nil && f.generation > 1 {
+			f.logic = f.next
+		}
 		f.mu.Unlock()
 
 		w.Header().Set("MCP-Session-Id", f.sessionID())
@@ -158,7 +167,21 @@ func (f *fakeHTTP) gone(r *http.Request) bool {
 }
 
 func (f *fakeHTTP) reply(w http.ResponseWriter, r *http.Request, lines [][]byte) {
+	if len(lines) == 0 {
+		<-r.Context().Done()
+
+		return
+	}
+
 	switch f.mode {
+	case "comments":
+		w.Header().Set("Content-Type", "text/event-stream")
+
+		for r.Context().Err() == nil {
+			if _, err := fmt.Fprint(w, ": "+strings.Repeat("x", 1000)+"\n"); err != nil {
+				return
+			}
+		}
 	case "sse", "expire":
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = fmt.Fprint(w, "id: 1\ndata: \n\n")
@@ -215,7 +238,7 @@ func TestHTTPHandshakeCarriesTheSessionAndTheVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := s.Call(context.Background(), "echo", map[string]any{"text": "hi"})
+	res, err := s.Call(context.Background(), "echo", json.RawMessage(`{"text":"hi"}`))
 	if err != nil || res.Text != `echo:{"text":"hi"}` {
 		t.Fatalf("call: %v %+v", err, res)
 	}

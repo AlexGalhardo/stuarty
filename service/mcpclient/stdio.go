@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,10 +22,12 @@ var errLineTooLong = errors.New("mcpclient: a line is longer than the limit")
 // ResolveCommand turns the command a person typed into the absolute path of a regular file: a bare name
 // is looked up once, with the search path of the operating system, and the absolute path found is what a
 // definition stores and shows (SDD-014 section 14.4). A relative path with a separator is refused.
+// The path returned is one that startStdio accepts.
 func ResolveCommand(cmd string) (string, error) {
 	path := cmd
 
-	if !containsSeparator(cmd) {
+	// The colon is for Windows, where C:server is a path relative to the current folder of that drive.
+	if !strings.ContainsAny(cmd, `/\:`) {
 		found, err := exec.LookPath(cmd)
 		if err != nil {
 			return "", fail(KindStart, "not_found")
@@ -33,31 +36,38 @@ func ResolveCommand(cmd string) (string, error) {
 		path = found
 	}
 
-	if !coreconn.AbsolutePath(path) && !filepath.IsAbs(path) {
-		abs, err := filepath.Abs(path)
-		if err != nil || containsSeparator(cmd) {
-			return "", fail(KindStart, "not_absolute")
-		}
-
-		path = abs
-	}
-
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return "", fail(KindStart, "not_a_file")
+	if err := checkProgram(path); err != nil {
+		return "", err
 	}
 
 	return path, nil
 }
 
-func containsSeparator(s string) bool {
-	for _, r := range s {
-		if r == '/' || r == '\\' {
-			return true
-		}
+// checkProgram checks the file a definition names, as core/connection cannot: the path is absolute on
+// this system (on Windows /tools/server is not, and is read from the current drive), the file is a
+// regular one, and what it resolves to is no more a shell, a launcher or a script than its name is, so a
+// link or a short name is no way around the rule. The name is checked before anything is opened, because
+// opening a network path already connects.
+func checkProgram(path string) error {
+	if coreconn.CheckCommand(path) != nil || !filepath.IsAbs(path) {
+		return fail(KindStart, "not_allowed")
 	}
 
-	return false
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fail(KindStart, "not_a_file")
+	}
+
+	if coreconn.CheckCommand(target) != nil {
+		return fail(KindStart, "not_allowed")
+	}
+
+	info, err := os.Stat(target)
+	if err != nil || !info.Mode().IsRegular() {
+		return fail(KindStart, "not_a_file")
+	}
+
+	return nil
 }
 
 // tail keeps the last n bytes written to it: the standard error of a server, for the person and never
@@ -86,15 +96,20 @@ type inbound struct {
 	err error
 }
 
+// drain is how long the output of a server is still read after the server exited and its tree was killed.
+// Only a process that left the tree on purpose can hold the pipe open for longer.
+const drain = time.Second
+
 type stdioTransport struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
+	stderr *tail
 	killer treeKiller
 	dir    string
 	lim    Limits
 
 	msgs chan inbound
-	done chan struct{} // closed when the process has been waited for
+	done chan struct{} // closed when the tree is dead and the output was read
 	stop chan struct{} // closed by close
 
 	mu   sync.Mutex // one request at a time
@@ -108,9 +123,8 @@ func startStdio(def coreconn.MCPServer, lim Limits) (*stdioTransport, error) {
 		return nil, fail(KindStart, "definition")
 	}
 
-	info, err := os.Stat(def.Command)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil, fail(KindStart, "not_a_file")
+	if err := checkProgram(def.Command); err != nil {
+		return nil, err
 	}
 
 	dir, err := os.MkdirTemp("", "stuarty-mcp-")
@@ -123,8 +137,10 @@ func startStdio(def coreconn.MCPServer, lim Limits) (*stdioTransport, error) {
 	cmd := exec.CommandContext(context.Background(), program, args...)
 	cmd.Env = def.BuildEnv(os.LookupEnv)
 	cmd.Dir = dir
-	cmd.WaitDelay = time.Second
-	cmd.Stderr = &tail{n: lim.StderrTail}
+	// A process that left the tree can hold the standard error open; Wait does not wait for it for ever.
+	cmd.WaitDelay = drain
+	stderr := &tail{n: lim.StderrTail}
+	cmd.Stderr = stderr
 	prepare(cmd)
 
 	stdin, err := cmd.StdinPipe()
@@ -134,14 +150,22 @@ func startStdio(def coreconn.MCPServer, lim Limits) (*stdioTransport, error) {
 		return nil, fail(KindStart, "pipe")
 	}
 
-	stdout, err := cmd.StdoutPipe()
+	// The output has a pipe of its own and not StdoutPipe, which Wait closes: the process is waited for at
+	// once, and an answer it wrote just before it exited is still read.
+	stdout, stdoutEnd, err := os.Pipe()
 	if err != nil {
+		_ = stdin.Close()
 		_ = os.RemoveAll(dir)
 
 		return nil, fail(KindStart, "pipe")
 	}
 
-	if err := cmd.Start(); err != nil {
+	cmd.Stdout = stdoutEnd
+	err = cmd.Start()
+	_ = stdoutEnd.Close()
+
+	if err != nil {
+		_ = stdout.Close()
 		_ = os.RemoveAll(dir)
 
 		return nil, fail(KindStart, "exec")
@@ -151,18 +175,17 @@ func startStdio(def coreconn.MCPServer, lim Limits) (*stdioTransport, error) {
 	if err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
+		_ = stdout.Close()
 		_ = os.RemoveAll(dir)
 
 		return nil, fail(KindStart, "tree")
 	}
 
 	t := &stdioTransport{
-		cmd: cmd, stdin: stdin, killer: killer, dir: dir, lim: lim,
+		cmd: cmd, stdin: stdin, stderr: stderr, killer: killer, dir: dir, lim: lim,
 		msgs: make(chan inbound), done: make(chan struct{}), stop: make(chan struct{}),
 	}
 
-	// The pipe is read to its end before the process is waited for: Wait closes the pipe, and an answer
-	// the server wrote just before it exited would be lost.
 	readDone := make(chan struct{})
 
 	go func() {
@@ -172,11 +195,22 @@ func startStdio(def coreconn.MCPServer, lim Limits) (*stdioTransport, error) {
 	}()
 
 	go func() {
-		<-readDone
+		defer close(t.done)
 
 		_ = cmd.Wait()
 
-		close(t.done)
+		// The server left, or crashed: what it started goes with it, now and not when the session is closed.
+		killer.Kill()
+		killer.Close()
+
+		select {
+		case <-readDone:
+		case <-time.After(drain):
+		}
+
+		_ = stdout.Close()
+
+		<-readDone
 	}()
 
 	return t, nil
@@ -231,8 +265,8 @@ func (t *stdioTransport) read(r io.Reader) {
 			continue
 		}
 
-		var m message
-		if json.Unmarshal(line, &m) != nil || m.JSONRPC != "2.0" {
+		m, err := parseMessage(line)
+		if err != nil {
 			send(inbound{err: fail(KindProtocol, "not_json")})
 
 			return
@@ -261,7 +295,7 @@ func (t *stdioTransport) write(ctx context.Context, line []byte) error {
 
 		return nil
 	case <-ctx.Done():
-		return fail(KindTimeout, "write")
+		return ended(ctx, "write")
 	case <-t.done:
 		return fail(KindUnavailable, "exited")
 	}
@@ -297,7 +331,9 @@ func (t *stdioTransport) request(ctx context.Context, id int64, method string, p
 			case m.answers(id):
 				return m.outcome()
 			case m.isServerRequest():
-				_ = t.write(ctx, refuseServerRequest(m.ID))
+				if err := t.write(ctx, replyTo(&m)); err != nil {
+					return nil, err
+				}
 			}
 
 			noise++
@@ -306,21 +342,27 @@ func (t *stdioTransport) request(ctx context.Context, id int64, method string, p
 			}
 		case <-ctx.Done():
 			// Tell the server it was given up on, then leave: the session closes the process.
-			if cancel, err := notificationLine(
-				"notifications/cancelled",
-				map[string]any{"requestId": id, "reason": "timeout"},
-			); err == nil {
+			if cancel, err := cancelLine(id, method); err == nil {
 				short, stop := context.WithTimeout(context.WithoutCancel(ctx), 200*time.Millisecond)
 				_ = t.write(short, cancel)
 
 				stop()
 			}
 
-			return nil, fail(KindTimeout, method)
+			return nil, ended(ctx, method)
 		case <-t.done:
 			return nil, fail(KindUnavailable, "exited")
 		}
 	}
+}
+
+// ended is the error of a request whose context is done: the cancel of the caller, or the time limit.
+func ended(ctx context.Context, reason string) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return context.Canceled
+	}
+
+	return fail(KindTimeout, reason)
 }
 
 func readFailure(err error) error {
@@ -352,7 +394,8 @@ func (*stdioTransport) negotiated(string) {}
 func (*stdioTransport) reset() {}
 
 // close ends the process: the standard input is closed, the server has Grace to leave, then the whole
-// tree is killed, the process is waited for and the working folder removed.
+// tree is killed, the process is waited for and the working folder removed. It may run during a request,
+// which then ends.
 func (t *stdioTransport) close() {
 	t.once.Do(func() {
 		close(t.stop)
@@ -364,7 +407,7 @@ func (t *stdioTransport) close() {
 		case <-time.After(t.lim.Grace):
 		}
 
-		// A child of the server may outlive it: the tree is killed whether or not the server left.
+		// The tree of a server that left is dead already: done is closed after it was killed.
 		t.killer.Kill()
 
 		select {
@@ -372,20 +415,21 @@ func (t *stdioTransport) close() {
 		case <-time.After(5 * time.Second):
 		}
 
-		t.killer.Close()
+		// Windows keeps the working folder of a process for a moment after it was killed.
+		for range 20 {
+			if os.RemoveAll(t.dir) == nil {
+				return
+			}
 
-		_ = os.RemoveAll(t.dir)
+			<-time.After(50 * time.Millisecond)
+		}
 	})
 }
 
 // stderrTail is what the process wrote to its standard error, for the person; never parsed.
 func (t *stdioTransport) stderrTail() string {
-	if w, ok := t.cmd.Stderr.(*tail); ok {
-		w.mu.Lock()
-		defer w.mu.Unlock()
+	t.stderr.mu.Lock()
+	defer t.stderr.mu.Unlock()
 
-		return string(w.buf)
-	}
-
-	return ""
+	return string(t.stderr.buf)
 }

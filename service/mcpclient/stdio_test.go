@@ -2,6 +2,7 @@ package mcpclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"os"
@@ -90,7 +91,7 @@ func TestStdioHandshakeListAndCall(t *testing.T) {
 		t.Errorf("only the names of the properties are kept, sorted: %q", got)
 	}
 
-	res, err := s.Call(context.Background(), "echo", map[string]any{"text": "hi"})
+	res, err := s.Call(context.Background(), "echo", json.RawMessage(`{"text":"hi"}`))
 	if err != nil || res.Text != `echo:{"text":"hi"}` || res.IsError {
 		t.Fatalf("call: %v %+v", err, res)
 	}
@@ -259,37 +260,46 @@ func TestAServerThatIgnoresTheClosedInputIsKilledAfterTheGrace(t *testing.T) {
 func waitPid(t *testing.T, path string) int {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
+	pid := 0
 
-	for time.Now().Before(deadline) {
-		if b, err := os.ReadFile(path); err == nil {
-			if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && pid > 0 {
-				return pid
-			}
+	if !until(func() bool {
+		b, err := os.ReadFile(path)
+		if err == nil {
+			pid, err = strconv.Atoi(strings.TrimSpace(string(b)))
 		}
 
-		time.Sleep(20 * time.Millisecond)
+		return err == nil && pid > 0
+	}) {
+		t.Fatalf("no pid in %s", path)
 	}
 
-	t.Fatalf("no pid in %s", path)
+	return pid
+}
 
-	return 0
+// until waits for a condition, for at most 10 seconds, and says whether it came true.
+func until(ok func() bool) bool {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+
+	limit := time.After(10 * time.Second)
+
+	for !ok() {
+		select {
+		case <-ticker.C:
+		case <-limit:
+			return ok()
+		}
+	}
+
+	return true
 }
 
 func waitDead(t *testing.T, what string, pid int) {
 	t.Helper()
 
-	deadline := time.Now().Add(5 * time.Second)
-
-	for time.Now().Before(deadline) {
-		if !alive(pid) {
-			return
-		}
-
-		time.Sleep(20 * time.Millisecond)
+	if !until(func() bool { return !alive(pid) }) {
+		t.Errorf("%s (pid %d) is still running", what, pid)
 	}
-
-	t.Errorf("%s (pid %d) is still running", what, pid)
 }
 
 func TestTheServerBreakingTheProtocolEndsTheSession(t *testing.T) {
@@ -449,12 +459,12 @@ func TestTheStandardErrorIsKeptAsCleanedTextAndNeverParsed(t *testing.T) {
 
 	s := open(
 		t,
-		fakeDef(t, "ok", map[string]string{"FAKE_MCP_STDERR": "booting\x1b[31m" + rlo + " {\"jsonrpc\":\"2.0\"}"}),
+		fakeDef(t, "ok", map[string]string{"FAKE_MCP_STDERR": `booting<esc>[31m<rlo> {"jsonrpc":"2.0"}`}),
 	)
 
-	got := s.StderrTail()
-	if !strings.Contains(got, "booting") || strings.ContainsAny(got, "\x1b"+rlo) {
-		t.Errorf("stderr tail %q", got)
+	// The standard error arrives on its own, so it can be behind the answer to the handshake.
+	if want := `booting[31m {"jsonrpc":"2.0"}`; !until(func() bool { return s.StderrTail() == want }) {
+		t.Errorf("stderr tail %q, want %q", s.StderrTail(), want)
 	}
 }
 
