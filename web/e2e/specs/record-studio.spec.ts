@@ -473,6 +473,7 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 	};
 	let recordings: Record<string, unknown>[] = [take, other];
 	const edits: { op: string }[] = [];
+	const timelines: (string | null | undefined)[] = [];
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
@@ -502,8 +503,11 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 				},
 			}),
 	);
-	await page.route(documentOf(project.id), (route) =>
-		route.fulfill({
+	await page.route(documentOf(project.id), (route) => {
+		timelines.push(
+			new URL(route.request().url()).searchParams.get("timeline_id"),
+		);
+		return route.fulfill({
 			json: {
 				project_id: project.id,
 				name: "Screen recording",
@@ -513,8 +517,8 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 					items: { clip: { id: "clip", type: "clip", asset: assetId } },
 				},
 			},
-		}),
-	);
+		});
+	});
 	await page.route(
 		`**/api/v1/projects/${project.id}/media/${assetId}/proxy`,
 		(route) => route.fulfill({ status: 204 }),
@@ -522,8 +526,10 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 	await page.route(`**/api/v1/projects/${project.id}/edit`, async (route) => {
 		const sent = route.request().postDataJSON() as {
 			operations: { op: string }[];
+			timeline_id?: string;
 		};
 		edits.push(...sent.operations);
+		timelines.push(sent.timeline_id);
 		await route.fulfill({ json: { revision: 2 } });
 	});
 
@@ -544,6 +550,9 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 			"recording.set_cursor",
 			"recording.set_click_highlight",
 		]);
+	// the id of a project does not say which of its timelines is meant, so every call names the one of the take
+	expect(timelines.length).toBeGreaterThan(3);
+	expect(new Set(timelines)).toEqual(new Set([project.id]));
 
 	// deleting another take of the list keeps the one on screen
 	await page

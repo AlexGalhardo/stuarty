@@ -15,7 +15,7 @@ import { type Option, OptionSelect } from "@/components/OptionSelect";
 import { PageHeader, PageHeaderAction } from "@/components/PageHeader";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
-import { apiTransport } from "@/lib/api";
+import { apiTransport, scopedToTimeline } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved";
 import { createClient } from "../../editor/api/client";
@@ -201,6 +201,13 @@ export default function Index(): ReactNode {
 		onChange: setDestination,
 	};
 	const take = view.step === "added" ? view.recording : null;
+	// The first timeline of a project has the id of the project, so in a project of several an id alone does not say
+	// which one is edited: every call of the polish names its timeline, as the editor does.
+	const takeTimeline = take?.timeline_id ?? take?.project_id ?? "";
+	const takeClient = useMemo(
+		() => createClient(scopedToTimeline(apiTransport, takeTimeline)),
+		[takeTimeline],
+	);
 	const withCamera =
 		view.step === "pick" ? native.extras.camera !== "" : choice.camera;
 
@@ -316,7 +323,7 @@ export default function Index(): ReactNode {
 					)}
 					<PolishTake
 						key={`${take.recording_id} ${take.project_id}`}
-						client={client}
+						client={takeClient}
 						take={take}
 						style={style}
 						setStyle={setStyle}
