@@ -79,7 +79,7 @@ function TrackRow({
 						disabled={disabled}
 						onCheckedChange={(on: boolean) => onChange(on)}
 					/>
-					<span aria-hidden="true" className="w-16 text-sm">
+					<span aria-hidden="true" className="w-20 text-sm">
 						{checked ? t("ui.record.on") : t("ui.record.off")}
 					</span>
 				</div>
