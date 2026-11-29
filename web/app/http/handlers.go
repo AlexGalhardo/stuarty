@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
@@ -178,7 +179,28 @@ func register[In, Out any](h *apiHandler, id string, fn func(*web.Ctx, In) (Out,
 		}
 
 		return fn(c, in)
-	}).Use(strictBody[In](func() bool { return h.Network == nil && networkOnly(id) }))
+	}).Use(h.keyManagersOnly(id), strictBody[In](func() bool { return h.Network == nil && networkOnly(id) }))
+}
+
+// keyManagersOnly has the Service say who may manage the keys of local mode before a body is read, so that every
+// other caller gets E_PRIVILEGED_SESSION whatever it sent (SDD-007 section 3.11 item 1). The rule is the
+// Service's, which checks it again in each operation; on any other route this is nothing.
+func (h *apiHandler) keyManagersOnly(id string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if h.Network != nil || !strings.HasPrefix(id, "keys.") {
+			return next
+		}
+
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, err := h.Service.KeyList(r.Context(), service.KeyListRequest{}); err != nil {
+				web.Fail(w, r, err)
+
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // explicitSize refuses a limit or a count that the request names and that is below 1: the Service cannot
