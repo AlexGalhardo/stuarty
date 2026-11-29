@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	core "github.com/AlexGalhardo/stuarty/core/approval"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	exportcore "github.com/AlexGalhardo/stuarty/core/export"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
@@ -140,7 +139,26 @@ func (p *progress) report(ctx context.Context, v float64, msg string) {
 // claims the job, runs it with a context that a cancellation can end, and
 // finishes it. A job never ends because a handler returned an error: the
 // outcome is written here.
-func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
+func (s *svc) RunJob(ctx context.Context, jobID string) error {
+	err := s.runJob(ctx, jobID)
+
+	if _, waits := errors.AsType[*waitSignInError](err); !waits {
+		return err
+	}
+
+	// The message is consumed and the sign-in hands the job to the queue again. It may have looked at the queued jobs
+	// before this one was among them, so the studio is looked at once more, with no slot held.
+	s.jobsWait.Store(true)
+
+	if !s.studioLocked(ctx, jobID) {
+		s.handSealedJobsToTheQueue()
+	}
+
+	return nil
+}
+
+// runJob is RunJob, which turns a *waitSignInError into the wait for the sign-in.
+func (s *svc) runJob(ctx context.Context, jobID string) (err error) {
 	job, err := s.store.Jobs().Get(ctx, jobID)
 	if err != nil {
 		if isNotFound(err) {
@@ -156,7 +174,11 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 	if job.InputLocked && job.State == JobQueued && !job.CancelRequested {
 		s.logJob(ctx, slog.LevelDebug, "job waits for the sign-in", &job)
 
-		return nil
+		return &waitSignInError{}
+	}
+
+	if moved, merr := s.moveOldMessage(ctx, &job); moved || merr != nil {
+		return merr
 	}
 
 	if sem := s.sems[job.Kind]; sem != nil {
@@ -181,26 +203,26 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 
 	// A panic of a handler fails the job: the queue would only fail the message
 	// and leave the row running, holding a concurrency slot for ever.
+	began := false
+
 	defer func() {
 		if p := recover(); p != nil {
 			s.logJob(ctx, slog.LevelError, "job panicked", &job,
 				slog.Any("panic", p), slog.String("stack", string(debug.Stack())))
 
-			fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-			defer fcancel()
-
-			_ = s.finishFailed(fctx, &job, JobFailed, internalError())
-			if s.kindOf(job.Kind) != nil {
-				s.finishCost(fctx, &job, nil)
-			}
+			s.failUnknown(ctx, &job, began || earlierRuns(&job) > 0)
 
 			err = nil
 		}
 	}()
 
+	// The row read before the claim does not count it.
+	job.Attempts++
+
 	fresh, gerr := s.store.Jobs().Get(ctx, jobID)
 	if gerr != nil {
-		s.failUnread(ctx, &job)
+		// This claim ran nothing, but an earlier one may have.
+		s.failUnknown(ctx, &job, earlierRuns(&job) > 0)
 
 		return gerr
 	}
@@ -208,14 +230,9 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 	job = fresh
 
 	// The studio locked between the claim and this read: the job goes back to the queue as it was, with nothing
-	// settled, and waits for the sign-in as above (SDD-005 section 14.9 item 2).
+	// settled and the claim not counted, and waits for the sign-in as above (SDD-005 section 14.9 item 2).
 	if job.InputLocked {
-		fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-		defer fcancel()
-
-		s.requeueJob(fctx, &job, msgWaitingSignIn)
-
-		return nil
+		return s.putBack(ctx, &job, &waitSignInError{})
 	}
 
 	jctx, cancel := context.WithCancel(ctx)
@@ -267,22 +284,21 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 		result, herr = s.runVideoAnalysis(jctx, &job, pw)
 	default:
 		if k := s.kindOf(job.Kind); k != nil {
-			var cost *core.Money
+			began = true
 
-			result, cost, herr = s.runApprovable(jctx, k, &job, pw)
+			out, rerr := s.runApprovable(jctx, k, &job, pw)
 
 			// The ledger is settled after the outcome is final: a run a shutdown interrupted is requeued
-			// and keeps its reservation (SDD-015 section 6).
-			serr := s.settle(ctx, jctx, &job, result, herr)
-
-			// A run that ended with no error did what it was asked, whatever state the job reaches (the studio may
-			// have locked before the result could be sealed): it is settled at the cost it reports or at its
-			// estimate, and its reservation is never released (SDD-015 section 6).
-			if herr == nil && cost == nil {
-				cost = s.estimateOf(ctx, &job)
+			// and keeps its reservation, and so is one that waits for the sign-in (SDD-015 section 6).
+			serr := s.settle(ctx, jctx, &job, &out, rerr)
+			if _, waits := errors.AsType[*waitSignInError](serr); waits {
+				return serr
 			}
 
-			s.finishCost(ctx, &job, cost)
+			// A run that ended with no error did what it was asked, whatever state the job reaches (the studio may
+			// have locked before the result could be sealed), and what an earlier run did may not be known: the
+			// reservation is not released then (SDD-015 section 6).
+			s.finishCost(ctx, &job, out.Cost, rerr == nil || !out.EarlierKnown && earlierRuns(&job) > 0)
 
 			return serr
 		}
@@ -290,28 +306,79 @@ func (s *svc) RunJob(ctx context.Context, jobID string) (err error) {
 		herr = newError(command.CodeInternal, "jobs of the kind %s are not available in this build.", job.Kind)
 	}
 
-	return s.settle(ctx, jctx, &job, result, herr)
+	return s.settle(ctx, jctx, &job, &JobOutcome{Result: result}, herr)
 }
 
-// failUnread ends a job that was claimed and could not be read. This claim ran nothing, but an earlier one may have:
-// its work is not known, so a job of a kind that spends owes its estimate, and one that never ran gives its
-// reservation back (SDD-015 section 6).
-func (s *svc) failUnread(ctx context.Context, job *JobRow) {
+// earlierRuns is how many runs a job that is claimed had before this one.
+func earlierRuns(job *JobRow) int { return job.Attempts - 1 }
+
+// failUnknown ends a job whose run cannot say what it did. A job of a kind that spends keeps its estimate in the
+// ledger when it may have done something, and gives its reservation back when it certainly did not (SDD-015
+// section 6).
+func (s *svc) failUnknown(ctx context.Context, job *JobRow, mayHaveSpent bool) {
 	fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer fcancel()
 
 	_ = s.finishFailed(fctx, job, JobFailed, internalError())
 
-	if s.kindOf(job.Kind) == nil {
-		return
+	if s.kindOf(job.Kind) != nil {
+		s.finishCost(fctx, job, nil, mayHaveSpent)
+	}
+}
+
+// waitSignInError ends a run that the lock of the studio stopped: the job goes back to the queue, nothing is
+// settled, and it waits for the sign-in (SDD-005 section 14.9). ran says that the job left work at a provider, which
+// is saved in its input; otherwise it sent nothing, and the claim is not counted.
+type waitSignInError struct{ ran bool }
+
+func (*waitSignInError) Error() string { return "the job waits for the sign-in" }
+
+// studioLocked says whether the studio is locked now, as the input of a job whose kind is sealed tells.
+func (s *svc) studioLocked(ctx context.Context, jobID string) bool {
+	row, err := s.store.Jobs().Get(context.WithoutCancel(ctx), jobID)
+
+	return err == nil && row.InputLocked
+}
+
+// putBack puts a claimed job back in the queue to wait for the sign-in and returns why. A lock is not a run that was
+// interrupted, so it does not use up the runs after which a job is given up; a job that left work at a provider is
+// still one that ran. The row stays running when the write fails, and the recovery finds it.
+func (s *svc) putBack(ctx context.Context, job *JobRow, why *waitSignInError) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+
+	least := 0
+	if why.ran {
+		least = 1
 	}
 
-	var owed *core.Money
-	if job.Attempts > 0 {
-		owed = s.estimateOf(fctx, job)
+	ok, err := s.store.Jobs().Unclaim(ctx, job.ID, msgWaitingSignIn, least, s.nowMs())
+	if err != nil {
+		return err
 	}
 
-	s.finishCost(fctx, job, owed)
+	if ok {
+		s.logJob(ctx, slog.LevelInfo, "job waits for the sign-in", job)
+		s.emitCurrent(ctx, job.ID)
+	}
+
+	return why
+}
+
+// moveOldMessage hands a generation to its own queue when it came with a message of an earlier version, which put it
+// on the queue of the short jobs with their limit of 2 minutes (SDD-005 section 14.9). The claim makes a second
+// message harmless.
+func (s *svc) moveOldMessage(ctx context.Context, job *JobRow) (moved bool, err error) {
+	kind, _ := ctx.Value(queueKindKey{}).(string)
+
+	if kind != QueueKindFrame || queueKindFor(job.Kind) != QueueKindGenerate || job.State != JobQueued ||
+		job.CancelRequested || s.enqueue == nil {
+		return false, nil
+	}
+
+	err = s.store.Write(ctx, func(ctx context.Context, tx Tx) error { return s.enqueueKind(ctx, tx, job) })
+
+	return err == nil, err
 }
 
 // settleUnclaimed handles a delivery that found the job not queued: another
@@ -351,24 +418,34 @@ func (s *svc) watchCancel(ctx context.Context, cancel context.CancelFunc, id str
 }
 
 // settle writes the outcome of a run: succeeded, cancelled, failed, or back to
-// queued when a shutdown interrupted it. Writes use a context that survives the
-// shutdown, so the outcome is recorded.
-func (s *svc) settle(parent, jctx context.Context, job *JobRow, result json.RawMessage, herr error) error {
+// queued when a shutdown interrupted it or the studio locked; the error is a
+// *waitSignInError then. Writes use a context that survives the shutdown, so
+// the outcome is recorded.
+func (s *svc) settle(parent, jctx context.Context, job *JobRow, out *JobOutcome, herr error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), finishTimeout)
 	defer cancel()
 
 	now := s.nowMs()
 
+	if why, waits := errors.AsType[*waitSignInError](herr); waits {
+		return s.putBack(ctx, job, why)
+	}
+
 	if herr == nil {
-		ok, err := s.store.Jobs().Finish(ctx, job.ID, JobSucceeded, result, nil, now)
+		ok, err := s.store.Jobs().Finish(ctx, job.ID, JobSucceeded, out.Result, nil, now)
 		if err == nil && ok {
 			s.logJob(ctx, slog.LevelInfo, "job succeeded", job)
 			s.emitCurrent(ctx, job.ID)
 		}
 
-		// The studio locked while the job ran: its result cannot be sealed, and a row left running would hold
-		// its slot until the next start.
+		// The studio locked while the job ran, so its result cannot be sealed. A run whose work is saved finds the
+		// same result after the sign-in; the result of any other is lost, and a row left running would hold its
+		// slot until the next start.
 		if errors.Is(err, account.ErrLocked) {
+			if out.Repeatable {
+				return s.putBack(ctx, job, &waitSignInError{ran: true})
+			}
+
 			return s.finishFailed(ctx, job, JobFailed, lockedError())
 		}
 
@@ -430,12 +507,7 @@ func (s *svc) finishFailed(ctx context.Context, job *JobRow, state string, e *Er
 // requeueInterrupted puts a job a shutdown interrupted back in the queue; the
 // next start runs it from the beginning (SDD-005 section 14.5).
 func (s *svc) requeueInterrupted(ctx context.Context, job *JobRow) {
-	s.requeueJob(ctx, job, msgShutdown)
-}
-
-// requeueJob puts a running job back in the queue with a message that says why.
-func (s *svc) requeueJob(ctx context.Context, job *JobRow, message string) {
-	ok, err := s.store.Jobs().Requeue(ctx, job.ID, message, s.nowMs())
+	ok, err := s.store.Jobs().Requeue(ctx, job.ID, msgShutdown, s.nowMs())
 	if err != nil || !ok {
 		return
 	}

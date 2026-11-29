@@ -27,7 +27,6 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 	"github.com/AlexGalhardo/stuarty/service/providers/openai"
-	"github.com/AlexGalhardo/stuarty/service/vault"
 )
 
 const (
@@ -235,7 +234,7 @@ func newGenEnv(tb testing.TB, cfg mediaCfg) *genEnv {
 	cfg.with = func(e *env, o *service.Options) {
 		m := connections.NewManager(connections.Options{
 			Store: o.Store.Connections(), Now: e.clock.now,
-			Vault: vault.Open(filepath.Join(string(e.dir), "vault.json"), vault.NewMemoryProvider(nil)),
+			Vault: cfg.studio.vault(filepath.Join(string(e.dir), "vault.json")),
 		})
 		reg := providers.NewRegistry(
 			m, providers.NewPriceBook(filepath.Join(string(e.dir), "providers", providers.PriceFile)), e.clock.now,

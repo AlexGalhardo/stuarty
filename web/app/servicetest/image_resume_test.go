@@ -25,7 +25,6 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/providers/luma"
 	"github.com/AlexGalhardo/stuarty/service/providers/recraft"
 	"github.com/AlexGalhardo/stuarty/service/providers/replicate"
-	"github.com/AlexGalhardo/stuarty/service/vault"
 )
 
 // The restart of an image job whose provider makes the image as a task (epic 119, SDD-016 section 6.7), for the five
@@ -248,8 +247,12 @@ type resumeEnv struct {
 	submits, polls, pending, cancels, files, others, keyInAddress atomic.Int32
 	// holdSubmit blocks the nth submission (1 based) until its request ends, as a crash between the request and the
 	// answer does; holdFile blocks the download of an image; submitStatus makes the submission answer that status.
-	holdSubmit   atomic.Int32
-	holdFile     atomic.Bool
+	holdSubmit atomic.Int32
+	holdFile   atomic.Bool
+	// onePicture makes every download give the same bytes, as the file of one task does, and onFile runs in a
+	// download.
+	onePicture   atomic.Bool
+	onFile       atomic.Pointer[func()]
 	submitStatus atomic.Int32
 	// beforeAnswer runs before the answer to the nth read that answered pending, counted from the start of the test.
 	beforeAnswer atomic.Pointer[func(n int32)]
@@ -367,13 +370,15 @@ func newResumeEnvIn(
 		}
 
 		res.Kind, res.Summary.Kind = ingest.KindImage, ingest.KindImage
+		// An image has no sound, and a document refuses one that has.
+		res.Facts.SampleCount = 0
 
 		return res, nil
 	}
 	cfg.with = func(e *env, o *service.Options) {
 		m := connections.NewManager(connections.Options{
 			Store: o.Store.Connections(), Now: e.clock.now,
-			Vault: vault.Open(filepath.Join(string(e.dir), "vault.json"), vault.NewMemoryProvider(nil)),
+			Vault: st.vault(filepath.Join(string(e.dir), "vault.json")),
 		})
 		reg := providers.NewRegistry(
 			m, providers.NewPriceBook(filepath.Join(string(e.dir), "providers", providers.PriceFile)), e.clock.now,
@@ -554,6 +559,12 @@ func (r *resumeEnv) handle(w http.ResponseWriter, req *http.Request) {
 
 			return
 		}
+
+		if r.onePicture.Load() {
+			n = 1
+		}
+
+		runHook(&r.onFile)
 
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(pngOf(int(n)))

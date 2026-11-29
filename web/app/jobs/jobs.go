@@ -83,7 +83,9 @@ func Registrations(r service.JobRunner) []queue.Registration {
 		),
 		queue.HandleKind(
 			service.QueueKindFrame,
-			run,
+			func(ctx context.Context, p Payload) error {
+				return run(service.WithQueueKind(ctx, service.QueueKindFrame), p)
+			},
 			queue.Retries(0),
 			queue.OnQueue(QueueDefault),
 			queue.Timeout(FrameTimeout),

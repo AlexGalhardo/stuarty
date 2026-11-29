@@ -30,6 +30,14 @@ const (
 	QueueKindGenerate = "video.generation"
 )
 
+type queueKindKey struct{}
+
+// WithQueueKind says which kind of message delivered a job: an earlier version put a generation in a message of the
+// short jobs, and RunJob hands such a job to the queue of the generations (SDD-005 section 14.9).
+func WithQueueKind(ctx context.Context, kind string) context.Context {
+	return context.WithValue(ctx, queueKindKey{}, kind)
+}
+
 // Enqueuer hands a job to the workers. Enqueue runs inside the write
 // transaction that created the job row, so that both exist or neither does;
 // an implementation on a transactional queue inserts its message through the

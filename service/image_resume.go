@@ -10,7 +10,6 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
@@ -96,6 +95,9 @@ type imageTaskRun struct {
 	price provider.Price
 	st    *imageResume
 	limit int64
+	// locked says that the studio locked and that what is saved is what the run knows, so the job waits for the
+	// sign-in with nothing lost.
+	locked bool
 }
 
 // taskBatch is what a run found out about the images of the request.
@@ -309,6 +311,10 @@ func (s *svc) withImageTasks(
 		return JobOutcome{}, ctx.Err()
 	}
 
+	// The state in the input says what every run asked for, and what is owed counts all of them. An input that was
+	// refused says nothing.
+	out.EarlierKnown = oerr == nil
+
 	return out, err
 }
 
@@ -404,7 +410,7 @@ func (s *svc) openSavedTasks(ctx context.Context, j *imageTaskRun) (providers.Im
 	case bad:
 		// What the provider may have charged is not known, so the estimate stands.
 		return providers.ImageResult{Billed: j.req.Count}, badImageState()
-	case ctx.Err() != nil:
+	case ctx.Err() != nil || s.lockedRun(ctx, j, err):
 		return s.imageInterrupted(ctx, j)
 	case err != nil:
 		return providers.ImageResult{Billed: j.st.owed()}, providerError(err)
@@ -418,6 +424,14 @@ func (s *svc) openSavedTasks(ctx context.Context, j *imageTaskRun) (providers.Im
 	}
 
 	return providers.ImageResult{}, nil
+}
+
+// lockedRun says whether the studio locked and that is why a step of the run failed with err. What the run knows must
+// be what is saved.
+func (s *svc) lockedRun(ctx context.Context, j *imageTaskRun, err error) bool {
+	j.locked = err != nil && s.studioLocked(ctx, j.run.ID)
+
+	return j.locked
 }
 
 // badSavedTask says whether a saved task is not one the adapter would take or repeats the key. The error is the one
@@ -491,6 +505,12 @@ func (s *svc) submitImages(ctx context.Context, j *imageTaskRun, more int, b *ta
 
 		if serr := s.saveImageState(ctx, j); serr != nil {
 			j.st.Asked--
+
+			if ctx.Err() == nil && s.lockedRun(ctx, j, serr) {
+				res, err = s.imageInterrupted(ctx, j)
+
+				return res, true, err
+			}
 
 			return s.abortImages(ctx, j, serr)
 		}
@@ -638,6 +658,8 @@ func (s *svc) waitImageTask(ctx context.Context, j *imageTaskRun, t *imageTaskRo
 		}
 
 		switch {
+		case s.lockedRun(ctx, j, err):
+			return out, true
 		case err != nil:
 			failures++
 
@@ -723,7 +745,7 @@ func (s *svc) fetchImageTask(
 
 		return ferr
 	})
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || s.lockedRun(ctx, j, err) {
 		return out, true
 	}
 
@@ -737,8 +759,12 @@ func (s *svc) fetchImageTask(
 // imageInterrupted ends a run whose context ended. A shutdown is not a cancellation: the job is queued again and the
 // tasks go on at the provider. A person's cancel and the deadline of the queue end the job: the provider is asked to
 // stop every task, and what it does not confirm, with every image that may have been submitted and has no task, is
-// owed (SDD-016 section 6.7).
+// owed (SDD-016 section 6.7). A run that the lock of the studio stopped waits for the sign-in with its tasks.
 func (s *svc) imageInterrupted(ctx context.Context, j *imageTaskRun) (providers.ImageResult, error) {
+	if j.locked {
+		return providers.ImageResult{}, &waitSignInError{ran: j.st.Asked > 0}
+	}
+
 	if imageRunsAgain(ctx, j.run) {
 		return providers.ImageResult{}, ctx.Err()
 	}
@@ -795,47 +821,25 @@ func (s *svc) imageTaskIsFree(ctx context.Context, j *imageTaskRun, t *imageTask
 
 // abandonImage is the cancel of an image job queued again after a shutdown with tasks, or a submission that may have
 // reached the provider, in its input: the tasks go on at the provider, so it is asked to stop them, and the images it
-// does not confirm are owed (SDD-016 section 6.7). It is the Abandon of image.generate and of image.edit. Two cancels
-// at the same time may both find the job queued: the second waits for the first and owes nothing, so the provider is
-// asked once and the cost is counted once.
-func (s *svc) abandonImage(ctx context.Context, job *JobRow) (owed *core.Money) {
-	once, _ := s.abandoned.LoadOrStore(job.ID, &sync.Once{})
-
-	if o, ok := once.(*sync.Once); ok {
-		o.Do(func() { owed = s.abandonImageTasks(context.WithoutCancel(ctx), job) })
-	}
-
-	return owed
-}
-
-func (s *svc) abandonImageTasks(ctx context.Context, job *JobRow) *core.Money {
-	// The studio is locked, so what the job did cannot be read: one that never ran owes nothing, and one that ran
-	// with a provider that may make an image as a task owes its estimate.
-	if job.InputLocked {
-		req, err := s.store.Approvals().RequestOfJob(ctx, job.ID)
-		if err != nil || job.Attempts == 0 {
-			return nil
-		}
-
-		if _, known, byTask := s.approvedProvider(ctx, req.ConnectionID); known && !byTask {
-			return nil
-		}
-
-		return &req.Estimate
-	}
+// does not confirm are owed (SDD-016 section 6.7). It is the Abandon of image.generate and of image.edit. With a
+// provider that answers at once nothing is saved, so what an earlier run did is not known.
+func (s *svc) abandonImage(ctx context.Context, job *JobRow) (owed *core.Money, known bool) {
+	ctx = context.WithoutCancel(ctx)
 
 	j, owed, err := s.openImageTasks(ctx, &JobRun{ID: job.ID, Kind: job.Kind, Input: job.Input})
-	if err != nil || j == nil || j.st.Asked == 0 {
-		if err == nil {
-			owed = nil
-		}
 
-		return owed
+	switch {
+	case err != nil:
+		return owed, false
+	case j == nil:
+		return nil, false
+	case j.st.Asked == 0:
+		return nil, true
 	}
 
 	if bad, _ := s.badSavedTask(ctx, j); bad {
-		return owed
+		return owed, true
 	}
 
-	return billedOutcome(&providers.ImageResult{Billed: s.cancelImageTasks(ctx, j)}, j.price).Cost
+	return billedOutcome(&providers.ImageResult{Billed: s.cancelImageTasks(ctx, j)}, j.price).Cost, true
 }

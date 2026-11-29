@@ -971,7 +971,8 @@ func (s *svc) cancelJob(ctx context.Context, id string) error {
 		s.running.cancel(id)
 	}
 
-	if before.State != JobRunning && after.State == JobCancelled {
+	// A job that was claimed since it was read and ended as cancelled has a start: the run that ended it settles it.
+	if before.State != JobRunning && after.State == JobCancelled && after.StartedMs == nil {
 		s.afterQueuedCancel(ctx, &after)
 	}
 

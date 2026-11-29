@@ -658,6 +658,9 @@ type JobRepo interface {
 	SaveInput(ctx context.Context, id string, input json.RawMessage, nowMs int64) (bool, error)
 	// Requeue moves a running job back to queued (shutdown interruption or recovery).
 	Requeue(ctx context.Context, id, message string, nowMs int64) (bool, error)
+	// Unclaim is Requeue for a job that the lock of the studio stopped: its claim is not counted as an attempt, and
+	// the attempts are never fewer than least.
+	Unclaim(ctx context.Context, id, message string, least int, nowMs int64) (bool, error)
 	// RequestCancel sets cancel_requested; a queued job becomes cancelled at once.
 	// It returns the row as it is afterwards.
 	RequestCancel(ctx context.Context, id string, nowMs int64) (JobRow, error)

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
@@ -522,12 +523,14 @@ type svc struct {
 	keys       KeyStore
 	conns      *connections.Manager
 	kinds      map[string]*ApprovableKind
-	abandoned  sync.Map // the *sync.Once of each image job whose tasks were abandoned, by its id
-	social     *social.Registry
-	blog       *destinations.Registry
-	flows      *oauth.Flows
-	signInSet  *oauth.SignIns
-	signFlows  *oauth.Flows
+	abandoned  sync.Map // the *sync.Once of each job that was cancelled in the queue and settled, by its id
+	// jobsWait says that jobs may wait for the sign-in with no message in the queue.
+	jobsWait  atomic.Bool
+	social    *social.Registry
+	blog      *destinations.Registry
+	flows     *oauth.Flows
+	signInSet *oauth.SignIns
+	signFlows *oauth.Flows
 	// imageFrames keeps the pictures of the lower layers of an image document between two frames of the editor,
 	// so an edit of the layer on top redraws only that layer (SDD-021 section 6.1).
 	imageFrames *export.ImageCache
@@ -670,6 +673,7 @@ func New(o Options) (Service, error) {
 		o.Lifecycle.OnLock(s.dropContent)
 		o.Lifecycle.OnUnlock(s.openContent)
 		o.Lifecycle.OnUnlock(s.handSealedJobsToTheQueue)
+		s.jobsWait.Store(o.Gate != nil && o.Gate.Check() != nil)
 	}
 
 	if s.conns == nil {

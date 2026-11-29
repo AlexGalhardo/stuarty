@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"time"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
@@ -46,6 +47,8 @@ type JobRun struct {
 	Actor     string
 	ProjectID string
 	Input     json.RawMessage
+	// EarlierRuns is how many runs of the job were interrupted before this one.
+	EarlierRuns int
 	// Report records the progress of the job, 0 to 1, and a short message.
 	Report func(ctx context.Context, progress float64, message string)
 	// SaveInput replaces the input the job is given, durably: a run that is interrupted and queued again starts
@@ -62,6 +65,14 @@ type JobOutcome struct {
 	// Cost is the real cost, when the job spent. A job that succeeds and reports none is settled at its
 	// estimate: the daily ceiling must never count less than what may have been spent.
 	Cost *core.Money
+	// EarlierKnown says that the run knows what the earlier runs of the job did (their work is saved in the input),
+	// so a failure with no Cost owes nothing for them either. Without it a job that ran before and fails with no
+	// Cost keeps its estimate in the ledger.
+	EarlierKnown bool
+	// Repeatable says that a second run finds the same result and spends nothing more, because the work at the
+	// provider is saved in the input: when the studio locks before the result can be sealed, the job runs again
+	// after the sign-in.
+	Repeatable bool
 }
 
 // ApprovableKind is a job kind that needs approval. A feature epic registers its kinds in
@@ -86,7 +97,9 @@ type ApprovableKind struct {
 	// Abandon is optional. It is called when a job of the kind is cancelled while queued again after a shutdown
 	// interrupted a run that had started work at a provider (the task of a video, kept in the saved input): it
 	// asks the provider to stop that work and returns the cost that is owed for it, or nil when nothing is owed.
-	Abandon func(ctx context.Context, job *JobRow) *core.Money
+	// known is false when the input does not say what the earlier runs did: a job that ran then owes its estimate,
+	// as one of a kind without Abandon does. It is never called with a sealed input, which says nothing.
+	Abandon func(ctx context.Context, job *JobRow) (owed *core.Money, known bool)
 }
 
 var builtinKinds = []string{JobIngest, JobTranscribe, JobExport, JobFrame}
@@ -346,9 +359,9 @@ func (s *svc) runApprovable(
 	k *ApprovableKind,
 	job *JobRow,
 	pw *progress,
-) (json.RawMessage, *core.Money, error) {
+) (JobOutcome, error) {
 	if err := s.ensureReserved(ctx, job); err != nil {
-		return nil, nil, err
+		return JobOutcome{}, err
 	}
 
 	project := ""
@@ -356,9 +369,10 @@ func (s *svc) runApprovable(
 		project = *job.ProjectID
 	}
 
-	out, err := k.Run(ctx, JobRun{
+	return k.Run(ctx, JobRun{
 		ID: job.ID, Kind: job.Kind, Actor: job.Actor, ProjectID: project, Input: job.Input,
-		Report: func(ctx context.Context, p float64, msg string) { pw.report(ctx, p, msg) },
+		EarlierRuns: earlierRuns(job),
+		Report:      func(ctx context.Context, p float64, msg string) { pw.report(ctx, p, msg) },
 		SaveInput: func(ctx context.Context, input json.RawMessage) error {
 			ok, err := s.store.Jobs().SaveInput(ctx, job.ID, input, s.nowMs())
 			if err == nil && !ok {
@@ -373,8 +387,6 @@ func (s *svc) runApprovable(
 			return err == nil && row.CancelRequested
 		},
 	})
-
-	return out.Result, out.Cost, err
 }
 
 // ensureReserved makes a job that is about to spend have its cost reserved. Approving reserves it and
@@ -467,11 +479,12 @@ func (s *svc) ledgerEntry(req *approval.Row, estimate, now int64) *approval.Entr
 
 // finishCost settles the ledger once the outcome of a run is known, from the state the job reached
 // (SDD-015 section 6). A job that succeeded is settled at the cost it reports, or at its estimate when
-// it reports none; one that failed or was cancelled is settled at the cost it reports, and gives its
-// reservation back only when it spent nothing; one that was requeued (a shutdown interrupted it) keeps
-// its reservation, since it will run again and must stay counted against the ceilings, and what the
-// interrupted run reports as spent is recorded besides.
-func (s *svc) finishCost(ctx context.Context, job *JobRow, cost *core.Money) {
+// it reports none; one that failed or was cancelled is settled at the cost it reports, or, with none, at
+// its estimate when it may have spent (mayHaveSpent), and gives its reservation back only when it spent
+// nothing; one that was requeued (a shutdown interrupted it) keeps its reservation, since it will run again
+// and must stay counted against the ceilings, and what the interrupted run reports as spent is recorded
+// besides.
+func (s *svc) finishCost(ctx context.Context, job *JobRow, cost *core.Money, mayHaveSpent bool) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
 
@@ -489,6 +502,8 @@ func (s *svc) finishCost(ctx context.Context, job *JobRow, cost *core.Money) {
 		switch {
 		case cur.State == JobSucceeded || JobFinal(cur.State) && cost != nil:
 			return s.recordActual(ctx, st, job.ID, cost, now)
+		case JobFinal(cur.State) && mayHaveSpent:
+			return keepEstimate(ctx, st, job.ID, now)
 		case JobFinal(cur.State):
 			_, err := st.Release(ctx, job.ID, now)
 
@@ -504,6 +519,37 @@ func (s *svc) finishCost(ctx context.Context, job *JobRow, cost *core.Money) {
 		s.logJob(ctx, slog.LevelError, "could not settle cost ledger", job,
 			slog.String("error", werr.Error()))
 	}
+}
+
+// keepEstimate settles the reservation of a job that ended and may have spent nobody knows how much: at its
+// estimate, less what its interrupted runs already recorded, so that no run is counted twice. It only ever changes a
+// reservation, so a second end of the same job counts nothing more. A reservation whose request cannot be read stays
+// as it is, which counts the same.
+func keepEstimate(ctx context.Context, st approval.Store, jobID string, now int64) error {
+	if ok, err := st.Reserved(ctx, jobID); err != nil || !ok {
+		return err
+	}
+
+	req, err := st.RequestOfJob(ctx, jobID)
+	if errors.Is(err, approval.ErrNotFound) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	// What is committed is the reservation and what the interrupted runs recorded.
+	committed, err := st.Committed(ctx, req.ID)
+	if err != nil {
+		return err
+	}
+
+	recorded := max(committed-req.Estimate.Micros, 0)
+
+	_, err = st.Settle(ctx, jobID, max(req.Estimate.Micros-recorded, 0), now)
+
+	return err
 }
 
 // recordInterrupted records what a run spent before a shutdown interrupted it, as a settled entry of
@@ -567,43 +613,38 @@ func (s *svc) releaseUnrun(ctx context.Context, j *JobRow) {
 
 // settleQueuedCancel settles an approved job cancelled while queued. It did not run, so its reservation goes back,
 // unless an earlier run that a shutdown interrupted left work at a provider: then the kind abandons that work and
-// what it says is owed is recorded (SDD-015 section 6).
+// what it says is owed is recorded (SDD-015 section 6). When nobody can say what an earlier run did, the job keeps its
+// estimate in the ledger. Two cancels at the same time may both find the job queued: the second waits for the first,
+// so the provider is asked once and the cost is counted once.
 func (s *svc) settleQueuedCancel(ctx context.Context, k *ApprovableKind, j *JobRow) {
-	cost := s.lockedOwed(ctx, j)
-	if k.Abandon != nil {
-		cost = k.Abandon(ctx, j)
+	once, _ := s.abandoned.LoadOrStore(j.ID, &sync.Once{})
+
+	if o, ok := once.(*sync.Once); ok {
+		o.Do(func() { s.settleCancelled(context.WithoutCancel(ctx), k, j) })
+	}
+}
+
+func (s *svc) settleCancelled(ctx context.Context, k *ApprovableKind, j *JobRow) {
+	known := j.Attempts == 0
+
+	if k.Abandon != nil && !j.InputLocked {
+		cost, says := k.Abandon(ctx, j)
+		if cost != nil {
+			s.finishCost(ctx, j, cost, true)
+
+			return
+		}
+
+		known = known || says
 	}
 
-	if cost != nil {
-		s.finishCost(ctx, j, cost)
+	if known {
+		s.releaseUnrun(ctx, j)
 
 		return
 	}
 
-	s.releaseUnrun(ctx, j)
-}
-
-// lockedOwed is what a job cancelled while the studio is locked owes when its kind has no way to know what an
-// earlier run left at a provider: its input cannot be read, so a job that ran before owes its approved estimate and
-// one that never ran owes nothing (SDD-005 section 14.9 item 4).
-func (s *svc) lockedOwed(ctx context.Context, j *JobRow) *core.Money {
-	if !j.InputLocked || j.Attempts == 0 {
-		return nil
-	}
-
-	return s.estimateOf(ctx, j)
-}
-
-// estimateOf is the estimate the person approved for a job, or nil when it has no request.
-func (s *svc) estimateOf(ctx context.Context, j *JobRow) *core.Money {
-	req, err := s.store.Approvals().RequestOfJob(ctx, j.ID)
-	if err != nil {
-		return nil
-	}
-
-	estimate := req.Estimate
-
-	return &estimate
+	s.finishCost(ctx, j, nil, true)
 }
 
 // kindOf is the registered approvable kind of a job kind, or nil.

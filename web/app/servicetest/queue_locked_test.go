@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,8 +29,12 @@ type generation struct {
 	interrupt func(id string)
 	finish    func()
 	submits   func() int32
+	polls     func() int32
 	// fetches is how many times the provider was asked for the file.
 	fetches func() int32
+	// onFetch is what runs while the file is downloaded, and refuseCancel makes the provider confirm no cancel.
+	onFetch      *atomic.Pointer[func()]
+	refuseCancel func()
 }
 
 // deliver is a worker taking the message of the job: RunJob with the queue open, so that the ingest of the file the
@@ -74,7 +79,7 @@ func (g *generation) delivered(id string) int {
 
 	job := g.env.job(id)
 	if job.State != service.JobSucceeded || job.Result == nil || job.Result.Generated == nil {
-		g.env.t.Fatalf("the job is %+v, want succeeded with a result", job)
+		g.env.t.Fatalf("the job is %s (%s), want succeeded with a result", job.State, g.row(id).Error)
 	}
 
 	return job.Result.Generated.Delivered
@@ -98,6 +103,7 @@ func imageGeneration(t *testing.T, spec resumeSpec, tune ...func(*mediaCfg)) *ge
 
 	st := newStudio(t)
 	r := newResumeEnvIn(t, spec, false, nil, st, tune...)
+	r.onePicture.Store(true)
 
 	return &generation{
 		name: spec.name, st: st, env: r.mediaEnv, price: resumePrice,
@@ -107,7 +113,15 @@ func imageGeneration(t *testing.T, spec resumeSpec, tune ...func(*mediaCfg)) *ge
 		},
 		finish:  func() { r.setState("done") },
 		submits: r.submits.Load,
+		polls:   r.polls.Load,
 		fetches: r.files.Load,
+		onFetch: &r.onFile,
+		refuseCancel: func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+
+			r.confirm = false
+		},
 	}
 }
 
@@ -136,7 +150,12 @@ func videoGeneration(t *testing.T, tune ...func(*mediaCfg)) *generation {
 		},
 		finish:  func() { v.maker.set(func(c *clipMaker) { c.pending = 0 }) },
 		submits: v.maker.submits.Load,
+		polls:   v.maker.polls.Load,
 		fetches: v.maker.fetches.Load,
+		onFetch: &v.maker.onFetch,
+		refuseCancel: func() {
+			v.maker.set(func(c *clipMaker) { c.confirm = false })
+		},
 	}
 }
 

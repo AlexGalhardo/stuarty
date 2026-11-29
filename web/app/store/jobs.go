@@ -300,6 +300,13 @@ func (r jobRepo) Requeue(ctx context.Context, id, message string, nowMs int64) (
 	return n == 1, err
 }
 
+func (r jobRepo) Unclaim(ctx context.Context, id, message string, least int, nowMs int64) (bool, error) {
+	n, err := rowsAffected(r.ex.ExecContext(ctx, `UPDATE jobs SET state = 'queued', message = ?, progress = 0,
+ started_ms = NULL, updated_ms = ?, attempts = MAX(attempts - 1, ?) WHERE id = ? AND state = 'running'`,
+		message, nowMs, least, id))
+	return n == 1, err
+}
+
 // cancelledError is the typed error stored on a job cancelled before it ran.
 const cancelledError = `{"code":"E_CANCELLED","message":"The job was cancelled.","retryable":false}`
 

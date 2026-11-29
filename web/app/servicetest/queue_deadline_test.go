@@ -161,7 +161,7 @@ func TestQueueDeadline_AVideoThatOutlastsTheDeadlineIsStoppedAndRecorded(t *test
 }
 
 // A generation that an earlier version approved has its message on the queue of the short jobs, with the 2 minutes
-// it had, and it is still delivered: the job runs, once (SDD-005 section 14.9).
+// it had, and it is still delivered: the job runs, once, with the limit of a generation (SDD-005 section 14.9).
 func TestQueueDeadline_AMessageOfAnEarlierVersionStillRunsItsJob(t *testing.T) {
 	t.Parallel()
 
@@ -187,6 +187,19 @@ func TestQueueDeadline_AMessageOfAnEarlierVersionStillRunsItsJob(t *testing.T) {
 	}
 
 	v.hold.Store(false)
+
+	// The worker of the short jobs does not run it: it hands it to the queue of the generations, with their limit.
+	if err := v.queue.Work(context.Background(), queue.WorkOptions{
+		Queues: []string{jobs.QueueDefault}, MaxJobs: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if name, limit := messageOf(t, v.mediaEnv, job.JobID); name != jobs.QueueGenerate ||
+		limit != jobs.GenerateTimeout || v.maker.submits.Load() != 0 {
+		t.Fatalf("after its delivery the job has %v on %q and %d submissions, want %v on %q and none",
+			limit, name, v.maker.submits.Load(), jobs.GenerateTimeout, jobs.QueueGenerate)
+	}
 
 	ctx, stop := context.WithCancel(context.Background())
 	worked := make(chan error, 1)

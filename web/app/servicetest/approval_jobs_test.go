@@ -27,6 +27,8 @@ type probe struct {
 	// cost is what Run reports as spent; nil reports nothing.
 	cost *core.Money
 	fail error
+	// known says that Run knows what the earlier runs of the job did.
+	known bool
 	// summary replaces the summary Prepare gives when it is set.
 	summary string
 }
@@ -49,7 +51,7 @@ func (p *probe) kind() service.ApprovableKind {
 			p.calls.Add(1)
 
 			if p.fail != nil {
-				return service.JobOutcome{Cost: p.cost}, p.fail
+				return service.JobOutcome{Cost: p.cost, EarlierKnown: p.known}, p.fail
 			}
 
 			return service.JobOutcome{Result: json.RawMessage(`{"ok":true}`), Cost: p.cost}, nil

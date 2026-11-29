@@ -706,7 +706,7 @@ func (g pubGateway) Send(ctx context.Context, t pub.Target, report func(float64,
 		}
 	}
 
-	res, err := g.s.sendPost(ctx, &in, t.ID, report)
+	res, err := g.s.sendPost(ctx, &in, t.ID, report, nil)
 	if err != nil {
 		return pub.Sent{}, sendError(err)
 	}

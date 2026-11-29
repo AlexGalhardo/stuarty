@@ -3,6 +3,7 @@ package servicetest
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/account"
+	"github.com/AlexGalhardo/stuarty/service/vault"
 )
 
 // studio is the account of a workspace as the service sees it (ADR-0052): a store whose fields are sealed with a key
@@ -27,8 +29,41 @@ type studio struct {
 	claims    atomic.Int32
 	claimedBy map[string]int
 	claimHook atomic.Pointer[func()]
-	// failReads is how many of the next reads of a job fail.
-	failReads atomic.Int32
+	// failReads is how many of the next reads of a job fail, and failEnqueues how many of the next messages cannot be
+	// written.
+	failReads, failEnqueues atomic.Int32
+	// readHook runs after each read of a job with what was read, and finishHook before each end of a job with the
+	// state it is about to reach; cancelHook runs before each request to cancel a job.
+	readHook   atomic.Pointer[func(service.JobRow)]
+	finishHook atomic.Pointer[func(string)]
+	cancelHook atomic.Pointer[func()]
+}
+
+// studioKeys is the master key of the vault of a workspace with an account: gone while the studio is locked.
+type studioKeys struct {
+	vault.KeyProvider
+	s *studio
+}
+
+func (k studioKeys) Load() ([]byte, error) {
+	if k.s.seal.locked.Load() {
+		return nil, vault.ErrKeyNotFound
+	}
+
+	return k.KeyProvider.Load()
+}
+
+// vault is the vault of the credentials, whose key the studio takes away when it locks; a nil studio never does.
+func (s *studio) vault(path string) *vault.Vault {
+	keys := vault.KeyProvider(vault.NewMemoryProvider(nil))
+	if s == nil {
+		return vault.Open(path, keys)
+	}
+
+	v := vault.Open(path, studioKeys{keys, s})
+	s.OnLock(v.Forget)
+
+	return v
 }
 
 // afterClaim runs fn right after each claim that succeeds, before the job reads its input; nil takes it away.
@@ -151,6 +186,12 @@ func (w watched) Enqueue(ctx context.Context, tx service.Tx, kind, jobID string)
 	w.s.enqueued = append(w.s.enqueued, jobID)
 	w.s.mu.Unlock()
 
+	if w.s.failEnqueues.Add(-1) >= 0 {
+		return errors.New("the message cannot be written")
+	}
+
+	w.s.failEnqueues.Store(0)
+
 	return w.inner.Enqueue(ctx, tx, kind, jobID)
 }
 
@@ -179,7 +220,30 @@ func (j claimedJobs) Get(ctx context.Context, id string) (service.JobRow, error)
 		}
 	}
 
-	return j.JobRepo.Get(ctx, id)
+	row, err := j.JobRepo.Get(ctx, id)
+	if hook := j.s.readHook.Load(); hook != nil && err == nil {
+		(*hook)(row)
+	}
+
+	return row, err
+}
+
+func (j claimedJobs) Finish(
+	ctx context.Context, id, state string, result, errJSON json.RawMessage, now int64,
+) (bool, error) {
+	if hook := j.s.finishHook.Load(); hook != nil {
+		(*hook)(state)
+	}
+
+	return j.JobRepo.Finish(ctx, id, state, result, errJSON, now)
+}
+
+func (j claimedJobs) RequestCancel(ctx context.Context, id string, now int64) (service.JobRow, error) {
+	if hook := j.s.cancelHook.Load(); hook != nil {
+		(*hook)()
+	}
+
+	return j.JobRepo.RequestCancel(ctx, id, now)
 }
 
 func (j claimedJobs) Claim(ctx context.Context, id string, now int64) (bool, error) {

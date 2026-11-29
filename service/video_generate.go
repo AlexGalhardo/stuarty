@@ -81,34 +81,29 @@ func (s *svc) videoGenerateKind() ApprovableKind {
 
 // abandonVideo is the cancel of a video.generate job queued again after a shutdown with the task of its first run
 // in its input: the task goes on at the provider, so the provider is asked to stop it, and the clip is owed unless
-// it confirms that nothing is charged (SDD-016 section 6.4).
-func (s *svc) abandonVideo(ctx context.Context, job *JobRow) *core.Money {
-	// The studio is locked: the task id cannot be read, so a job that ran before may have one at the provider that
-	// nobody can ask to stop, and owes its estimate; one that never ran has none (SDD-005 section 14.9 item 4).
-	if job.InputLocked {
-		return s.lockedOwed(ctx, job)
-	}
-
+// it confirms that nothing is charged (SDD-016 section 6.4). With no task saved, a run that was cut in the middle of
+// its submission may have left one.
+func (s *svc) abandonVideo(ctx context.Context, job *JobRow) (owed *core.Money, known bool) {
 	var in generateInput
 	if json.Unmarshal(job.Input, &in) != nil || in.TaskID == "" || in.Video == nil {
-		return nil
+		return nil, false
 	}
 
 	spent := moneyOf(provider.VideoCost(in.Video.Seconds, in.Price))
 
 	gen, ok := s.providers.Video(in.Provider)
 	if !ok {
-		return &spent
+		return &spent, true
 	}
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), videoCallTimeout)
 	defer cancel()
 
 	if s.cancelVideoTaskIn(bg, &in, gen) {
-		return nil
+		return nil, !in.MayHaveLost
 	}
 
-	return &spent
+	return &spent, true
 }
 
 func (s *svc) prepareVideo(ctx context.Context, req JobStartRequest) (Prepared, error) {
@@ -257,18 +252,32 @@ func (s *svc) runVideo(ctx context.Context, run JobRun) (JobOutcome, error) {
 		return JobOutcome{}, providerGone(in.Provider)
 	}
 
+	// The task that an earlier run saved is all that it left at the provider. With none saved, it may have been cut
+	// in the middle of its submission.
+	known := in.TaskID != "" && !in.MayHaveLost
+
+	out, err := s.makeVideo(ctx, &run, gen, &in)
+	out.EarlierKnown, out.Repeatable = known, true
+
+	return out, err
+}
+
+// makeVideo is runVideo with its input read.
+func (s *svc) makeVideo(
+	ctx context.Context, run *JobRun, gen providers.VideoGenerator, in *generateInput,
+) (JobOutcome, error) {
 	req, limit := *in.Video, s.generationLimit(maxGeneratedVideo)
 	spent := moneyOf(provider.VideoCost(req.Seconds, in.Price))
 
 	if in.TaskID == "" {
-		if err := s.submitVideo(ctx, &run, gen, &in, limit); err != nil {
-			return JobOutcome{}, err
+		if err := s.submitVideo(ctx, run, gen, in, limit); err != nil {
+			return paidOutcome(err, &spent)
 		}
 	} else {
 		run.Report(ctx, 0.1, "resuming the generation the provider already started")
 	}
 
-	if err := s.waitVideo(ctx, &run, gen, &in); err != nil {
+	if err := s.waitVideo(ctx, run, gen, in); err != nil {
 		return paidOutcome(err, &spent)
 	}
 
@@ -276,7 +285,7 @@ func (s *svc) runVideo(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	var file providers.GeneratedFile
 
-	err = s.conns.WithTimeout(ctx, in.ConnectionID, videoFetchTimeout, func(c connections.Credential) error {
+	err := s.conns.WithTimeout(ctx, in.ConnectionID, videoFetchTimeout, func(c connections.Credential) error {
 		var ferr error
 
 		file, ferr = gen.Fetch(ctx, c, in.TaskID, limit)
@@ -284,6 +293,10 @@ func (s *svc) runVideo(ctx context.Context, run JobRun) (JobOutcome, error) {
 		return ferr
 	})
 	if err != nil {
+		if s.studioLocked(ctx, run.ID) {
+			return JobOutcome{}, &waitSignInError{ran: true}
+		}
+
 		// The provider finished the clip, so it billed it, whatever became of the download.
 		return JobOutcome{Cost: &spent}, providerError(err)
 	}
@@ -301,11 +314,15 @@ func (s *svc) runVideo(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	name := fmt.Sprintf("video-%s-1.%s", shortJob(run.ID), container)
 
-	item, serr := s.storeGenerated(ctx, &run, "video", name, file.Data, &asset.Origin{
+	item, serr := s.storeGenerated(ctx, run, "video", name, file.Data, &asset.Origin{
 		Kind: asset.Generated, Provider: cut(in.Provider, asset.MaxProvider), Model: cut(req.Model, asset.MaxModel),
 		Prompt: cut(req.Prompt, asset.MaxPrompt), CostMicros: originCost(spentCost(&spent)), Source: "job " + run.ID,
 	})
 	if serr != nil {
+		if s.studioLocked(ctx, run.ID) {
+			return JobOutcome{}, &waitSignInError{ran: true}
+		}
+
 		out.Notes = append(out.Notes, "the clip was not stored: "+serr.Message)
 
 		return s.finishGenerated(ctx, run.ProjectID, out, &spent)
@@ -362,7 +379,7 @@ func (s *svc) submitVideo(
 
 	var id string
 
-	err := s.conns.WithTimeout(ctx, in.ConnectionID, videoCallTimeout, func(c connections.Credential) error {
+	err := s.askProvider(ctx, run, in.ConnectionID, videoCallTimeout, func(c connections.Credential) error {
 		var serr error
 
 		if id, serr = gen.Submit(ctx, c, *in.Video, frame); serr != nil {
@@ -380,7 +397,8 @@ func (s *svc) submitVideo(
 		return providerError(err)
 	}
 
-	in.TaskID = id
+	// An earlier run saved no task, and it may have been cut after it was sent: that is remembered with this task.
+	in.TaskID, in.MayHaveLost = id, run.EarlierRuns > 0
 
 	raw, merr := json.Marshal(in)
 	if merr != nil {
@@ -392,9 +410,8 @@ func (s *svc) submitVideo(
 	defer cancel()
 
 	if serr := run.SaveInput(sctx, raw); serr != nil {
-		s.cancelVideoTask(in, gen)
-
-		return serr
+		// Nobody will ever fetch the clip, and the provider may have charged for it.
+		return &owedError{err: serr, owed: !s.cancelVideoTask(in, gen)}
 	}
 
 	return nil
@@ -424,6 +441,10 @@ func (s *svc) waitVideo(
 
 		switch {
 		case err != nil:
+			if s.studioLocked(ctx, run.ID) {
+				return &waitSignInError{ran: true}
+			}
+
 			failures++
 
 			if !pollMayPass(err) || failures >= videoPollFailures {
@@ -508,12 +529,13 @@ func (s *svc) videoInterrupted(
 	return &owedError{err: ctx.Err(), owed: !s.cancelVideoTaskIn(bg, in, gen)}
 }
 
-// cancelVideoTask asks the provider to stop a task whose id could not be saved, on a context of its own.
-func (s *svc) cancelVideoTask(in *generateInput, gen providers.VideoGenerator) {
+// cancelVideoTask asks the provider to stop a task whose id could not be saved, on a context of its own, and says
+// whether it confirmed that nothing is charged.
+func (s *svc) cancelVideoTask(in *generateInput, gen providers.VideoGenerator) bool {
 	bg, cancel := context.WithTimeout(context.Background(), videoCallTimeout)
 	defer cancel()
 
-	s.cancelVideoTaskIn(bg, in, gen)
+	return s.cancelVideoTaskIn(bg, in, gen)
 }
 
 // cancelVideoTaskIn asks the provider to stop the task and says whether it confirmed that nothing is charged.

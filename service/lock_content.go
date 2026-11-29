@@ -66,11 +66,14 @@ func (s *svc) openContent() {
 // whose input is sealed that the queue delivered while the studio was locked was not claimed (SDD-005 section 14.9),
 // and its message is gone, so every queued job of a kind with a sealed input gets a new one, whatever its age. The
 // claim makes a second message harmless, so a job that also has its old message, a second sign-in and a delivery at
-// the same moment run it once.
+// the same moment run it once. When it fails, WakeWaitingJobs tries again.
 func (s *svc) handSealedJobsToTheQueue() {
 	if s.enqueue == nil {
 		return
 	}
+
+	// Cleared before the jobs are read: one that begins to wait meanwhile sets it again.
+	s.jobsWait.Store(false)
 
 	err := s.store.Write(context.Background(), func(ctx context.Context, tx Tx) error {
 		queued, err := tx.Jobs().QueuedBefore(ctx, s.nowMs()+1)
@@ -91,9 +94,23 @@ func (s *svc) handSealedJobsToTheQueue() {
 		return nil
 	})
 	if err != nil {
+		s.jobsWait.Store(true)
 		s.logger().Error("jobs: the jobs that waited for the sign-in could not be handed to the queue; "+
-			"the recovery at the next start does it", "err", err)
+			"it is tried again in a moment", "err", err)
 	}
+}
+
+// WakeWaitingJobs hands the jobs that may wait for the sign-in to the queue when the studio is open and the function
+// of the sign-in did not do it: it failed, another function of the sign-in stopped it, or a job began to wait after
+// it had looked (also while the account was being made, which no sign-in had ended yet). The owner calls it on a
+// short timer. It does nothing when no job can be waiting.
+func WakeWaitingJobs(s Service) {
+	impl, ok := s.(*svc)
+	if !ok || !impl.jobsWait.Load() || impl.gate != nil && impl.gate.Check() != nil {
+		return
+	}
+
+	impl.handSealedJobsToTheQueue()
 }
 
 func (s *svc) logger() *slog.Logger {
