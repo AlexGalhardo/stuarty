@@ -282,7 +282,7 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 	maxSteps := chat.StepsFor(s.req.Budget.MaxSteps)
 
 	for step := 1; ; step++ {
-		if ctx.Err() != nil {
+		if s.flooded() || ctx.Err() != nil {
 			return reasonOf(ctx, ctx.Err())
 		}
 
@@ -305,6 +305,11 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 
 		res := out.Result
 		s.recordStep(prov.steps, &out)
+
+		// What the transcript cannot hold, nobody would see: none of it runs.
+		if s.flooded() {
+			return reasonOf(ctx, ctx.Err())
+		}
 
 		// Two calls with one id cannot each be given their result: nothing of the step runs or is kept.
 		if repeatedID(res.ToolCalls) {
@@ -346,6 +351,18 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 			})
 		}
 	}
+}
+
+// flooded ends the session when its transcript is full, as a local agent's is (SDD-017 sections 4 and 14.3), and
+// reports whether it did. Ending the session cancels the context of the turn, so the calls that are left do not run.
+func (s *liveSession) flooded() bool {
+	if !s.rec.Full() {
+		return false
+	}
+
+	s.end(chat.EndFlood)
+
+	return true
 }
 
 // repeatedID reports whether two calls of a step have the same id.
@@ -444,8 +461,9 @@ func (s *liveSession) runToolCall(
 		return fail("The person did not allow this call.")
 	}
 
-	// The person may have allowed the call and cancelled the message at the same time.
-	if ctx.Err() != nil {
+	// The person may have allowed the call and cancelled the message at the same time, and a call whose event the
+	// transcript cannot hold does not run.
+	if s.flooded() || ctx.Err() != nil {
 		return fail("The person cancelled this message: the call did not run.")
 	}
 

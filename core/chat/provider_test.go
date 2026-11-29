@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,16 +199,19 @@ func TestCheckProviderProfile(t *testing.T) {
 		t.Fatalf("a valid profile was refused: %v", err)
 	}
 
-	for _, tc := range [][3]string{
-		{"", "con_abc", "m"},
-		{"Bad Name", "con_abc", "m"},
-		{"ok", "", "m"},
-		{"ok", "con_abc", ""},
-		{"ok", "con\n", "m"},
-		{"ok", "c", strings.Repeat("m", MaxModelLength+1)},
+	for _, tc := range []struct {
+		name, connection, model string
+		want                    error
+	}{
+		{"", "con_abc", "m", ErrProfileName},
+		{"Bad Name", "con_abc", "m", ErrProfileName},
+		{"ok", "", "m", ErrProviderConnection},
+		{"ok", "con\n", "m", ErrProviderConnection},
+		{"ok", "con_abc", "", ErrProviderModel},
+		{"ok", "c", strings.Repeat("m", MaxModelLength+1), ErrProviderModel},
 	} {
-		if err := CheckProviderProfile(tc[0], tc[1], tc[2]); err == nil {
-			t.Errorf("%q was accepted", tc)
+		if err := CheckProviderProfile(tc.name, tc.connection, tc.model); !errors.Is(err, tc.want) {
+			t.Errorf("%+v = %v", tc, err)
 		}
 	}
 }
