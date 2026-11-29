@@ -187,23 +187,32 @@ func (p *providerChat) approve(t *testing.T, session *service.ChatSession) {
 func (p *providerChat) waitState(t *testing.T, id string, want chat.State) {
 	t.Helper()
 
-	deadline := time.Now().Add(20 * time.Second)
+	reached := false
 
-	for time.Now().Before(deadline) {
-		s, err := p.svc.ChatSessionGet(person(), service.ChatRef{SessionID: id})
-		if err == nil && s.State == want {
-			return
+	defer func() {
+		if !reached {
+			t.Logf("the session did not reach %s; events %v", want, p.said(t, id))
 		}
+	}()
 
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitFor(t, 20*time.Second, func() bool {
+		s, err := p.svc.ChatSessionGet(person(), service.ChatRef{SessionID: id})
+		reached = err == nil && s.State == want
 
-	var seen []string
+		return reached
+	})
+}
+
+// said is the transcript in a line per event, for the message of a failure.
+func (p *providerChat) said(t *testing.T, id string) []string {
+	t.Helper()
+
+	var out []string
 	for _, ev := range p.transcript(t, id) {
-		seen = append(seen, string(ev.Kind)+":"+ev.Text)
+		out = append(out, string(ev.Kind)+":"+ev.Text)
 	}
 
-	t.Fatalf("the session did not reach %s; events %v", want, seen)
+	return out
 }
 
 func (p *providerChat) transcript(t *testing.T, id string) []chat.Event {
@@ -310,26 +319,14 @@ func waitTurn(t *testing.T, p *providerChat, id string) {
 
 	const steps = 2
 
-	deadline := time.Now().Add(20 * time.Second)
-
-	for time.Now().Before(deadline) {
-		if p.fake.calls() >= steps {
-			p.waitState(t, id, chat.StateIdle)
-
-			return
+	defer func() {
+		if n := p.fake.calls(); n < steps {
+			t.Logf("the model was asked %d times, want %d; events %v", n, steps, p.said(t, id))
 		}
+	}()
 
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	var notes []string
-	for _, ev := range p.transcript(t, id) {
-		if ev.Kind == chat.KindNotice {
-			notes = append(notes, ev.Text)
-		}
-	}
-
-	t.Fatalf("the model was asked %d times, want %d; notices %v", p.fake.calls(), steps, notes)
+	waitFor(t, 20*time.Second, func() bool { return p.fake.calls() >= steps })
+	p.waitState(t, id, chat.StateIdle)
 }
 
 // A call that is not a read waits for the person in the panel, decided by the server from the catalogue and not
@@ -370,21 +367,7 @@ func TestSecurity_T200_ACallThatChangesSomethingWaitsForThePersonWhateverTheMode
 		t.Fatal(err)
 	}
 
-	var req string
-
-	for deadline := time.Now().Add(20 * time.Second); req == "" && time.Now().Before(deadline); {
-		for _, ev := range p.transcript(t, s.ID) {
-			if ev.Kind == chat.KindPermissionAsked {
-				req = ev.Permission.RequestID
-			}
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-
-	if req == "" {
-		t.Fatal("no permission request was asked")
-	}
+	req := p.waitAsked(t, s.ID).RequestID
 
 	if _, err := p.svc.ChatAnswerPermission(person(), service.ChatAnswerRequest{
 		SessionID: s.ID, RequestID: req, Answer: string(chat.AnswerReject),
@@ -629,13 +612,10 @@ func TestProviderChat_OldResultsAreDroppedToFitTheContext(t *testing.T) {
 	s := p.started(t, p.createProject(t, "long"), 10_000_000, 0)
 	p.send(t, s.ID)
 
-	for deadline := time.Now().Add(30 * time.Second); p.fake.calls() <= steps && time.Now().Before(deadline); {
-		time.Sleep(20 * time.Millisecond)
-
-		if hasNotice(p.notices(t, s.ID), chat.ReasonContextFull) {
-			break
-		}
-	}
+	waitFor(t, 30*time.Second, func() bool {
+		return p.fake.calls() > steps || hasNotice(p.notices(t, s.ID), chat.ReasonContextFull)
+	})
+	p.waitState(t, s.ID, chat.StateIdle)
 
 	dropped, kept := 0, 0
 
