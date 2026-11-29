@@ -668,6 +668,9 @@ A result URL on a host outside the destinations of the connection is `E_CONNECTI
 | Every status and transport failure of a submission on each of the five providers, through both entry points (epic 119) | `TestImageSubmit_*` of `service/providers` |
 | The limit of the wait when the clock goes back, and a time limit of its own for the cancel of each task (epic 119) | `service/image_resume_time_test.go` |
 | A stored task or address changed by hand reaches no other host, path or credential, a key is never stored, a restart never submits twice, and a changed input is held to the approved request (epic 119) | `TestSecurity_T280_*` to `TestSecurity_T283_*` |
+| A generation delivered before the sign-in of an account waits with its reservation and its saved task, is handed to the queue again at the sign-in, and runs once, for the five image providers and the video provider: after a restart, after a crash, when the studio locks between the claim and the read, with the sign-in at the same moment as a delivery, for a job that never ran, and on the durable queue with real workers (VV-457) | `TestQueueLocked_*`, `TestQueueFlow_*` over the Service |
+| What a locked studio does to the other kinds with a sealed input, a cancel while locked, a run that ends as the studio locks, and a job given up after three runs (VV-457) | `TestQueueLocked_*` in `queue_locked_kinds_test.go` |
+| A generation has a queue and a limit longer than its wait, a short job keeps its queue, and the deadline of the queue stops the task of a clip and records what is owed (VV-456) | `TestQueueDeadline_*` over the Service, `web/app/jobs` limits test |
 | The test of a key that was not sent says so (epic 109) | `TestConnectionTest_AKeyThatWasNotSentIsNotSaidToBeChecked` |
 | The threats of the native providers (epic 109) | `TestSecurity_T189_*` to `TestSecurity_T193_*`, `TestSecurity_T230_*` |
 
