@@ -100,11 +100,14 @@ type imageEditInput struct {
 	Price       provider.Price         `json:"price"`
 	PriceSource string                 `json:"price_source"`
 	Estimate    core.Money             `json:"estimate"`
+	// imageResume are the tasks of a generate whose provider makes the image as a task (SDD-016 section 6.7).
+	imageResume
 }
 
 func (s *svc) registerImageEditKind() {
 	s.kinds[JobImageEdit] = &ApprovableKind{
 		Name: JobImageEdit, Scope: ScopeEdit, ProjectWide: true, Prepare: s.prepareImageEdit, Run: s.runImageEdit,
+		Abandon: s.abandonImage,
 	}
 }
 
@@ -504,8 +507,12 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 
 	limit := s.generationLimit(maxGeneratedImage)
 
-	if lerr := s.checkFreeSpace(limit); lerr != nil {
-		return JobOutcome{}, lerr
+	// An image that is a task checks the disk before each submission, not before it polls a task it already has.
+	_, byTask := s.providers.ImageTasks(in.Provider)
+	if byTask = byTask && in.Operation == provider.OperationGenerate; !byTask {
+		if lerr := s.checkFreeSpace(limit); lerr != nil {
+			return JobOutcome{}, lerr
+		}
 	}
 
 	res, err := s.askForTheImage(ctx, &run, &in, limit)
@@ -654,6 +661,20 @@ func (s *svc) askForTheImage(
 		gen, ok := s.providers.Image(in.Provider)
 		if !ok || in.Image == nil {
 			return res, providerGone(in.Provider)
+		}
+
+		if tasks, isTask := s.providers.ImageTasks(in.Provider); isTask {
+			// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7).
+			var err error
+
+			res, err = s.runImageTasks(ctx, &imageTaskRun{
+				run: run, gen: tasks, connectionID: in.ConnectionID, req: *in.Image, st: &in.imageResume, limit: limit,
+			})
+			if err != nil {
+				return res, err
+			}
+
+			break
 		}
 
 		run.Report(ctx, 0.1, "asking the provider")
