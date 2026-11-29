@@ -12324,6 +12324,15 @@
           "first_frame": {
             "type": "boolean"
           },
+          "first_frame_seconds": {
+            "type": "integer"
+          },
+          "lengths": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "max_seconds": {
             "type": "integer"
           },
@@ -12332,6 +12341,9 @@
           },
           "prompt_chars": {
             "type": "integer"
+          },
+          "prompt_utf16": {
+            "type": "boolean"
           }
         },
         "type": "object"
