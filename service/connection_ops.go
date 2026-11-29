@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
@@ -131,8 +132,17 @@ func (s *svc) ConnectionCreate(ctx context.Context, req ConnectionCreateRequest)
 		return nil, err
 	}
 
+	hosts := req.Hosts
+	if hosts == nil {
+		// The files of an AI provider come from the hosts its documentation names, on every surface (SDD-016
+		// section 2.5 rule 4); a request that names hosts, or an empty list, is taken as it is.
+		if p, ok := s.providers.Provider(strings.TrimSpace(req.Kind)); ok {
+			hosts = p.Descriptor().MediaHosts
+		}
+	}
+
 	spec, ferr := connections.Normalize(connections.Spec{
-		Kind: req.Kind, Label: req.Label, Endpoint: req.Endpoint, Hosts: req.Hosts, Accepts: req.Accepts,
+		Kind: req.Kind, Label: req.Label, Endpoint: req.Endpoint, Hosts: hosts, Accepts: req.Accepts,
 	}, s.conns.Kinds())
 	if ferr != nil {
 		return nil, connectionError(ferr)

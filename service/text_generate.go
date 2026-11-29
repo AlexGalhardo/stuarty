@@ -313,6 +313,17 @@ func providerError(err error) error {
 			withHint("fix or remove providers/prices.json in the workspace; the file holds no secret")
 	}
 
+	if he, ok := errors.AsType[*providers.MediaHostError](err); ok && he.Host != "" {
+		return newError(
+			CodeConnectionDestination,
+			"the generated file is at %s, a host the connection does not list.",
+			he.Host,
+		).
+			withDetail("host", he.Host).
+			withHint("check that the host belongs to the provider; then a person connects the provider again on the " +
+				"Connections page with that host in the hosts of the generated files, and removes the old connection")
+	}
+
 	return connectionError(err)
 }
 

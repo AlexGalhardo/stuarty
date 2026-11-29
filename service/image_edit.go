@@ -510,7 +510,7 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 
 	res, err := s.askForTheImage(ctx, &run, &in, limit)
 	if err != nil {
-		return JobOutcome{}, err
+		return billedOutcome(&res, in.Price), err
 	}
 
 	// The provider billed what it delivered, whatever the product makes of the file.

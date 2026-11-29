@@ -336,11 +336,11 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 		return gerr
 	})
 	if err != nil {
-		return JobOutcome{}, providerError(err)
+		return billedOutcome(&res, in.Price), providerError(err)
 	}
 
-	// The provider billed what it delivered, whatever the product makes of the files.
-	spent := moneyOf(provider.ImageCost(len(res.Files), in.Price))
+	// The provider billed what it made, whatever the product makes of the files.
+	spent := moneyOf(provider.ImageCost(len(res.Files)+res.Billed, in.Price))
 	out := &GeneratedResult{
 		Provider: in.Provider, Model: req.Model, Requested: req.Count, Delivered: len(res.Files), Cost: spent,
 		Items: []GeneratedItem{},
@@ -382,6 +382,18 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 	}
 
 	return s.finishGenerated(ctx, run.ProjectID, out, &spent)
+}
+
+// billedOutcome is the outcome of a request for images that failed: what the provider charged, or may have charged,
+// for images that did not arrive (SDD-016 section 2.5 rule 6).
+func billedOutcome(res *providers.ImageResult, price provider.Price) JobOutcome {
+	if res.Billed <= 0 {
+		return JobOutcome{}
+	}
+
+	spent := moneyOf(provider.ImageCost(res.Billed, price))
+
+	return JobOutcome{Cost: &spent}
 }
 
 // runVoice is runImage for one speech.
@@ -637,6 +649,10 @@ func cut(s string, n int) string {
 func failureNote(err error) string {
 	if pe, ok := providers.AsError(err); ok {
 		return strings.TrimSuffix(providerSentence(pe), ".")
+	}
+
+	if he, ok := errors.AsType[*providers.MediaHostError](err); ok && he.Host != "" {
+		return "a file was offered at " + he.Host + ", a host the connection does not list"
 	}
 
 	if errors.Is(err, outbound.ErrDestination) || errors.Is(err, outbound.ErrNotPublic) {
