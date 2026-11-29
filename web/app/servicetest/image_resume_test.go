@@ -239,7 +239,7 @@ type resumeEnv struct {
 
 	// polls counts every read of a task, pending counts the ones that answered pending, and others the requests to
 	// a path that is not the API of the provider.
-	submits, polls, pending, cancels, files, others atomic.Int32
+	submits, polls, pending, cancels, files, others, keyInAddress atomic.Int32
 	// holdSubmit blocks the nth submission (1 based) until its request ends, as a crash between the request and the
 	// answer does; holdFile blocks the download of an image; submitStatus makes the submission answer that status.
 	holdSubmit   atomic.Int32
@@ -361,6 +361,11 @@ func (r *resumeEnv) holdRequest(req *http.Request) {
 
 func (r *resumeEnv) handle(w http.ResponseWriter, req *http.Request) {
 	base := "http://" + req.Host
+
+	// The key is sent in a header, and never in an address.
+	if strings.Contains(req.URL.String(), apiKey) {
+		r.keyInAddress.Add(1)
+	}
 	write := func(status int, body string) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -578,6 +583,14 @@ func TestImageResume_ARestartAfterTheTaskWasSavedMakesOneSubmission(t *testing.T
 			t.Fatalf("submissions = %d, want exactly 1 across the restart", n)
 		}
 
+		t.Logf(
+			"one image, %s: %d submission, %d polls, ledger %d",
+			r.spec.name,
+			r.submits.Load(),
+			r.polls.Load(),
+			r.spentToday(),
+		)
+
 		if n := r.spentToday(); n != resumePrice {
 			t.Errorf("a restarted job is charged once: spent = %d, want %d", n, resumePrice)
 		}
@@ -724,6 +737,8 @@ func TestImageResume_ABatchSubmitsOnlyTheImagesThatWereNeverAsked(t *testing.T) 
 		if n := r.submits.Load(); n != 3 {
 			t.Fatalf("submissions = %d, want 3: the first, the lost one and the one never asked for", n)
 		}
+
+		t.Logf("batch of 3, %s: %d submissions, ledger %d", r.spec.name, r.submits.Load(), r.spentToday())
 
 		// Two images delivered and one the provider may have charged.
 		if n := r.spentToday(); n != 3*resumePrice {

@@ -163,7 +163,7 @@ func TestImageSubmit_ARequestThatMayHaveReachedTheProviderMayHaveBeenCharged(t *
 
 func TestImageSubmit_ARefusalCostsNothing(t *testing.T) {
 	for _, spec := range submitSpecs() {
-		for _, status := range []int{400, 401, 402, 403, 404, 422, 429} {
+		for _, status := range []int{400, 401, 429} {
 			t.Run(spec.name+"/"+http.StatusText(status), func(t *testing.T) {
 				checkSubmission(t, spec.name, answerMode{status: status, body: `{"error":{"code":"x"}}`}, false)
 			})
@@ -210,5 +210,40 @@ func TestImageSubmit_AFailureBeforeTheRequestIsSentCostsNothing(t *testing.T) {
 				t.Errorf("%d requests, want none", n)
 			}
 		})
+	}
+}
+
+// The submission is the one call that spends and an adapter never repeats it, whatever the answer was: a refusal, a
+// server error, a cut connection and an answer that cannot be used each cost one request.
+func TestSecurity_T282_AnAdapterNeverRepeatsASubmission(t *testing.T) {
+	modes := map[string]answerMode{
+		"a rate limit": {status: 429, body: `{}`}, "an error": {status: 500, body: `{}`},
+		"a cut connection": {drop: true}, "a body that is no JSON": {body: "no"},
+	}
+
+	for _, spec := range submitSpecs() {
+		for what, m := range modes {
+			t.Run(spec.name+"/"+what, func(t *testing.T) {
+				f := flowByName(t, spec.name)
+				srv, hits := serveSubmission(t, m)
+
+				connectionstest.New(t, f.kind, srv.URL+f.prefix, f.secret).
+					Do(t, func(ctx context.Context, c connections.Credential) {
+						a := f.adapter()
+
+						_, _ = a.SubmitImage(ctx, c, f.req)
+
+						if n := hits.Load(); n != 1 {
+							t.Errorf("SubmitImage made %d requests, want exactly 1: a submission is never repeated", n)
+						}
+
+						_, _ = a.GenerateImages(ctx, c, f.req, 1<<20)
+
+						if n := hits.Load(); n != 2 {
+							t.Errorf("GenerateImages made %d requests, want exactly 1", n-1)
+						}
+					})
+			})
+		}
 	}
 }

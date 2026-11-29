@@ -144,11 +144,12 @@ func TestTheRealModelParses(t *testing.T) {
 	// T-220 to T-226 are the Drive, Figma and external MCP server threats (epic 110).
 	// T-230 is the host of a generated file (epic 109).
 	// T-250 is the take that goes to another project (epic 117).
+	// T-280 to T-282 are the saved task of a resumable image, its key and a second submission (epic 119).
 	// T-300 to T-309 are the API keys of local mode (epic 120, D-168).
-	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 + 5 + 8 + 7 + 1 + 1 + 10 = 177.
-	if len(threats) != 177 {
+	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 + 5 + 8 + 7 + 1 + 1 + 3 + 10 = 180.
+	if len(threats) != 180 {
 		t.Errorf(
-			"the model has %d threats, want 177 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-193, T-200 to T-207, T-220 to T-226, T-230, T-250, T-300 to T-309)",
+			"the model has %d threats, want 180 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-193, T-200 to T-207, T-220 to T-226, T-230, T-250, T-280 to T-282, T-300 to T-309)",
 			len(threats),
 		)
 	}

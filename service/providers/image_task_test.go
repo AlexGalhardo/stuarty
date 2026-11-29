@@ -363,7 +363,7 @@ func TestImageTask_AFailedTaskSaysWhetherItMayBeCharged(t *testing.T) {
 
 // A task that was read back from a job and changed by hand is refused by every member before any request: an id
 // that is a path, an empty one, an address on a provider that has none.
-func TestImageTask_AChangedTaskIsRefusedBeforeARequest(t *testing.T) {
+func TestSecurity_T280_AChangedTaskIsRefusedBeforeARequestOnEveryProvider(t *testing.T) {
 	for _, f := range taskFlows() {
 		t.Run(f.name, func(t *testing.T) {
 			f.start(t, func(ctx context.Context, c connections.Credential, s *taskServer) {
@@ -408,7 +408,7 @@ func TestImageTask_AChangedTaskIsRefusedBeforeARequest(t *testing.T) {
 
 // The one provider that names a polling address checks it again when a task is read: only the host of the
 // connection, over the same scheme, under /v1/ with no dot segment, and nothing else.
-func TestImageTask_BflPollingAddressIsCheckedAgainAtTheRead(t *testing.T) {
+func TestSecurity_T280_BflPollingAddressIsCheckedAgainAtTheRead(t *testing.T) {
 	var f taskFlow
 
 	for _, x := range taskFlows() {

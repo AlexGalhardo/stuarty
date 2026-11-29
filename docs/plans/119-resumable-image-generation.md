@@ -44,7 +44,7 @@ A creator whose computer or server restarts in the middle of an image generation
 - [x] 2. Add the contract and move the five adapters to it, each with tests against a local fake server. Verify: `go test ./service/providers/...` passes with no network.
 - [x] 3. Save the task before the first poll and resume `image.generate` from it, for one image and for a batch. Verify: `go test ./service/... -run 'ImageGenerate|ImageResume'` passes, and the new restart tests fail when the resume is turned off.
 - [x] 4. Apply the same to `image.edit` with `generate`, and to cancel and `Abandon`. Verify: `go test ./service/... ./web/app/servicetest/... -run 'ImageEdit|ImageGenerate|Abandon'` passes.
-- [ ] 5. Add the security tests of the stored task, update the user guide and run every check. Verify: every command of acceptance criterion 5 exits 0.
+- [x] 5. Add the security tests of the stored task, update the user guide and run every check. Verify: every command of acceptance criterion 5 exits 0.
 
 ## Test strategy
 
