@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
-	"github.com/AlexGalhardo/stuarty/core/project"
 	"github.com/AlexGalhardo/stuarty/core/recording"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/engine/capturehost"
@@ -1295,19 +1294,11 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest)
 		return nil, err
 	}
 
-	from, target := r.ProjectID, r.ProjectID
-	added := recording.Placeable(recording.State(r.State), recording.Review(r.Review))
+	from := r.ProjectID
 
-	if req.ProjectID != "" && req.ProjectID != from {
-		if aerr := s.checkAttach(ctx, c, r, req.ProjectID); aerr != nil {
-			return nil, aerr
-		}
-
-		target = req.ProjectID
-	}
-
-	if added && target == from || !added && !confirmable(r) {
-		return nil, notConfirmable(r)
+	target, added, err := s.confirmTarget(ctx, c, r, req.ProjectID)
+	if err != nil {
+		return nil, err
 	}
 
 	path := s.recordingPath(r.ID)
@@ -1321,22 +1312,9 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest)
 		}
 	}
 
-	files := make([]ImportFile, 0, len(tracks))
-
-	for _, t := range tracks {
-		// The bytes of a take that was added are in the store: the other project uses the same file.
-		if added {
-			files = append(files, ImportFile{Hash: t.AssetHash})
-
-			continue
-		}
-
-		p := filepath.Join(folder, t.File)
-		if _, serr := os.Stat(p); serr != nil {
-			return nil, newError(CodeCaptureFailed, "the file of the recording is gone.").withDetail("reason", "io")
-		}
-
-		files = append(files, ImportFile{Path: p, recording: true, soundKind: t.Kind.SoundKind()})
+	files, ferr := takeFiles(folder, tracks, added)
+	if ferr != nil {
+		return nil, ferr
 	}
 
 	timelineID, terr := s.recordingTimeline(ctx, target, r.FPS)
@@ -1407,80 +1385,6 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest)
 	s.auditRecording(ctx, c, "recording.confirm", got)
 
 	return s.placedView(ctx, got), nil
-}
-
-func confirmable(r recordings.Row) bool {
-	_, err := recording.Confirm(recording.State(r.State), recording.Review(r.Review))
-
-	return err == nil
-}
-
-func notConfirmable(r recordings.Row) *Error {
-	return newError(command.CodeInvalidState, "the recording is %s and cannot be added.", r.State)
-}
-
-// checkAttach checks that the recording may go to another project of the caller (SDD-025 section 21.6).
-func (s *svc) checkAttach(ctx context.Context, c Caller, r recordings.Row, projectID string) error {
-	if _, err := s.authorizeProject(ctx, "RecordingConfirm", projectID); err != nil {
-		return err
-	}
-
-	if err := s.recordingProject(ctx, c, projectID, false); err != nil {
-		return err
-	}
-
-	from, err := s.store.Productions().Get(ctx, r.ProjectID)
-	if err != nil {
-		return projectNotFound(r.ProjectID, err)
-	}
-
-	to, err := s.store.Productions().Get(ctx, projectID)
-	if err != nil {
-		return projectNotFound(projectID, err)
-	}
-
-	if recording.Attach(recording.State(r.State), from.Standalone, to.Standalone) != nil {
-		return newError(command.CodeInvalidState, "the recording cannot go to the project %s.", projectID).
-			withPath("project_id").
-			withHint("only a ready take of a standalone session goes to a project, and to one that is not a session")
-	}
-
-	return nil
-}
-
-// recordingTimeline is the timeline a recording is added to: the first one of the project. A project can hold
-// only a text (D-134): the take brings its first timeline, as adding a video to it does.
-func (s *svc) recordingTimeline(ctx context.Context, projectID string, fps int) (string, error) {
-	tls, err := s.store.Productions().ActiveTimelines(ctx, projectID)
-	if err != nil {
-		return "", asError(err)
-	}
-
-	if len(tls) > 0 {
-		return tls[0].TimelineID, nil
-	}
-
-	res, err := s.ProjectItemAdd(ctx, ProjectItemAddRequest{
-		ProjectID: projectID, Kind: string(project.Timeline), Title: recordingTitle,
-		Preset: recordingPreset, FPS: strconv.Itoa(recording.FPSOrDefault(fps)),
-	})
-	if err != nil {
-		return "", err
-	}
-
-	return res.Item.TimelineID, nil
-}
-
-// trashEmptySession puts the standalone session of a take that left it, or was discarded, in the trash, where a
-// person can restore it. A session that holds anything else stays. It is a tidy-up: a refusal changes nothing.
-func (s *svc) trashEmptySession(ctx context.Context, id string) {
-	head, err := s.store.Productions().Get(ctx, id)
-	if err != nil || !head.Standalone || head.State == ProjectTrashed || head.Timelines > 1 ||
-		head.Timeline.Summary.Items > 0 || head.Timeline.Summary.Assets > 0 {
-		return
-	}
-
-	_, _ = s.ProjectTrash(ctx, ProjectTrashRequest{ProjectID: id})
 }
 
 // RecordingDismiss is "Not now": the recording stays out of the project and invisible to agents until a person
