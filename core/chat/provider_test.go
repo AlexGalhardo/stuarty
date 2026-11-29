@@ -162,7 +162,8 @@ func TestEveryReasonAndEndHasASentenceInBothLanguages(t *testing.T) {
 		}
 
 		edits := []string{
-			strings.TrimPrefix(NoticeEditsAuto, ReasonMessageKey("")), strings.TrimPrefix(NoticeEditsAsk, ReasonMessageKey("")),
+			strings.TrimPrefix(NoticeEditsAuto, ReasonMessageKey("")),
+			strings.TrimPrefix(NoticeEditsAsk, ReasonMessageKey("")),
 		}
 
 		for _, r := range append(Reasons(), edits...) {

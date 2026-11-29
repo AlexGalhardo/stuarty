@@ -135,12 +135,20 @@ func (s *liveSession) activate() *StartError {
 
 	s.mu.Lock()
 
+	// Already open, or ended while the token was made: there is nothing to open, which is not a failure.
+	if s.state != chat.StateStarting {
+		s.mu.Unlock()
+		revoke()
+
+		return nil
+	}
+
 	next, err := chat.Next(s.state, chat.InputStarted)
 	if err != nil {
 		s.mu.Unlock()
 		revoke()
 
-		return nil
+		return &StartError{Reason: ReasonStartFailed, Detail: "the session could not be opened"}
 	}
 
 	s.state = next
