@@ -1,4 +1,34 @@
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Page, TestInfo } from "@playwright/test";
 import { expect, seedProject, test } from "./helpers";
+
+// Each stage is saved in both themes, for the comparison with frames 24a to 24f of the design file.
+const SHOTS =
+	process.env.STUARTY_RECORD_SHOTS ?? join(tmpdir(), "stuarty-117", "shots");
+
+async function shoot(page: Page, info: TestInfo, stage: string): Promise<void> {
+	mkdirSync(SHOTS, { recursive: true });
+	for (const theme of ["dark", "light"] as const) {
+		const isDark = await page
+			.locator("html")
+			.evaluate((el) => el.classList.contains("dark"));
+		if (isDark !== (theme === "dark")) {
+			await page
+				.getByRole("button", { name: `Switch to ${theme} theme` })
+				.click();
+			if (theme === "dark") {
+				await expect(page.locator("html")).toHaveClass("dark");
+			} else {
+				await expect(page.locator("html")).not.toHaveClass("dark");
+			}
+		}
+		const path = join(SHOTS, `${stage}-${theme}.png`);
+		const body = await page.screenshot({ path, fullPage: true });
+		await info.attach(`${stage}-${theme}`, { body, contentType: "image/png" });
+	}
+}
 
 test("the recording studio captures, pauses, and opens a take in the editor", async ({
 	page,
@@ -120,36 +150,33 @@ test("the recording studio captures, pauses, and opens a take in the editor", as
 		"data-record-step",
 		"browser",
 	);
-	await info.attach("record-setup", {
-		body: await page.screenshot(),
-		contentType: "image/png",
-	});
+	await shoot(page, info, "setup");
 	await page.locator("[data-record-start]").click();
 	await expect(page.locator("[data-record-browser-live]")).toHaveAttribute(
 		"data-record-browser-live",
 		"recording",
 	);
+	await shoot(page, info, "recording");
 	await page.getByRole("button", { name: "Pause", exact: true }).click();
 	await expect(page.locator("[data-record-browser-live]")).toHaveAttribute(
 		"data-record-browser-live",
 		"paused",
 	);
+	await shoot(page, info, "paused");
 	await page.getByRole("button", { name: "Resume", exact: true }).click();
 	await page.locator("[data-record-stop]").click();
 	await expect(page.locator("[data-record-step]")).toHaveAttribute(
 		"data-record-step",
 		"review",
 	);
+	await shoot(page, info, "review");
 	await page.locator("[data-record-add]").click();
 	await page.getByRole("button", { name: /place.*timeline/i }).click();
 	await expect(page.getByRole("button", { name: "Export MP4" })).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Apply auto-zoom" }),
 	).toBeDisabled();
-	await info.attach("record-polish", {
-		body: await page.screenshot(),
-		contentType: "image/png",
-	});
+	await shoot(page, info, "polish");
 	await page.unroute(documentRequest);
 	await page.getByRole("link", { name: "Open in Video Editor" }).click();
 	await expect(page).toHaveURL(new RegExp(`/editor/${project.id}$`));
