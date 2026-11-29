@@ -8,6 +8,8 @@ package connection
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -158,7 +160,7 @@ func checkFigmaHosts(endpoint string, hosts []string) *FieldError {
 		}
 
 		// The host of the rendered images is added by the person, who checked it: a DNS name, never an
-		// address, and never the machine itself.
+		// address. Loopback, above, is the fake server of a test.
 		if !ValidFigmaImageHost(h) {
 			return bad(fmt.Sprintf("hosts[%d]", i), "an image host of Figma is a DNS name such as images.example.com")
 		}
@@ -168,19 +170,22 @@ func checkFigmaHosts(endpoint string, hosts []string) *FieldError {
 }
 
 // ValidFigmaImageHost says whether h may be the render host a person adds to a Figma connection: a
-// lower-case DNS name with at least two labels, never an address, a wildcard, a port or a path.
+// lower-case DNS name with at least two labels, never an address, a wildcard, a port or a path. The last
+// label starts with a letter: a resolver reads a name that ends in a number (127.1, 10.0x1) as an address.
 func ValidFigmaImageHost(h string) bool {
-	if _, err := netip.ParseAddr(h); err == nil {
+	if len(h) > 253 || strings.HasSuffix(h, ".localhost") {
 		return false
 	}
 
-	return len(h) <= 253 && strings.Contains(h, ".") && !strings.ContainsFunc(h, notHostChar)
+	labels := strings.Split(h, ".")
+	last := labels[len(labels)-1]
+
+	return len(labels) > 1 && !slices.ContainsFunc(labels, notLabel) && last[0] >= 'a' && last[0] <= 'z'
 }
 
-// notHostChar is true for a character a lower-case DNS name never has (a wildcard, a port, a path).
-func notHostChar(r rune) bool {
-	return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '.'
-}
+var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func notLabel(l string) bool { return !hostLabel.MatchString(l) }
 
 // Loopback says whether host is the machine itself, the one place a plain http address is allowed
 // (SDD-014 section 2) and the place of the fake servers of the tests.
@@ -195,24 +200,13 @@ func Loopback(host string) bool {
 	return err == nil && ip.Unmap().IsLoopback()
 }
 
-// endpointHost is the lower-case host of an endpoint that service/connections already validated.
+// endpointHost is the lower-case host of an endpoint, read by the parser that the requests use, so that
+// the host that is checked is the host that is reached. It is empty for an endpoint with a user.
 func endpointHost(endpoint string) string {
-	rest := endpoint
-	if _, after, ok := strings.Cut(rest, "://"); ok {
-		rest = after
+	u, err := url.Parse(endpoint)
+	if err != nil || u.User != nil {
+		return ""
 	}
 
-	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
-		rest = rest[:end]
-	}
-
-	if strings.HasPrefix(rest, "[") {
-		if end := strings.Index(rest, "]"); end > 0 {
-			return strings.ToLower(rest[1:end])
-		}
-	}
-
-	host, _, _ := strings.Cut(rest, ":")
-
-	return strings.ToLower(host)
+	return strings.ToLower(u.Hostname())
 }

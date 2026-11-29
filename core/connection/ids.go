@@ -15,6 +15,7 @@ const (
 	DrivePageDefault = 50
 	DrivePageMax     = 100
 	MaxDriveQuery    = 200
+	MaxCursor        = 2048
 	MaxFigmaNodes    = 50
 	FigmaScaleMin    = 0.01
 	FigmaScaleMax    = 4.0
@@ -27,6 +28,8 @@ var (
 	driveID   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	figmaKey  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	figmaNode = regexp.MustCompile(`^[0-9A-Za-z:;_-]{1,64}$`)
+	mediaType = regexp.MustCompile(`^((?i:` + acceptVideo + `|` + acceptImage + `|` + acceptAudio +
+		`))/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$`)
 )
 
 // ValidDriveID says whether id is safe to put in a path or a query: Drive ids are letters, digits,
@@ -35,6 +38,9 @@ func ValidDriveID(id string) bool { return driveID.MatchString(id) }
 
 // ValidFigmaKey says whether key is safe to put in a path.
 func ValidFigmaKey(key string) bool { return figmaKey.MatchString(key) }
+
+// ValidFigmaNodeID says whether id is the id of one node.
+func ValidFigmaNodeID(id string) bool { return figmaNode.MatchString(id) }
 
 // ValidFigmaNodeIDs checks the ids of the nodes to render: at most MaxFigmaNodes, each made of
 // letters, digits, colon, semicolon, dash and underscore, so none can carry a comma, an ampersand or a
@@ -111,18 +117,18 @@ func DriveQuery(folderID, text string) (string, error) {
 
 // DriveMedia says which kind of media a mime type is (image, video or audio), or false when the
 // product does not import it. A Google Docs, Sheets or Slides file is not media: it cannot be
-// downloaded with alt=media.
+// downloaded with alt=media. The whole value must be a media type with no parameter (RFC 6838), because
+// it is shown and sent as a header: a prefix that looks right could carry any text after it.
 func DriveMedia(mime string) (string, bool) {
-	mime = strings.ToLower(strings.TrimSpace(mime))
-
-	switch {
-	case strings.HasPrefix(mime, "video/"):
-		return acceptVideo, true
-	case strings.HasPrefix(mime, "image/"):
-		return acceptImage, true
-	case strings.HasPrefix(mime, "audio/"):
-		return acceptAudio, true
-	default:
+	m := mediaType.FindStringSubmatch(mime)
+	if m == nil {
 		return "", false
 	}
+
+	// The names of the first part are those of the accepts member: video, image and audio.
+	return strings.ToLower(m[1]), true
 }
+
+// ValidCursor says whether a page cursor of Drive can be kept and sent back: visible ASCII, at most
+// MaxCursor bytes. It is opaque, so one that cannot be kept ends the listing instead of cutting it short.
+func ValidCursor(c string) bool { return len(c) <= MaxCursor && visibleASCII(c) }

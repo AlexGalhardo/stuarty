@@ -36,14 +36,21 @@ var (
 // secretWords are the parts of a variable name that mark a secret.
 var secretWords = []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH"}
 
-// shells are the programs that would turn the arguments into a script (SDD-007 section 6.1: no shell).
-// env and busybox are launchers of other programs by name.
+// shells are the programs that would turn the arguments into a script (SDD-007 section 6.1: no shell),
+// then the launchers, which run another program named in their arguments.
 var shells = []string{
-	"sh", "bash", "zsh", "dash", "fish", "csh", "tcsh", "ksh", "ash", "cmd", "powershell", "pwsh", "env", "busybox",
+	"sh", "bash", "zsh", "dash", "fish", "csh", "tcsh", "ksh", "ash", "cmd", "powershell", "powershell_ise", "pwsh",
+	"wsl", "env", "busybox", "sudo", "doas", "nohup", "setsid", "xargs", "wscript", "cscript", "mshta", "rundll32",
 }
 
 // scriptExtensions are the files Windows runs through cmd.exe or a script host when they are started.
 var scriptExtensions = []string{".bat", ".cmd", ".ps1", ".vbs", ".wsf"}
+
+// hidden is true for a character that does not show or that reorders the text around it. The person
+// approves the command by reading it, so what is shown must be what is run.
+func hidden(r rune) bool {
+	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == utf8.RuneError
+}
 
 // MCPServer is the credential document of an mcp_server connection: the definition of the server.
 type MCPServer struct {
@@ -143,8 +150,10 @@ func (s MCPServer) checkStdio() *FieldError {
 	}
 
 	for i, a := range s.Args {
-		if len(a) > MaxArg || !utf8.ValidString(a) || strings.ContainsFunc(a, unicode.IsControl) {
-			return bad(fmt.Sprintf("secret.args[%d]", i), "at most %d bytes, with no control character", MaxArg)
+		if len(a) > MaxArg || strings.ContainsFunc(a, hidden) {
+			return bad(
+				fmt.Sprintf("secret.args[%d]", i), "at most %d bytes, with no control or invisible character", MaxArg,
+			)
 		}
 	}
 
@@ -187,8 +196,16 @@ func (s MCPServer) checkTools() *FieldError {
 // no relative segment, not a shell and not a script. That the file exists and is a regular file is
 // checked by the service, which resolves a bare name when the definition is written (SDD-014 14.4).
 func CheckCommand(cmd string) *FieldError {
-	if cmd == "" || len(cmd) > MaxCommand || !utf8.ValidString(cmd) || strings.ContainsFunc(cmd, unicode.IsControl) {
-		return bad("secret.command", "must be an absolute path of at most %d characters", MaxCommand)
+	if cmd == "" || len(cmd) > MaxCommand || strings.ContainsFunc(cmd, hidden) {
+		return bad(
+			"secret.command",
+			"must be an absolute path of at most %d bytes, with no control or invisible character",
+			MaxCommand,
+		)
+	}
+
+	if len(cmd) > 1 && strings.ContainsRune(`/\`, rune(cmd[0])) && strings.ContainsRune(`/\`, rune(cmd[1])) {
+		return bad("secret.command", "must be a file of this machine, not a network or device path")
 	}
 
 	if !AbsolutePath(cmd) {
@@ -215,20 +232,22 @@ func CheckCommand(cmd string) *FieldError {
 		return bad("secret.command", "must not be a shell or a launcher: there is no shell, the arguments are an array")
 	}
 
+	// Windows adds an extension of PATHEXT to a name that has none (server starts server.bat), drops the dots
+	// and spaces at its end (cmd.exe. is cmd.exe) and reads a colon as a stream of another file. A whole name
+	// that ends in .exe leaves nothing for it to change.
+	if winDrive.MatchString(cmd) && (!strings.HasSuffix(lower, ".exe") || strings.Contains(cmd[2:], ":")) {
+		return bad("secret.command", "a program on Windows must be named in full, and end in .exe")
+	}
+
 	return nil
 }
 
-// AbsolutePath says whether p is absolute on any system the product runs on: a rooted path, a drive
-// path or a UNC path. The test does not depend on the system of the test.
+// AbsolutePath says whether p is absolute on one of the systems the product runs on: a rooted path, or a
+// drive path of Windows. It does not depend on the system it runs on; the service also checks that the
+// path is absolute on its own system. A network or device path is not accepted by CheckCommand: opening
+// one connects to another machine, which is not a destination the person connected (ADR-0032).
 func AbsolutePath(p string) bool {
-	switch {
-	case strings.HasPrefix(p, `\\`):
-		return len(p) > 2
-	case strings.HasPrefix(p, "/"):
-		return len(p) > 1
-	default:
-		return winDrive.MatchString(p)
-	}
+	return len(p) > 1 && p[0] == '/' || winDrive.MatchString(p)
 }
 
 func checkEnv(name, v string) *FieldError {
@@ -243,8 +262,8 @@ func checkEnv(name, v string) *FieldError {
 		return bad(path, "a variable of Stuarty or one that looks like a secret is never given to a server")
 	}
 
-	if len(v) > MaxEnvValue || strings.ContainsRune(v, 0) || !utf8.ValidString(v) {
-		return bad(path, "at most %d bytes, with no NUL", MaxEnvValue)
+	if len(v) > MaxEnvValue || strings.ContainsFunc(v, hidden) {
+		return bad(path, "at most %d bytes, with no control or invisible character", MaxEnvValue)
 	}
 
 	return nil
@@ -287,7 +306,9 @@ func (s MCPServer) BuildEnv(lookup func(string) (string, bool)) []string {
 	out := make([]string, 0, len(baseEnv)+len(s.Env))
 
 	for _, name := range baseEnv {
-		if _, own := s.Env[name]; own {
+		// The names of a definition are upper case, and Windows does not tell SYSTEMROOT from SystemRoot: the
+		// entry of the definition is the only one.
+		if _, own := s.Env[strings.ToUpper(name)]; own {
 			continue
 		}
 

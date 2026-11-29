@@ -177,7 +177,7 @@ func TestFigmaSecret(t *testing.T) {
 func TestCheckCommand(t *testing.T) {
 	t.Parallel()
 
-	for _, ok := range []string{`/usr/local/bin/op-mcp`, `C:\Tools\server.exe`, `C:/Tools/server.exe`, `\\host\share\srv.exe`} {
+	for _, ok := range []string{`/usr/local/bin/op-mcp`, `C:\Tools\server.exe`, `C:/Tools/server.EXE`} {
 		if ferr := CheckCommand(ok); ferr != nil {
 			t.Errorf("%q refused: %v", ok, ferr)
 		}
@@ -186,6 +186,12 @@ func TestCheckCommand(t *testing.T) {
 	for _, bad := range []string{
 		"", "npx", "./server", `bin\server.exe`, "/usr/bin/../bin/x", "/bin/sh", "/bin/bash", `C:\Windows\System32\cmd.exe`,
 		`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`, "/usr/bin/env", `C:\x\run.bat`, `C:\x\run.CMD`, "/a/b\nc", "/",
+		// A network or device path: opening it connects to another machine.
+		`\\host\share\srv.exe`, `//host/share/srv.exe`, `/\host\share\srv.exe`, `\\?\C:\Tools\server.exe`,
+		// What Windows would start under another name than the one that was checked.
+		`C:\x\server`, `C:\x\cmd.exe.`, `C:\x\cmd.exe `, `C:\x\run.bat.`, `C:\x\notes.txt:server.exe`, `C:\x\wscript.exe`,
+		// A command that does not look like what it runs.
+		"/opt/\u202eexe.srv", "/opt/srv\u200b", "/opt/srv\u2028", "/opt/\ufffd",
 	} {
 		if ferr := CheckCommand(bad); ferr == nil {
 			t.Errorf("%q accepted", bad)
