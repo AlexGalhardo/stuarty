@@ -1847,6 +1847,9 @@ export interface RecordingUploadFinishRequest {
 export interface Recording {
 	recording_id: string;
 	project_id: string;
+	// what the project is, as the service says; absent when it cannot be read (SDD-025 section 21.7). The name is text
+	// from outside, shown as text, never as markup.
+	project?: { name?: string; standalone: boolean };
 	// the timeline the take is added to, placed on and opened in (SDD-025 section 21.2)
 	timeline_id?: string;
 	state: RecordingState;

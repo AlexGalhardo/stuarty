@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import { type Failure, FailureNote, failureOf } from "@/components/Failure";
-import { type Option, OptionSelect } from "@/components/OptionSelect";
+import { OptionSelect } from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
+import { type ProjectChoices, ProjectsNote } from "./Projects";
 import { AgentsNotice } from "./ReviewTake";
 
 // Sends the take of a standalone session to a project (SDD-025 section 21.6). It is the same decision as adding it,
@@ -21,7 +22,7 @@ export function AttachTake({
 	attach,
 	onOpenChange,
 }: {
-	projects: readonly Option[];
+	projects: ProjectChoices;
 	attach(projectId: string): Promise<void>;
 	onOpenChange(open: boolean): void;
 }): ReactNode {
@@ -36,7 +37,9 @@ export function AttachTake({
 					<DialogTitle>{t("ui.record.attach_title")}</DialogTitle>
 					<DialogDescription>{t("ui.record.attach_text")}</DialogDescription>
 				</DialogHeader>
-				{projects.length === 0 ? (
+				{projects.state !== "ready" ? (
+					<ProjectsNote projects={projects} />
+				) : projects.options.length === 0 ? (
 					<p className="text-sm">{t("ui.record.attach_none")}</p>
 				) : (
 					<>
@@ -48,7 +51,7 @@ export function AttachTake({
 							disabled={busy}
 							options={[
 								{ value: "", label: t("ui.record.select_project") },
-								...projects,
+								...projects.options,
 							]}
 							onChange={setTarget}
 						/>

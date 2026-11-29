@@ -32,6 +32,7 @@ import {
 	type StartOptions,
 	unavailableKey,
 } from "./recordFlow";
+import { namedProject } from "./recordingProject";
 import type { RecordFlow } from "./useRecordFlow";
 
 // The screens of the record dialog (SDD-025 section 12). It draws what the service said and sends the commands of
@@ -111,7 +112,11 @@ function Step({
 			return (
 				<>
 					<Decided notice={flow.notice} />
-					<ProposalList recordings={view.proposals ?? []} flow={flow} />
+					<ProposalList
+						recordings={view.proposals ?? []}
+						flow={flow}
+						studio={studio}
+					/>
 					{studioSetup === undefined && (
 						<PreparedList
 							prepared={view.prepared ?? []}
@@ -120,7 +125,12 @@ function Step({
 						/>
 					)}
 					{view.kept.length > 0 && (
-						<Kept kept={view.kept} busy={flow.busy} flow={flow} />
+						<Kept
+							kept={view.kept}
+							busy={flow.busy}
+							flow={flow}
+							studio={studio}
+						/>
 					)}
 					{studioSetup ?? (
 						<Picker
@@ -137,9 +147,18 @@ function Step({
 			return (
 				<>
 					<Decided notice={flow.notice} />
-					<ProposalList recordings={view.proposals ?? []} flow={flow} />
+					<ProposalList
+						recordings={view.proposals ?? []}
+						flow={flow}
+						studio={studio}
+					/>
 					{view.kept.length > 0 && (
-						<Kept kept={view.kept} busy={flow.busy} flow={flow} />
+						<Kept
+							kept={view.kept}
+							busy={flow.busy}
+							flow={flow}
+							studio={studio}
+						/>
 					)}
 					{studioSetup ?? (
 						<BrowserPicker
@@ -518,12 +537,15 @@ function PreparedList({
 }
 
 // The cuts that wait for a person (SDD-025 section 19): one card for each pending proposal.
+// The studio lists the takes of every project, so each one says its own.
 export function ProposalList({
 	recordings,
 	flow,
+	studio = false,
 }: {
 	recordings: Recording[];
 	flow: RecordFlow;
+	studio?: boolean;
 }): ReactNode {
 	const t = useT();
 	const cards = recordings.flatMap((r) =>
@@ -541,6 +563,7 @@ export function ProposalList({
 					recording={r}
 					proposal={p}
 					flow={flow}
+					studio={studio}
 				/>
 			))}
 		</section>
@@ -553,10 +576,12 @@ function ProposalCard({
 	recording,
 	proposal,
 	flow,
+	studio,
 }: {
 	recording: Recording;
 	proposal: RecordingProposal;
 	flow: RecordFlow;
+	studio: boolean;
 }): ReactNode {
 	const t = useT();
 	const [accept, setAccept] = useState<boolean[]>(() =>
@@ -568,6 +593,11 @@ function ProposalCard({
 			className="flex flex-col gap-2 rounded-md border p-2"
 			data-record-proposal={proposal.proposal_id}
 		>
+			{studio && (
+				<p className="text-sm font-medium">
+					<UntrustedText>{namedProject(t, recording).label}</UntrustedText>
+				</p>
+			)}
 			<p className="text-xs text-muted-foreground">
 				{t("ui.editor.record.proposals_by", { actor: proposal.actor })}
 			</p>
@@ -637,14 +667,18 @@ function ProposalCard({
 	);
 }
 
+// In the dialog they are of the project it is open in. The studio lists the ones of every project: each says its own,
+// its Add sends that one, and it is off while the page cannot name it (SDD-025 section 21.7).
 function Kept({
 	kept,
 	busy,
 	flow,
+	studio,
 }: {
 	kept: Recording[];
 	busy: boolean;
 	flow: RecordFlow;
+	studio: boolean;
 }): ReactNode {
 	const t = useT();
 	return (
@@ -660,7 +694,13 @@ function Kept({
 					<li
 						key={r.recording_id}
 						className="flex flex-wrap items-center gap-2 text-sm"
+						data-record-kept-item={r.recording_id}
 					>
+						{studio && (
+							<span className="min-w-0 break-words font-medium">
+								<UntrustedText>{namedProject(t, r).label}</UntrustedText>
+							</span>
+						)}
 						<span className="min-w-0 truncate tabular-nums">
 							{t("ui.editor.record.review_length", {
 								time: formatClock(r.duration_ms),
@@ -669,9 +709,14 @@ function Kept({
 						<Button
 							type="button"
 							size="sm"
-							disabled={busy}
+							disabled={busy || (studio && !namedProject(t, r).known)}
 							data-record-kept-add={r.recording_id}
-							onClick={() => void flow.confirm(r.recording_id)}
+							onClick={() =>
+								void flow.confirm(
+									r.recording_id,
+									studio ? r.project_id : undefined,
+								)
+							}
 						>
 							{t("ui.editor.record.add")}
 						</Button>

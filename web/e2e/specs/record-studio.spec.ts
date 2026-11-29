@@ -185,6 +185,7 @@ const assetId = "ast_0000000001";
 const browserTake = {
 	recording_id: recordingId,
 	project_id: sessionId,
+	project: { name: "Screen recording", standalone: true },
 	timeline_id: sessionId,
 	source: { kind: "browser", name: "Browser" },
 	fps: 30,
@@ -258,6 +259,10 @@ test("the recording studio captures, marks, pauses and polishes a take, and atta
 			take = {
 				...browserTake,
 				project_id: id,
+				project:
+					id === sessionId
+						? browserTake.project
+						: { name: "Launch video", standalone: false },
 				timeline_id: id,
 				state: "ready",
 				review: "added",
@@ -416,7 +421,7 @@ test("the recording studio captures, marks, pauses and polishes a take, and atta
 	// the confirmed take goes on the timeline by itself, with the background of the setup
 	await page.locator("[data-record-add]").click();
 	await expect(page.getByRole("button", { name: "Export MP4" })).toBeEnabled();
-	expect(confirms).toEqual([{}]);
+	expect(confirms).toEqual([{ project_id: sessionId }]);
 	expect(placedIn).toEqual([sessionId]);
 	await expect
 		.poll(() => edits.map((edit) => edit.op))
@@ -606,6 +611,7 @@ test("an agent's prepared plan waits for the person, who can adjust it, and then
 	const base = {
 		recording_id: id,
 		project_id: "prj_0000000099",
+		project: { name: "Agent project", standalone: false },
 		source: { kind: "display" },
 		width: 2560,
 		height: 1440,
@@ -675,6 +681,7 @@ test("an agent's prepared plan waits for the person, who can adjust it, and then
 	);
 	// frame 24e: what the agent prepared, by the names of the helper, and what an agent may and may not do
 	const prepared = page.locator(`[data-record-prepared-item="${id}"]`);
+	await expect(prepared).toContainText("Agent project");
 	await expect(prepared).toContainText("Display 1, 2560 × 1440");
 	await expect(prepared).toContainText("Studio microphone");
 	await expect(prepared).toContainText("Speak slowly");
@@ -728,6 +735,236 @@ test("an agent's prepared plan waits for the person, who can adjust it, and then
 		"Screen, Microphone, System sound",
 	);
 	await shoot(page, info, "native-review");
+});
+
+// The take of the tests below. The service says what its project is; the list of projects only fills the choices.
+const realId = "prj_0000000055";
+const realTake = {
+	...browserTake,
+	project_id: realId,
+	timeline_id: realId,
+	project: { name: "Not in the list", standalone: false },
+	state: "ready",
+	review: "pending",
+};
+
+// Serves one take, and keeps the body of every confirm. A confirm is refused, so the take stays on the screen.
+async function serveTake(
+	page: Page,
+	take: () => Record<string, unknown>,
+): Promise<unknown[]> {
+	const confirms: unknown[] = [];
+	const { recording_id: id } = take();
+	await fakeStreams(page);
+	await noDesktopHelper(page);
+	await page.route("**/api/v1/recordings", (route) =>
+		route.fulfill({ json: { recordings: [take()] } }),
+	);
+	await page.route(`**/api/v1/recordings/${id}`, (route) =>
+		route.fulfill({ json: take() }),
+	);
+	await page.route(`**/api/v1/recordings/${id}/confirm`, async (route) => {
+		confirms.push(route.request().postDataJSON());
+		await route.fulfill({
+			status: 409,
+			json: { code: "E_INVALID_STATE", message: "Refused by the test" },
+		});
+	});
+	return confirms;
+}
+
+test("a real project is named while the list of projects loads, and it is the one the confirm sends", async ({
+	page,
+}, info) => {
+	const confirms = await serveTake(page, () => realTake);
+	let release = (): void => undefined;
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route("**/api/v1/projects?*", async (route) => {
+		await held;
+		await route.fulfill({ json: { projects: [], next_cursor: null } });
+	});
+	await page.goto("/record");
+	const facts = page.locator("[data-record-review-facts]");
+	const add = page.locator("[data-record-add]");
+	await expect(facts).toContainText("Not in the list");
+	await expect(facts).not.toContainText("A standalone session");
+	await expect(add).toHaveText("Confirm and take to the project");
+	await add.click();
+	await expect.poll(() => confirms).toEqual([{ project_id: realId }]);
+
+	// the list arrives without the project, as for one in the trash: it is still a project, with no choice of another
+	release();
+	await expect(add).toBeEnabled();
+	await expect(facts).toContainText("Not in the list");
+	await expect(page.locator("[data-record-review-project]")).toHaveCount(0);
+	await expect(page.locator("[data-record-take]")).toContainText(
+		"Not in the list",
+	);
+	await shoot(page, info, "review-project");
+});
+
+test("a list of projects that fails says so and loads again, and the confirm sends the project the person picks", async ({
+	page,
+	request,
+}) => {
+	await seedProject(request, { name: "Launch video" });
+	const confirms = await serveTake(page, () => ({
+		...realTake,
+		project_id: sessionId,
+		project: { name: "Screen recording", standalone: true },
+	}));
+	await page.route("**/api/v1/projects?*", (route) =>
+		route.fulfill({
+			status: 500,
+			json: { code: "E_INTERNAL", message: "Down" },
+		}),
+	);
+	await page.goto("/record");
+	const facts = page.locator("[data-record-review-facts]");
+	const add = page.locator("[data-record-add]");
+	await expect(facts).toContainText("A standalone session");
+	const note = page.locator('[data-record-projects="failed"]');
+	await expect(note).toBeVisible();
+	await add.click();
+	await expect.poll(() => confirms).toEqual([{ project_id: sessionId }]);
+
+	await page.unroute("**/api/v1/projects?*");
+	await note.getByRole("button", { name: "Try again" }).click();
+	const choice = facts.getByRole("combobox", { name: "Project" });
+	await expect(choice).toContainText("A standalone session");
+	const answer = page.waitForResponse(
+		(response) => response.url().includes("/api/v1/projects?") && response.ok(),
+	);
+	await page.reload();
+	const listed = (await (await answer).json()) as {
+		projects: { id: string; name: string }[];
+	};
+	await choice.click();
+	await page.getByRole("option", { name: "Launch video" }).first().click();
+	await expect(choice).toContainText("Launch video");
+	const picked = listed.projects.find((p) => p.name === "Launch video");
+	await add.click();
+	await expect
+		.poll(() => confirms.at(-1))
+		.toEqual({ project_id: picked?.id ?? "missing" });
+});
+
+test("a take whose project cannot be read waits: it is no session, and Confirm is off until the page can name it", async ({
+	page,
+}, info) => {
+	let take: Record<string, unknown> = { ...realTake, project: undefined };
+	const confirms = await serveTake(page, () => take);
+	await page.goto("/record");
+	const facts = page.locator("[data-record-review-facts]");
+	const add = page.locator("[data-record-add]");
+	await expect(facts).toContainText(realId);
+	await expect(facts).not.toContainText("A standalone session");
+	await expect(add).toBeDisabled();
+	await shoot(page, info, "review-unknown");
+
+	take = realTake;
+	await page.locator("[data-record-check-again]").click();
+	await expect(facts).toContainText("Not in the list");
+	await add.click();
+	await expect.poll(() => confirms).toEqual([{ project_id: realId }]);
+});
+
+test("the attach dialog never says there is no project when the list failed", async ({
+	page,
+	request,
+}) => {
+	await seedProject(request, { name: "Launch video" });
+	await serveTake(page, () => ({
+		...browserTake,
+		state: "ready",
+		review: "added",
+		asset_id: assetId,
+	}));
+	await page.route(documentOf(sessionId), (route) =>
+		route.fulfill({
+			json: {
+				project_id: sessionId,
+				name: "Screen recording",
+				standalone: true,
+				revision: 1,
+				document: {
+					items: { clip: { id: "clip", type: "clip", asset: assetId } },
+				},
+			},
+		}),
+	);
+	await page.route("**/api/v1/projects?*", (route) =>
+		route.fulfill({
+			status: 500,
+			json: { code: "E_INTERNAL", message: "Down" },
+		}),
+	);
+	await page.goto("/record");
+	await page.getByRole("button", { name: "Open take" }).click();
+	await page.locator("[data-record-attach-open]").click();
+	const dialog = page.getByTestId("record-attach-dialog");
+	await expect(dialog.locator('[data-record-projects="failed"]')).toBeVisible();
+	await expect(dialog).not.toContainText("You have no project yet");
+	await expect(dialog.locator("[data-record-attach]")).toBeDisabled();
+
+	await page.unroute("**/api/v1/projects?*");
+	await dialog.getByRole("button", { name: "Try again" }).click();
+	await dialog.getByRole("combobox", { name: "Project to attach to" }).click();
+	await page.getByRole("option", { name: "Launch video" }).first().click();
+	await expect(dialog.locator("[data-record-attach]")).toBeEnabled();
+});
+
+test("a kept take says its project, and Add sends that one", async ({
+	page,
+}) => {
+	const confirms = await serveTake(page, () => ({
+		...realTake,
+		review: "dismissed",
+	}));
+	await page.goto("/record");
+	const kept = page.locator(`[data-record-kept-item="${recordingId}"]`);
+	await expect(kept).toContainText("Not in the list");
+	await kept.locator("[data-record-kept-add]").click();
+	await expect.poll(() => confirms).toEqual([{ project_id: realId }]);
+});
+
+test("a prepared plan shows its own project, not the one of the setup, and Adjust keeps it", async ({
+	page,
+	request,
+}) => {
+	await seedProject(request, { name: "Launch video" });
+	await page.route("**/api/v1/recording/sources", (route) =>
+		route.fulfill({ json: sources }),
+	);
+	await page.route("**/api/v1/recordings", (route) =>
+		route.fulfill({
+			json: {
+				recordings: [
+					{
+						...realTake,
+						review: undefined,
+						source: { kind: "display" },
+						state: "prepared",
+						actor: "agent:claude",
+						plan: { source_id: "d1", fps: 60 },
+					},
+				],
+			},
+		}),
+	);
+	await page.goto("/record");
+	const plan = page.locator(`[data-record-prepared-item="${recordingId}"]`);
+	const destination = page.getByRole("combobox", { name: "Save the take in" });
+	await destination.click();
+	await page.getByRole("option", { name: "Launch video" }).first().click();
+	await expect(destination).toContainText("Launch video");
+	await expect(plan).toContainText("Not in the list");
+	await expect(plan).not.toContainText("Launch video");
+
+	await plan.locator("[data-record-prepared-adjust]").click();
+	await expect(destination).toContainText("Not in the list");
 });
 
 test("leaving the page during the countdown, or while the browser is asked, starts nothing and leaves no stream open", async ({

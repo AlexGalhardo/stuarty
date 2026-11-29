@@ -6,6 +6,7 @@ import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { Recording, RecordingSourcesResult } from "../../editor/api/types";
+import { namedProject } from "../../editor/record/recordingProject";
 
 const CARD = "grid gap-3 rounded-lg border border-border bg-surface p-4";
 
@@ -42,6 +43,7 @@ export function PreparedPlans({
 					{prepared.map((recording) => {
 						const { plan } = recording;
 						if (plan === undefined) return null;
+						const target = namedProject(t, recording);
 						const list =
 							recording.source.kind === "window"
 								? sources.windows
@@ -68,6 +70,9 @@ export function PreparedPlans({
 									})}
 								</p>
 								<DataList>
+									<DataRow label={t("ui.record.review_project")}>
+										<UntrustedText>{target.label}</UntrustedText>
+									</DataRow>
 									<DataRow label={t("ui.record.prepared_source")}>
 										{source === undefined ? (
 											t(`ui.record.source.${recording.source.kind}`)
@@ -124,7 +129,7 @@ export function PreparedPlans({
 								<div className="flex flex-wrap gap-2">
 									<Button
 										type="button"
-										disabled={busy}
+										disabled={busy || !target.known}
 										data-record-prepared-start={recording.recording_id}
 										onClick={() => onStart(recording.recording_id)}
 									>
