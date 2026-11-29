@@ -159,6 +159,11 @@ function liveTracks(page: Page): Promise<number> {
 	);
 }
 
+// What the list of recordings says about native capture (SDD-025 section 21.8): the page asks the sources only
+// where it is available, so a test that mocks the list says which of the two it plays.
+const NO_NATIVE = { available: false, reason: "web" };
+const NATIVE = { available: true };
+
 async function noDesktopHelper(page: Page): Promise<void> {
 	await page.route("**/api/v1/recording/sources", (route) =>
 		route.fulfill({
@@ -213,7 +218,9 @@ test("the recording studio captures, marks, pauses and polishes a take, and atta
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings: take ? [take] : [] } }),
+		route.fulfill({
+			json: { recordings: take ? [take] : [], capture: NO_NATIVE },
+		}),
 	);
 	await page.route("**/api/v1/recordings/upload", async (route) => {
 		uploads.push(route.request().postDataJSON());
@@ -482,7 +489,7 @@ test("a kept take opens again, becomes a project and opens in the video editor, 
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings } }),
+		route.fulfill({ json: { recordings, capture: NO_NATIVE } }),
 	);
 	await page.route(`**/api/v1/recordings/${recordingId}`, (route) =>
 		route.fulfill({ json: take }),
@@ -657,7 +664,7 @@ test("an agent's prepared plan waits for the person, who can adjust it, and then
 			await route.fulfill({ json: current });
 			return;
 		}
-		await route.fulfill({ json: { recordings: [current] } });
+		await route.fulfill({ json: { recordings: [current], capture: NATIVE } });
 	});
 	await page.route(`**/api/v1/recordings/${id}`, (route) =>
 		route.fulfill({ json: current }),
@@ -758,7 +765,7 @@ async function serveTake(
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings: [take()] } }),
+		route.fulfill({ json: { recordings: [take()], capture: NO_NATIVE } }),
 	);
 	await page.route(`**/api/v1/recordings/${id}`, (route) =>
 		route.fulfill({ json: take() }),
@@ -951,6 +958,7 @@ test("a prepared plan shows its own project, not the one of the setup, and Adjus
 						plan: { source_id: "d1", fps: 60 },
 					},
 				],
+				capture: NATIVE,
 			},
 		}),
 	);
@@ -974,7 +982,7 @@ test("leaving the page during the countdown, or while the browser is asked, star
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings: [] } }),
+		route.fulfill({ json: { recordings: [], capture: NO_NATIVE } }),
 	);
 	await page.route("**/api/v1/recordings/upload", async (route) => {
 		uploads.push(route.request().url());
@@ -1058,7 +1066,7 @@ test("the setup fits a desktop and a phone in Brazilian Portuguese", async ({
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings: [] } }),
+		route.fulfill({ json: { recordings: [], capture: NO_NATIVE } }),
 	);
 	await page.addInitScript(() => localStorage.setItem("vv.lang", "pt-BR"));
 	await page.goto("/record");
@@ -1083,7 +1091,7 @@ test("the setup is usable by keyboard and at the width of a phone, and choosing 
 	await fakeStreams(page);
 	await noDesktopHelper(page);
 	await page.route("**/api/v1/recordings", (route) =>
-		route.fulfill({ json: { recordings: [] } }),
+		route.fulfill({ json: { recordings: [], capture: NO_NATIVE } }),
 	);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto("/record");
