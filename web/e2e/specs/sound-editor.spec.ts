@@ -116,11 +116,23 @@ test.describe("sound editor", () => {
 	test("the launcher makes an empty sound, and the list opens it", async ({
 		page,
 	}) => {
+		const previews: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().includes("/preview")) previews.push(request.url());
+		});
 		await page.goto("/edit-sound");
 		await page.getByRole("button", { name: "Create empty sound" }).click();
 		await page.waitForURL(/\/edit-sound\/aud_/);
 		await expect(page.getByTestId("sound-editor")).toBeVisible();
 		await expect(page.getByTestId("sound-name")).toBeVisible();
+
+		// A sound with no clip has no mix: nothing is asked for, nothing fails and there is nothing to play.
+		await expect(page.getByTestId("sound-play")).toBeDisabled();
+		await page.keyboard.press("m");
+		await expect(page.getByTestId("sound-marker")).toHaveCount(1);
+		await expect(page.getByTestId("sound-preview-updating")).toHaveCount(0);
+		await expect(page.getByTestId("sound-preview-failed")).toHaveCount(0);
+		expect(previews).toEqual([]);
 
 		await page.goto("/edit-sound");
 		await expect(page.getByTestId("sound-list")).toBeVisible();
@@ -223,5 +235,70 @@ test.describe("the live preview (SDD-026 section 5.1)", () => {
 		await page.mouse.up();
 		expect(await seconds(page)).toBeGreaterThan(2);
 		await expect(play).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("the burst of a drag is not playing, and the playhead stays where it was put", async ({
+		page,
+	}) => {
+		await openTone(page);
+		// Every time the play button said that it was pressed, as the page drew it.
+		await page.evaluate(() => {
+			const seen: string[] = [];
+			(window as unknown as { pressed: string[] }).pressed = seen;
+			const play = document.querySelector('[data-testid="sound-play"]');
+			if (play === null) throw new Error("no play button");
+			new MutationObserver(() => {
+				seen.push(play.getAttribute("aria-pressed") ?? "");
+			}).observe(play, { attributes: true, attributeFilter: ["aria-pressed"] });
+		});
+		const level = page.getByTestId("sound-preview-level").locator("span span");
+		const ruler = await page.getByTestId("sound-ruler").boundingBox();
+		if (ruler === null) throw new Error("the ruler has no box");
+		await page.mouse.move(ruler.x + 80, ruler.y + ruler.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(ruler.x + 240, ruler.y + ruler.height / 2);
+		// The bar moves, so the burst was heard, and it falls again when the burst is over.
+		const bar = (): Promise<number> =>
+			level.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+		await expect.poll(bar, { intervals: [10] }).toBeGreaterThan(0.01);
+		await expect.poll(bar).toBeLessThan(0.001);
+		await page.mouse.up();
+		await expect(page.getByTestId("sound-time")).toHaveText("0:03.00");
+		expect(
+			await page.evaluate(
+				() => (window as unknown as { pressed: string[] }).pressed,
+			),
+		).toEqual([]);
+	});
+
+	test("a click on a clip selects it, and one beside it moves the playhead", async ({
+		page,
+	}) => {
+		await openTone(page);
+		const clip = page.getByTestId("sound-clip").first();
+		const box = await clip.boundingBox();
+		if (box === null) throw new Error("the clip has no box");
+		await page.mouse.click(box.x + 200, box.y + box.height / 2);
+		await expect(clip).toHaveAttribute("aria-current", "true");
+		await expect(page.getByTestId("sound-time")).toHaveText("0:00.00");
+
+		// So the tools of the clip work with a pointer alone.
+		const ruler = await page.getByTestId("sound-ruler").boundingBox();
+		if (ruler === null) throw new Error("the ruler has no box");
+		await page.mouse.click(ruler.x + 240, ruler.y + ruler.height / 2);
+		await page
+			.getByTestId("sound-transport")
+			.getByRole("button", { name: "Split at playhead" })
+			.click();
+		await expect(page.getByTestId("sound-clip")).toHaveCount(2);
+		await page
+			.getByTestId("sound-transport")
+			.getByRole("button", { name: "Undo" })
+			.click();
+		await expect(page.getByTestId("sound-clip")).toHaveCount(1);
+
+		await page.mouse.click(box.x + box.width + 80, box.y + box.height / 2);
+		await expect(clip).toHaveAttribute("aria-current", "false");
+		await expect(page.getByTestId("sound-time")).toHaveText("0:07.00");
 	});
 });

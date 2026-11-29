@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
 import {
+	EDGE_PX,
+	edgeWidth,
 	formatTime,
 	movedStart,
 	percentToSpeed,
@@ -21,6 +23,14 @@ describe("the geometry of the time line", () => {
 	test("a clip dragged left never starts before zero", () => {
 		expect(movedStart(1000, -999999, 48000, 80)).toBe(0);
 		expect(movedStart(0, 80, 48000, 80)).toBe(48000);
+	});
+
+	test("the handles are a whole target, and leave a part of a narrow clip to move it by", () => {
+		expect(edgeWidth(480)).toBe(EDGE_PX);
+		expect(edgeWidth(3 * EDGE_PX)).toBe(EDGE_PX);
+		for (const width of [2, 30, 48, 60]) {
+			expect(width - 2 * edgeWidth(width)).toBeGreaterThanOrEqual(width / 3);
+		}
 	});
 
 	test("the time reads minutes and seconds", () => {

@@ -66,6 +66,30 @@ test.describe("a11y-sound-editor", () => {
 				expect(await violations(page)).toEqual([]);
 			});
 
+			test(`the studio at 390 pixels has its time line and panels, and no violation in ${theme}`, async ({
+				page,
+			}) => {
+				await page.setViewportSize({ width: 390, height: 844 });
+				await openTone(page);
+				const clip = page.getByTestId("sound-clip").first();
+				await clip.click({ position: { x: 60, y: 40 } });
+				await expect(clip).toHaveAttribute("aria-current", "true");
+				await page
+					.getByTestId("sound-normalize-podcast_stereo")
+					.scrollIntoViewIfNeeded();
+				await expect(
+					page.getByTestId("sound-normalize-podcast_stereo"),
+				).toBeInViewport();
+				expect(
+					await page.evaluate(
+						() =>
+							document.documentElement.scrollWidth <=
+							document.documentElement.clientWidth,
+					),
+				).toBe(true);
+				expect(await violations(page)).toEqual([]);
+			});
+
 			test(`the studio has no violation in ${theme}`, async ({ page }) => {
 				await openTone(page);
 				await page.getByTestId("sound-fx-preset").selectOption("studio");
