@@ -269,6 +269,37 @@ func TestRecordingLevelsAreShownWhileItRuns(t *testing.T) {
 	}
 }
 
+func TestRecordingShowsItsLimitsAndTheFreeSpaceOnlyWhileItRuns(t *testing.T) {
+	r := newRecEnv(t)
+	r.cap.finish = allTracksFinish()
+	project := r.newProject("p")
+	rec := r.startAll(t, project)
+
+	running, err := r.svc.RecordingGet(personCtx(), service.RecordingRef{ID: rec.ID})
+	if err != nil || running.Limits == nil {
+		t.Fatalf("running: %+v, %v", running, err)
+	}
+
+	if running.Limits.MaxSeconds != 14400 || running.Limits.MinFreeBytes != 1<<20 || running.Limits.MaxBytes <= 0 {
+		t.Errorf("limits = %+v", running.Limits)
+	}
+
+	if running.Limits.FreeBytes == nil || *running.Limits.FreeBytes < 0 {
+		t.Errorf("free bytes = %v", running.Limits.FreeBytes)
+	}
+
+	if _, err := r.svc.RecordingStop(personCtx(), service.RecordingRef{ID: rec.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	r.waitState(t, rec.ID, "ready")
+
+	ready, err := r.svc.RecordingGet(personCtx(), service.RecordingRef{ID: rec.ID})
+	if err != nil || ready.Limits != nil {
+		t.Fatalf("a recording that ended carries no limits: %+v, %v", ready.Limits, err)
+	}
+}
+
 func TestRecordingConfirmImportsEveryTrackAndPlaceAlignsThem(t *testing.T) {
 	r := newRecEnv(t)
 	r.cap.finish = allTracksFinish()

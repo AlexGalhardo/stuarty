@@ -8474,6 +8474,16 @@
               }
             ]
           },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordingLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "marks": {
             "items": {
               "$ref": "#/components/schemas/RecordingMark"
@@ -8643,6 +8653,30 @@
             "type": "integer"
           },
           "system": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RecordingLimits": {
+        "properties": {
+          "free_bytes": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min_free_bytes": {
+            "format": "int64",
             "type": "integer"
           }
         },

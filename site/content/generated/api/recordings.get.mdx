@@ -45,6 +45,7 @@ Content type `application/json`. Schema: [`Recording`](/docs/api/schemas#recordi
 | `frames` | `integer (int64)` | no |  |
 | `height` | `integer` | no |  |
 | `levels` | [`RecordingLevels`](/docs/api/schemas#recordinglevels) or `any` or `null` or `null` | no |  |
+| `limits` | [`RecordingLimits`](/docs/api/schemas#recordinglimits) or `any` or `null` or `null` | no |  |
 | `marks` | array of [`RecordingMark`](/docs/api/schemas#recordingmark) | no |  |
 | `pauses` | array of [`RecordingPause`](/docs/api/schemas#recordingpause) | no |  |
 | `plan` | [`RecordingPlan`](/docs/api/schemas#recordingplan) or `any` or `null` or `null` | no |  |
@@ -265,6 +266,12 @@ puts "#{response.code} #{response.body}"
   "levels": {
     "microphone": 0,
     "system": 0
+  },
+  "limits": {
+    "free_bytes": 0,
+    "max_bytes": 0,
+    "max_seconds": 0,
+    "min_free_bytes": 0
   },
   "marks": [
     {

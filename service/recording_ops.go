@@ -111,6 +111,16 @@ type RecordingLevels struct {
 	System     int `json:"system"`
 }
 
+// RecordingLimits is what ends a recording that runs and what is left of it (SDD-025 section 21.4): the longest
+// recording and the largest take, the free space the disk must keep, and the free space it has now. FreeBytes is
+// absent when the workspace disk cannot be read.
+type RecordingLimits struct {
+	MaxSeconds   int64  `json:"max_seconds"`
+	MaxBytes     int64  `json:"max_bytes"`
+	MinFreeBytes int64  `json:"min_free_bytes"`
+	FreeBytes    *int64 `json:"free_bytes,omitempty"`
+}
+
 // RecordingEventsRequest reads the pointer events of a recording. Kind is clicks (the default) or all.
 type RecordingEventsRequest struct {
 	ID     string `json:"recording_id"`
@@ -185,6 +195,8 @@ type Recording struct {
 	Pauses      []RecordingPause `json:"pauses"`
 	EventsCount int64            `json:"events_count"`
 	Levels      *RecordingLevels `json:"levels,omitempty"`
+	// Limits is set only while the recording runs or is paused (section 21.4).
+	Limits *RecordingLimits `json:"limits,omitempty"`
 	// Upload is where a browser recording is, while it receives chunks (SDD-025 section 18.3).
 	Upload *RecordingUpload `json:"upload,omitempty"`
 	// Plan is set while a person has still to start the recording; Marks and Proposals are what agents and people
@@ -1594,7 +1606,26 @@ func (s *svc) liveView(r recordings.Row) *Recording {
 	v := s.recordingView(r)
 	v.Levels, v.Upload = levels, up
 
+	if st := recording.State(r.State); st == recording.Recording || st == recording.Paused {
+		v.Limits = s.limitsView()
+	}
+
 	return v
+}
+
+// limitsView reports the limits that end a running recording and the free space of the workspace disk.
+func (s *svc) limitsView() *RecordingLimits {
+	lim := s.recordingLimits()
+	out := &RecordingLimits{MaxSeconds: int64(lim.MaxSeconds), MaxBytes: lim.MaxBytes, MinFreeBytes: lim.MinFreeBytes}
+
+	if s.media.FreeBytes != nil && s.workspace != "" {
+		if free, err := s.media.FreeBytes(s.workspace); err == nil {
+			n := int64(min(free, 1<<62))
+			out.FreeBytes = &n
+		}
+	}
+
+	return out
 }
 
 // recordingView is the surface form of a row. The source label is untrusted text (SDD-007 section 8).

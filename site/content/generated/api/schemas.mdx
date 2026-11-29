@@ -2955,6 +2955,7 @@ The types named in the tables of the operations. The arguments of each editing c
 | `frames` | `integer (int64)` | no |  |
 | `height` | `integer` | no |  |
 | `levels` | [`RecordingLevels`](/docs/api/schemas#recordinglevels) or `any` or `null` or `null` | no |  |
+| `limits` | [`RecordingLimits`](/docs/api/schemas#recordinglimits) or `any` or `null` or `null` | no |  |
 | `marks` | array of [`RecordingMark`](/docs/api/schemas#recordingmark) | no |  |
 | `pauses` | array of [`RecordingPause`](/docs/api/schemas#recordingpause) | no |  |
 | `plan` | [`RecordingPlan`](/docs/api/schemas#recordingplan) or `any` or `null` or `null` | no |  |
@@ -3024,6 +3025,15 @@ The types named in the tables of the operations. The arguments of each editing c
 | --- | --- | --- | --- |
 | `microphone` | `integer` | no |  |
 | `system` | `integer` | no |  |
+
+### RecordingLimits
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `free_bytes` | `integer (int64)` or `null` | no |  |
+| `max_bytes` | `integer (int64)` | no |  |
+| `max_seconds` | `integer (int64)` | no |  |
+| `min_free_bytes` | `integer (int64)` | no |  |
 
 ### RecordingListResult
 
