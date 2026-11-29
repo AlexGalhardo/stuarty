@@ -71,6 +71,7 @@ func TestImageEdit_GenerateARestartInTheWindowNeverSubmitsAgain(t *testing.T) {
 		t.Helper()
 
 		r.holdSubmit.Store(1)
+		r.refuseSubmit.Store(2)
 
 		job := r.startEdit()
 

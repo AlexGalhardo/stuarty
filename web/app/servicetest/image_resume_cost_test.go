@@ -284,6 +284,7 @@ func TestImageResume_AShutdownWhileTheTaskIsSavedCancelsNothingAndIsRecordedOnce
 		defer stop()
 
 		r.failSave(2, stop)
+		r.refuseSubmit.Store(2)
 
 		job := r.start(1)
 

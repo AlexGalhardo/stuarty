@@ -33,7 +33,12 @@ import (
 // counts the submissions, the polls and the cancels. Nothing here reaches a network or needs a key. The fake clock of
 // the environment is the clock of the service, so no test depends on how long it takes.
 
-const resumePrice = 50_000
+const (
+	resumePrice = 50_000
+	// resumeInterval is the wait between two polls. Each poll is a connection of its own, as the gate makes them, and
+	// the system keeps its port for a while: with no wait, one test uses hundreds of them.
+	resumeInterval = 20 * time.Millisecond
+)
 
 // resumeSpec is what differs between the five providers: the paths of their API and the answers of each state.
 type resumeSpec struct {
@@ -73,7 +78,7 @@ func resumeSpecs() []resumeSpec {
 	return []resumeSpec{
 		{
 			name: "higgsfield", kind: higgsfield.ID, model: higgsfield.ImageModel, secret: "keyid:" + apiKey,
-			adapter: func() providers.ImageTaskGenerator { return &higgsfield.Adapter{Interval: 1} },
+			adapter: func() providers.ImageTaskGenerator { return &higgsfield.Adapter{Interval: resumeInterval} },
 			isSubmit: func(r *http.Request) bool {
 				return r.Method == http.MethodPost && r.URL.Path == "/higgsfield-ai/soul/v2/standard"
 			},
@@ -105,7 +110,7 @@ func resumeSpecs() []resumeSpec {
 		},
 		{
 			name: "fal", kind: fal.ID, model: fal.ImageModel, secret: apiKey,
-			adapter: func() providers.ImageTaskGenerator { return &fal.Adapter{Interval: 1} },
+			adapter: func() providers.ImageTaskGenerator { return &fal.Adapter{Interval: resumeInterval} },
 			isSubmit: func(r *http.Request) bool {
 				return r.Method == http.MethodPost && r.URL.Path == "/fal-ai/flux/schnell"
 			},
@@ -137,7 +142,7 @@ func resumeSpecs() []resumeSpec {
 		},
 		{
 			name: "replicate", kind: replicate.ID, prefix: "/v1", model: replicate.ImageModel, secret: apiKey,
-			adapter: func() providers.ImageTaskGenerator { return &replicate.Adapter{Interval: 1} },
+			adapter: func() providers.ImageTaskGenerator { return &replicate.Adapter{Interval: resumeInterval} },
 			isSubmit: func(r *http.Request) bool {
 				return r.Method == http.MethodPost &&
 					r.URL.Path == "/v1/models/black-forest-labs/flux-schnell/predictions"
@@ -162,7 +167,7 @@ func resumeSpecs() []resumeSpec {
 		},
 		{
 			name: "luma", kind: luma.ID, model: luma.ImageModel, secret: apiKey,
-			adapter: func() providers.ImageTaskGenerator { return &luma.Adapter{Interval: 1} },
+			adapter: func() providers.ImageTaskGenerator { return &luma.Adapter{Interval: resumeInterval} },
 			isSubmit: func(r *http.Request) bool {
 				return r.Method == http.MethodPost && r.URL.Path == "/v1/generations"
 			},
@@ -183,7 +188,7 @@ func resumeSpecs() []resumeSpec {
 		},
 		{
 			name: "bfl", kind: bfl.ID, model: "flux-2-pro", secret: apiKey,
-			adapter: func() providers.ImageTaskGenerator { return &bfl.Adapter{Interval: 1} },
+			adapter: func() providers.ImageTaskGenerator { return &bfl.Adapter{Interval: resumeInterval} },
 			isSubmit: func(r *http.Request) bool {
 				return r.Method == http.MethodPost && r.URL.Path == "/v1/flux-2-pro"
 			},
@@ -262,7 +267,8 @@ type resumeEnv struct {
 	// states is the state of a task that is not the one of the others, by its id.
 	states map[string]string
 
-	// refuseSubmit makes the nth submission (1 based) answer 422.
+	// refuseSubmit makes the nth submission (1 based) answer 422. A test that allows one submission refuses the
+	// second, so a run that submits again ends at once with a wrong count and does not wait for a new task.
 	refuseSubmit atomic.Int32
 	// Hooks of the store of the service: what they return, or how long they wait, is the fault of a test.
 	saveInput    atomic.Pointer[func(json.RawMessage) error]
@@ -792,6 +798,7 @@ func TestImageResume_ARestartInTheWindowNeverSubmitsAgainAndRecordsThePrice(t *t
 		t.Helper()
 
 		r.holdSubmit.Store(1)
+		r.refuseSubmit.Store(2)
 
 		job := r.start(1)
 
@@ -897,6 +904,8 @@ func TestImageResume_TheTimeLimitCountsFromTheSubmissionNotFromTheRestart(t *tes
 	eachResume(t, false, func(t *testing.T, r *resumeEnv) {
 		t.Helper()
 
+		r.refuseSubmit.Store(2)
+
 		job := r.start(1)
 
 		r.interrupt(job.JobID, "polls", func() bool { return r.polls.Load() >= 2 })
@@ -933,6 +942,8 @@ func TestImageResume_ARestartAfterTheLimitPollsOnceAndTimesOut(t *testing.T) {
 
 	eachResume(t, false, func(t *testing.T, r *resumeEnv) {
 		t.Helper()
+
+		r.refuseSubmit.Store(2)
 
 		job := r.start(1)
 

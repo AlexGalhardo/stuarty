@@ -67,11 +67,23 @@ func (r *resumeEnv) otherHost(kind string) (connection string, hits *atomic.Int3
 	return c.ID, hits
 }
 
+// savedRow is the nth task as a run of this provider saves it.
+func (r *resumeEnv) savedRow(n int32) savedTask {
+	row := savedTask{ID: taskNumber(n), At: r.clock.now()}
+
+	switch r.spec.name {
+	case "bfl":
+		row.Address = r.srv.URL + "/v1/get_result?id=" + row.ID
+	case "fal":
+		row.ID += ":fal-ai/flux"
+	}
+
+	return row
+}
+
 // changedInputs are the members of an input that was changed by hand after its task was saved.
 func (r *resumeEnv) changedInputs(id, otherConn string) map[string]map[string]any {
-	image, price := r.member(id, "image"), r.member(id, "price")
-	task := r.saved(id).Tasks[0]
-	row := savedTask{ID: task.ID, Address: task.Address, At: r.clock.now()}
+	image, price, row := r.member(id, "image"), r.member(id, "price"), r.savedRow(1)
 
 	return map[string]map[string]any{
 		"another connection":         {"connection_id": otherConn},
@@ -97,9 +109,10 @@ func (r *resumeEnv) changedInputs(id, otherConn string) map[string]map[string]an
 		"refused and a task":         {"refused": 1},
 		"refused below nothing":      {"refused": -1},
 		"refused out of range":       {"asked": 1, "tasks": nil, "refused": 1 << 62},
-		"a time of no kind":          {"tasks": []map[string]any{{"id": task.ID, "at": "yesterday"}}},
+		"a time of no kind":          {"tasks": []map[string]any{{"id": row.ID, "at": "yesterday"}}},
 		"tasks of no kind":           {"tasks": "none"},
 		"the same task twice":        {"asked": 2, "tasks": []savedTask{row, row}},
+		// The decoder takes the long s (U+017F) for an s and the sign of the kelvin (U+212A) for a k.
 		"an asked written as another": {
 			"aſked": 0, "asked": 1, "tasKs": []savedTask{},
 		},
@@ -121,27 +134,24 @@ func TestSecurity_T283_AChangedInputIsRefusedAndRecordsTheApprovedEstimate(t *te
 
 				other, hits := r.otherHost(recraft.ID)
 
+				// A task that is read as it stands finishes at once, so a missing check delivers an image.
+				r.setState("done")
+
 				first := r.start(1)
-				r.interrupt(first.JobID, "a poll", func() bool { return r.polls.Load() >= 1 })
 				names := r.changedInputs(first.JobID, other)
 				r.cancelJob(first.JobID)
 
 				for name := range names {
-					r.setState("pending")
+					before := r.spentToday()
 
-					before, polls := r.spentToday(), r.polls.Load()
+					for _, n := range []*atomic.Int32{&r.submits, &r.polls, &r.cancels, &r.files, &r.others, hits} {
+						n.Store(0)
+					}
 
-					r.submits.Store(0)
-
+					// The state a run leaves is written with no run, so the test makes no request of its own.
 					job := r.start(1)
-					r.interrupt(job.JobID, "a poll", func() bool { return r.polls.Load() > polls })
+					r.tamper(job.JobID, map[string]any{"asked": 1, "tasks": []savedTask{r.savedRow(1)}})
 					r.tamper(job.JobID, r.changedInputs(job.JobID, other)[name])
-
-					// A task that is read as it stands finishes at once, so a missing check delivers an image.
-					r.setState("done")
-
-					polls = r.polls.Load()
-					cancels, files := r.cancels.Load(), r.files.Load()
 
 					if cancelled {
 						r.cancelJob(job.JobID)
@@ -149,8 +159,8 @@ func TestSecurity_T283_AChangedInputIsRefusedAndRecordsTheApprovedEstimate(t *te
 						t.Errorf("%s: job = %s, want failed", name, done.State)
 					}
 
-					asked := r.polls.Load() - polls + r.cancels.Load() - cancels + r.files.Load() - files
-					if asked != 0 || r.submits.Load() != 1 || r.others.Load() != 0 || hits.Load() != 0 {
+					asked := r.polls.Load() + r.cancels.Load() + r.files.Load()
+					if asked+r.submits.Load()+r.others.Load()+hits.Load() != 0 {
 						t.Errorf(
 							"%s: %d reads, cancels and files, %d submissions, %d to another path, %d to another host",
 							name,
@@ -219,18 +229,9 @@ func TestSecurity_T280_OneChangedTaskOfABatchStopsTheJobBeforeAnyRequest(t *test
 		r.setState("done")
 
 		job := r.start(3)
-		good := savedTask{ID: taskNumber(1), At: r.clock.now()}
 		bad := savedTask{ID: taskNumber(2), Address: r.srv.URL + "/admin", At: r.clock.now()}
 
-		if r.spec.name == "bfl" {
-			good.Address = r.srv.URL + "/v1/get_result?id=" + good.ID
-		}
-
-		if r.spec.name == "fal" {
-			good.ID += ":fal-ai/flux"
-		}
-
-		r.tamper(job.JobID, map[string]any{"asked": 2, "tasks": []savedTask{good, bad}})
+		r.tamper(job.JobID, map[string]any{"asked": 2, "tasks": []savedTask{r.savedRow(1), bad}})
 
 		done := r.run(job.JobID)
 		if n := r.submits.Load() + r.polls.Load() + r.files.Load() + r.others.Load(); done.State != service.JobFailed ||
