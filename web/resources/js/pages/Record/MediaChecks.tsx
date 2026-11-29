@@ -1,8 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { useT } from "@/lib/i18n";
 import { meterValue } from "../../editor/record/recordFlow";
+import { DEVICE_OFF, DeviceCheck, type DeviceState } from "./deviceCheck";
 
 // How often the level is read for the eye. The number is never stored and never sent: a meter is not a measurement.
 const LEVEL_MS = 100;
@@ -44,162 +43,85 @@ export function LevelMeter({
 	kind: string;
 }): ReactNode {
 	return (
-		<label className="flex items-center gap-2 text-sm">
-			<span className="w-32 shrink-0">{label}</span>
+		<div className="flex items-center gap-2 text-sm">
+			<span aria-hidden="true" className="w-36 shrink-0">
+				{label}
+			</span>
 			<meter
-				className="h-2 w-full"
+				className="h-2 w-full min-w-16"
 				min={0}
 				max={1000}
 				value={meterValue(level)}
 				aria-label={label}
 				data-record-meter={kind}
 			/>
-		</label>
-	);
-}
-
-type Device = "microphone" | "camera";
-
-// A stream of the microphone or the camera that the person starts with a button, only to look at and listen to
-// before recording. Its tracks stop when the person stops the check, when the page leaves, and when a recording starts.
-function useDeviceCheck(device: Device): {
-	stream: MediaStream | null;
-	denied: boolean;
-	toggle(): void;
-} {
-	const [stream, setStream] = useState<MediaStream | null>(null);
-	const [denied, setDenied] = useState(false);
-	const held = useRef<MediaStream | null>(null);
-
-	const release = (): void => {
-		for (const track of held.current?.getTracks() ?? []) track.stop();
-		held.current = null;
-		setStream(null);
-	};
-
-	useEffect(
-		() => () => {
-			for (const track of held.current?.getTracks() ?? []) track.stop();
-			held.current = null;
-		},
-		[],
-	);
-
-	return {
-		stream,
-		denied,
-		toggle: () => {
-			if (held.current !== null) {
-				release();
-				return;
-			}
-			setDenied(false);
-			navigator.mediaDevices
-				.getUserMedia(
-					device === "microphone" ? { audio: true } : { video: true },
-				)
-				.then(
-					(next) => {
-						held.current = next;
-						setStream(next);
-					},
-					() => setDenied(true),
-				);
-		},
-	};
-}
-
-// What to try before the Start button of a recording in the browser: the level of the microphone and the picture
-// of the camera, each started by its own button, so the browser asks for the device only when the person says so.
-export function MediaChecks({
-	microphone,
-	camera,
-}: {
-	microphone: boolean;
-	camera: boolean;
-}): ReactNode {
-	const t = useT();
-	const mic = useDeviceCheck("microphone");
-	const cam = useDeviceCheck("camera");
-	const level = useAudioLevel(mic.stream);
-	const video = useRef<HTMLVideoElement>(null);
-
-	useEffect(() => {
-		if (video.current !== null) video.current.srcObject = cam.stream;
-	}, [cam.stream]);
-
-	if (!microphone && !camera) return null;
-	return (
-		<div className="grid gap-3 rounded-md border border-border p-3">
-			{microphone && (
-				<div className="grid gap-2" data-record-mic-check="">
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							aria-pressed={mic.stream !== null}
-							onClick={mic.toggle}
-						>
-							{mic.stream === null
-								? t("ui.record.mic_test")
-								: t("ui.record.mic_stop")}
-						</Button>
-						<span className="text-xs text-text-muted">
-							{t("ui.record.mic_note")}
-						</span>
-					</div>
-					{mic.stream !== null && (
-						<LevelMeter
-							level={level}
-							label={t("ui.editor.record.meter_microphone")}
-							kind="microphone-check"
-						/>
-					)}
-					{mic.denied && (
-						<p role="alert" className="text-xs text-destructive">
-							{t("ui.record.mic_denied")}
-						</p>
-					)}
-				</div>
-			)}
-			{camera && (
-				<div className="grid gap-2" data-record-camera-check="">
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							aria-pressed={cam.stream !== null}
-							onClick={cam.toggle}
-						>
-							{cam.stream === null
-								? t("ui.record.camera_preview")
-								: t("ui.record.camera_stop")}
-						</Button>
-						<span className="text-xs text-text-muted">
-							{t("ui.record.camera_note")}
-						</span>
-					</div>
-					<video
-						ref={video}
-						autoPlay
-						muted
-						playsInline
-						aria-label={t("ui.record.camera_view")}
-						className={
-							cam.stream === null
-								? "hidden"
-								: "aspect-video w-full max-w-xs rounded-md bg-black"
-						}
-					/>
-					{cam.denied && (
-						<p role="alert" className="text-xs text-destructive">
-							{t("ui.record.camera_denied")}
-						</p>
-					)}
-				</div>
-			)}
 		</div>
 	);
+}
+
+export interface DeviceControl extends DeviceState {
+	// the devices of this kind the browser names; it names none before the person gives one
+	devices: MediaDeviceInfo[];
+	toggle(): void;
+	release(): void;
+}
+
+// The check of a microphone or a camera (deviceCheck.ts) for the setup: it starts on a click, follows the device
+// the person picks, and is released when the page is left.
+export function useDeviceCheck(
+	device: "microphone" | "camera",
+	deviceId: string | undefined,
+): DeviceControl {
+	const [state, setState] = useState<DeviceState>(DEVICE_OFF);
+	const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+	const picked = useRef(deviceId);
+	const running = useRef(false);
+	running.current = state.stream !== null;
+	const ref = useRef<DeviceCheck | null>(null);
+	ref.current ??= new DeviceCheck(() => {
+		const media =
+			picked.current === undefined ? true : { deviceId: picked.current };
+		return navigator.mediaDevices.getUserMedia(
+			device === "microphone" ? { audio: media } : { video: media },
+		);
+	}, setState);
+	const check = ref.current;
+
+	useEffect(() => () => check.release(), [check]);
+
+	useEffect(() => {
+		picked.current = deviceId;
+		if (running.current) void check.start();
+	}, [check, deviceId]);
+
+	const live = state.stream !== null;
+	useEffect(() => {
+		const media = navigator.mediaDevices;
+		if (typeof media?.enumerateDevices !== "function") return;
+		let active = true;
+		const kind = device === "microphone" ? "audioinput" : "videoinput";
+		media.enumerateDevices().then(
+			(all) => {
+				const named = all.filter(
+					(d) => d.kind === kind && d.deviceId !== "" && d.label !== "",
+				);
+				// the names are known only while the device is given, and stay on screen after the check stops
+				if (active && (live || named.length > 0)) setDevices(named);
+			},
+			() => undefined,
+		);
+		return () => {
+			active = false;
+		};
+	}, [device, live]);
+
+	return {
+		...state,
+		devices,
+		toggle: () => {
+			if (state.stream !== null || state.asking) check.release();
+			else void check.start();
+		},
+		release: () => check.release(),
+	};
 }

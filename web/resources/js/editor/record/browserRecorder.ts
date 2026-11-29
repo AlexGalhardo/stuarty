@@ -21,6 +21,24 @@ export interface CaptureChoice {
 	camera: boolean;
 	// ask the browser for the sound of the page; the picker of the browser decides whether it is offered
 	displayAudio: boolean;
+	// what the picker of the browser opens on; a hint, the person chooses there
+	surface?: "monitor" | "window" | "browser";
+	// the device the person picked; the browser falls back to its default when it is gone
+	microphoneId?: string;
+	cameraId?: string;
+}
+
+// The person gave up before the recording began (the countdown, or Stop sharing in the browser): nothing was
+// recorded and nothing is left on the server.
+export const GAVE_UP = "AbortError";
+
+function gaveUp(): DOMException {
+	return new DOMException("the recording was cancelled", GAVE_UP);
+}
+
+// The media the person is asked for; without a device id the browser picks its own.
+function device(id: string | undefined): true | { deviceId: string } {
+	return id === undefined || id === "" ? true : { deviceId: id };
 }
 
 // What the browser actually handed over: a track the person declined, or the browser did not offer, is false.
@@ -61,6 +79,8 @@ export interface RecorderSetup {
 	container: RecordingContainer;
 	choice: CaptureChoice;
 	onChange(state: RecorderState): void;
+	// runs after the browser gave the streams and before anything is recorded (a countdown); false gives up
+	beforeRecord?(): Promise<boolean>;
 	// how often the clock is read, in milliseconds
 	tickMs?: number;
 }
@@ -75,9 +95,21 @@ export interface BrowserRecording {
 	togglePause(): void;
 	cancel(): Promise<void>;
 	state(): RecorderState;
-	// The microphone stream the browser gave, for a level meter that is drawn and never stored; null when none.
-	microphone(): MediaStream | null;
+	// The streams the browser gave, to draw a level and a picture that are never stored; null when none.
+	streams(): BrowserStreams;
 }
+
+export interface BrowserStreams {
+	screen: MediaStream | null;
+	microphone: MediaStream | null;
+	camera: MediaStream | null;
+}
+
+export const NO_STREAMS: BrowserStreams = {
+	screen: null,
+	microphone: null,
+	camera: null,
+};
 
 // A stream the browser gave: its tracks are stopped when the recording ends, which turns off the indicators of
 // the browser (the camera light, the sharing banner).
@@ -120,22 +152,28 @@ export async function startBrowserRecording(
 
 	// The browser asks the person for each source, one prompt each.
 	const display = await navigator.mediaDevices.getDisplayMedia({
-		video: true,
+		video:
+			choice.surface === undefined ? true : { displaySurface: choice.surface },
 		audio: choice.displayAudio,
 	});
+	// "Stop sharing" pressed while the recording is still being prepared.
+	const sharingEnded = (): boolean =>
+		display.getVideoTracks()[0]?.readyState === "ended";
 	let micStream: MediaStream | null = null;
 	let cameraStream: MediaStream | null = null;
 	try {
 		if (choice.microphone) {
 			micStream = await navigator.mediaDevices
-				.getUserMedia({ audio: true })
+				.getUserMedia({ audio: device(choice.microphoneId) })
 				.catch(() => null);
 		}
 		if (choice.camera) {
 			cameraStream = await navigator.mediaDevices
-				.getUserMedia({ video: true })
+				.getUserMedia({ video: device(choice.cameraId) })
 				.catch(() => null);
 		}
+		const go = (await setup.beforeRecord?.()) ?? true;
+		if (!go || sharingEnded()) throw gaveUp();
 	} catch (error) {
 		stopAll(display, micStream, cameraStream);
 		throw error;
@@ -167,6 +205,7 @@ export async function startBrowserRecording(
 	let timer: ReturnType<typeof setInterval> | null = null;
 
 	try {
+		if (sharingEnded()) throw gaveUp();
 		mix = mixAudio(
 			[display, micStream].filter((s): s is MediaStream => s !== null),
 		);
@@ -296,7 +335,11 @@ export async function startBrowserRecording(
 		return {
 			recordingId: begun.recording_id,
 			state: () => current,
-			microphone: () => micStream,
+			streams: () => ({
+				screen: display,
+				microphone: micStream,
+				camera: cameraStream,
+			}),
 			togglePause: () => {
 				if (phase === "recording") {
 					pausedAt = performance.now();
@@ -317,7 +360,7 @@ export async function startBrowserRecording(
 				if (result.error !== null) throw result.error;
 			},
 			stop: () => {
-				if (phase === "recording") stoppedBy = "person";
+				if (phase === "recording" || phase === "paused") stoppedBy = "person";
 				return halt();
 			},
 		};

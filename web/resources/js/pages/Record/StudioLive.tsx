@@ -1,202 +1,275 @@
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { Flag } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { type Failure, FailureNote, failureOf } from "@/components/Failure";
 import { Button } from "@/components/ui/button";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import type { ApiClient } from "../../editor/api/client";
 import type { Recording, RecordingMarkKind } from "../../editor/api/types";
+import {
+	type BrowserStreams,
+	NO_STREAMS,
+} from "../../editor/record/browserRecorder";
 import { formatClock } from "../../editor/record/recordFlow";
 import type { RecordFlow } from "../../editor/record/useRecordFlow";
 import { LevelMeter, useAudioLevel } from "./MediaChecks";
+import type { TakeStyle } from "./PolishTake";
+import { StagePreview } from "./StagePreview";
 
 // A recording of this tab sends no answer of its own to the page while it records, so the page asks the service for
 // its marks and its limits now and then.
 const FACTS_MS = 2000;
+const GIB = 1024 ** 3;
+const CARD = "grid gap-3 rounded-lg border border-border bg-surface p-4";
 
-function useTakeFacts(
-	client: ApiClient,
-	id: string | undefined,
-): { facts: Recording | null; refresh(): void } {
-	const [facts, setFacts] = useState<Recording | null>(null);
-	const alive = useRef(true);
-	const refresh = useCallback((): void => {
-		if (id === undefined) return;
-		client.getRecording(id).then(
-			(result) => {
-				if (alive.current) setFacts(result);
-			},
-			() => undefined,
-		);
-	}, [client, id]);
-	useEffect(() => {
-		alive.current = true;
-		refresh();
-		const timer = window.setInterval(refresh, FACTS_MS);
-		return () => {
-			alive.current = false;
-			window.clearInterval(timer);
-		};
-	}, [refresh]);
-	return { facts, refresh };
+// What the live stage draws. Every number is the service's or the recorder's.
+export interface LiveTake {
+	elapsedMs: number;
+	phase: "recording" | "paused" | "finishing";
+	browserPhase: string | undefined;
+	streams: BrowserStreams;
+	// what the take holds besides the screen
+	tracks: readonly ("microphone" | "system" | "camera")[];
+	surface: "browser" | "display" | "window";
+	facts: Recording | null;
+	marking: boolean;
+	failure: Failure | null;
+	mark(kind: RecordingMarkKind): void;
 }
 
-const GIB = 1024 ** 3;
-
-// Frame 24c: the clock, the level of the sound, what the service says is left, and the marks. Every number is the
-// service's or the recorder's; the level of a browser microphone is drawn from its stream and never stored.
-export function StudioLive({
-	flow,
-	client,
-}: {
-	flow: RecordFlow;
-	client: ApiClient;
-}): ReactNode {
-	const t = useT();
-	const view = flow.view;
+// The take that is being recorded, or null: the native one the service reports, or the one this tab makes.
+export function useLiveTake(
+	flow: RecordFlow,
+	client: ApiClient,
+): LiveTake | null {
+	const { view } = flow;
 	const native = view.step === "recording" ? view.recording : null;
 	const browser = view.step === "browser_live" ? view.state : null;
 	const id = native?.recording_id ?? browser?.recordingId;
-	const { facts: polled, refresh } = useTakeFacts(
-		client,
-		browser === null ? undefined : id,
-	);
-	const facts = native ?? polled;
-	const elapsed = native?.duration_ms ?? browser?.elapsedMs ?? 0;
-	const paused = native
-		? native.state === "paused"
-		: browser?.phase === "paused";
-	const live = native
-		? native.state === "recording" || native.state === "paused"
-		: browser?.phase === "recording" || browser?.phase === "paused";
-	const stream = useMemo(
-		() => (id === undefined ? null : (flow.browserMicrophone?.() ?? null)),
-		[id, flow.browserMicrophone],
-	);
-	const level = useAudioLevel(browser === null ? null : stream);
-	const [failure, setFailure] = useState<Failure | null>(null);
-	const [marking, setMarking] = useState(false);
+	const polledId = browser?.recordingId;
 
+	const [polled, setPolled] = useState<Recording | null>(null);
+	const [asked, setAsked] = useState(0);
+	useEffect(() => {
+		if (polledId === undefined) return;
+		let active = true;
+		const ask = (): void => {
+			client.getRecording(polledId).then(
+				(result) => {
+					if (active) setPolled(result);
+				},
+				() => undefined,
+			);
+		};
+		if (asked >= 0) ask();
+		const timer = window.setInterval(ask, FACTS_MS);
+		return () => {
+			active = false;
+			window.clearInterval(timer);
+		};
+	}, [client, polledId, asked]);
+
+	const elapsedMs = native?.duration_ms ?? browser?.elapsedMs ?? 0;
+	// one message for one take: a mark that failed on the last one is not the next one's
+	const [failed, setFailed] = useState<{ id: string; failure: Failure }>();
+	const [marking, setMarking] = useState(false);
 	const mark = useCallback(
 		async (kind: RecordingMarkKind): Promise<void> => {
 			if (id === undefined) return;
 			setMarking(true);
-			setFailure(null);
+			setFailed(undefined);
 			try {
-				await client.markRecording(id, kind, elapsed);
-				refresh();
+				await client.markRecording(id, kind, elapsedMs);
+				setAsked((n) => n + 1);
 			} catch (error) {
-				setFailure(failureOf(error));
+				setFailed({ id, failure: failureOf(error) });
 			} finally {
 				setMarking(false);
 			}
 		},
-		[client, id, elapsed, refresh],
+		[client, id, elapsedMs],
 	);
 
-	const limits = facts?.limits;
-	const marks = facts?.marks ?? [];
-	const micTrack = native?.tracks?.some((track) => track.kind === "microphone");
+	if (native === null && browser === null) return null;
+
+	const kinds = new Set(native?.tracks?.map((track) => track.kind));
+	const phase = native?.state ?? browser?.phase;
+	return {
+		elapsedMs,
+		phase: phase === "recording" || phase === "paused" ? phase : "finishing",
+		browserPhase: browser?.phase,
+		streams: flow.browserStreams?.() ?? NO_STREAMS,
+		tracks: (["microphone", "system", "camera"] as const).filter((kind) =>
+			browser === null
+				? kinds.has(kind)
+				: {
+						microphone: browser.shared.microphone,
+						system: browser.shared.displayAudio,
+						camera: browser.shared.camera,
+					}[kind],
+		),
+		surface:
+			native === null
+				? "browser"
+				: native.source.kind === "window"
+					? "window"
+					: "display",
+		facts: native ?? (polled?.recording_id === id ? polled : null),
+		marking,
+		failure: failed?.id === id ? (failed?.failure ?? null) : null,
+		mark: (kind) => void mark(kind),
+	};
+}
+
+// The band of frames 24c and 24f: it stays at the top of the page while a capture is on (ADR-0051 item 4).
+export function LiveBand({ take }: { take: LiveTake }): ReactNode {
+	const t = useT();
 	return (
-		<div className="grid gap-4" data-record-studio-live="">
-			<div className="flex flex-wrap items-center gap-3">
-				<span
-					className={`inline-flex items-center gap-2 rounded-md px-3 py-1 text-sm font-semibold ${
-						paused
-							? "bg-surface-hover text-text"
-							: "bg-danger text-text-on-danger"
+		<div
+			className="sticky top-16 z-20 flex items-center gap-2 rounded-md border border-danger-text bg-danger-soft px-3 py-2 text-sm font-semibold text-danger-text"
+			data-record-band={take.phase}
+		>
+			<span aria-hidden="true" className="size-2 rounded-full bg-current" />
+			<span role="status" data-record-browser-live={take.browserPhase}>
+				{take.phase === "paused"
+					? t("ui.editor.record.paused")
+					: take.phase === "recording"
+						? t("ui.editor.record.recording")
+						: t("ui.editor.record.finishing")}
+			</span>
+			<span className="tabular-nums">{formatClock(take.elapsedMs)}</span>
+		</div>
+	);
+}
+
+// Frame 24c, the picture: the streams of this tab, or a drawing when the desktop helper captures (it sends no frame).
+export function LiveStage({
+	take,
+	style,
+}: {
+	take: LiveTake;
+	style: TakeStyle;
+}): ReactNode {
+	const t = useT();
+	const shown =
+		take.tracks.includes("camera") && style.layout !== "screen_only"
+			? style
+			: { ...style, layout: "screen_only" as const };
+	return (
+		<div className="grid gap-3" data-record-studio-live="">
+			<StagePreview
+				style={shown}
+				screen={take.streams.screen}
+				camera={take.streams.camera}
+				label={t("ui.record.live_preview")}
+				screenLabel={t("ui.record.screen_view")}
+				cameraLabel={t("ui.record.camera_view")}
+			>
+				<div
+					className={`absolute left-3 top-3 z-20 inline-flex items-center gap-2 rounded-md px-3 py-1 font-semibold ${
+						take.phase === "recording"
+							? "bg-danger text-text-on-danger"
+							: "border border-border bg-surface text-text"
 					}`}
 				>
 					<span aria-hidden="true" className="size-2 rounded-full bg-current" />
-					{paused ? t("ui.editor.record.paused") : t("ui.record.rec")}
-				</span>
-				<span
-					role="timer"
-					aria-label={t("ui.editor.record.elapsed", {
-						time: formatClock(elapsed),
-					})}
-					data-record-clock=""
-					className="text-5xl font-semibold tabular-nums"
-				>
-					{formatClock(elapsed)}
-				</span>
-			</div>
-			<p
-				role="status"
-				className="sr-only"
-				data-record-status=""
-				data-record-browser-live={browser?.phase}
+					<span className="text-sm">
+						{take.phase === "paused"
+							? t("ui.editor.record.paused")
+							: t("ui.record.rec")}
+					</span>
+					<span
+						role="timer"
+						aria-label={t("ui.editor.record.elapsed", {
+							time: formatClock(take.elapsedMs),
+						})}
+						data-record-clock=""
+						className="text-2xl tabular-nums"
+					>
+						{formatClock(take.elapsedMs)}
+					</span>
+				</div>
+			</StagePreview>
+		</div>
+	);
+}
+
+// The marks of frame 24c, beside Pause and Stop.
+export function LiveActions({ take }: { take: LiveTake }): ReactNode {
+	const t = useT();
+	const disabled = take.marking || take.phase === "finishing";
+	return (
+		<>
+			<Button
+				type="button"
+				variant="outline"
+				disabled={disabled}
+				data-record-mark="good"
+				onClick={() => take.mark("good")}
 			>
-				{paused
-					? t("ui.editor.record.paused")
-					: live
-						? t("ui.editor.record.recording")
-						: t("ui.editor.record.finishing")}
-			</p>
-			<section className="grid gap-2" aria-labelledby="record-levels">
-				<h3 id="record-levels" className="text-sm font-semibold">
+				<Flag aria-hidden="true" />
+				{t("ui.record.mark_take")}
+			</Button>
+			<Button
+				type="button"
+				variant="outline"
+				disabled={disabled}
+				data-record-mark="mistake"
+				onClick={() => take.mark("mistake")}
+			>
+				{t("ui.record.mark_mistake")}
+			</Button>
+		</>
+	);
+}
+
+// Frame 24c, the side: the level of each sound track, the marks, and the free space and the limit the service reports.
+// The level of a browser track is drawn from its stream and never stored.
+export function LiveSide({ take }: { take: LiveTake }): ReactNode {
+	const t = useT();
+	const locale = useLocale();
+	const browser = take.surface === "browser";
+	const microphone = useAudioLevel(take.streams.microphone);
+	const system = useAudioLevel(take.streams.screen);
+	const levels = take.facts?.levels;
+	const limits = take.facts?.limits;
+	const marks = take.facts?.marks ?? [];
+	return (
+		<>
+			<section className={CARD} aria-labelledby="record-levels">
+				<h2 id="record-levels" className="text-base font-semibold">
 					{t("ui.record.levels")}
-				</h3>
-				{native !== null && micTrack === true && (
+				</h2>
+				{take.tracks.includes("microphone") && (
 					<LevelMeter
-						level={native.levels?.microphone ?? 0}
-						label={t("ui.editor.record.meter_microphone")}
+						level={browser ? microphone : (levels?.microphone ?? 0)}
+						label={t("ui.record.track.microphone")}
 						kind="microphone"
 					/>
 				)}
-				{native !== null &&
-					native.tracks?.some((track) => track.kind === "system") === true && (
+				{take.tracks.includes("system") && (
+					<>
 						<LevelMeter
-							level={native.levels?.system ?? 0}
-							label={t("ui.editor.record.meter_system")}
+							level={browser ? system : (levels?.system ?? 0)}
+							label={t("ui.record.track.system")}
 							kind="system"
 						/>
+						<p className="text-xs text-text-muted">
+							{t("ui.record.system_note")}
+						</p>
+					</>
+				)}
+				{!take.tracks.includes("microphone") &&
+					!take.tracks.includes("system") && (
+						<p className="text-sm text-text-muted">
+							{t("ui.record.no_levels")}
+						</p>
 					)}
-				{browser !== null && stream !== null && (
-					<LevelMeter
-						level={level}
-						label={t("ui.editor.record.meter_microphone")}
-						kind="microphone"
-					/>
-				)}
-				{(native !== null
-					? micTrack !== true
-					: browser !== null && stream === null) && (
-					<p className="text-sm text-text-muted">{t("ui.record.no_levels")}</p>
-				)}
 			</section>
-			<section className="grid gap-2" aria-labelledby="record-marks">
-				<h3 id="record-marks" className="text-sm font-semibold">
+			<section className={CARD} aria-labelledby="record-marks">
+				<h2 id="record-marks" className="text-base font-semibold">
 					{t("ui.record.marks")}
-				</h3>
-				<div className="flex flex-wrap gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={marking || !live}
-						data-record-mark="good"
-						onClick={() => void mark("good")}
-					>
-						{t("ui.record.mark_take")}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={marking || !live}
-						data-record-mark="mistake"
-						onClick={() => void mark("mistake")}
-					>
-						{t("ui.record.mark_mistake")}
-					</Button>
-				</div>
+				</h2>
 				{marks.length === 0 ? (
 					<p className="text-sm text-text-muted">
 						{t("ui.record.marks_empty")}
@@ -208,7 +281,7 @@ export function StudioLive({
 								<span>
 									{t(`ui.record.mark_kind.${entry.kind}`, { n: entry.n })}
 								</span>
-								<span className="tabular-nums text-text-muted">
+								<span className="font-semibold tabular-nums">
 									{formatClock(entry.at_ms)}
 								</span>
 							</li>
@@ -216,29 +289,58 @@ export function StudioLive({
 					</ol>
 				)}
 				<p className="text-xs text-text-muted">{t("ui.record.marks_agent")}</p>
-				<FailureNote failure={failure} />
+				<FailureNote failure={take.failure} />
 			</section>
 			{limits !== undefined && (
-				<dl
-					className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm"
-					data-record-limits=""
-				>
-					<dt className="text-text-muted">{t("ui.record.free_space")}</dt>
-					<dd className="tabular-nums">
-						{limits.free_bytes === undefined
-							? t("ui.record.unknown")
-							: t("ui.record.gigabytes", {
-									size: (limits.free_bytes / GIB).toFixed(1),
-								})}
-					</dd>
-					<dt className="text-text-muted">{t("ui.record.longest")}</dt>
-					<dd className="tabular-nums">
-						{t("ui.record.hours", {
-							count: +(limits.max_seconds / 3600).toFixed(1),
-						})}
-					</dd>
-				</dl>
+				<section className={CARD} aria-labelledby="record-disk">
+					<h2 id="record-disk" className="text-base font-semibold">
+						{t("ui.record.disk")}
+					</h2>
+					<dl className="grid gap-1 text-sm" data-record-limits="">
+						<div className="flex justify-between gap-3">
+							<dt className="text-text-muted">{t("ui.record.free_space")}</dt>
+							<dd className="font-semibold tabular-nums">
+								{limits.free_bytes === undefined
+									? t("ui.record.unknown")
+									: gigabytes(limits.free_bytes, locale)}
+							</dd>
+						</div>
+						<div className="flex justify-between gap-3">
+							<dt className="text-text-muted">{t("ui.record.longest")}</dt>
+							<dd className="font-semibold tabular-nums">
+								{longest(limits.max_seconds)}
+							</dd>
+						</div>
+						<div className="flex justify-between gap-3">
+							<dt className="text-text-muted">{t("ui.record.largest")}</dt>
+							<dd className="font-semibold tabular-nums">
+								{gigabytes(limits.max_bytes, locale)}
+							</dd>
+						</div>
+					</dl>
+				</section>
 			)}
-		</div>
+		</>
 	);
+}
+
+function gigabytes(bytes: number, locale: string): string {
+	return new Intl.NumberFormat(locale, {
+		style: "unit",
+		unit: "gigabyte",
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	}).format(bytes / GIB);
+}
+
+// The limit as hours and minutes, so that 90 seconds is not "0 hours".
+function longest(seconds: number): string {
+	const hours = Math.floor(seconds / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	const rest = seconds % 60;
+	return [
+		...(hours > 0 ? [`${hours} h`] : []),
+		...(minutes > 0 ? [`${minutes} min`] : []),
+		...(rest > 0 ? [`${rest} s`] : []),
+	].join(" ");
 }

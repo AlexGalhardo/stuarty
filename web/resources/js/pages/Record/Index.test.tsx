@@ -176,6 +176,31 @@ describe("the record page", () => {
 		expect(html).toContain("/media/ast_0123456789/proxy");
 	});
 
+	test("an added take opens in the editor of its timeline and has no Delete, and a discarded one is not listed", () => {
+		state.flow = flowOf(browserView, {
+			recent: [
+				rec({
+					recording_id: "rec_0000000001",
+					review: "added",
+					timeline_id: "prj_0000000777",
+				}),
+				rec({ recording_id: "rec_0000000002", state: "cancelled" }),
+			],
+		});
+		const html = draw();
+		expect(html).toContain('href="/editor/prj_0000000777"');
+		expect(html).not.toContain(en.ui.editor.record.delete);
+		expect(html.match(/data-record-take=/g)).toHaveLength(1);
+	});
+
+	test("the countdown says nothing is recorded yet and can be cancelled", () => {
+		state.flow = flowOf(browserView, { countdown: 2, busy: true });
+		const html = draw();
+		expect(html).toContain('data-record-countdown="2"');
+		expect(html).toContain("The recording starts in 2.");
+		expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-record-start/);
+	});
+
 	test("recent takes list each take with open and delete, and an empty state otherwise", () => {
 		expect(draw()).toContain(en.ui.record.empty);
 		state.flow = flowOf(browserView, {
@@ -220,8 +245,8 @@ describe("the record page", () => {
 				],
 				levels: { microphone: 420, system: 15 },
 				limits: {
-					max_seconds: 14_400,
-					max_bytes: 1,
+					max_seconds: 14_490,
+					max_bytes: 2 * GIB,
 					min_free_bytes: 1,
 					free_bytes: 212 * GIB,
 				},
@@ -248,8 +273,12 @@ describe("the record page", () => {
 		expect(html).toMatch(/data-record-clock[^>]*>0:42</);
 		expect(html).toContain('data-record-meter="microphone"');
 		expect(html).toContain('data-record-meter="system"');
-		expect(html).toContain("212.0 GB free");
-		expect(html).toContain("4 hours");
+		expect(html).toContain("212.0 GB");
+		expect(html).toContain("4 h 1 min 30 s");
+		expect(html).toContain(
+			"You are recording a screen, the microphone, the system sound.",
+		);
+		expect(html).toContain('data-record-band="recording"');
 		expect(html).toContain("Take 1");
 		expect(html).toContain("Mistake 2");
 		expect(html).toContain("0:27");
@@ -317,7 +346,14 @@ describe("the record page", () => {
 		expect(html).toContain("video/webm;codecs=vp9,opus");
 		expect(html).toContain(en.ui.record.facts.web_clicks);
 		expect(html).toContain(en.ui.record.mic_test);
-		expect(html).toContain(en.ui.record.camera_preview);
+		expect(html).toContain(en.ui.record.web_title);
+		expect(html).toContain("data-record-web-notes");
+		expect(html).toContain(en.ui.record.facts_no_clicks);
+		for (const surface of Object.values(en.ui.record.surfaces)) {
+			expect(html).toContain(surface);
+		}
+		// the camera is off, so it is not asked for and has no preview
+		expect(html).not.toContain(en.ui.record.camera_preview);
 		expect(html).toMatch(
 			/data-record-fact="clicks".*?Not available.*?Not recorded in a browser/,
 		);

@@ -451,7 +451,8 @@ export interface ApiClient {
 	pauseRecording(id: string): Promise<Recording>;
 	resumeRecording(id: string): Promise<Recording>;
 	cancelRecording(id: string): Promise<Recording>;
-	confirmRecording(id: string): Promise<Recording>;
+	// With a project, the take of a standalone session goes there (SDD-025 section 21.6).
+	confirmRecording(id: string, projectId?: string): Promise<Recording>;
 	dismissRecording(id: string): Promise<Recording>;
 	placeRecording(id: string): Promise<EditResult>;
 	// A mark on a take that runs or is ready (SDD-025 section 19.2): the position is the clock the person read.
@@ -1283,12 +1284,12 @@ export function createClient(
 				EDIT_TIMEOUT_MS,
 				{},
 			),
-		confirmRecording: (id) =>
+		confirmRecording: (id, projectId) =>
 			call(
 				"POST",
 				`/recordings/${encodeURIComponent(id)}/confirm`,
 				EDIT_TIMEOUT_MS,
-				{},
+				projectId === undefined ? {} : { project_id: projectId },
 			),
 		dismissRecording: (id) =>
 			call(
