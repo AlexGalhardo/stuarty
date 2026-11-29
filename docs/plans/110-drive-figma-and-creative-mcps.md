@@ -69,7 +69,7 @@ Creators can connect **Google Drive**, **Figma**, and external open-source creat
 
 ## Tasks
 
-- [ ] 1. Amend SDD-000, SDD-014, and SDD-007 with `google_drive`, `figma`, and `mcp_server` connection contracts, security threats (stdio exec privilege, SSRF on Figma image URLs, Drive upload approval, untrusted MCP tool outputs), and MCP budget check. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
+- [x] 1. Amend SDD-000, SDD-014, and SDD-007 with `google_drive`, `figma`, and `mcp_server` connection contracts, security threats (stdio exec privilege, SSRF on Figma image URLs, Drive upload approval, untrusted MCP tool outputs), and MCP budget check. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
 - [ ] 2. Implement `core/connection/` validation for `google_drive`, `figma`, and `mcp_server` (presets metadata, transport validation, path/URL rules). Verify: `go test ./core/connection/...` passes.
 - [ ] 3. Implement `service/connectors/gdrive/` and `service/connectors/figma/` with contract tests (recorded JSON/binary fixtures, size caps, SSRF host checks, Drive export approval gate). Verify: `go test ./service/connectors/...` passes with no network.
 - [ ] 4. Implement `service/mcpclient/` (stdio + HTTP MCP JSON-RPC 2.0 client, Windows `CREATE_NO_WINDOW`, process-tree kill, timeouts, `initialize` + `tools/list` + `tools/call` test harness using a fake local MCP helper binary). Verify: `go test ./service/mcpclient/... ./service/...` passes.

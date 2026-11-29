@@ -784,3 +784,19 @@ The operations of the registry of domain `audio` (`core/audio`, schemas in `core
 | `resolved` of `clip.set_stabilization`, `item.attach_track` and `clip.auto_color` | argument filled by the service | `{"track": <videoanalysis>}`: the `videoanalysis` artifact of the clip's asset, of the analysis the command needs, validated by `core/videoanalysis` |
 | `track_samples`, `samples`, `kept_pct`, `max_error`, `zoom`, `keyframes`, `placed`, `gaps`, `cuts` | effective member | what the commands report in `effective` (SDD-002 C.98 to C.104) |
 | `E_TYPE_MISMATCH`, `E_INVALID_STATE`, `E_VALIDATION` with `details.reason` `analysis_missing` | error | the service answers a command that needs a `videoanalysis` artifact with the hint to run `job_start` kind `video_analysis` first |
+
+## 23. Google Drive, Figma and external MCP servers (epic 110, SDD-014 section 14)
+
+Names are final; the behaviour is in SDD-014 section 14 and SDD-007 sections 6.13 and 10.1. The operations are reserved: no surface offers them until the surfaces task of the epic, and they join the table of section 1 then.
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `google_drive`, `figma`, `mcp_server` | connection kind | the three kinds of SDD-014 section 14.1; the default hosts are `www.googleapis.com` and `oauth2.googleapis.com` for Drive, `api.figma.com` for Figma, and the host of the URL for an MCP server over HTTP |
+| `stuarty-gdrive`, `stuarty-figma`, `stuarty-mcp-server` | vault document `format` | the credential documents of SDD-014 section 14.7 |
+| `DriveList`, `DriveImport`, `DriveExport`, `FigmaFrameList`, `FigmaFrameImport`, `McpExtList`, `McpExtToolList`, `McpExtSet`, `McpExtRemove`, `McpExtTest`, `McpExtToolCall` | reserved service operation | SDD-014 section 14.6, with their scopes |
+| `drive.export` | job kind | the upload of a finished export to Drive; a kind that needs approval (SDD-015 section 5): it is `waiting_approval` until a person, or a rule a person wrote, approves it |
+| `google_drive:<file id>`, `figma:<file key>:<node id>` | library `origin.source` | the source of an asset imported from Drive or Figma, with the origin kind `imported` (section 16) |
+| `network_text` | untrusted source | also the tool names, descriptions and results of an external MCP server (SDD-007 section 8) |
+| `E_PRIVILEGED_SESSION` | existing code | answered to every caller but a person in a browser session that writes a stdio MCP server (SDD-014 section 14.4) |
+
+No variable, event, table or workspace file is added. A Drive import is bounded by `STUARTY_MAX_IMPORT_BYTES` (section 10). The working directory of a local MCP server is an empty temporary folder made for the process and removed when it ends.
