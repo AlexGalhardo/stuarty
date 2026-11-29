@@ -15,7 +15,12 @@ func TestProviderModelsText_SaysTheLimits(t *testing.T) {
 	image := provider.ImageLimits{Sizes: []string{"1024x1024"}, MaxCount: 1, MaxPrompt: 1000}.Bounds()
 	luma := provider.VideoLimits{Lengths: []int{5, 10}, FirstFrameSeconds: 5, Aspects: []string{"16:9"}}.Bounds()
 	runway := provider.VideoLimits{
-		MinSeconds: 2, MaxSeconds: 10, MaxPrompt: 1000, PromptUTF16: true, NoFirstFrame: true, Aspects: []string{"9:16"},
+		MinSeconds:   2,
+		MaxSeconds:   10,
+		MaxPrompt:    1000,
+		PromptUTF16:  true,
+		NoFirstFrame: true,
+		Aspects:      []string{"9:16"},
 	}.Bounds()
 	voice := provider.VoiceLimits{Formats: []string{"mp3"}}.Bounds()
 

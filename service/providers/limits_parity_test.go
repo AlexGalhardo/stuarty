@@ -86,8 +86,16 @@ func TestVideoLimits_AcceptOnlyWhatTheAdapterSends(t *testing.T) {
 						d, cred := countingCredential()
 
 						if _, err := c.gen.Submit(context.Background(), cred, req, img); d.sent != 1 {
-							t.Errorf("%s, %s, %d s, frame %q, a prompt of %d bytes: accepted before a person is asked, "+
-								"and the adapter refuses it: %v", c.gen.Descriptor().ID, model, seconds, frame, len(prompt), err)
+							t.Errorf(
+								"%s, %s, %d s, frame %q, a prompt of %d bytes: accepted before a person is asked, "+
+									"and the adapter refuses it: %v",
+								c.gen.Descriptor().ID,
+								model,
+								seconds,
+								frame,
+								len(prompt),
+								err,
+							)
 						}
 					}
 				}
