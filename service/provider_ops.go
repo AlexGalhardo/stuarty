@@ -19,6 +19,9 @@ type ProviderView struct {
 	providers.Descriptor
 	// Connections are the ids of the connections whose kind is this provider.
 	Connections []string `json:"connections"`
+	// ChatConnections are those of Connections that a provider chat may use (SDD-017 section 14.1): none on a server
+	// shared on a network, and never one made by Sign in with ChatGPT.
+	ChatConnections []string `json:"chat_connections"`
 }
 
 // ProviderListResult is every registered provider and the price table the person edits.
@@ -108,11 +111,15 @@ func (s *svc) ProviderList(ctx context.Context, _ ProviderListRequest) (*Provide
 
 	for i := range descriptors {
 		d := &descriptors[i]
-		v := ProviderView{Descriptor: *d, Connections: []string{}}
+		v := ProviderView{Descriptor: *d, Connections: []string{}, ChatConnections: []string{}}
 
 		for i := range conns {
 			if conns[i].Kind == d.ID {
 				v.Connections = append(v.Connections, conns[i].ID)
+
+				if s.offersChat(ctx, d.ID, conns[i].ID) {
+					v.ChatConnections = append(v.ChatConnections, conns[i].ID)
+				}
 			}
 		}
 

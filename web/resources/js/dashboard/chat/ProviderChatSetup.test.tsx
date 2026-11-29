@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import { I18nProvider } from "@/lib/i18n";
 import { messages } from "../../shell/testSupport";
-import ProviderChatSetup from "./ProviderChatSetup";
+import ProviderChatSetup, { chatChoices } from "./ProviderChatSetup";
 
 function draw(): string {
 	return renderToString(
@@ -30,6 +30,24 @@ describe("the provider chat setup", () => {
 		const html = draw();
 		expect(html).toContain("Chat with a connected provider");
 		expect(html).not.toContain("chat-profile-command");
+	});
+
+	test("offers only the connections the service says a chat may use", () => {
+		const provider = {
+			id: "openai",
+			name: "OpenAI",
+			capabilities: ["text", "chat"],
+			credential_kinds: ["api_key", "oauth"],
+			default_endpoint: "",
+			docs_url: "",
+			connections: ["con_signin", "con_key"],
+		};
+		expect(
+			chatChoices({
+				providers: [{ ...provider, chat_connections: ["con_key"] }, provider],
+				prices: [],
+			}),
+		).toEqual([{ connectionId: "con_key", providerName: "OpenAI" }]);
 	});
 
 	test("says that a ChatGPT sign-in cannot run a chat", () => {
