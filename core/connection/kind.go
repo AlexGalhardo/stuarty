@@ -159,15 +159,22 @@ func checkFigmaHosts(endpoint string, hosts []string) *FieldError {
 
 		// The host of the rendered images is added by the person, who checked it: a DNS name, never an
 		// address, and never the machine itself.
-		if _, err := netip.ParseAddr(
-			h,
-		); err == nil || !strings.Contains(h, ".") ||
-			strings.ContainsFunc(h, notHostChar) {
+		if !ValidFigmaImageHost(h) {
 			return bad(fmt.Sprintf("hosts[%d]", i), "an image host of Figma is a DNS name such as images.example.com")
 		}
 	}
 
 	return nil
+}
+
+// ValidFigmaImageHost says whether h may be the render host a person adds to a Figma connection: a
+// lower-case DNS name with at least two labels, never an address, a wildcard, a port or a path.
+func ValidFigmaImageHost(h string) bool {
+	if _, err := netip.ParseAddr(h); err == nil {
+		return false
+	}
+
+	return len(h) <= 253 && strings.Contains(h, ".") && !strings.ContainsFunc(h, notHostChar)
 }
 
 // notHostChar is true for a character a lower-case DNS name never has (a wildcard, a port, a path).
