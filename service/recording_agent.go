@@ -230,7 +230,7 @@ func (s *svc) RecordingPrepare(ctx context.Context, req RecordingPrepareRequest)
 		return nil, asError(werr)
 	}
 
-	return s.liveView(row), nil
+	return s.liveView(ctx, row), nil
 }
 
 // planOf reads the stored plan of a row.
@@ -319,7 +319,7 @@ func (s *svc) RecordingMark(ctx context.Context, req RecordingMarkRequest) (*Rec
 
 	s.auditAs(ctx, c, "recording.mark", got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // RecordingProposeCuts adds a proposal of cuts to a ready recording. It writes only the row of the recording: no
@@ -388,7 +388,7 @@ func (s *svc) RecordingProposeCuts(ctx context.Context, req RecordingProposeCuts
 
 	s.auditAs(ctx, c, "recording.propose", got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // RecordingProposalDecide is the decision of a person on a proposal: one yes or no for every range. The ranges
@@ -474,7 +474,7 @@ func (s *svc) RecordingProposalDecide(
 
 	s.auditAs(ctx, c, "recording.decide", got)
 
-	out := &RecordingProposalDecideResult{Recording: *s.liveView(got), Edit: edit}
+	out := &RecordingProposalDecideResult{Recording: *s.liveView(ctx, got), Edit: edit}
 
 	out.Text = "No range was accepted: nothing was changed."
 	if edit != nil {

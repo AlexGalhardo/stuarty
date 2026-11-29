@@ -183,10 +183,19 @@ type RecordingPlaceRequest struct {
 	TimelineID string `json:"timeline_id,omitempty"`
 }
 
+// RecordingProject says what the project of a recording is, so a person sees where the take goes (SDD-025 section
+// 21.7). Standalone is the stored mark of a session. Name is left out for a caller without the read scope.
+type RecordingProject struct {
+	Name       string `json:"name,omitempty" untrusted:"true"`
+	Standalone bool   `json:"standalone"`
+}
+
 // Recording is a recording as a surface sees it (SDD-025 section 9.2).
 type Recording struct {
 	ID        string `json:"recording_id"`
 	ProjectID string `json:"project_id"`
+	// Project is what ProjectID is now; it is left out when the project cannot be read (section 21.7).
+	Project *RecordingProject `json:"project,omitempty"`
 	// TimelineID is the timeline that holds an added recording, or the first one of the project, where another will
 	// be added; it is left out while the project has none. RecordingPlace uses it by default. RecordingGet, RecordingList and RecordingConfirm set it (section 21.2).
 	TimelineID string          `json:"timeline_id,omitempty"`
@@ -568,7 +577,7 @@ func (s *svc) RecordingStart(ctx context.Context, req RecordingStartRequest) (*R
 
 	go s.superviseRecording(context.WithoutCancel(ctx), id, sess, limits)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // updateRecording reads the row inside a transaction, applies fn and writes it back. The read leaves the sealed
@@ -906,7 +915,7 @@ func (s *svc) RecordingStop(ctx context.Context, req RecordingRef) (*Recording, 
 	}
 
 	if recording.State(r.State).Final() || r.State == string(recording.Finishing) {
-		return s.liveView(r), nil
+		return s.liveView(ctx, r), nil
 	}
 
 	if r.SourceKind == recording.SourceBrowser {
@@ -930,7 +939,7 @@ func (s *svc) RecordingStop(ctx context.Context, req RecordingRef) (*Recording, 
 		return nil, asError(err)
 	}
 
-	return s.liveView(r), nil
+	return s.liveView(ctx, r), nil
 }
 
 // RecordingPause stops every source of a recording from writing. Anyone with the media scope may: it only
@@ -971,7 +980,7 @@ func (s *svc) moveRecording(
 	}
 
 	if r.State == string(to) {
-		return s.liveView(r), nil
+		return s.liveView(ctx, r), nil
 	}
 
 	s.recMu.Lock()
@@ -991,7 +1000,7 @@ func (s *svc) moveRecording(
 	}
 
 	if r.State == string(to) {
-		return s.liveView(r), nil
+		return s.liveView(ctx, r), nil
 	}
 
 	if r.State != string(from) {
@@ -1025,7 +1034,7 @@ func (s *svc) moveRecording(
 
 	s.auditRecording(ctx, c, "recording."+string(ev), got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 func pastOf(ev recording.Event) string {
@@ -1136,7 +1145,7 @@ func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording
 
 		s.auditRecording(ctx, c, "recording.cancel", got)
 
-		return s.liveView(got), nil
+		return s.liveView(ctx, got), nil
 	}
 
 	if !st.Final() && r.SourceKind == recording.SourceBrowser {
@@ -1165,7 +1174,7 @@ func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording
 			return nil, asError(err)
 		}
 
-		return s.liveView(r), nil
+		return s.liveView(ctx, r), nil
 	}
 
 	if !recording.CanDelete(st, rv) {
@@ -1197,7 +1206,7 @@ func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording
 	_ = os.RemoveAll(filepath.Dir(s.recordingPath(req.ID)))
 	s.auditRecording(ctx, c, "recording.delete", got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 func (s *svc) auditRecording(ctx context.Context, c Caller, action string, r recordings.Row) {
@@ -1223,7 +1232,7 @@ func (s *svc) RecordingGet(ctx context.Context, req RecordingRef) (*Recording, e
 
 // placedView is liveView with the timeline the recording is added to and placed on.
 func (s *svc) placedView(ctx context.Context, r recordings.Row) *Recording {
-	v := s.liveView(r)
+	v := s.liveView(ctx, r)
 	v.TimelineID = s.timelineOfRecording(ctx, r)
 
 	return v
@@ -1405,7 +1414,7 @@ func (s *svc) RecordingDismiss(ctx context.Context, req RecordingRef) (*Recordin
 
 	s.auditRecording(ctx, c, "recording.dismiss", got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // RecordingPlace puts a recording a person added on a timeline as one batch: one clip at the end of the first
@@ -1615,8 +1624,24 @@ func (p *placement) place(tracks []recording.Track, assetOf map[recording.TrackK
 	return nil
 }
 
-// liveView is the surface form of a row, with the counters of the helper while the recording runs.
-func (s *svc) liveView(r recordings.Row) *Recording {
+// projectView reads what the project of a recording is. The caller may already see the recording; its name needs
+// the read scope besides, which an operation that needs media alone does not check.
+func (s *svc) projectView(ctx context.Context, projectID string) *RecordingProject {
+	head, err := s.store.Productions().Get(ctx, projectID)
+	if err != nil {
+		return nil
+	}
+
+	out := &RecordingProject{Standalone: head.Standalone}
+	if c, ok := CallerFrom(ctx); ok && hasScope(c, ScopeRead) {
+		out.Name = head.Name
+	}
+
+	return out
+}
+
+// liveView is the surface form of a row, with its project and, while the recording runs, the counters of the helper.
+func (s *svc) liveView(ctx context.Context, r recordings.Row) *Recording {
 	var levels *RecordingLevels
 
 	if st := recording.State(
@@ -1647,7 +1672,7 @@ func (s *svc) liveView(r recordings.Row) *Recording {
 	}
 
 	v := s.recordingView(r)
-	v.Levels, v.Upload = levels, up
+	v.Project, v.Levels, v.Upload = s.projectView(ctx, r.ProjectID), levels, up
 
 	if st := recording.State(r.State); st == recording.Recording || st == recording.Paused {
 		v.Limits = s.limitsView()
