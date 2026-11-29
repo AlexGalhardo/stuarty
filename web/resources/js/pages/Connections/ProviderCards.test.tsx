@@ -630,6 +630,8 @@ describe("the card that uses a connection in chat", () => {
 			"Sign in with ChatGPT cannot run a chat with Stuarty&#x27;s tools.",
 		);
 		expect(html).toContain("connections-chat-none");
+		// With nothing to run a chat over there is nothing to open it for.
+		expect(html).not.toContain("connections-open-chat");
 	});
 
 	test("a server on a network offers none and says it is for your own machine", () => {
