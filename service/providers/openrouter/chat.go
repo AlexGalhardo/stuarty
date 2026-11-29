@@ -89,10 +89,15 @@ func buildChat(req providers.ChatStepRequest) chatStepRequest {
 			}
 
 			for _, tc := range m.ToolCalls {
+				// A provider behind OpenRouter may parse the arguments of the history: a call that could not be
+				// read, and did not run, goes back with none, beside the result that says so.
+				args := string(tc.Arguments)
+				if !json.Valid(tc.Arguments) {
+					args = "{}"
+				}
+
 				am.ToolCalls = append(am.ToolCalls, chatCall{
-					ID:       tc.ID,
-					Type:     "function",
-					Function: chatCallFunction{Name: tc.Name, Arguments: string(tc.Arguments)},
+					ID: tc.ID, Type: "function", Function: chatCallFunction{Name: tc.Name, Arguments: args},
 				})
 			}
 
@@ -142,16 +147,16 @@ func (*Adapter) ChatStep(
 	}
 
 	for _, tc := range ch.Message.ToolCalls {
-		if tc.ID == "" || tc.Function.Name == "" || !json.Valid([]byte(tc.Function.Arguments)) {
+		if tc.ID == "" || tc.Function.Name == "" {
 			return providers.ChatStepResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 		}
 
 		out.ToolCalls = append(out.ToolCalls, providers.ChatToolCall{
-			ID: tc.ID, Name: tc.Function.Name, Arguments: json.RawMessage(tc.Function.Arguments),
+			ID: tc.ID, Name: tc.Function.Name, Arguments: providers.CallArguments(tc.Function.Arguments),
 		})
 	}
 
-	if len(out.ToolCalls) > 0 {
+	if len(out.ToolCalls) > 0 && out.Finish != providers.ChatFinishLength {
 		out.Finish = providers.ChatFinishToolCalls
 	}
 

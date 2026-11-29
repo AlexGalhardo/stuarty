@@ -106,11 +106,47 @@ func TestChatStepCallsAToolAndReadsItsResult(t *testing.T) {
 		})
 }
 
+// A call whose arguments are not JSON is handed to the runner, which does not run it and tells the model; a call
+// with no arguments is an empty object; and an answer cut at its limit stays cut though it has calls.
+func TestChatStepKeepsACallItCannotReadAndACutAnswer(t *testing.T) {
+	t.Parallel()
+
+	ans := `{"model":"m/x","choices":[{"finish_reason":"length","message":{"content":null,"tool_calls":[` +
+		`{"id":"a","type":"function","function":{"name":"x","arguments":""}},` +
+		`{"id":"b","type":"function","function":{"name":"x","arguments":"{\"half"}}]}}],` +
+		`"usage":{"prompt_tokens":1,"completion_tokens":1}}`
+	// Sent back, the call that could not be read has an empty object, which every provider can parse.
+	back := `{"model":"m/x","max_tokens":10,"messages":[{"role":"assistant","content":null,"tool_calls":[` +
+		`{"id":"b","type":"function","function":{"name":"x","arguments":"{}"}}]}]}`
+	dir := providertest.Inline(t, map[string]string{"ans": ans, "back": back})
+	rec := providertest.Serve(t, dir,
+		providertest.Exchange{Method: "POST", Path: "/api/v1/chat/completions", AnyBody: true, Response: "ans"},
+		providertest.Exchange{Method: "POST", Path: "/api/v1/chat/completions", WantBody: "back", Response: "ans"})
+
+	connectionstest.New(t, openrouter.ID, rec.Endpoint("/api/v1"), secret).
+		Do(t, func(ctx context.Context, c connections.Credential) {
+			out, err := openrouter.New().ChatStep(ctx, c, providers.ChatStepRequest{
+				Model: "m/x", History: []providers.ChatMessage{{Role: providers.RoleUser, Text: "x"}}, MaxTokens: 10,
+			})
+			if err != nil || out.Finish != providers.ChatFinishLength || len(out.ToolCalls) != 2 ||
+				string(out.ToolCalls[0].Arguments) != "{}" || string(out.ToolCalls[1].Arguments) != `{"half` {
+				t.Fatalf("step = %+v, %v", out, err)
+			}
+
+			if _, err := openrouter.New().ChatStep(ctx, c, providers.ChatStepRequest{
+				Model: "m/x", MaxTokens: 10,
+				History: []providers.ChatMessage{{Role: providers.RoleAssistant, ToolCalls: out.ToolCalls[1:]}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
+}
+
 func TestChatStepRefusesAnAnswerItCannotRead(t *testing.T) {
 	t.Parallel()
 
 	bad := `{"model":"m/x","choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":` +
-		`[{"id":"c","type":"function","function":{"name":"x","arguments":"not json"}}]}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`
+		`[{"id":"","type":"function","function":{"name":"x","arguments":"{}"}}]}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`
 	dir := providertest.Inline(t, map[string]string{"ans": bad})
 	rec := providertest.Serve(t, dir,
 		providertest.Exchange{Method: "POST", Path: "/api/v1/chat/completions", AnyBody: true, Response: "ans"})
@@ -123,7 +159,7 @@ func TestChatStepRefusesAnAnswerItCannotRead(t *testing.T) {
 
 			pe, ok := providers.AsError(err)
 			if !ok || pe.Kind != providers.KindUnreadable {
-				t.Fatalf("arguments that are not JSON must be unreadable: %v", err)
+				t.Fatalf("a call with no id must be unreadable: %v", err)
 			}
 		})
 }

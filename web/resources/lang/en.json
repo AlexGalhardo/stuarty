@@ -5494,6 +5494,8 @@
       "ended_shutdown": "Stuarty was closed",
       "ended_start_failed": "it could not start",
       "ended_locked": "Stuarty was locked",
+      "ended_budget_rejected": "its budget was not approved",
+      "ended_connection": "its connection, model or price can no longer be used",
       "conversation": "Conversation with the agent",
       "composer_label": "Message to the agent",
       "composer_hint": "Enter sends, Shift+Enter adds a line.",
@@ -6420,7 +6422,13 @@
           "protocol_version": "This agent version is not compatible with Stuarty.",
           "no_http_mcp": "This agent does not support HTTP MCP connections.",
           "sign_in_required": "Sign in to this agent before starting a chat session.",
-          "limit": "The maximum number of active agent sessions was reached."
+          "limit": "The maximum number of active agent sessions was reached.",
+          "local_only": "A chat on a connected provider is offered only when Stuarty runs on your own machine.",
+          "sign_in_not_supported": "Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+          "connection_missing": "The connection this agent uses cannot be used.",
+          "needs_sign_in": "The sign-in of this connection must be done again.",
+          "model_no_tools": "This model cannot use Stuarty's tools.",
+          "price_unknown": "No price is known for this model."
         },
         "E_CAPTURE_UNAVAILABLE": {
           "platform": "Native screen capture is not available on this operating system.",
@@ -6511,7 +6519,13 @@
         },
         "E_AGENT_UNAVAILABLE": {
           "sign_in_required": "Open the agent and sign in, then try connecting again.",
-          "not_found": "Install the agent or check its configuration in Settings."
+          "not_found": "Install the agent or check its configuration in Settings.",
+          "local_only": "Use a local agent of the server, or open Stuarty on your own machine.",
+          "sign_in_not_supported": "Use an OpenAI API key, or OpenRouter.",
+          "connection_missing": "Choose or connect another provider on the Connections page.",
+          "needs_sign_in": "Sign in again on the Connections page.",
+          "model_no_tools": "Choose another model.",
+          "price_unknown": "Read the models of the connection, or set a price, on the Connections page."
         },
         "E_CAPTURE_UNAVAILABLE": {
           "helper_missing": "Reinstall the Stuarty desktop app to restore the capture helper.",
@@ -6819,7 +6833,9 @@
       "budget_exhausted": "This chat used its approved budget.",
       "budget_rejected": "The budget of this chat was not approved.",
       "cost_ceiling": "A spending ceiling stopped this chat.",
-      "step_limit": "The agent used its 25 steps for this message.",
+      "answer_cut": "The answer reached its largest size and was cut. Send \"continue\".",
+      "provider_refused": "The provider refused the request. Check the model and the credit of your account.",
+      "step_limit": "The agent used all its steps for this message. Send \"continue\".",
       "time_limit": "This message took longer than 15 minutes.",
       "context_full": "This conversation is too long for the model.",
       "local_only": "A chat on a connected provider is offered only when Stuarty runs on your own machine.",

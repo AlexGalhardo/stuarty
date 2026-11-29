@@ -168,7 +168,7 @@ func (*Adapter) ChatStep(
 				}
 			}
 		case "function_call":
-			if it.CallID == "" || it.Name == "" || !json.Valid([]byte(it.Arguments)) {
+			if it.CallID == "" || it.Name == "" {
 				return providers.ChatStepResult{}, &providers.Error{
 					Kind:   providers.KindUnreadable,
 					Status: http.StatusOK,
@@ -176,12 +176,12 @@ func (*Adapter) ChatStep(
 			}
 
 			out.ToolCalls = append(out.ToolCalls, providers.ChatToolCall{
-				ID: it.CallID, Name: it.Name, Arguments: json.RawMessage(it.Arguments),
+				ID: it.CallID, Name: it.Name, Arguments: providers.CallArguments(it.Arguments),
 			})
 		}
 	}
 
-	if len(out.ToolCalls) > 0 {
+	if len(out.ToolCalls) > 0 && out.Finish != providers.ChatFinishLength {
 		out.Finish = providers.ChatFinishToolCalls
 	}
 

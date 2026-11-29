@@ -3,6 +3,7 @@ package providers
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/service/connections"
@@ -24,6 +25,17 @@ type ChatToolCall struct {
 	ID        string
 	Name      string
 	Arguments json.RawMessage
+}
+
+// CallArguments is the arguments of a call a provider wrote as a string. Some models write nothing for a tool that
+// takes none, which is an empty object. Any other text is kept as it is, also when it is not JSON: the runner does
+// not run that call and tells the model, instead of losing the whole answer (ADR-0054 item 8).
+func CallArguments(text string) json.RawMessage {
+	if strings.TrimSpace(text) == "" {
+		return json.RawMessage(`{}`)
+	}
+
+	return json.RawMessage(text)
 }
 
 // The roles of a ChatMessage.

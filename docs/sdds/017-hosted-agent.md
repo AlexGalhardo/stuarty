@@ -269,7 +269,7 @@ The agent runs **where the server runs**: it is a child of the server process, w
 
 ## 14. Provider sessions (ADR-0054, implemented)
 
-**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107 (the notes of section 14.6 say where the code differs from the first proposal). Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_VALIDATION` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107 (the notes of section 14.6 say where the code differs from the first proposal). Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_AGENT_UNAVAILABLE` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
 
 ### 14.1 Session modes
 
@@ -343,7 +343,10 @@ Every end of a turn and every failed start carries a `reason`, and the panel sho
 | `budget_pending` | "Waiting for you to approve this chat in Approvals." | open Approvals |
 | `budget_exhausted` | "This chat used its approved budget." | approve a new budget |
 | `cost_ceiling` | "A spending ceiling stopped this chat." (`E_COST_CEILING`) | the hint of that error |
-| `step_limit` | "The agent used its 25 steps for this message." | send "continue", or a new message |
+| `provider_refused` | "The provider refused the request. Check the model and the credit of your account." (any refusal that is not about the tools, the key or the size; it does not end the session) | check the account, send again |
+| `answer_cut` | "The answer reached its largest size and was cut." (an answer cut with tool calls runs none of them and the model is told) | send "continue" |
+| `cancelled` | "The message was cancelled." (the cancel and the time limit come before the failure they cause in the request in flight) | send again |
+| `step_limit` | "The agent used all its steps for this message." (25, or fewer when the person lowered them) | send "continue", or a new message |
 | `time_limit` | "This message took longer than 15 minutes." | send again |
 | `context_full` | "This conversation is too long for the model." | start a new chat |
 | `locked` | as section 5 | sign in |
