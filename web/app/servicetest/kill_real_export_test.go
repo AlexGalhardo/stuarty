@@ -40,11 +40,7 @@ const videoSeconds = 60
 func openExportService(tb testing.TB, ws string) (*store.Store, service.Service, service.JobRunner) {
 	tb.Helper()
 
-	st, err := store.Open(
-		context.Background(),
-		workspace.Dir(ws),
-		store.Options{SchemaVersion: timeline.CurrentSchemaVersion},
-	)
+	st, err := store.Open(context.Background(), workspace.Dir(ws), store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -105,11 +101,7 @@ func killRealExportChild(t *testing.T, kind string) {
 
 		fmt.Println("finished", arg)
 	case "image":
-		st, err := store.Open(
-			context.Background(),
-			workspace.Dir(ws),
-			store.Options{SchemaVersion: timeline.CurrentSchemaVersion},
-		)
+		st, err := store.Open(context.Background(), workspace.Dir(ws), store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,15 +148,8 @@ func orphansOf(pid int, marker string) []int {
 	var err error
 
 	if onWindows() {
-		out, err = exec.Command(
-			"powershell",
-			"-NoProfile",
-			"-Command",
-			fmt.Sprintf(
-				"Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object { $_.ProcessId }",
-				pid,
-			),
-		).Output()
+		out, err = exec.Command("powershell", "-NoProfile", "-Command",
+			fmt.Sprintf("Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object { $_.ProcessId }", pid)).Output()
 	} else {
 		out, err = exec.Command("pgrep", "-f", marker).Output()
 	}
@@ -312,12 +297,7 @@ func TestKillRealExportVideoGivenUpAfterTheAttempts(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		t.Logf(
-			"after the kill of attempt %d and the recovery: the job is %s with %d attempt(s)",
-			attempt+1,
-			state,
-			attempts,
-		)
+		t.Logf("after the kill of attempt %d and the recovery: the job is %s with %d attempt(s)", attempt+1, state, attempts)
 
 		_ = svc
 		_ = st.Close()
@@ -325,20 +305,14 @@ func TestKillRealExportVideoGivenUpAfterTheAttempts(t *testing.T) {
 
 	_, svc, _ := openExportService(t, w.ws)
 
-	job, err := svc.JobGet(
-		service.WithCaller(context.Background(), service.Caller{Actor: ui, Scopes: service.AllScopes}),
-		service.JobGetRequest{JobID: w.job},
-	)
+	job, err := svc.JobGet(service.WithCaller(context.Background(), service.Caller{Actor: ui, Scopes: service.AllScopes}),
+		service.JobGetRequest{JobID: w.job})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if job.State != service.JobFailed || job.Error == nil || job.Error.Code == "" {
-		t.Fatalf(
-			"after three interrupted attempts the job is %s with %+v, want failed with a stable code",
-			job.State,
-			job.Error,
-		)
+		t.Fatalf("after three interrupted attempts the job is %s with %+v, want failed with a stable code", job.State, job.Error)
 	}
 
 	if got := fmt.Sprint(job.Error.Details["reason"]); got != "interrupted" {
@@ -458,10 +432,8 @@ func (w *videoWorld) assertNoFinalFile(t *testing.T) {
 func (w *videoWorld) assertNothingRunning(t *testing.T, svc service.Service) {
 	t.Helper()
 
-	list, err := svc.JobList(
-		service.WithCaller(context.Background(), service.Caller{Actor: ui, Scopes: service.AllScopes}),
-		service.JobListRequest{ProjectID: w.project, State: service.JobRunning},
-	)
+	list, err := svc.JobList(service.WithCaller(context.Background(), service.Caller{Actor: ui, Scopes: service.AllScopes}),
+		service.JobListRequest{ProjectID: w.project, State: service.JobRunning})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,14 +516,7 @@ func assertExportWhole(t *testing.T, path string, size int64, digest string) {
 	sum := sha256.Sum256(data)
 
 	if int64(len(data)) != size || hex.EncodeToString(sum[:]) != digest {
-		t.Errorf(
-			"%s holds %d bytes with digest %x; the job records %d bytes and %s",
-			path,
-			len(data),
-			sum[:6],
-			size,
-			digest,
-		)
+		t.Errorf("%s holds %d bytes with digest %x; the job records %d bytes and %s", path, len(data), sum[:6], size, digest)
 	}
 }
 
@@ -580,11 +545,7 @@ func TestKillRealExportImage(t *testing.T) {
 			dir := filepath.Join(ws, "exports", "images", imageID)
 			whole := assertImageFilesWhole(t, dir)
 
-			st, err := store.Open(
-				context.Background(),
-				workspace.Dir(ws),
-				store.Options{SchemaVersion: timeline.CurrentSchemaVersion},
-			)
+			st, err := store.Open(context.Background(), workspace.Dir(ws), store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
 			if err != nil {
 				t.Fatalf("reopen after the kill: %v", err)
 			}
@@ -606,10 +567,7 @@ func TestKillRealExportImage(t *testing.T) {
 			assertImageJobsMatchFiles(t, st, svc, ctx, ws, imageID)
 
 			// The export run again writes a whole file with the digest it reports.
-			out, err := svc.ImageExport(
-				ctx,
-				service.ImageExportRequest{ImageID: imageID, Format: "png", Width: imageBaseWidth},
-			)
+			out, err := svc.ImageExport(ctx, service.ImageExportRequest{ImageID: imageID, Format: "png", Width: imageBaseWidth})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -706,12 +664,7 @@ func assertImageFilesWhole(t *testing.T, dir string) int {
 
 		sum := sha256.Sum256(data)
 		if hex.EncodeToString(sum[:])[:12] != m[2] || len(data) == 0 {
-			t.Errorf(
-				"%s holds %d bytes whose digest starts %x: it is not what its name says",
-				e.Name(),
-				len(data),
-				sum[:6],
-			)
+			t.Errorf("%s holds %d bytes whose digest starts %x: it is not what its name says", e.Name(), len(data), sum[:6])
 		}
 
 		whole++
