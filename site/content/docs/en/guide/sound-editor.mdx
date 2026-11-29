@@ -25,7 +25,20 @@ You edit it in **Sound editor**; an agent edits it with the commands of the `aud
 
 The keyboard: Space plays and pauses, `S` splits the selected clip at the playhead, `M` adds a marker, `Delete` removes the selected clip, `Ctrl+Z` and `Ctrl+Shift+Z` undo and redo, and the arrows move the playhead.
 
-From a terminal, the same flow:
+## Listen and record
+
+**Play** plays the mix as Stuarty rendered it for the version on screen, the same sound an export of it has. The browser mixes nothing. A click on the ruler moves the sound as well as the playhead, and when nothing plays, a drag on the ruler lets you hear a short piece of the sound at each point. After an edit, a mute, a solo, a gain or an effect included, you hear the change when the new version is rendered: what was playing goes on until then, with **Updating the preview** next to the time, and the new sound takes over at the same point. **Preview level** shows that there is sound. It is a picture, not a measurement; the figures are in the loudness meters.
+
+To record over a mix (a punch-in), put the playhead where the take starts, select a track and choose **Record**. The microphone opens, **Input level** shows that it hears you, and the take starts after a count of three. It becomes a new clip at the playhead, and the clips under it stay as they were. Two switches are for the take:
+
+- **Hear the mix while recording**, on at first, plays the mix from the playhead as you record.
+- **Hear the microphone**, off at first, sends your voice to the output.
+
+Use headphones with either one, because the microphone records what the speakers play.
+
+## From a terminal
+
+The same flow:
 
 ```bash
 stuarty sound:create --path ./take-1.wav --name "Episode 12"
@@ -44,10 +57,11 @@ A marker is a named point; switch **Chapter** on and it becomes a chapter of the
 
 ## For an agent
 
-The domain has 33 edit operations (`audio`, `track`, `clip`, `envelope`, `fx`, `master`, `loudness` and `marker` namespaces); [the audio domain](/docs/agents/domain-audio) lists them. Over MCP the tools `edit` and `history` take `domain=audio` with the id of the sound in `image_id`, and the tool `image` with `domain=audio` creates, lists, shows, exports and measures a sound.
+The domain has 33 edit operations (`audio`, `track`, `clip`, `envelope`, `fx`, `master`, `loudness` and `marker` namespaces); [the audio domain](/docs/agents/domain-audio) lists them. Over MCP the tools `edit` and `history` take `domain=audio` with the id of the sound in `image_id`, and the tool `image` with `domain=audio` creates, lists, shows, exports and measures a sound. Its member `options` carries what the HTTP API and the CLI take for these, such as the sample rate, the bit rate, the tags and the part of a series; `command_help` with `domain=audio` lists them.
 
 ## Common mistakes
 
+- Waiting for a mute or a solo to be heard at once. It is heard when the new version of the mix is rendered.
 - Expecting a louder file from the gain alone. With a loudness target, the export sets the level; change the target instead.
 - Looking for a time stretch. A change of speed changes the pitch, as a tape does.
 - Exporting a WAV with chapters. A WAV carries none; export MP3 or AAC.
