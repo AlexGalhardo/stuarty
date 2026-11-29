@@ -3,13 +3,18 @@ package gdrive
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
+	"time"
 
 	coreconn "github.com/AlexGalhardo/stuarty/core/connection"
 	"github.com/AlexGalhardo/stuarty/service/connections"
+	"github.com/AlexGalhardo/stuarty/service/untrusted"
 )
 
 // File is a folder or a media file of Drive as the product shows it. The name is text of the account
@@ -53,12 +58,32 @@ type apiFile struct {
 	} `json:"capabilities"`
 }
 
+var md5Sum = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// cleanName is a file name as the product holds it: cleaned of control, bidirectional and invisible
+// characters and cut. It is still untrusted text.
+func cleanName(name string) string {
+	kept, _ := untrusted.Cut(untrusted.Clean(name), MaxName)
+
+	return kept
+}
+
+// view makes the file the product may hold. Only the name is free text: every other member is checked
+// against its format, and an optional one that does not match is left out.
 func (f *apiFile) view() (File, bool) {
 	if !coreconn.ValidDriveID(f.ID) {
 		return File{}, false
 	}
 
-	out := File{ID: f.ID, Name: f.Name, MimeType: f.MimeType, Modified: f.ModifiedTime, MD5: f.MD5}
+	out := File{ID: f.ID, Name: cleanName(f.Name), MimeType: f.MimeType}
+
+	if at, err := time.Parse(time.RFC3339, f.ModifiedTime); err == nil {
+		out.Modified = at.UTC().Format(time.RFC3339)
+	}
+
+	if md5Sum.MatchString(f.MD5) {
+		out.MD5 = f.MD5
+	}
 
 	if f.MimeType == coreconn.DriveFolderMime {
 		out.Kind = "folder"
@@ -98,7 +123,7 @@ func (c *Client) List(ctx context.Context, cred connections.Credential, req List
 		return ListResult{}, fail(KindInvalid, "page_size", 0)
 	}
 
-	if len(req.Cursor) > 2048 {
+	if !coreconn.ValidCursor(req.Cursor) {
 		return ListResult{}, fail(KindInvalid, "cursor", 0)
 	}
 
@@ -157,9 +182,12 @@ func (c *Client) List(ctx context.Context, cred connections.Credential, req List
 		}
 	}
 
-	if len(doc.NextPageToken) <= 2048 {
-		out.NextCursor = doc.NextPageToken
+	// Without its cursor the rest of the folder would be missing and nobody would know.
+	if !coreconn.ValidCursor(doc.NextPageToken) {
+		return ListResult{}, fail(KindUnavailable, "cursor", res.StatusCode)
 	}
+
+	out.NextCursor = doc.NextPageToken
 
 	return out, nil
 }
@@ -198,6 +226,8 @@ func (c *Client) metadata(ctx context.Context, cred connections.Credential, toke
 	}
 
 	switch {
+	case f.ID != id:
+		return File{}, fail(KindUnavailable, "another_file", res.StatusCode)
 	case f.Trashed:
 		return File{}, fail(KindNotFound, "trashed", res.StatusCode)
 	case f.Capabilities.CanDownload != nil && !*f.Capabilities.CanDownload:
@@ -214,7 +244,8 @@ func (c *Client) metadata(ctx context.Context, cred connections.Credential, toke
 
 // Download streams one media file into dst, bounded by maxBytes. The size Drive states is checked
 // first, and the stream is read through a limit of one byte more, so a server that lies about the size
-// is still cut: the call then fails with KindTooLarge and dst holds a partial file the caller discards.
+// is still cut. A file of another size than the one stated is refused, because it was cut or changed
+// on the way. After any error, dst may hold a partial file, which the caller discards.
 func (c *Client) Download(
 	ctx context.Context, cred connections.Credential, id string, dst io.Writer, maxBytes int64,
 ) (File, error) {
@@ -265,16 +296,38 @@ func (c *Client) Download(
 		return File{}, fail(KindTooLarge, "size", res.StatusCode)
 	}
 
-	n, err := io.Copy(dst, io.LimitReader(res.Body, maxBytes+1))
-	if err != nil {
-		return File{}, transport(err)
-	}
+	out := &sink{w: dst}
 
-	if n > maxBytes {
+	// maxBytes+1 would overflow for a limit that means none.
+	n, err := io.Copy(out, io.LimitReader(res.Body, min(maxBytes, math.MaxInt64-1)+1))
+
+	switch {
+	case out.err != nil:
+		return File{}, fmt.Errorf("gdrive: write the file: %w", out.err)
+	case err != nil:
+		return File{}, transport(err)
+	case n > maxBytes:
 		return File{}, fail(KindTooLarge, "stream", res.StatusCode)
+	case meta.Size != 0 && n != meta.Size:
+		return File{}, fail(KindUnavailable, "incomplete", res.StatusCode)
 	}
 
 	meta.Size = n
 
 	return meta, nil
+}
+
+// sink remembers a failure to write, such as a full disk, so that it is not reported as one of the network.
+type sink struct {
+	w   io.Writer
+	err error
+}
+
+func (s *sink) Write(p []byte) (int, error) {
+	n, err := s.w.Write(p)
+	if err != nil {
+		s.err = err
+	}
+
+	return n, err
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
 	"github.com/AlexGalhardo/stuarty/service/connections"
@@ -33,6 +34,7 @@ const (
 type seen struct {
 	method, path, rawQuery, auth, contentRange string
 	body                                       []byte
+	length                                     int64 // the Content-Length, or -1 when there was none
 }
 
 type fakeDrive struct {
@@ -54,6 +56,10 @@ type fakeDrive struct {
 	sessionHost string // when set, the Location header names this host
 	stall       bool   // every chunk is answered 308 with no Range
 	finalID     string
+	keep        int    // when set, how much of the first chunk Drive keeps
+	claim       string // when set, the Range every answer to a chunk claims
+	early       bool   // the first chunk is answered as if it ended the upload
+	failAsks    int    // how many questions about the state answer 503
 }
 
 func newDrive(t *testing.T) *fakeDrive {
@@ -88,7 +94,7 @@ func (d *fakeDrive) handle(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	d.reqs = append(d.reqs, seen{
 		method: r.Method, path: r.URL.Path, rawQuery: r.URL.RawQuery, auth: r.Header.Get("Authorization"),
-		contentRange: r.Header.Get("Content-Range"), body: body,
+		contentRange: r.Header.Get("Content-Range"), body: body, length: r.ContentLength,
 	})
 
 	switch {
@@ -153,6 +159,14 @@ func (d *fakeDrive) chunk(w http.ResponseWriter, r *http.Request, body []byte) {
 	cr := r.Header.Get("Content-Range")
 
 	if strings.HasPrefix(cr, "bytes */") {
+		if d.failAsks > 0 {
+			d.failAsks--
+
+			w.WriteHeader(http.StatusBadGateway)
+
+			return
+		}
+
 		d.answerHeld(w, cr)
 
 		return
@@ -160,10 +174,27 @@ func (d *fakeDrive) chunk(w http.ResponseWriter, r *http.Request, body []byte) {
 
 	d.chunks++
 
-	if d.stall {
+	switch {
+	case d.stall:
 		w.WriteHeader(http.StatusPermanentRedirect)
 
 		return
+	case d.claim != "":
+		w.Header().Set("Range", d.claim)
+		w.WriteHeader(http.StatusPermanentRedirect)
+
+		return
+	case d.early:
+		_, _ = fmt.Fprintf(w, `{"id":%q}`, d.finalID)
+
+		return
+	case !strings.HasPrefix(cr, fmt.Sprintf("bytes %d-", d.received.Len())):
+		// A chunk that does not start where the last one ended would leave a hole.
+		w.WriteHeader(http.StatusBadRequest)
+
+		return
+	case d.keep > 0 && d.chunks == 1:
+		body = body[:d.keep]
 	}
 
 	if d.failChunk == d.chunks && !d.failed {
@@ -213,11 +244,14 @@ func (d *fakeDrive) client(chunk int64) *Client {
 		TokenURL:   d.srv.URL + "/token",
 		ChunkSize:  chunk,
 		Resumes:    2,
+		Backoff:    time.Millisecond,
 	})
 }
 
 func (d *fakeDrive) cred(secret string) connections.Credential {
-	return connections.Credential{Secret: []byte(secret), Client: d.srv.Client()}
+	return connections.Credential{
+		Secret: []byte(secret), Client: d.srv.Client(), Connection: connections.Connection{ID: connectionstest.ID},
+	}
 }
 
 const listJSON = `{
@@ -392,11 +426,30 @@ func TestDownloadBounds(t *testing.T) {
 	}
 }
 
-func upload(_ *fakeDrive, size int, ap Approval) UploadRequest {
-	return UploadRequest{
-		Name: "final.mp4", MimeType: "video/mp4", FolderID: "folderABC",
-		Body: bytes.NewReader(bytes.Repeat([]byte("v"), size)), Size: int64(size), Approval: ap,
+// approval is the proof that request id approved exactly r.
+func approval(id string, r UploadRequest) Approval {
+	digest, err := Digest(context.Background(), r.Body, r.Size)
+	if err != nil {
+		panic(err)
 	}
+
+	return Approved(id, Operation{
+		ConnectionID: connectionstest.ID, Name: r.Name, MimeType: r.MimeType, FolderID: r.FolderID, Size: r.Size,
+		SHA256: digest,
+	})
+}
+
+// upload is a request to put a file of size bytes in Drive, approved by id unless it is empty.
+func upload(_ *fakeDrive, size int, id string) UploadRequest {
+	r := UploadRequest{
+		Name: "final.mp4", MimeType: "video/mp4", FolderID: "folderABC",
+		Body: bytes.NewReader(bytes.Repeat([]byte("v"), size)), Size: int64(size),
+	}
+	if id != "" {
+		r.Approval = approval(id, r)
+	}
+
+	return r
 }
 
 func TestUploadSendsChunksOfTheDocumentedSizeAndFinishes(t *testing.T) {
@@ -406,7 +459,7 @@ func TestUploadSendsChunksOfTheDocumentedSizeAndFinishes(t *testing.T) {
 	size := 600 << 10
 
 	f, err := d.client(chunkUnit).
-		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, size, Approved("apr_1")))
+		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, size, "apr_1"))
 	if err != nil || f.ID != d.finalID {
 		t.Fatalf("upload: %v %+v", err, f)
 	}
@@ -464,7 +517,7 @@ func TestUploadResumesAFailedChunkFromWhatDriveHolds(t *testing.T) {
 	size := 600 << 10
 
 	f, err := d.client(chunkUnit).
-		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, size, Approved("apr_1")))
+		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, size, "apr_1"))
 	if err != nil || f.ID != d.finalID {
 		t.Fatalf("upload: %v", err)
 	}
@@ -481,7 +534,7 @@ func TestUploadGivesUpOnAStalledSession(t *testing.T) {
 	d.stall = true
 
 	_, err := d.client(chunkUnit).
-		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 300<<10, Approved("apr_1")))
+		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 300<<10, "apr_1"))
 	if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindUnavailable {
 		t.Fatalf("stalled: %v", err)
 	}
@@ -494,19 +547,22 @@ func TestSecurity_T223_AnUploadNeverRunsWithoutApprovalOrWithoutTheExportSetting
 	c := d.client(0)
 
 	// No proof of approval: refused before the token is even asked for.
-	_, err := c.Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 10, Approval{}))
+	_, err := c.Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 10, ""))
 	if !errors.Is(err, ErrNotApproved) {
 		t.Fatalf("no approval: %v", err)
 	}
 
 	// Approved, but the person never allowed exports: the scope drive.file was never asked for.
-	_, err = c.Upload(context.Background(), d.cred(driveSecret("rt", false)), upload(d, 10, Approved("apr_1")))
+	_, err = c.Upload(context.Background(), d.cred(driveSecret("rt", false)), upload(d, 10, "apr_1"))
 	if !errors.Is(err, ErrExportDisabled) {
 		t.Fatalf("export disabled: %v", err)
 	}
 
 	// An approval with an empty id is no proof.
-	_, err = c.Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 10, Approved("")))
+	noID := upload(d, 10, "")
+	noID.Approval = approval("", noID)
+
+	_, err = c.Upload(context.Background(), d.cred(driveSecret("rt", true)), noID)
 	if !errors.Is(err, ErrNotApproved) {
 		t.Fatalf("empty approval id: %v", err)
 	}
@@ -519,7 +575,7 @@ func TestSecurity_T223_AnUploadNeverRunsWithoutApprovalOrWithoutTheExportSetting
 	if _, err := c.Upload(
 		context.Background(),
 		d.cred(driveSecret("rt", true)),
-		upload(d, 10, Approved("apr_1")),
+		upload(d, 10, "apr_1"),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -541,8 +597,13 @@ func TestUploadRefusesBadRequests(t *testing.T) {
 		"empty":         func(r *UploadRequest) { r.Size = 0 },
 		"no body":       func(r *UploadRequest) { r.Body = nil },
 	} {
-		req := upload(d, 10, Approved("apr_1"))
+		req := upload(d, 10, "apr_1")
 		mut(&req)
+
+		// The approval is of the bad request itself, so it is not what refuses it.
+		if req.Body != nil {
+			req.Approval = approval("apr_1", req)
+		}
 
 		if _, err := c.Upload(context.Background(), d.cred(driveSecret("rt", true)), req); err == nil {
 			t.Errorf("%s accepted", name)
@@ -562,7 +623,7 @@ func TestUploadRefusesASessionOnAnotherHost(t *testing.T) {
 	d.sessionHost = other.srv.URL
 
 	_, err := d.client(0).
-		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 10, Approved("apr_1")))
+		Upload(context.Background(), d.cred(driveSecret("rt", true)), upload(d, 10, "apr_1"))
 	if e, ok := errors.AsType[*Error](err); !ok || e.Reason != "session_host" {
 		t.Fatalf("session on another host: %v", err)
 	}
