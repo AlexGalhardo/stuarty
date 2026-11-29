@@ -1584,7 +1584,7 @@
         "title": "Normalizar a mixagem"
       },
       "preview": {
-        "failed": "Não foi possível carregar a prévia. Toque em reproduzir para tentar de novo.",
+        "failed": "Não foi possível carregar a prévia. Clique em Tocar para tentar de novo.",
         "help": "O nível do som que está tocando. É uma imagem do sinal, não uma medição: o volume está na análise.",
         "label": "Nível da prévia",
         "updating": "Atualizando a prévia"
