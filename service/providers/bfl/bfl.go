@@ -5,7 +5,6 @@ package bfl
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/http"
 	"net/url"
@@ -183,16 +182,14 @@ func submit(ctx context.Context, c connections.Credential, req provider.ImageReq
 	var sub submitAnswer
 
 	call := wire.Call{Method: http.MethodPost, Path: "/v1" + modelPath, Header: headers(c), Body: body}
-	if err := wire.JSON(ctx, c, call, &sub); err != nil {
+	if err := wire.Submission(ctx, c, call, &sub); err != nil {
 		return providers.ImageTask{}, err
 	}
 
 	target, ok := pollURL(c, sub.PollingURL)
 	if !ok || !provider.ValidTaskID(sub.ID) || strings.Contains(sub.ID, "/") {
 		// The task started and cannot be found again: it may have been charged.
-		return providers.ImageTask{}, &providers.SubmittedError{
-			Err: &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK},
-		}
+		return providers.ImageTask{}, wire.Unusable(true)
 	}
 
 	return providers.ImageTask{ID: sub.ID, Address: target}, nil
@@ -282,11 +279,7 @@ func (a *Adapter) GenerateImages(
 ) (providers.ImageResult, error) {
 	task, err := submit(ctx, c, req)
 	if err != nil {
-		if _, lost := errors.AsType[*providers.SubmittedError](err); lost {
-			return providers.ImageResult{Billed: 1}, errors.Unwrap(err)
-		}
-
-		return providers.ImageResult{}, err
+		return providers.FailedSubmission(err), err
 	}
 
 	// The task started: the documentation does not say that one with no file is free, so it counts as charged.

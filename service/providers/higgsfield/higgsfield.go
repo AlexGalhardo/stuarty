@@ -133,7 +133,10 @@ func idempotencyKey() string {
 	return hex.EncodeToString(b[:])
 }
 
-func submit(ctx context.Context, c connections.Credential, model string, body map[string]any) (string, error) {
+// submit is the one call that spends. For an image task it says what a failure may have cost (wire.Submission).
+func submit(
+	ctx context.Context, c connections.Credential, model string, body map[string]any, image bool,
+) (string, error) {
 	path, ok := wire.ModelPath(model)
 	if first, _, _ := strings.Cut(model, "/"); !ok || slices.Contains(reserved, strings.ToLower(first)) {
 		return "", &providers.Error{Kind: providers.KindBadRequest}
@@ -145,12 +148,12 @@ func submit(ctx context.Context, c connections.Credential, model string, body ma
 	var ans submitAnswer
 
 	call := wire.Call{Method: http.MethodPost, Path: path, Header: h, Body: body}
-	if err := wire.JSON(ctx, c, call, &ans); err != nil {
+	if err := wire.Spender(image)(ctx, c, call, &ans); err != nil {
 		return "", err
 	}
 
 	if !provider.ValidTaskID(ans.RequestID) {
-		return "", &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return "", wire.Unusable(image)
 	}
 
 	return ans.RequestID, nil
@@ -178,7 +181,7 @@ func (*Adapter) Submit(
 ) (string, error) {
 	return submit(ctx, c, req.Model, map[string]any{
 		"prompt": req.Prompt, "duration": req.Seconds, "aspect_ratio": req.Aspect,
-	})
+	}, false)
 }
 
 // Poll implements providers.VideoGenerator. queued and in_progress are pending; completed is done; nsfw is a
@@ -304,17 +307,17 @@ func (a *Adapter) imageStatus(ans *statusAnswer) (providers.ImageStatus, error) 
 func (*Adapter) SubmitImage(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest,
 ) (providers.ImageTask, error) {
-	id, err := submit(ctx, c, req.Model, imageBody(req))
+	id, err := submit(ctx, c, req.Model, imageBody(req), true)
 	if err != nil {
 		return providers.ImageTask{}, err
 	}
 
-	// A task that could not be read again is no task: the answer is unreadable.
+	// A task that could not be read again is no task: it may have been charged and is lost.
 	if task := (providers.ImageTask{ID: id}); imageTask(task) == nil {
 		return task, nil
 	}
 
-	return providers.ImageTask{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	return providers.ImageTask{}, wire.Unusable(true)
 }
 
 // PollImage implements providers.ImageTaskGenerator: GET /requests/{id}/status.
@@ -375,10 +378,12 @@ func (a *Adapter) CancelImage(ctx context.Context, c connections.Credential, tas
 func (a *Adapter) GenerateImages(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
 ) (providers.ImageResult, error) {
-	id, err := submit(ctx, c, req.Model, imageBody(req))
+	task, err := a.SubmitImage(ctx, c, req)
 	if err != nil {
-		return providers.ImageResult{}, err
+		return providers.FailedSubmission(err), err
 	}
+
+	id := task.ID
 
 	var ans statusAnswer
 

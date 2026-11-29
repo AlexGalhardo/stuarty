@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
@@ -46,6 +47,16 @@ type SubmittedError struct{ Err error }
 
 func (e *SubmittedError) Error() string { return e.Err.Error() }
 func (e *SubmittedError) Unwrap() error { return e.Err }
+
+// FailedSubmission is the result of GenerateImages when its submission failed: one image is billed when the error says
+// the provider may have the task (a SubmittedError), none when the request was refused or never sent.
+func FailedSubmission(err error) ImageResult {
+	if _, lost := errors.AsType[*SubmittedError](err); lost {
+		return ImageResult{Billed: 1}
+	}
+
+	return ImageResult{}
+}
 
 // ImageTaskGenerator is a provider whose image is a task: it is started, read and fetched in separate calls, so
 // a job can save the task before it waits and resume it after a restart (SDD-016 section 6.7). It keeps

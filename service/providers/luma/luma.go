@@ -106,16 +106,23 @@ type generation struct {
 	} `json:"output"`
 }
 
-func create(ctx context.Context, c connections.Credential, body map[string]any) (string, error) {
+// create is the one call that spends. For an image task it says what a failure may have cost (wire.Submission), and
+// an answer of 5xx counts as possibly charged too: the documentation says that a generation may have started when
+// the submission answers 500, and that it must not be sent again.
+func create(ctx context.Context, c connections.Credential, body map[string]any, image bool) (string, error) {
 	var ans generation
 
 	call := wire.Call{Method: http.MethodPost, Path: "/v1/generations", Header: headers(c), Body: body}
-	if err := wire.JSON(ctx, c, call, &ans); err != nil {
+	if err := wire.Spender(image)(ctx, c, call, &ans); err != nil {
+		if pe, ok := providers.AsError(err); ok && image && pe.Status >= http.StatusInternalServerError {
+			return "", &providers.SubmittedError{Err: err}
+		}
+
 		return "", err
 	}
 
 	if !provider.ValidTaskID(ans.ID) {
-		return "", &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return "", wire.Unusable(image)
 	}
 
 	return ans.ID, nil
@@ -156,7 +163,7 @@ func (*Adapter) Submit(
 
 	return create(ctx, c, map[string]any{
 		"model": req.Model, "type": "video", "prompt": req.Prompt, "aspect_ratio": req.Aspect, "video": video,
-	})
+	}, false)
 }
 
 // Poll implements providers.VideoGenerator: queued and processing are pending, completed is done. A failed one is
@@ -265,17 +272,17 @@ func (a *Adapter) imageStatus(ans *generation) (providers.ImageStatus, error) {
 func (*Adapter) SubmitImage(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest,
 ) (providers.ImageTask, error) {
-	id, err := create(ctx, c, imageBody(req))
+	id, err := create(ctx, c, imageBody(req), true)
 	if err != nil {
 		return providers.ImageTask{}, err
 	}
 
-	// A task that could not be read again is no task: the answer is unreadable.
+	// A task that could not be read again is no task: it may have been charged and is lost.
 	if task := (providers.ImageTask{ID: id}); imageTask(task) == nil {
 		return task, nil
 	}
 
-	return providers.ImageTask{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	return providers.ImageTask{}, wire.Unusable(true)
 }
 
 // PollImage implements providers.ImageTaskGenerator: GET /v1/generations/{id}.
@@ -336,10 +343,12 @@ func (a *Adapter) CancelImage(ctx context.Context, c connections.Credential, tas
 func (a *Adapter) GenerateImages(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
 ) (providers.ImageResult, error) {
-	id, err := create(ctx, c, imageBody(req))
+	task, err := a.SubmitImage(ctx, c, req)
 	if err != nil {
-		return providers.ImageResult{}, err
+		return providers.FailedSubmission(err), err
 	}
+
+	id := task.ID
 
 	var ans generation
 

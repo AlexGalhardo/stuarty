@@ -115,7 +115,10 @@ type prediction struct {
 	Output json.RawMessage `json:"output"`
 }
 
-func create(ctx context.Context, c connections.Credential, model string, input map[string]any) (string, error) {
+// create is the one call that spends. For an image task it says what a failure may have cost (wire.Submission).
+func create(
+	ctx context.Context, c connections.Credential, model string, input map[string]any, image bool,
+) (string, error) {
 	path, ok := modelPath(model)
 	if !ok {
 		return "", &providers.Error{Kind: providers.KindBadRequest}
@@ -124,12 +127,12 @@ func create(ctx context.Context, c connections.Credential, model string, input m
 	var ans prediction
 
 	call := wire.Call{Method: http.MethodPost, Path: path, Header: headers(c), Body: map[string]any{"input": input}}
-	if err := wire.JSON(ctx, c, call, &ans); err != nil {
+	if err := wire.Spender(image)(ctx, c, call, &ans); err != nil {
 		return "", err
 	}
 
 	if !provider.ValidTaskID(ans.ID) {
-		return "", &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return "", wire.Unusable(image)
 	}
 
 	return ans.ID, nil
@@ -176,7 +179,7 @@ func (*Adapter) Submit(
 
 	return create(ctx, c, req.Model, map[string]any{
 		"prompt": req.Prompt, "duration": req.Seconds, "aspect_ratio": req.Aspect,
-	})
+	}, false)
 }
 
 // Poll implements providers.VideoGenerator: starting and processing are pending, succeeded is done. A failed or
@@ -294,17 +297,17 @@ func (a *Adapter) imageStatus(ans *prediction) (providers.ImageStatus, error) {
 func (*Adapter) SubmitImage(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest,
 ) (providers.ImageTask, error) {
-	id, err := create(ctx, c, req.Model, imageInput(req))
+	id, err := create(ctx, c, req.Model, imageInput(req), true)
 	if err != nil {
 		return providers.ImageTask{}, err
 	}
 
-	// A task that could not be read again is no task: the answer is unreadable.
+	// A task that could not be read again is no task: it may have been charged and is lost.
 	if task := (providers.ImageTask{ID: id}); imageTask(task) == nil {
 		return task, nil
 	}
 
-	return providers.ImageTask{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	return providers.ImageTask{}, wire.Unusable(true)
 }
 
 // PollImage implements providers.ImageTaskGenerator: GET /predictions/{id}.
@@ -365,10 +368,12 @@ func (a *Adapter) CancelImage(ctx context.Context, c connections.Credential, tas
 func (a *Adapter) GenerateImages(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
 ) (providers.ImageResult, error) {
-	id, err := create(ctx, c, req.Model, imageInput(req))
+	task, err := a.SubmitImage(ctx, c, req)
 	if err != nil {
-		return providers.ImageResult{}, err
+		return providers.FailedSubmission(err), err
 	}
+
+	id := task.ID
 
 	var ans prediction
 
