@@ -199,6 +199,22 @@ func TestSecurity_T230_TheHostOfAFileIsShownOnlyWhenItIsAPlainNameWithNoKey(t *t
 	}
 }
 
+// No key is sent for a file, so a 401 or a 403 is a link that expired: the person is not told to change the key.
+func TestNativeImages_AnExpiredLinkIsNotARefusedKey(t *testing.T) {
+	a := imageAdapters()[0]
+
+	for _, status := range []int{401, 403} {
+		res, err := generate(t, &a, a.start,
+			jsonOK("GET", a.poll, `{"status":"completed","images":[{"url":"{{ENDPOINT}}/out.png"}]}`),
+			providertest.JSON("GET", "/out.png", nil, status, `{}`))
+
+		pe, ok := providers.AsError(err)
+		if !ok || pe.Kind != providers.KindUnavailable || pe.Status != status || res.Billed != 1 {
+			t.Errorf("status %d: %+v, %v; want unavailable and 1 billed", status, res, err)
+		}
+	}
+}
+
 func TestIdeogram_ABatchIsBoundedRefusedAndBilled(t *testing.T) {
 	const path = "/v2/image/generate/ideogram-4-5"
 

@@ -4,6 +4,7 @@ import UntrustedText from "@/components/UntrustedText";
 import { useLocale, useT } from "@/lib/i18n";
 import { localizeError } from "@/lib/localizeError";
 import { ApiError } from "../editor/api/errors";
+import type { ApiErrorBody } from "../editor/api/types";
 
 // The error of an action of a page: localized through the catalogue when the
 // code/reason is known, falling back to the core's English only for unknown codes.
@@ -27,6 +28,16 @@ export function failureOf(error: unknown): Failure {
 		};
 	}
 	throw error;
+}
+
+// The error of a job that failed. Its details go too: they say which case it is and fill the translated sentence.
+export function failureOfJob(error: ApiErrorBody): Failure {
+	return {
+		code: error.code,
+		message: error.message,
+		hint: error.hint,
+		details: error.details,
+	};
 }
 
 // Whether the core says this field is the wrong one (its path is the field, or ends with it).

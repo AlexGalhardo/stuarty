@@ -99,6 +99,22 @@ func TestSubmitPollFetchCancel(t *testing.T) {
 	}
 }
 
+// promptText is measured in UTF-16 code units, where an emoji is two.
+func TestAPromptOverTheLimitInUTF16UnitsIsRefusedBeforeARequest(t *testing.T) {
+	long := vreq
+	long.Prompt = strings.Repeat(string(rune(0x1F98A)), 501)
+
+	rec := run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
+		if _, err := a.Submit(ctx, c, long, nil); err == nil {
+			t.Error("a prompt of 1002 units was submitted")
+		}
+	})
+
+	if len(rec.Requests) != 0 {
+		t.Errorf("%d requests were made", len(rec.Requests))
+	}
+}
+
 // A task that ended says what it cost: one that does not, or that cost something, is charged; "fully refunded tasks
 // report 0". A failure whose code says it was moderated is a refusal.
 func TestATaskThatEndedIsFreeOnlyWhenItSaysItCostNothing(t *testing.T) {
