@@ -1608,10 +1608,16 @@ export interface ModelLimits {
 	};
 	video?: {
 		prompt_chars: number;
+		// The prompt is counted in UTF-16 code units, so an emoji counts as two or more.
+		prompt_utf16?: boolean;
 		min_seconds: number;
 		max_seconds: number;
+		// Present only when the model makes just these lengths.
+		lengths?: number[];
 		aspects: string[];
 		first_frame: boolean;
+		// Present only when a first frame needs this length.
+		first_frame_seconds?: number;
 	};
 	voice?: { text_chars: number; formats: string[] };
 }

@@ -225,4 +225,11 @@ func TestVideoLimits_SayTheLongestPromptOfTheDocumentation(t *testing.T) {
 	if f := provider.ValidateVideo(long, l); f == nil || f.Path != "prompt" {
 		t.Errorf("a prompt of 1001 characters must be refused before a person is asked: %v", f)
 	}
+
+	// 501 emoji are 501 characters and 1002 UTF-16 code units, which the adapter refuses.
+	long.Prompt = strings.Repeat("\U0001F98A", 501)
+
+	if f := provider.ValidateVideo(long, l); f == nil || f.Path != "prompt" {
+		t.Errorf("a prompt of 1002 UTF-16 code units must be refused before a person is asked: %v", f)
+	}
 }

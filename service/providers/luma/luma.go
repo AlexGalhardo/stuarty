@@ -88,9 +88,12 @@ func (*Adapter) ImageLimits(string) provider.ImageLimits {
 }
 
 // VideoLimits implements providers.VideoGenerator: 5 or 10 seconds (10 takes no first frame), five of the
-// aspect ratios. A length between the two is refused by Submit before anything is sent.
+// aspect ratios. Submit refuses any other length, and a first frame with 10 seconds, before anything is sent.
 func (*Adapter) VideoLimits(string) provider.VideoLimits {
-	return provider.VideoLimits{MinSeconds: 5, MaxSeconds: 10, Aspects: []string{"9:16", "3:4", "1:1", "4:3", "16:9"}}
+	return provider.VideoLimits{
+		MinSeconds: 5, MaxSeconds: 10, Lengths: []int{5, 10}, FirstFrameSeconds: 5,
+		Aspects: []string{"9:16", "3:4", "1:1", "4:3", "16:9"},
+	}
 }
 
 type generation struct {

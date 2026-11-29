@@ -76,10 +76,11 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 	}, nil
 }
 
-// ImageLimits implements providers.ImageGenerator: 1 to 6 images, in the sizes of the appendix of the model.
+// ImageLimits implements providers.ImageGenerator: 1 to 6 images, in the sizes of the appendix of the model, with a
+// prompt of 1,000 characters for V3 (V4.1 takes 10,000, more than the product sends).
 func (*Adapter) ImageLimits(model string) provider.ImageLimits {
 	if model == ModelV3 {
-		return provider.ImageLimits{Sizes: sizesV3, MaxCount: maxImages}
+		return provider.ImageLimits{Sizes: sizesV3, MaxCount: maxImages, MaxPrompt: 1000}
 	}
 
 	return provider.ImageLimits{Sizes: sizesV4, MaxCount: maxImages}

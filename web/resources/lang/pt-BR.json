@@ -5013,9 +5013,13 @@
     },
     "generate": {
       "limits": {
-        "title": "O que este modelo aceita",
-        "none": "O provedor não documenta limites para este modelo. Ele decide e avisa se recusar o pedido.",
+        "title": "Limites conferidos antes de qualquer envio",
+        "loading": "Lendo os modelos desta conexão…",
+        "none": "Este modelo está listado para outra finalidade, por isso os limites dele para este tipo de arquivo não aparecem.",
         "prompt": "Prompt: até {chars} caracteres.",
+        "prompt_utf16": "Prompt: até {chars} caracteres. Um emoji conta como dois ou mais.",
+        "lengths": "Duração: só estas, em segundos: {lengths}.",
+        "frame_seconds": "Pode partir de uma imagem da produção, só com duração de {seconds} segundos.",
         "text": "Texto: até {chars} caracteres.",
         "sizes": "Tamanhos: {sizes}.",
         "sizes_any": "Qualquer tamanho de {min} a {max} pixels por lado.",

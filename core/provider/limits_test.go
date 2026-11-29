@@ -2,6 +2,7 @@ package provider
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -124,5 +125,47 @@ func TestBounds_AreTheLimitsOfTheValidators(t *testing.T) {
 		vl,
 	); f == nil {
 		t.Error("a video prompt past the bound is accepted")
+	}
+}
+
+// Some models make only a few lengths, take a first frame in only one of them, or count a prompt in UTF-16 code
+// units: what is shown and what is checked say the same, so a person is never asked to approve a clip the adapter
+// refuses.
+func TestBounds_VideoLengthsFirstFrameAndUTF16AreChecked(t *testing.T) {
+	t.Parallel()
+
+	l := VideoLimits{Lengths: []int{5, 10}, FirstFrameSeconds: 5, MaxPrompt: 10, PromptUTF16: true}
+
+	b := l.Bounds()
+	if b.MinSeconds != 5 || b.MaxSeconds != 10 || !reflect.DeepEqual(b.Lengths, []int{5, 10}) ||
+		b.FirstFrameSeconds != 5 || !b.PromptUTF16 {
+		t.Errorf("bounds = %+v", b)
+	}
+
+	if none := (VideoLimits{NoFirstFrame: true, FirstFrameSeconds: 5}).Bounds(); none.FirstFrameSeconds != 0 {
+		t.Errorf("a model with no first frame has no length for one: %+v", none)
+	}
+
+	cases := []struct {
+		name string
+		edit func(*VideoRequest)
+		path string
+	}{
+		{"a length it makes", func(r *VideoRequest) { r.Seconds = 10 }, ""},
+		{"a length between two", func(r *VideoRequest) { r.Seconds = 7 }, "seconds"},
+		{"a first frame in its length", func(r *VideoRequest) { r.FirstFrame = "ast_1" }, ""},
+		{"a first frame in another", func(r *VideoRequest) { r.Seconds, r.FirstFrame = 10, "ast_1" }, "first_frame"},
+		{"ten code units of emoji", func(r *VideoRequest) { r.Prompt = strings.Repeat("\U0001F98A", 5) }, ""},
+		{"six emoji are twelve", func(r *VideoRequest) { r.Prompt = strings.Repeat("\U0001F98A", 6) }, "prompt"},
+	}
+
+	for _, c := range cases {
+		r := VideoRequest{Model: "m", Prompt: "fox", Seconds: 5, Aspect: "16:9"}
+		c.edit(&r)
+
+		f := ValidateVideo(r, l)
+		if (f == nil) != (c.path == "") || f != nil && f.Path != c.path {
+			t.Errorf("%s: got %v, want the path %q", c.name, f, c.path)
+		}
 	}
 }

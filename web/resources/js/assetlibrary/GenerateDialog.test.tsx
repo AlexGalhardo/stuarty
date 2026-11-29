@@ -11,6 +11,7 @@ import {
 	libraryOf,
 	ModelLimitsNote,
 	orderedModels,
+	pickOption,
 } from "./GenerateDialog";
 
 const provider = (
@@ -270,6 +271,10 @@ const limitMessages = {
 	"ui.generate.limits.title": "What this model accepts",
 	"ui.generate.limits.none": "No limits documented.",
 	"ui.generate.limits.prompt": "Prompt: up to {chars} characters.",
+	"ui.generate.limits.prompt_utf16":
+		"Prompt: up to {chars} characters, emoji count double.",
+	"ui.generate.limits.lengths": "Only {lengths} seconds.",
+	"ui.generate.limits.frame_seconds": "An image only with {seconds} seconds.",
 	"ui.generate.limits.text": "Text: up to {chars} characters.",
 	"ui.generate.limits.sizes": "Sizes: {sizes}.",
 	"ui.generate.limits.sizes_any": "Any size from {min} to {max}.",
@@ -351,6 +356,43 @@ describe("the limits of the chosen model", () => {
 		expect(html).toContain("Length: 2 to 10 seconds.");
 		expect(html).toContain("Aspect ratios: 16:9, 9:16.");
 		expect(html).toContain("Takes no first frame.");
+	});
+
+	test("a clip model with a few lengths, one for a first frame, and a prompt in UTF-16 says each", () => {
+		const html = limitsOf(
+			{
+				...model("ray-3.2", "video"),
+				limits: {
+					video: {
+						prompt_chars: 1000,
+						prompt_utf16: true,
+						min_seconds: 5,
+						max_seconds: 10,
+						lengths: [5, 10],
+						aspects: ["16:9"],
+						first_frame: true,
+						first_frame_seconds: 5,
+					},
+				},
+			},
+			"video",
+		);
+		expect(html).toContain("1000 characters, emoji count double.");
+		expect(html).toContain("Only 5, 10 seconds.");
+		expect(html).not.toContain("Length:");
+		expect(html).toContain("An image only with 5 seconds.");
+	});
+
+	test("the options of a select are the model's, and what was picked stays only when it is one", () => {
+		expect(pickOption(["9:16", "16:9"], "16:9").value).toBe("16:9");
+		expect(pickOption(["9:16", "16:9"], "1:1")).toEqual({
+			options: ["9:16", "16:9"],
+			value: "9:16",
+		});
+		expect(pickOption(undefined, "mp3")).toEqual({
+			options: ["mp3"],
+			value: "mp3",
+		});
 	});
 
 	test("a voice model says the length of the text and its formats", () => {

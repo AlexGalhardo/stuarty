@@ -48,10 +48,6 @@ import type { ProjectSummary } from "../types";
 
 export type Kind = "image" | "voice" | "video";
 
-const VOICE_FORMATS = ["mp3", "wav", "flac", "opus", "aac"] as const;
-// The aspect ratios the service accepts for a clip (SDD-016 section 5.4); the model may make only some, and the
-// service says which when it refuses one.
-const VIDEO_ASPECTS = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
 const POLL_MS = 1500;
 
 function api() {
@@ -172,13 +168,30 @@ export function orderedModels(models: ModelView[], kind: Kind): ModelView[] {
 	return [...hinted, ...rest];
 }
 
+// The options of a select are the ones the service gives for the chosen model. What the person picked stays when the
+// model has it, else the first one is used; with no list from the service there is only what is picked.
+export function pickOption(
+	options: readonly string[] | undefined,
+	picked: string,
+): { options: readonly string[]; value: string } {
+	if (options === undefined || options.length === 0) {
+		return { options: [picked], value: picked };
+	}
+	return {
+		options,
+		value: options.includes(picked) ? picked : (options[0] ?? picked),
+	};
+}
+
 // What the service says the chosen model can be asked for (SDD-016 section 5.6), before anything is generated.
 // Every number and list is the service's, from the limits the provider documents laid over the product's; the dialog
-// only words them, and says so when the provider documents none.
+// only words them, and says so when the catalogue lists the model for another kind of file.
 export function ModelLimitsNote({
+	id,
 	model,
 	kind,
 }: {
+	id?: string;
 	model: ModelView | undefined;
 	kind: Kind;
 }): ReactNode {
@@ -204,23 +217,34 @@ export function ModelLimitsNote({
 	if (kind === "video" && limits?.video !== undefined) {
 		const v = limits.video;
 		lines.push(
-			t("ui.generate.limits.prompt", { chars: String(v.prompt_chars) }),
+			t(
+				v.prompt_utf16
+					? "ui.generate.limits.prompt_utf16"
+					: "ui.generate.limits.prompt",
+				{ chars: String(v.prompt_chars) },
+			),
 		);
 		lines.push(
-			t("ui.generate.limits.seconds", {
-				min: String(v.min_seconds),
-				max: String(v.max_seconds),
-			}),
+			v.lengths !== undefined && v.lengths.length > 0
+				? t("ui.generate.limits.lengths", { lengths: v.lengths.join(", ") })
+				: t("ui.generate.limits.seconds", {
+						min: String(v.min_seconds),
+						max: String(v.max_seconds),
+					}),
 		);
 		lines.push(
 			t("ui.generate.limits.aspects", { aspects: v.aspects.join(", ") }),
 		);
 		lines.push(
-			t(
-				v.first_frame
-					? "ui.generate.limits.frame"
-					: "ui.generate.limits.no_frame",
-			),
+			v.first_frame_seconds !== undefined
+				? t("ui.generate.limits.frame_seconds", {
+						seconds: String(v.first_frame_seconds),
+					})
+				: t(
+						v.first_frame
+							? "ui.generate.limits.frame"
+							: "ui.generate.limits.no_frame",
+					),
 		);
 	}
 	if (kind === "voice" && limits?.voice !== undefined) {
@@ -232,6 +256,7 @@ export function ModelLimitsNote({
 	}
 	return (
 		<div
+			id={id}
 			className="flex flex-col gap-1 text-xs text-muted-foreground"
 			data-testid="generate-limits"
 		>
@@ -269,6 +294,7 @@ export function GenerateDialog({
 	const [names, setNames] = useState<Record<string, string>>({});
 	const [models, setModels] = useState<ModelView[]>([]);
 	const [model, setModel] = useState("");
+	const [modelsLoading, setModelsLoading] = useState(false);
 	const [voices, setVoices] = useState<VoiceView[]>([]);
 	const [voice, setVoice] = useState("");
 	const [prompt, setPrompt] = useState("");
@@ -353,6 +379,13 @@ export function GenerateDialog({
 		if (!open || connection === "") return;
 		let alive = true;
 		setEstimate(null);
+		setFailure(null);
+		// Until the list of this connection is read, and when it cannot be, nothing of another one is shown or sent.
+		setModels([]);
+		setModel("");
+		setVoices([]);
+		setVoice("");
+		setModelsLoading(true);
 		void (async () => {
 			try {
 				const list = await api().listProviderModels(connection);
@@ -360,6 +393,7 @@ export function GenerateDialog({
 				const ordered = orderedModels(list.models, kind);
 				setModels(ordered);
 				setModel(ordered[0]?.id ?? "");
+				setModelsLoading(false);
 				if (kind === "voice") {
 					const found = await api().listVoices(connection);
 					if (!alive) return;
@@ -367,7 +401,10 @@ export function GenerateDialog({
 					setVoice(found.voices[0]?.id ?? "");
 				}
 			} catch (error) {
-				if (alive) setFailure(failureOf(error));
+				if (alive) {
+					setModelsLoading(false);
+					setFailure(failureOf(error));
+				}
 			}
 		})();
 		return () => {
@@ -403,6 +440,10 @@ export function GenerateDialog({
 		}
 	}, [job, onGenerated]);
 
+	const chosen = models.find((m) => m.id === model);
+	const aspects = pickOption(chosen?.limits?.video?.aspects, aspect);
+	const formats = pickOption(chosen?.limits?.voice?.formats, format);
+
 	const request = useCallback(
 		(dryRun: boolean) => {
 			const base = {
@@ -424,7 +465,7 @@ export function GenerateDialog({
 					...base,
 					prompt,
 					...(seconds.trim() === "" ? {} : { seconds: Number(seconds) }),
-					aspect,
+					aspect: aspects.value,
 					...(firstFrame === "" ? {} : { first_frame: firstFrame }),
 				});
 			}
@@ -432,7 +473,7 @@ export function GenerateDialog({
 				...base,
 				text: prompt,
 				voice,
-				format,
+				format: formats.value,
 				...(language.trim() === "" ? {} : { language: language.trim() }),
 			});
 		},
@@ -445,10 +486,10 @@ export function GenerateDialog({
 			size,
 			count,
 			seconds,
-			aspect,
+			aspects.value,
 			firstFrame,
 			voice,
-			format,
+			formats.value,
 			language,
 		],
 	);
@@ -557,6 +598,9 @@ export function GenerateDialog({
 							</Label>
 							<select
 								id={`generate-model-${kind}`}
+								aria-describedby={
+									model === "" ? undefined : `generate-limits-${kind}`
+								}
 								value={model}
 								onChange={(event) => {
 									setModel(event.target.value);
@@ -572,8 +616,18 @@ export function GenerateDialog({
 								))}
 							</select>
 						</div>
+						{modelsLoading && (
+							<p
+								role="status"
+								className="text-xs text-muted-foreground"
+								data-testid="generate-models-loading"
+							>
+								{t("ui.generate.limits.loading")}
+							</p>
+						)}
 						<ModelLimitsNote
-							model={models.find((m) => m.id === model)}
+							id={`generate-limits-${kind}`}
+							model={chosen}
 							kind={kind}
 						/>
 						{kind === "voice" && (
@@ -674,14 +728,14 @@ export function GenerateDialog({
 									</Label>
 									<select
 										id="generate-aspect"
-										value={aspect}
+										value={aspects.value}
 										onChange={(event) => {
 											setAspect(event.target.value);
 											setEstimate(null);
 										}}
 										className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
 									>
-										{VIDEO_ASPECTS.map((a) => (
+										{aspects.options.map((a) => (
 											<option key={a} value={a}>
 												{a}
 											</option>
@@ -718,11 +772,11 @@ export function GenerateDialog({
 									</Label>
 									<select
 										id="generate-format"
-										value={format}
+										value={formats.value}
 										onChange={(event) => setFormat(event.target.value)}
 										className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
 									>
-										{VOICE_FORMATS.map((f) => (
+										{formats.options.map((f) => (
 											<option key={f} value={f}>
 												{f}
 											</option>

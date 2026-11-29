@@ -87,15 +87,16 @@ func (*Adapter) ImageLimits(model string) provider.ImageLimits {
 }
 
 // VideoLimits implements providers.VideoGenerator: Kling v2.5 Turbo Pro makes 5 or 10 seconds in 16:9, 9:16 or 1:1.
-// No model takes a first frame.
+// Submit sends only those two lengths, whatever the model. No model takes a first frame.
 func (*Adapter) VideoLimits(model string) provider.VideoLimits {
 	if model == VideoModel {
 		return provider.VideoLimits{
-			MinSeconds: 5, MaxSeconds: 10, Aspects: []string{"16:9", "9:16", "1:1"}, NoFirstFrame: true,
+			MinSeconds: 5, MaxSeconds: 10, Lengths: []int{5, 10}, Aspects: []string{"16:9", "9:16", "1:1"},
+			NoFirstFrame: true,
 		}
 	}
 
-	return provider.VideoLimits{NoFirstFrame: true}
+	return provider.VideoLimits{Lengths: []int{5, 10}, NoFirstFrame: true}
 }
 
 // modelPath is /models/{owner}/{name}/predictions, for a model of exactly two safe segments.

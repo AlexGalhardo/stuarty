@@ -95,21 +95,18 @@ func ValidateImage(r ImageRequest, l ImageLimits) *FieldError {
 		return bad("model", "must be 1 to %d characters of letters, digits and . _ : / @ + -", MaxModelID)
 	}
 
-	if f := checkText("prompt", r.Prompt, 1, l.Bounds().PromptChars); f != nil {
+	b := l.Bounds()
+
+	if f := checkText("prompt", r.Prompt, 1, b.PromptChars); f != nil {
 		return f
 	}
 
-	if f := validSize(r.Size, l.Sizes); f != nil {
+	if f := validSize(r.Size, b.Sizes); f != nil {
 		return f
 	}
 
-	maxCount := MaxImageCount
-	if l.MaxCount > 0 {
-		maxCount = min(maxCount, l.MaxCount)
-	}
-
-	if r.Count < 1 || r.Count > maxCount {
-		return bad("count", "must be 1 to %d", maxCount)
+	if r.Count < 1 || r.Count > b.MaxCount {
+		return bad("count", "must be 1 to %d", b.MaxCount)
 	}
 
 	return nil
@@ -156,12 +153,7 @@ func ValidateVoice(r VoiceRequest, l VoiceLimits) *FieldError {
 		return bad("model", "must be 1 to %d characters of letters, digits and . _ : / @ + -", MaxModelID)
 	}
 
-	maxChars := DefaultVoiceChars
-	if l.MaxChars > 0 {
-		maxChars = l.MaxChars
-	}
-
-	if f := checkText("text", r.Text, 1, maxChars); f != nil {
+	if f := checkText("text", r.Text, 1, l.Bounds().TextChars); f != nil {
 		return f
 	}
 

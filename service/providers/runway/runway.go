@@ -63,7 +63,8 @@ func (*Adapter) Models(context.Context, connections.Credential) ([]providers.Mod
 // maps. The first frame is not offered (SDD-016 section 2.5).
 func (*Adapter) VideoLimits(string) provider.VideoLimits {
 	return provider.VideoLimits{
-		MinSeconds: 2, MaxSeconds: 10, Aspects: []string{"16:9", "9:16"}, NoFirstFrame: true, MaxPrompt: maxPrompt,
+		MinSeconds: 2, MaxSeconds: 10, Aspects: []string{"16:9", "9:16"}, NoFirstFrame: true,
+		MaxPrompt: maxPrompt, PromptUTF16: true,
 	}
 }
 

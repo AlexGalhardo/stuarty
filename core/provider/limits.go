@@ -28,12 +28,19 @@ type ImageBounds struct {
 // VideoBounds are the limits of a video request.
 type VideoBounds struct {
 	PromptChars int `json:"prompt_chars"`
-	MinSeconds  int `json:"min_seconds"`
-	MaxSeconds  int `json:"max_seconds"`
+	// PromptUTF16 is true when the prompt is counted in UTF-16 code units, so an emoji counts as two or more.
+	PromptUTF16 bool `json:"prompt_utf16,omitempty"`
+	MinSeconds  int  `json:"min_seconds"`
+	MaxSeconds  int  `json:"max_seconds"`
+	// Lengths are the only lengths the model makes, in seconds; empty when every whole second within MinSeconds and
+	// MaxSeconds is accepted.
+	Lengths []int `json:"lengths,omitempty"`
 	// Aspects are the aspect ratios the model makes.
 	Aspects []string `json:"aspects"`
 	// FirstFrame is true when the model takes an image as the first frame.
 	FirstFrame bool `json:"first_frame"`
+	// FirstFrameSeconds is the only length of a clip with a first frame; absent when any accepted length takes one.
+	FirstFrameSeconds int `json:"first_frame_seconds,omitempty"`
 }
 
 // VoiceBounds are the limits of a speech request.
@@ -65,7 +72,17 @@ func (l ImageLimits) Bounds() ImageBounds {
 func (l VideoLimits) Bounds() VideoBounds {
 	b := VideoBounds{
 		PromptChars: MaxVideoPrompt, MinSeconds: MinVideoSeconds, MaxSeconds: MaxVideoSeconds,
+		PromptUTF16: l.PromptUTF16, Lengths: slices.Clone(l.Lengths),
 		Aspects: slices.Clone(VideoAspects), FirstFrame: !l.NoFirstFrame,
+	}
+
+	if b.FirstFrame {
+		b.FirstFrameSeconds = l.FirstFrameSeconds
+	}
+
+	if len(l.Lengths) > 0 {
+		b.MinSeconds = max(b.MinSeconds, slices.Min(l.Lengths))
+		b.MaxSeconds = min(b.MaxSeconds, slices.Max(l.Lengths))
 	}
 
 	if l.MaxPrompt > 0 {

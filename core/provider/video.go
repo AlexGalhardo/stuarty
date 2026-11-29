@@ -5,7 +5,9 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 )
 
 // Limits of SDD-016 section 5.4 (epic 11).
@@ -54,6 +56,12 @@ type VideoLimits struct {
 	NoFirstFrame bool
 	// MaxPrompt is the longest prompt in characters when it is below MaxVideoPrompt.
 	MaxPrompt int
+	// PromptUTF16 is set when the provider counts the prompt in UTF-16 code units, so an emoji counts as two or more.
+	PromptUTF16 bool
+	// Lengths are the only lengths the model makes, in seconds, when it does not make every one of a range.
+	Lengths []int
+	// FirstFrameSeconds is the only length of a clip that starts from an image, when there is one.
+	FirstFrameSeconds int
 }
 
 // NormalizeVideo trims the model, the aspect and the first frame and applies the defaults of length and aspect.
@@ -80,21 +88,22 @@ func ValidateVideo(r VideoRequest, l VideoLimits) *FieldError {
 		return bad("model", "must be 1 to %d characters of letters, digits and . _ : / @ + -", MaxModelID)
 	}
 
-	if f := checkText("prompt", r.Prompt, 1, l.Bounds().PromptChars); f != nil {
+	b := l.Bounds()
+
+	if f := checkText("prompt", r.Prompt, 1, b.PromptChars); f != nil {
 		return f
 	}
 
-	lo, hi := MinVideoSeconds, MaxVideoSeconds
-	if l.MinSeconds > 0 {
-		lo = max(lo, l.MinSeconds)
+	if b.PromptUTF16 && len(utf16.Encode([]rune(r.Prompt))) > b.PromptChars {
+		return bad("prompt", "must be at most %d characters, where an emoji counts as two or more", b.PromptChars)
 	}
 
-	if l.MaxSeconds > 0 {
-		hi = min(hi, l.MaxSeconds)
+	if r.Seconds < b.MinSeconds || r.Seconds > b.MaxSeconds {
+		return bad("seconds", "must be %d to %d", b.MinSeconds, b.MaxSeconds)
 	}
 
-	if r.Seconds < lo || r.Seconds > hi {
-		return bad("seconds", "must be %d to %d", lo, hi)
+	if len(b.Lengths) > 0 && !slices.Contains(b.Lengths, r.Seconds) {
+		return bad("seconds", "the model makes only clips of these lengths, in seconds: %s", joinInts(b.Lengths))
 	}
 
 	if !slices.Contains(VideoAspects, r.Aspect) {
@@ -115,9 +124,22 @@ func ValidateVideo(r VideoRequest, l VideoLimits) *FieldError {
 		if l.NoFirstFrame {
 			return bad("first_frame", "the model takes no image as the first frame")
 		}
+
+		if b.FirstFrameSeconds > 0 && r.Seconds != b.FirstFrameSeconds {
+			return bad("first_frame", "the model takes a first frame only in a clip of %d seconds", b.FirstFrameSeconds)
+		}
 	}
 
 	return nil
+}
+
+func joinInts(list []int) string {
+	out := make([]string, 0, len(list))
+	for _, n := range list {
+		out = append(out, strconv.Itoa(n))
+	}
+
+	return strings.Join(out, ", ")
 }
 
 // VideoCost is the cost of a number of seconds of video at a price per second; it saturates at the largest int64.

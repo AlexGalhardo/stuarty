@@ -5013,9 +5013,13 @@
     },
     "generate": {
       "limits": {
-        "title": "What this model accepts",
-        "none": "The provider documents no limits for this model. It decides, and says so if it refuses a request.",
+        "title": "Limits checked before anything is sent",
+        "loading": "Reading the models of this connection…",
+        "none": "This model is listed for something else, so its limits for this kind of file are not shown.",
         "prompt": "Prompt: up to {chars} characters.",
+        "prompt_utf16": "Prompt: up to {chars} characters. An emoji counts as two or more.",
+        "lengths": "Length: only these, in seconds: {lengths}.",
+        "frame_seconds": "Can start from an image of the production, only with a length of {seconds} seconds.",
         "text": "Text: up to {chars} characters.",
         "sizes": "Sizes: {sizes}.",
         "sizes_any": "Any size from {min} to {max} pixels on a side.",
