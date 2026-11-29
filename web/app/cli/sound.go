@@ -410,7 +410,7 @@ var soundExport = &spec{
 var soundAnalyze = &spec{
 	name:       "sound:analyze",
 	summary:    "measure the mix of an audio document: loudness, true peak, range, and the response of an equaliser",
-	usage:      []string{"stuarty sound:analyze <id> [--fx afx_...] [--series]"},
+	usage:      []string{"stuarty sound:analyze <id> [--fx afx_...] [--series [--from n] [--until n]]"},
 	example:    "stuarty sound:analyze aud_7k2m9x4q1b --json",
 	positional: true,
 	flags: []flagDef{
@@ -421,6 +421,8 @@ var soundAnalyze = &spec{
 			Default: "false",
 			Usage:   "one point per 100 ms of the meters and the spectrum",
 		},
+		{Name: "from", Kind: kindInt, Usage: "where the series starts, in samples of the sound (default the start)"},
+		{Name: "until", Kind: kindInt, Usage: "where the series ends, in samples of the sound (default the end)"},
 	},
 	run: func(ctx context.Context, c *call) (*output, error) {
 		id, err := soundID(c)
@@ -430,6 +432,7 @@ var soundAnalyze = &spec{
 
 		res, err := c.svc.SoundAnalyze(ctx, service.SoundAnalyzeRequest{
 			SoundID: id, FxID: c.args.str("fx"), Series: c.args.boolean("series"),
+			From: int64(c.args.integer("from")), Until: int64(c.args.integer("until")),
 		})
 		if err != nil {
 			return nil, err

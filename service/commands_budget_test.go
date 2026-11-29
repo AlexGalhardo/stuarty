@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	coreaudio "github.com/AlexGalhardo/stuarty/core/audio"
 	"github.com/AlexGalhardo/stuarty/core/command"
 )
 
@@ -37,6 +38,28 @@ func TestCommandHelpStaysInsideItsCaps(t *testing.T) {
 	near := unknownCommand(reg, "", "track.ad")
 	if !strings.Contains(near.Hint, "track.add") {
 		t.Errorf("the closest names of track.ad are missing track.add: %q", near.Hint)
+	}
+}
+
+// The list of the domain audio and the options of the image tool share one cap, and no operation and no option is
+// left out (SDD-003 sections 2.5.2 and 3.10).
+func TestAudioHelpStaysInsideItsCap(t *testing.T) {
+	t.Parallel()
+
+	help := domainHelp(coreaudio.Registry())
+
+	if len(help.Text) > commandListCap {
+		t.Errorf("the help of the domain audio is %d characters, cap %d", len(help.Text), commandListCap)
+	}
+
+	for _, c := range help.Commands {
+		if !strings.Contains(help.Text, c.Name) {
+			t.Errorf("%s is not in the text of the list", c.Name)
+		}
+	}
+
+	if !strings.HasSuffix(help.Text, soundOptionsHelp) {
+		t.Error("the options of the image tool are not whole in the help")
 	}
 }
 

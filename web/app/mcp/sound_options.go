@@ -1,8 +1,10 @@
 package mcp
 
 import (
-	"bytes"
 	"encoding/json"
+	"errors"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -17,6 +19,7 @@ type soundOptions struct {
 	ProjectID   string `json:"project_id"`
 	SampleRate  int    `json:"sample_rate"`
 	WaitMS      int    `json:"wait_ms"`
+	ID          string `json:"id"`
 	Cursor      string `json:"cursor"`
 	Limit       int    `json:"limit"`
 	BitDepth    int    `json:"bit_depth"`
@@ -36,7 +39,7 @@ type soundOptions struct {
 
 // soundOptionNames are the options each action uses; an option of another action is refused.
 var soundOptionNames = map[string][]string{
-	"create": {"project_id", "sample_rate", "wait_ms"},
+	"create": {"project_id", "sample_rate", "wait_ms", "id"},
 	"list":   {"project_id", "cursor", "limit"},
 	"export": {
 		"bit_depth", "bitrate_kbps", "vbr_quality", "title", "artist", "album", "date", "comment", "to_library",
@@ -52,11 +55,11 @@ func parseSoundOptions(action string, raw json.RawMessage) (soundOptions, error)
 		given map[string]json.RawMessage
 	)
 
-	if len(raw) == 0 || json.Unmarshal(raw, &given) != nil {
-		if len(raw) == 0 {
-			return opts, nil
-		}
+	if len(raw) == 0 {
+		return opts, nil
+	}
 
+	if json.Unmarshal(raw, &given) != nil {
 		return opts, &service.Error{
 			Code: command.CodeValidation, Path: "options", Message: "options must be an object.",
 		}
@@ -64,7 +67,7 @@ func parseSoundOptions(action string, raw json.RawMessage) (soundOptions, error)
 
 	used := soundOptionNames[action]
 
-	for name := range given {
+	for _, name := range slices.Sorted(maps.Keys(given)) {
 		if !slices.Contains(used, name) {
 			hint := "the options of " + action + ": none"
 			if len(used) > 0 {
@@ -78,11 +81,26 @@ func parseSoundOptions(action string, raw json.RawMessage) (soundOptions, error)
 		}
 	}
 
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if err := dec.Decode(&opts); err != nil {
-		return opts, &service.Error{
-			Code: command.CodeValidation, Path: "options", Message: "an option has the wrong type: " + err.Error(),
+	if err := json.Unmarshal(raw, &opts); err != nil {
+		refused := &service.Error{
+			Code: command.CodeValidation, Path: "options", Message: "an option has the wrong type.",
+			Hint: "command_help with domain=audio lists the options",
 		}
+
+		if te, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+			want := "text"
+
+			switch te.Type.Kind() {
+			case reflect.Bool:
+				want = "true or false"
+			case reflect.Int, reflect.Int64:
+				want = "a whole number"
+			}
+
+			refused.Path, refused.Message = "options."+te.Field, te.Field+" must be "+want+"."
+		}
+
+		return opts, refused
 	}
 
 	return opts, nil

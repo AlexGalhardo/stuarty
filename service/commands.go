@@ -71,16 +71,7 @@ func (s *svc) CommandHelp(ctx context.Context, req CommandHelpRequest) (*Command
 			return Discovery(s.reg), nil
 		}
 
-		res := commandList(reg, commandListCap)
-		if len(res.Commands) == 0 {
-			res.Text = "No edit operations in the domain " + reg.Domain() + " yet."
-		}
-
-		if reg.Domain() == command.DomainAudio {
-			res.Text += "\n\n" + soundOptionsHelp
-		}
-
-		return res, nil
+		return domainHelp(reg), nil
 	}
 
 	cmd, ok := reg.Get(req.Name)
@@ -131,6 +122,24 @@ func (s *svc) CommandHelp(ctx context.Context, req CommandHelpRequest) (*Command
 
 // commandListCap is the cap of the text of the list of one domain (SDD-003 section 3.10, "command help, list").
 const commandListCap = 6400
+
+// domainHelp is the help of one domain: its list, and in the domain audio the options of the image tool, the two
+// inside the cap of the list.
+func domainHelp(reg *command.Registry) *CommandHelpResult {
+	tail := ""
+	if reg.Domain() == command.DomainAudio {
+		tail = "\n\n" + soundOptionsHelp
+	}
+
+	res := commandList(reg, commandListCap-len(tail))
+	if len(res.Commands) == 0 {
+		res.Text = "No edit operations in the domain " + reg.Domain() + " yet."
+	}
+
+	res.Text += tail
+
+	return res
+}
 
 // commandList lists the public commands of a registry, one line each. With a cap above zero, the text keeps the lines
 // that fit and gives the names of the others on a last line, so every operation is still found (RF-116).
@@ -367,8 +376,9 @@ func registryFor(video *command.Registry, domain string) (*command.Registry, *Er
 // here, and not in the tool definition, because the budget of NFR-020 has no room for a member each.
 const soundOptionsHelp = "The image tool with domain=audio takes `options`, an object (HTTP and the CLI carry these as " +
 	"members; others are refused by name):\n" +
-	"create: project_id, sample_rate (48000 or 44100), wait_ms.\n" +
+	"create: project_id, sample_rate (48000 or 44100), wait_ms, id (your own, local mode).\n" +
 	"list: project_id, cursor, limit.\n" +
 	"export: bit_depth (wav 16, 24, 32; flac 16, 24), bitrate_kbps (mp3, aac, opus), vbr_quality (mp3, 0 best to 9), " +
 	"title, artist, album, date, comment, to_library (also keep the file as a Sound Asset).\n" +
-	"analyze: from, until (samples), series (one point per 100 ms), fx_id (the response of that EQ)."
+	"analyze: series (one point per 100 ms), from and until (the part of the series, in samples), fx_id (the response " +
+	"of that EQ)."
