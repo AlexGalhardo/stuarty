@@ -116,7 +116,7 @@ var noticeSentences = map[string]string{
 	NoticeEditsAuto: "Edits now run without asking in this chat.",
 	NoticeEditsAsk:  "Edits ask again in this chat.",
 
-	ReasonMessageKey(ReasonConnectionMissing):   "The connection this agent uses was removed.",
+	ReasonMessageKey(ReasonConnectionMissing):   "This connection was removed, or its credential cannot be read. Connect it again.",
 	ReasonMessageKey(ReasonNeedsSignIn):         "Sign in to this account again.",
 	ReasonMessageKey(ReasonProviderAuth):        "The provider refused the key.",
 	ReasonMessageKey(ReasonRateLimited):         "The provider asked to wait.",
