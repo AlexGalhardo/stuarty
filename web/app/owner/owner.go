@@ -142,6 +142,8 @@ type Owner struct {
 	mode        string
 	network     *httpapi.Network
 	netAuth     *auth.Network
+	// localKeys is the credential side of the API keys of local mode; nil in network mode.
+	localKeys *auth.LocalKeys
 
 	telemetry vukem.Provider
 }
@@ -462,6 +464,7 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 		Events: o.Events, Version: o.version, Network: o.network, Auth: o.netAuth, RateLimits: rates,
 		Chat: o.chatStreams(), AgentTokens: o.agentLookup(), Account: o.Account, AccountApply: o.accountApply(),
 	}
+	o.deps.LocalKeys = o.localKeys // the keys of local mode (SDD-007 section 3.11); nil in network mode
 
 	if o.deps.MCP, err = mcp.Handler(o.Service, mcp.Options{Version: o.version}); err != nil {
 		return err
@@ -920,11 +923,14 @@ func (o *Owner) connections(
 	return connections.NewManager(connections.Options{Store: st.Connections(), Now: now, Vault: o.vault}), nil
 }
 
-// keyStore is the API key store of network mode; local mode has none.
+// keyStore is the API key store of the mode: the users' keys in network mode, the installation's keys in local
+// mode (SDD-007 section 3.11).
 func (o *Owner) keyStore() service.KeyStore {
-	if o.netAuth == nil {
-		return nil
+	if o.netAuth != nil {
+		return o.netAuth.Keys()
 	}
 
-	return o.netAuth.Keys()
+	o.localKeys = auth.NewLocalKeys(o.Store.DB(), o.now, o.log)
+
+	return o.localKeys.Store()
 }
