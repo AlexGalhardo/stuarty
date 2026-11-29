@@ -151,19 +151,23 @@ export type Opening =
 
 // Opens the recorder with the calls it needs, and no more (SDD-025 section 21.8). The list says whether native
 // capture is here, so a machine with no helper never asks for the sources and the browser never logs a failed
-// request for a state that is normal. The sources are asked only when capture is there; if the helper then says it
-// cannot work (another version of Stuarty), that is the reason, and any other failure is the person's to see.
+// request for a state that is normal. Unless the list says that capture is not here, the sources are asked, and only
+// their answer opens the picker: a server older than `capture` says nothing in the list and answers there. If the
+// helper then says it cannot work (another version of Stuarty), that is the reason, and any other failure is the
+// person's to see. onList gets the list as soon as it is here: the helper can take long, or fail.
 export async function openRecording(
 	client: Pick<ApiClient, "listRecordings" | "recordingSources">,
 	scope: string | undefined,
+	onList: (list: RecordingListResult) => void,
 ): Promise<Opening> {
 	const list = await client.listRecordings(scope);
+	onList(list);
 	const waiting = list.recordings.find(
 		(r) => isLive(r) || (r.state === "ready" && r.review === "pending"),
 	);
 	if (waiting !== undefined)
 		return { kind: "waiting", list, recording: waiting };
-	if (!list.capture.available) {
+	if (list.capture?.available === false) {
 		return {
 			kind: "no_native",
 			list,
