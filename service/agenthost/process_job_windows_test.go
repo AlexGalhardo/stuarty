@@ -97,17 +97,22 @@ func threadRuns(t *testing.T, id uint32) bool {
 func waitForFile(t *testing.T, path string, limit time.Duration) bool {
 	t.Helper()
 
-	end := time.Now().Add(limit)
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
 
-	for time.Now().Before(end) {
+	end := time.After(limit)
+
+	for {
 		if _, err := os.Stat(path); err == nil {
 			return true
 		}
 
-		time.Sleep(5 * time.Millisecond)
+		select {
+		case <-tick.C:
+		case <-end:
+			return false
+		}
 	}
-
-	return false
 }
 
 // A program that starts a child as its very first act must not be able to leave that child outside

@@ -40,9 +40,9 @@ func helperMain(role string) int {
 			}
 		}
 
-		time.Sleep(10 * time.Minute)
+		<-time.After(10 * time.Minute)
 	case roleSleep:
-		time.Sleep(10 * time.Minute)
+		<-time.After(10 * time.Minute)
 	}
 
 	return 0
