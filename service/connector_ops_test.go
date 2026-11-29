@@ -1,0 +1,150 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	coreconn "github.com/AlexGalhardo/stuarty/core/connection"
+	"github.com/AlexGalhardo/stuarty/service/connections"
+)
+
+func stdioDefinition() coreconn.MCPServer {
+	return coreconn.MCPServer{Transport: coreconn.TransportStdio, Command: "/opt/mcp/server"}
+}
+
+func httpDefinition() coreconn.MCPServer {
+	return coreconn.MCPServer{Transport: coreconn.TransportHTTP}
+}
+
+func TestSecurity_T220_ALocalMCPServerIsWrittenByAPersonOnly(t *testing.T) {
+	t.Parallel()
+
+	s := &svc{}
+	admin := []string{ScopeRead, ScopeEdit, ScopeMedia, ScopeRender, ScopeAdmin}
+
+	cases := []struct {
+		name   string
+		caller *Caller
+		def    coreconn.MCPServer
+		want   string
+	}{
+		{
+			"a person in the app writes a local server",
+			&Caller{Actor: "local:ui", Scopes: admin, Browser: true},
+			stdioDefinition(),
+			"",
+		},
+		{
+			"the local token is not a person",
+			&Caller{Actor: "local:cli", Scopes: admin},
+			stdioDefinition(),
+			CodePrivilegedSession,
+		},
+		{
+			"an agent over MCP is not a person",
+			&Caller{Actor: "local:mcp", Scopes: admin},
+			stdioDefinition(),
+			CodePrivilegedSession,
+		},
+		{
+			"an admin key is not a person",
+			&Caller{Actor: "key:key_1", Scopes: admin},
+			stdioDefinition(),
+			CodePrivilegedSession,
+		},
+		{
+			"the token of a hosted chat is not a person",
+			&Caller{Actor: "local:chat-abc", Scopes: []string{ScopeRead, ScopeEdit}, ChatSessionID: "cht_1"},
+			stdioDefinition(),
+			CodeForbidden,
+		},
+		{
+			"a key without admin",
+			&Caller{Actor: "key:key_2", Scopes: []string{ScopeRead, ScopeEdit}, Browser: true},
+			stdioDefinition(),
+			CodeForbidden,
+		},
+		{
+			"a key limited to a project",
+			&Caller{Actor: "key:key_3", Scopes: admin, ProjectID: "prj_1", Browser: true},
+			stdioDefinition(),
+			CodeForbidden,
+		},
+		{"an admin key may write a remote server", &Caller{Actor: "key:key_1", Scopes: admin}, httpDefinition(), ""},
+		{"no caller", nil, stdioDefinition(), CodeUnauthorized},
+	}
+
+	for _, c := range cases {
+		ctx := context.Background()
+		if c.caller != nil {
+			ctx = WithCaller(ctx, *c.caller)
+		}
+
+		_, err := s.mcpExtWriter(ctx, c.def)
+		if got := codeOf(err); got != c.want {
+			t.Errorf("%s: code %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestValidateExternalConnectionChecksTheThreeKindsAndLeavesTheRest(t *testing.T) {
+	t.Parallel()
+
+	if err := validateExternalConnection(
+		connections.Spec{Kind: "test", Endpoint: "https://x.example.com"},
+		[]byte("anything"),
+	); err != nil {
+		t.Errorf("a kind of another epic: %v", err)
+	}
+
+	good := connections.Spec{
+		Kind:     coreconn.KindFigma,
+		Endpoint: "https://api.figma.com",
+		Hosts:    []string{"api.figma.com"},
+		Accepts:  []string{"image"},
+	}
+
+	if err := validateExternalConnection(
+		good,
+		[]byte(`{"format":"stuarty-figma","auth":"token","token":"t"}`),
+	); err != nil {
+		t.Errorf("a good figma connection: %v", err)
+	}
+
+	err := validateExternalConnection(good, []byte(`{"format":"stuarty-figma","auth":"token","token":"CANARY SPACE"}`))
+
+	e, ok := errors.AsType[*Error](err)
+	if !ok || e.Code != "E_VALIDATION" || e.Path != "secret.token" {
+		t.Fatalf("a bad token: %v", err)
+	}
+
+	bad := good
+	bad.Hosts = []string{"api.figma.com", "10.0.0.5"}
+
+	if err := validateExternalConnection(
+		bad,
+		[]byte(`{"format":"stuarty-figma","auth":"token","token":"t"}`),
+	); err == nil {
+		t.Error("an image host that is an address was accepted")
+	}
+}
+
+func TestRegisterExternalKindsAddsTheThreeConnectors(t *testing.T) {
+	t.Parallel()
+
+	m := connections.NewManager(connections.Options{})
+	registerExternalKinds(m, "test")
+
+	for _, k := range coreconn.Kinds() {
+		found := false
+
+		for _, have := range m.Kinds() {
+			found = found || have == k
+		}
+
+		if !found {
+			t.Errorf("kind %s is not registered", k)
+		}
+	}
+}
