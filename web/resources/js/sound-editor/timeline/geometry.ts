@@ -12,6 +12,12 @@ export const DRAG_SLOP_PX = 3;
 // The width of the handle at each edge of a clip: the 24 pixels of the minimum pointer target (WCAG 2.5.8).
 export const EDGE_PX = 24;
 
+// The width of the handles of one clip: a clip too narrow for two of them keeps a third of its width to be moved by
+// (a wider zoom gives the whole target back).
+export function edgeWidth(clipWidth: number): number {
+	return Math.min(EDGE_PX, clipWidth / 3);
+}
+
 export function samplesToPx(
 	sample: number,
 	rate: number,

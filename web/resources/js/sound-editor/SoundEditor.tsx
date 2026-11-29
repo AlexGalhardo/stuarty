@@ -33,8 +33,9 @@ function Body(): ReactNode {
 			<TopBar />
 			<ErrorBar />
 			<Transport />
-			<div className="flex min-h-0 flex-1">
-				<div className="relative flex min-w-0 flex-1 flex-col">
+			{/* On a narrow screen the panels go under the time line, and the two scroll together. */}
+			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-y-visible">
+				<div className="relative flex min-h-60 min-w-0 shrink-0 flex-col md:min-h-0 md:flex-1 md:shrink">
 					<Timeline />
 					{load === "failed" && (
 						<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/80">
@@ -61,7 +62,7 @@ function Body(): ReactNode {
 				</div>
 				<aside
 					aria-label={t("ui.sound.editor.panels")}
-					className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-ed-panel"
+					className="flex shrink-0 flex-col border-border border-t bg-ed-panel md:w-80 md:overflow-y-auto md:border-t-0 md:border-l"
 				>
 					<Inspector />
 					<FxRack />

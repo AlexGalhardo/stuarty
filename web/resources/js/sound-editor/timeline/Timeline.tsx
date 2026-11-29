@@ -9,7 +9,7 @@ import {
 	clipBox,
 	clipEnd,
 	DRAG_SLOP_PX,
-	EDGE_PX,
+	edgeWidth,
 	formatTime,
 	HEADER_WIDTH,
 	movedStart,
@@ -47,6 +47,7 @@ function Ruler({ doc, zoom }: { doc: SoundDocument; zoom: number }): ReactNode {
 		<div
 			data-testid="sound-ruler"
 			onPointerDown={(event) => {
+				if (event.button !== 0) return;
 				dragging.current = true;
 				event.currentTarget.setPointerCapture(event.pointerId);
 				move(event);
@@ -54,7 +55,8 @@ function Ruler({ doc, zoom }: { doc: SoundDocument; zoom: number }): ReactNode {
 			onPointerMove={(event) => {
 				if (dragging.current) move(event);
 			}}
-			onPointerUp={() => {
+			// Also the end of a drag that the browser takes over, as a touch that scrolls the time line.
+			onLostPointerCapture={() => {
 				dragging.current = false;
 			}}
 			className="relative border-b border-border bg-ed-panel text-xs text-muted-foreground"
@@ -97,6 +99,7 @@ function ClipView({
 	const store = useSoundStore();
 	const rate = doc.sample_rate;
 	const box = clipBox(clip, rate, zoom);
+	const handle = edgeWidth(box.width);
 	const live = gesture?.clip.id === clip.id ? gesture : null;
 	const shift = live?.kind === "move" ? live.dx : 0;
 	const name = doc.document.assets?.[clip.asset]?.name ?? clip.asset;
@@ -154,7 +157,7 @@ function ClipView({
 			/>
 			<span
 				className="pointer-events-none absolute top-0.5 max-w-[80%] truncate text-xs font-medium"
-				style={{ left: Math.max(EDGE_PX, fadeIn) + 16 }}
+				style={{ left: Math.max(handle, fadeIn) + 16 }}
 			>
 				<UntrustedText>{name}</UntrustedText>
 			</span>
@@ -185,7 +188,7 @@ function ClipView({
 						"absolute inset-y-0 z-10 cursor-ew-resize hover:bg-accent/30",
 						edge === "start" ? "left-0" : "right-0",
 					)}
-					style={{ width: EDGE_PX }}
+					style={{ width: handle }}
 					onPointerDown={(e) => press(e, edge)}
 				/>
 			))}
@@ -203,8 +206,8 @@ function ClipView({
 					className="absolute top-0 z-20 size-3 cursor-pointer rounded-full border border-accent bg-background"
 					style={
 						side === "in"
-							? { left: Math.max(EDGE_PX, fadeIn) }
-							: { right: Math.max(EDGE_PX, fadeOut) }
+							? { left: Math.max(handle, fadeIn) }
+							: { right: Math.max(handle, fadeOut) }
 					}
 					onPointerDown={(e) => {
 						e.stopPropagation();
@@ -368,6 +371,8 @@ export default function Timeline(): ReactNode {
 	};
 
 	const seek = (event: React.MouseEvent<HTMLElement>): void => {
+		// A click on a clip comes up here too: it selects the clip and moves nothing.
+		if (event.target !== event.currentTarget) return;
 		const left = event.currentTarget.getBoundingClientRect().left;
 		const at = pxToSamples(event.clientX - left, rate, zoom);
 		store.getState().setPlayhead(at);
