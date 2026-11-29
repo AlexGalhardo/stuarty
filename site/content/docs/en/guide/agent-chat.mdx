@@ -28,6 +28,18 @@ The agent edits through Stuarty's own MCP server, with a token that reaches only
 
 Only a person in the app can connect, change or remove an agent. The local token, an API key, the CLI and the agent itself are refused, because a profile is a command that runs on the machine. On a server, only an administrator can do it; a member is asked to ask one.
 
+## Chat with a provider you already connected
+
+You do not need a program on your machine. If you connected OpenAI or Anthropic with an API key, or OpenRouter with a key or its sign-in (see [AI providers](/docs/guide/ai-providers)), the chat can run over that connection, on your own computer.
+
+1. On **Connections**, the card **Use in chat** lists the connections that can run a chat, by the name you gave them. It also lists the ones that cannot, with the reason: a ChatGPT sign-in cannot run a chat with Stuarty's tools, and a server shared on a network offers no provider chat. **Open the chat** opens this panel. It starts nothing, approves nothing and asks nothing of a provider.
+2. In the panel, pick the connection and one of its models (a model that cannot use tools is not listed), give the agent a name, and choose **Connect the agent**. No path is typed.
+3. Choose the project and a **Budget for this chat**, then **Start a conversation**. The budget is a request in **Approvals**: nothing is sent to the provider until you approve it, and the chat stops when the budget is used up. The panel shows **Budget left** after each answer.
+
+What the conversation sends to the provider is the messages and what the tools read of the project, so read the note the panel shows. A call that only reads runs at once. A call that changes something waits for you in the panel (**Allow once** or **Reject**), and a publication or a costly generation always waits in Approvals. **Stop** cancels the request that is in flight, and when a turn ends because of a limit, the panel says why in plain words (the budget, the steps, the time, a refused key).
+
+This has been tested against a fake provider on your own machine, not against a real account.
+
 ## A conversation
 
 1. Pick the project and the agent, then **Start a conversation**. Nothing is sent to the agent until you write: opening the panel costs you no usage.

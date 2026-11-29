@@ -493,6 +493,14 @@ The types named in the tables of the operations. The arguments of each editing c
 | `id` | `string` | no |  |
 | `label` | `string` | no |  |
 
+### ChatRefusal
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | no |  |
+| `label` | `string` | no |  |
+| `reason` | `string` | no |  |
+
 ### ChatSession
 
 | Name | Type | Required | Description |
@@ -1268,6 +1276,16 @@ The types named in the tables of the operations. The arguments of each editing c
 | `image_id` | `string` | no |  |
 | `layer_id` | `string` | no |  |
 | `revision` | `integer (int64)` | no |  |
+
+### ImageBounds
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `max_count` | `integer` | no |  |
+| `max_side` | `integer` | no |  |
+| `min_side` | `integer` | no |  |
+| `prompt_chars` | `integer` | no |  |
+| `sizes` | array of `string` | no |  |
 
 ### ImageCheckpointListResult
 
@@ -2122,6 +2140,14 @@ The types named in the tables of the operations. The arguments of each editing c
 | `speech_to_noise_db` | `number (double)` or `null` | no |  |
 | `true_peak_dbtp` | `number (double)` or `null` | no |  |
 
+### ModelLimits
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `image` | [`ImageBounds`](/docs/api/schemas#imagebounds) or `any` or `null` or `null` | no |  |
+| `video` | [`VideoBounds`](/docs/api/schemas#videobounds) or `any` or `null` or `null` | no |  |
+| `voice` | [`VoiceBounds`](/docs/api/schemas#voicebounds) or `any` or `null` or `null` | no |  |
+
 ### ModelView
 
 | Name | Type | Required | Description |
@@ -2129,6 +2155,7 @@ The types named in the tables of the operations. The arguments of each editing c
 | `capability` | `string` | no |  |
 | `context_tokens` | `integer` | no |  |
 | `id` | `string` | no |  |
+| `limits` | [`ModelLimits`](/docs/api/schemas#modellimits) or `any` or `null` or `null` | no |  |
 | `name` | `string` | no |  |
 | `no_tools` | `boolean` | no |  |
 | `output_tokens` | `integer` | no |  |
@@ -2819,6 +2846,7 @@ The types named in the tables of the operations. The arguments of each editing c
 | --- | --- | --- | --- |
 | `capabilities` | array of `string` | no |  |
 | `chat_connections` | array of [`ChatConnection`](/docs/api/schemas#chatconnection) | no |  |
+| `chat_refused` | array of [`ChatRefusal`](/docs/api/schemas#chatrefusal) | no |  |
 | `connections` | array of `string` | no |  |
 | `credential_kinds` | array of `string` | no |  |
 | `default_endpoint` | `string` | no |  |
@@ -4474,6 +4502,23 @@ The types named in the tables of the operations. The arguments of each editing c
 | `fps` | `integer` | no |  |
 | `samples` | `integer` | no |  |
 | `track` | `string` | no |  |
+
+### VideoBounds
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `aspects` | array of `string` | no |  |
+| `first_frame` | `boolean` | no |  |
+| `max_seconds` | `integer` | no |  |
+| `min_seconds` | `integer` | no |  |
+| `prompt_chars` | `integer` | no |  |
+
+### VoiceBounds
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `formats` | array of `string` | no |  |
+| `text_chars` | `integer` | no |  |
 
 ### VoiceListResult
 

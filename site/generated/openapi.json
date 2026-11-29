@@ -1325,6 +1325,21 @@
         },
         "type": "object"
       },
+      "ChatRefusal": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "x-untrusted": true
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ChatSession": {
         "properties": {
           "budget_currency": {
@@ -3209,6 +3224,29 @@
           "revision": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ImageBounds": {
+        "properties": {
+          "max_count": {
+            "type": "integer"
+          },
+          "max_side": {
+            "type": "integer"
+          },
+          "min_side": {
+            "type": "integer"
+          },
+          "prompt_chars": {
+            "type": "integer"
+          },
+          "sizes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -5871,6 +5909,41 @@
         },
         "type": "object"
       },
+      "ModelLimits": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageBounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoBounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VoiceBounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ModelView": {
         "properties": {
           "capability": {
@@ -5881,6 +5954,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -8068,6 +8151,12 @@
           "chat_connections": {
             "items": {
               "$ref": "#/components/schemas/ChatConnection"
+            },
+            "type": "array"
+          },
+          "chat_refused": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRefusal"
             },
             "type": "array"
           },
@@ -12220,6 +12309,43 @@
           },
           "track": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VideoBounds": {
+        "properties": {
+          "aspects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "first_frame": {
+            "type": "boolean"
+          },
+          "max_seconds": {
+            "type": "integer"
+          },
+          "min_seconds": {
+            "type": "integer"
+          },
+          "prompt_chars": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "VoiceBounds": {
+        "properties": {
+          "formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text_chars": {
+            "type": "integer"
           }
         },
         "type": "object"
