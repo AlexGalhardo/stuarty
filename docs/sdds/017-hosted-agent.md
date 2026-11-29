@@ -306,13 +306,13 @@ Constants of the code, like those of section 4; none is a variable (D-164 questi
 | tool steps per turn | 25 (a step is one model request that returns tool calls; the person may lower it for a session, never raise it) | the turn ends, reason `step_limit` |
 | wall time of a turn | 15 minutes, as section 4 | the request in flight is cancelled and the turn ends, reason `time_limit` |
 | a tool result sent to the model | 32 KiB, the rest cut and marked | the cut is marked in the result |
-| history sent to the model | within the context of the model (the catalogue says, SDD-016 section 3); older tool results are dropped first | when the history cannot fit even with no old result, the turn ends, reason `context_full` |
+| history sent to the model | within the context of the model (the catalogue says, SDD-016 section 3; 128,000 tokens when it does not); the oldest tool results are replaced by a mark first, only in what is sent, and never those of the last step | when the history cannot fit even with no old result, the turn ends, reason `context_full` |
 | model requests in flight | one per session | a message while a turn runs is `E_INVALID_STATE` `busy`, as section 5 |
 | the cost of a request | estimated before, checked against the ceilings (SDD-015 section 6) and against what remains of the session budget | the turn ends, reason `cost_ceiling` or `budget_exhausted` |
 
 The limits of section 4 about flood, idle time, the life of a session, 4 live sessions and one per project apply as they are. A provider session starts no process, so the limits of the process and of the start (30 seconds) are replaced by the time limit of the first request.
 
-A cancel (`ChatCancel`) cancels the request in flight. A `tools/call` already in flight is left to finish or fail on the server, since an operation cannot be interrupted half way; no further call is made.
+A cancel (`ChatCancel`) cancels the request in flight. A `tools/call` already in flight is left to finish or fail on the server, since an operation cannot be interrupted half way; no further call is made, and the turn ends when that call returns. Every call of the step that did not run still gets a result that says so, since a provider refuses a history with a call that has none. The session token is issued when the budget is approved and the session opens, so its 8 hours do not run while the person decides.
 
 ### 14.4 Events and consent
 

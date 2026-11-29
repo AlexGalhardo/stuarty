@@ -122,6 +122,49 @@ describe("the chat in a session that is not a person's (VV-331)", () => {
 	});
 });
 
+// Epic 107: before the first message of a provider session the person reads where the content goes, what is left of
+// the budget, and can turn the confirmations off for that session only (ADR-0054 items 6, 7 and 10).
+describe("a session on a connected provider", () => {
+	function drawWith(over: Partial<ChatSession>): string {
+		const on = {
+			...chat,
+			session: { ...session, state: "idle", ...over },
+			events: [],
+		} as unknown as ChatPanelState;
+		return renderToString(
+			<I18nProvider messages={messages} locale="en" locales={["en", "pt-BR"]}>
+				<SessionProvider session={{ privileged: true, mode: "local" }}>
+					<ChatConversation
+						chat={on}
+						composerRef={createRef<HTMLTextAreaElement>()}
+					/>
+				</SessionProvider>
+			</I18nProvider>,
+		);
+	}
+
+	test("says the model, where the content goes and the budget left, with the switch off", () => {
+		const html = drawWith({
+			mode: "api_key",
+			model: "vendor/model-x",
+			budget_left_micros: 750_000,
+			budget_currency: "USD",
+		});
+		expect(html).toContain("vendor/model-x");
+		expect(html).toContain("are sent to the provider of this connection");
+		expect(html).toContain("Budget left: $0.75");
+		const box = /<input[^>]*type="checkbox"[^>]*>/.exec(html)?.[0] ?? "";
+		expect(box).not.toBe("");
+		expect(box).not.toContain("checked");
+	});
+
+	test("a local agent has none of it", () => {
+		expect(drawWith({ mode: "local_acp" })).not.toContain(
+			"chat-provider-session",
+		);
+	});
+});
+
 describe("the starter prompts follow the kind of the project (D-134)", () => {
 	function drawIdle(kind: string | undefined, said = false): string {
 		const idle = {

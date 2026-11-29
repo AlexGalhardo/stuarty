@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { PersonOnlyNote, useSession } from "@/lib/session";
-import { parseMicros } from "../approval/money";
+import { formatMoney, parseMicros } from "../approval/money";
 import ActivityStrip from "./ActivityStrip";
 import ChatEventView from "./ChatEventView";
 import { canSend, isBusy, isVisible, openRequests } from "./chatState";
@@ -46,6 +46,8 @@ export default function ChatConversation({
 	const [text, setText] = useState("");
 	const [profile, setProfile] = useState("");
 	const [budget, setBudget] = useState("1");
+	const [autoEditsOf, setAutoEditsOf] = useState<string | null>(null);
+	const locale = useLocale();
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const log = useRef<HTMLDivElement | null>(null);
 	const stuck = useRef(true);
@@ -60,6 +62,10 @@ export default function ChatConversation({
 	const chosen =
 		profile !== "" && names.includes(profile) ? profile : (names[0] ?? "");
 	const live = session?.live === true;
+	const onProvider = session?.mode === "api_key" || session?.mode === "oauth";
+	// the switch is of one session: another one starts with it off
+	const sessionId = session?.id ?? null;
+	const autoEdits = sessionId !== null && autoEditsOf === sessionId;
 	// a provider profile starts a session that waits for the approval of its budget (SDD-015 section 12)
 	const providerChosen =
 		profiles?.profiles.some(
@@ -83,7 +89,7 @@ export default function ChatConversation({
 		const message = text.trim();
 		if (message === "" || !canSend(state) || chat.busy) return;
 		setText("");
-		await chat.send(message);
+		await chat.send(message, onProvider ? autoEdits : undefined);
 	};
 
 	const onKey = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -267,6 +273,50 @@ export default function ChatConversation({
 					</>
 				)}
 			</p>
+			{session !== null && onProvider && (
+				<div
+					className="flex flex-col gap-1 text-xs text-text-muted"
+					data-testid="chat-provider-session"
+				>
+					<p>
+						<UntrustedText>
+							{t("ui.chat.session_provider", { model: session.model ?? "" })}
+						</UntrustedText>{" "}
+						{t("ui.chat.provider_privacy")}
+					</p>
+					{session.budget_currency !== undefined && (
+						<p>
+							{t("ui.chat.budget_left", {
+								amount: formatMoney(
+									{
+										micros: session.budget_left_micros ?? 0,
+										currency: session.budget_currency,
+									},
+									locale,
+								),
+							})}
+						</p>
+					)}
+					{live && (
+						<label
+							htmlFor={`${ids}-auto-edits`}
+							className="flex items-center gap-2"
+						>
+							<input
+								id={`${ids}-auto-edits`}
+								type="checkbox"
+								checked={autoEdits}
+								disabled={!privileged}
+								aria-describedby={personOnly}
+								onChange={(event) =>
+									setAutoEditsOf(event.target.checked ? session.id : null)
+								}
+							/>
+							{t("ui.chat.edits_auto_label")}
+						</label>
+					)}
+				</div>
+			)}
 			<FailureNote failure={chat.failure} />
 			{session !== null && <ActivityStrip activity={chat.activity} />}
 			<div

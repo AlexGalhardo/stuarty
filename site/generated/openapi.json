@@ -5863,6 +5863,9 @@
             "type": "string",
             "x-untrusted": true
           },
+          "no_tools": {
+            "type": "boolean"
+          },
           "output_tokens": {
             "type": "integer"
           },
