@@ -7,6 +7,9 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/service"
+	"github.com/AlexGalhardo/stuarty/web/app/jobs"
+
+	"github.com/AlexGalhardo/vukem/queue"
 )
 
 // The queue ends a run at a deadline of its own (SDD-005 section 14.1). A generation waits at a provider for up to 10
@@ -22,18 +25,18 @@ const (
 )
 
 // messageOf is the queue and the deadline the queue stored for the message of a job.
-func messageOf(t *testing.T, m *mediaEnv, jobID string) (queue string, limit time.Duration) {
+func messageOf(t *testing.T, m *mediaEnv, jobID string) (name string, limit time.Duration) {
 	t.Helper()
 
 	var ms int64
 
 	err := m.store.DB().QueryRowContext(context.Background(),
-		"SELECT queue, timeout_ms FROM queue_jobs WHERE payload LIKE ?", "%"+jobID+"%").Scan(&queue, &ms)
+		"SELECT queue, timeout_ms FROM queue_jobs WHERE payload LIKE ?", "%"+jobID+"%").Scan(&name, &ms)
 	if err != nil {
 		t.Fatalf("the message of %s: %v", jobID, err)
 	}
 
-	return queue, time.Duration(ms) * time.Millisecond
+	return name, time.Duration(ms) * time.Millisecond
 }
 
 func durable(c *mediaCfg) { c.durable = true }
@@ -50,12 +53,12 @@ func TestQueueDeadline_AGenerationIsGivenMoreTimeThanItsLongestWait(t *testing.T
 
 		job := r.start(1)
 
-		queue, limit := messageOf(t, r.mediaEnv, job.JobID)
+		name, limit := messageOf(t, r.mediaEnv, job.JobID)
 		if limit < imageRunNeeds {
 			t.Errorf(
 				"an image job has %v on the %q queue, want at least %v: its wait is 10 minutes",
 				limit,
-				queue,
+				name,
 				imageRunNeeds,
 			)
 		}
@@ -69,12 +72,12 @@ func TestQueueDeadline_AGenerationIsGivenMoreTimeThanItsLongestWait(t *testing.T
 
 		job := v.approved()
 
-		queue, limit := messageOf(t, v.mediaEnv, job.JobID)
+		name, limit := messageOf(t, v.mediaEnv, job.JobID)
 		if limit < videoRunNeeds {
 			t.Errorf(
 				"a video job has %v on the %q queue, want at least %v: its wait is 30 minutes",
 				limit,
-				queue,
+				name,
 				videoRunNeeds,
 			)
 		}
@@ -154,5 +157,58 @@ func TestQueueDeadline_AVideoThatOutlastsTheDeadlineIsStoppedAndRecorded(t *test
 				t.Errorf("submissions = %d, want 1", n)
 			}
 		})
+	}
+}
+
+// A generation that an earlier version approved has its message on the queue of the short jobs, with the 2 minutes
+// it had, and it is still delivered: the job runs, once (SDD-005 section 14.9).
+func TestQueueDeadline_AMessageOfAnEarlierVersionStillRunsItsJob(t *testing.T) {
+	t.Parallel()
+
+	v := newVideoEnvIn(t, false, nil, durable)
+	job := v.approved()
+
+	if err := v.queue.DispatchKind(
+		context.Background(),
+		service.QueueKindFrame,
+		jobs.Payload{JobID: job.JobID},
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	if name, limit := messageOf(t, v.mediaEnv, job.JobID); name != jobs.QueueDefault || limit != jobs.FrameTimeout {
+		t.Fatalf(
+			"the message of the earlier version is %v on %q, want %v on %q",
+			limit,
+			name,
+			jobs.FrameTimeout,
+			jobs.QueueDefault,
+		)
+	}
+
+	v.hold.Store(false)
+
+	ctx, stop := context.WithCancel(context.Background())
+	worked := make(chan error, 1)
+
+	go func() {
+		worked <- v.queue.Work(ctx, queue.WorkOptions{
+			Queues: jobs.Queues, Concurrency: 4, Sleep: 10 * time.Millisecond, StopTimeout: 5 * time.Second,
+		})
+	}()
+
+	defer func() {
+		stop()
+		<-worked
+	}()
+
+	eventually(t, "the job to end", func() bool { return v.job(job.JobID).State == service.JobSucceeded })
+
+	if n := v.maker.submits.Load(); n != 1 {
+		t.Errorf("submissions = %d, want 1", n)
+	}
+
+	if n := v.spent(); n != 2_000_000 {
+		t.Errorf("spent = %d, want the estimate once", n)
 	}
 }
