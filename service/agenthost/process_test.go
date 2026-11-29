@@ -957,8 +957,9 @@ func readPidWithin(path string, limit time.Duration, onNotReady func()) (int, er
 
 	for {
 		raw, err := os.ReadFile(path)
-		if err == nil && len(strings.TrimSpace(string(raw))) > 0 {
-			pid, convErr := strconv.Atoi(strings.TrimSpace(string(raw)))
+		text := strings.TrimSpace(string(raw))
+		if err == nil && text != "" {
+			pid, convErr := strconv.Atoi(text)
 			if convErr != nil {
 				return 0, fmt.Errorf("not a pid: %w", convErr)
 			}
@@ -971,7 +972,11 @@ func readPidWithin(path string, limit time.Duration, onNotReady func()) (int, er
 		}
 
 		if time.Now().After(end) {
-			return 0, fmt.Errorf("not ready within %v (%v)", limit, err)
+			if err == nil {
+				return 0, fmt.Errorf("the file was still empty after %v", limit)
+			}
+
+			return 0, fmt.Errorf("the file was still busy after %v: %w", limit, err)
 		}
 
 		if onNotReady != nil {
