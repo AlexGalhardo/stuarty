@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-11-29
+
+### Added
+
+- **web:** Offer a connection for chat on the Connections page and say why one is refused ([ae9bfb0](https://github.com/AlexGalhardo/stuarty/commit/ae9bfb0195377d173d13c1fdbeb5af76a3541d04))
+- **web:** Show what a model accepts in the Generate dialog, from the service ([48ceea5](https://github.com/AlexGalhardo/stuarty/commit/48ceea54e8bb8f211690dc9966b02ff5bb1a6a80))
+
+### Fixed
+
+- **ffmpeg:** Say which FFmpeg was skipped and why, and stop discovery when the caller stops ([2301966](https://github.com/AlexGalhardo/stuarty/commit/230196674cc6419b1aed9f2021dac166bed2868e))
+- **ffmpeg:** Say the right reason of each failed FFmpeg and never keep a stopped start ([0db0c58](https://github.com/AlexGalhardo/stuarty/commit/0db0c58f7a36cf267a4f9cb2e2cbf98b9fbe2390))
+- **core:** Accept before approval only what the adapter of a model sends ([54ce47c](https://github.com/AlexGalhardo/stuarty/commit/54ce47c7852ae20ff8911cfd1129bc315c8511df))
+- **web:** Open the chat setup of the connection picked on Connections ([8ec6e55](https://github.com/AlexGalhardo/stuarty/commit/8ec6e55114482169c3b4a02dc1b85d62e6285354))
+- **core:** Say in the export what the panel says of an unreadable connection ([9795576](https://github.com/AlexGalhardo/stuarty/commit/9795576da21d4051f7cd9ebbad761f32e358ccf4))
+- **ui:** Follow the design system in the chat card and the model reads ([9d41398](https://github.com/AlexGalhardo/stuarty/commit/9d41398d0148a7f920c532698bc269cb71485d67))
+- **ui:** Announce that the models of a connection could not be read ([9333913](https://github.com/AlexGalhardo/stuarty/commit/933391335f91c35d9f95aee92038316062ee0d3f))
+- **store:** Drop the local keys from the backup file itself, whatever its folder is called ([2634cf0](https://github.com/AlexGalhardo/stuarty/commit/2634cf006b2490207a2861ff65620f2c258eac4c))
+- **auth:** Read a key in one form, refuse each at one cost and write it in one transaction ([85ffe4d](https://github.com/AlexGalhardo/stuarty/commit/85ffe4d743a8c137e17965f4a2cd7656c553c8d8))
+- **http:** Check who manages keys before the body and take a key from one header ([22e2c5a](https://github.com/AlexGalhardo/stuarty/commit/22e2c5a4aa5248a6badde6388a534d3b40cf69f7))
+
+### Security
+
+- **security:** Specify the API keys of local mode and its threats T-300 to T-309 ([a6ec8dc](https://github.com/AlexGalhardo/stuarty/commit/a6ec8dc61801f36c7e9219dd739525c3da3ce712))
+- **security:** Accept API keys of the installation in local mode ([6e21eee](https://github.com/AlexGalhardo/stuarty/commit/6e21eeebc2acb487639cc87b8ed7a1241d220a89))
+
 ## [0.64.0] - 2026-11-29
 
 ### Added
@@ -3118,7 +3143,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.65.0...HEAD
+[0.65.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...v0.63.0
 [0.62.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.61.0...v0.62.0
