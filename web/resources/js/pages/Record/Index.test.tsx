@@ -415,6 +415,7 @@ describe("the record page", () => {
 			recording: rec({
 				state: "ready",
 				review: "pending",
+				project: { name: "Screen recording", standalone: true },
 				duration_ms: 134_000,
 				tracks: [
 					{ kind: "screen", start_ms: 0, duration_ms: 1, bytes: 1 },
@@ -437,6 +438,145 @@ describe("the record page", () => {
 		expect(html).toContain("2:14");
 		expect(html).toContain("Screen, Webcam");
 		expect(html).toContain('data-record-add=""');
+	});
+
+	// nothing has answered here yet, so the list of projects is still loading in each of these
+	describe("the project of a take is the one the service names", () => {
+		const addButton = (html: string): string =>
+			html.match(/<button[^>]*data-record-add=""[^>]*>/)?.[0] ?? "";
+		const inProject = {
+			project_id: "prj_0000000055",
+			project: { name: "Launch video", standalone: false },
+		};
+
+		test("a real project is named in the review while the list loads", () => {
+			state.flow = flowOf({
+				step: "review",
+				recording: rec({ review: "pending", ...inProject }),
+			});
+			const html = draw();
+			expect(html).toContain("Launch video");
+			expect(html).not.toContain(en.ui.record.standalone);
+			expect(html).toContain(en.ui.record.review_confirm);
+			expect(addButton(html)).not.toBe("");
+			expect(addButton(html)).not.toContain('disabled=""');
+		});
+
+		test.each(["en", "pt-BR"] as const)(
+			"a project the service could not read is never a session, and cannot be confirmed (%s)",
+			(locale) => {
+				state.flow = flowOf({
+					step: "review",
+					recording: rec({ review: "pending", project_id: "prj_0000000055" }),
+				});
+				const html = draw(locale);
+				const text = (locale === "en" ? en : ptBR).ui.record;
+				expect(html).not.toContain(text.standalone);
+				expect(html).toContain("prj_0000000055");
+				expect(html).toContain("data-record-check-again");
+				expect(addButton(html)).toContain('disabled=""');
+			},
+		);
+
+		test("the recent takes, the kept ones and the title of a capture name it too", () => {
+			const take = rec({ recording_id: "rec_0000000001", ...inProject });
+			state.flow = flowOf(browserView, { recent: [take] });
+			expect(draw().split("data-record-take=")[1]).toContain("Launch video");
+
+			state.flow = flowOf({
+				...browserView,
+				kept: [
+					{ ...take, review: "dismissed" },
+					rec({ recording_id: "rec_0000000002", review: "dismissed" }),
+				],
+			});
+			const kept = draw().split("data-record-kept-item=");
+			expect(kept[1]).toContain("Launch video");
+			expect(kept[1]).not.toMatch(
+				/<button[^>]*disabled=""[^>]*data-record-kept-add/,
+			);
+			// the second one has no project the page can show
+			expect(kept[2]).toMatch(
+				/<button[^>]*disabled=""[^>]*data-record-kept-add/,
+			);
+
+			state.flow = flowOf({
+				step: "recording",
+				recording: { ...take, state: "recording" },
+			});
+			expect(draw()).toContain("Recording: Launch video");
+		});
+
+		test("a prepared plan says where its take goes before Start", () => {
+			const plan = { source_id: "d1", fps: 30 };
+			state.flow = flowOf({
+				step: "pick",
+				sources: {
+					displays: [
+						{ id: "d1", name: "Display 1", width: 1920, height: 1080 },
+					],
+					windows: [],
+					microphones: [],
+					cameras: [],
+					system_audio: true,
+				},
+				kept: [],
+				prepared: [
+					rec({
+						recording_id: "rec_0000000009",
+						state: "prepared",
+						plan,
+						...inProject,
+					}),
+					rec({ recording_id: "rec_0000000010", state: "prepared", plan }),
+				],
+			});
+			const plans = draw().split("data-record-prepared-item=");
+			expect(plans[1]).toContain("Launch video");
+			expect(plans[1]).not.toMatch(
+				/<button[^>]*disabled=""[^>]*data-record-prepared-start/,
+			);
+			expect(plans[2]).toMatch(
+				/<button[^>]*disabled=""[^>]*data-record-prepared-start/,
+			);
+		});
+
+		test("a proposal of cuts says which project it would change", () => {
+			state.flow = flowOf({
+				...browserView,
+				proposals: [
+					rec({
+						review: "added",
+						...inProject,
+						proposals: [
+							{
+								proposal_id: "prp_0000000001",
+								state: "pending",
+								actor: "agent:claude",
+								created_at: "2026-11-24T00:00:00Z",
+								ranges: [{ from_ms: 0, to_ms: 500, reason: "Silence" }],
+							},
+						],
+					}),
+				],
+			});
+			expect(draw().split("data-record-proposal=")[1]).toContain(
+				"Launch video",
+			);
+		});
+
+		test("markup in the name of a project is shown as text", () => {
+			state.flow = flowOf({
+				step: "review",
+				recording: rec({
+					review: "pending",
+					project: { name: "<b>Launch</b>", standalone: false },
+				}),
+			});
+			const html = draw();
+			expect(html).toContain("&lt;b&gt;Launch&lt;/b&gt;");
+			expect(html).not.toContain("<b>Launch</b>");
+		});
 	});
 
 	test("the layout is chosen from tiles, one radio each", () => {

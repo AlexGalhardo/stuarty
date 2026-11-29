@@ -1,12 +1,14 @@
 import { type ReactNode, useState } from "react";
 
 import { DataList, DataRow } from "@/components/DataRow";
-import { type Option, OptionSelect } from "@/components/OptionSelect";
+import { OptionSelect } from "@/components/OptionSelect";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { Recording } from "../../editor/api/types";
 import { formatClock } from "../../editor/record/recordFlow";
+import { namedProject } from "../../editor/record/recordingProject";
+import { type ProjectChoices, ProjectsNote } from "./Projects";
 
 // The notice a person reads before a take enters a project: agents with access to it can read it (ADR-0051 item 7).
 export function AgentsNotice(): ReactNode {
@@ -24,29 +26,36 @@ export function AgentsNotice(): ReactNode {
 }
 
 // Frame 24d: what the person decides on when the take stops. Every value is the service's, and nothing enters a
-// project until the person confirms. The take of a standalone session can go to a project instead.
+// project until the person confirms. The take of a standalone session can go to a project instead. The confirm sends
+// the project on the screen, and it is off while the page cannot name it (SDD-025 section 21.7).
 export function ReviewTake({
 	recording,
-	projectName,
-	standalone,
 	projects,
 	busy,
 	onConfirm,
+	onCheckAgain,
 	onDismiss,
 	onDelete,
 }: {
 	recording: Recording;
-	// the project the take was made for
-	projectName: string;
-	standalone: boolean;
-	projects: readonly Option[];
+	projects: ProjectChoices;
 	busy: boolean;
-	onConfirm(projectId: string | undefined): void;
+	onConfirm(projectId: string): void;
+	// asks the service for the take again
+	onCheckAgain(): void;
 	onDismiss(): void;
 	onDelete(): void;
 }): ReactNode {
 	const t = useT();
-	const [target, setTarget] = useState("");
+	// another project the person picked; "" is the one the take is in
+	const [picked, setPicked] = useState("");
+	const own = namedProject(t, recording);
+	// a pick counts only while it is on the screen
+	const choosing = own.standalone && projects.options.length > 0;
+	const target =
+		choosing && projects.options.some((option) => option.value === picked)
+			? picked
+			: "";
 	const tracks = (recording.tracks ?? []).map((track) =>
 		t(`ui.record.track.${track.kind}`),
 	);
@@ -80,25 +89,43 @@ export function ReviewTake({
 						</span>
 					</DataRow>
 					<DataRow label={t("ui.record.review_project")}>
-						{standalone && projects.length > 0 ? (
+						{choosing ? (
 							<div data-record-review-project="">
 								<OptionSelect
 									label={t("ui.record.review_project")}
 									value={target}
 									disabled={busy}
 									options={[
-										{ value: "", label: t("ui.record.standalone") },
-										...projects,
+										{ value: "", label: own.label },
+										...projects.options,
 									]}
-									onChange={setTarget}
+									onChange={setPicked}
 								/>
 							</div>
 						) : (
-							<UntrustedText>{projectName}</UntrustedText>
+							<UntrustedText>{own.label}</UntrustedText>
 						)}
 					</DataRow>
 				</DataList>
 			</div>
+			{own.standalone && <ProjectsNote projects={projects} />}
+			{!own.known && (
+				<div className="grid justify-items-start gap-2">
+					<p role="alert" className="text-sm">
+						{t("ui.record.unknown_project_note")}
+					</p>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						disabled={busy}
+						data-record-check-again=""
+						onClick={onCheckAgain}
+					>
+						{t("ui.record.check_again")}
+					</Button>
+				</div>
+			)}
 			{recording.dropped > 0 && (
 				<p className="text-sm text-text-muted">
 					{t("ui.editor.record.review_dropped", { count: recording.dropped })}
@@ -126,12 +153,14 @@ export function ReviewTake({
 				</Button>
 				<Button
 					type="button"
-					disabled={busy}
+					disabled={busy || !own.known}
 					data-record-add=""
-					onClick={() => onConfirm(target === "" ? undefined : target)}
+					onClick={() =>
+						onConfirm(target === "" ? recording.project_id : target)
+					}
 				>
 					{t(
-						standalone && target === ""
+						own.standalone && target === ""
 							? "ui.record.review_keep"
 							: "ui.record.review_confirm",
 					)}

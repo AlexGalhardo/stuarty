@@ -32,6 +32,7 @@ import {
 	NO_EXTRAS,
 	needsDecision,
 } from "../../editor/record/recordFlow";
+import { namedProject } from "../../editor/record/recordingProject";
 import {
 	type RecordFlow,
 	useRecordFlow,
@@ -39,6 +40,7 @@ import {
 import { useDeviceCheck } from "./MediaChecks";
 import { PolishTake, StyleControls, type TakeStyle } from "./PolishTake";
 import { PreparedPlans } from "./Prepared";
+import { useProjects } from "./Projects";
 import { ReviewTake } from "./ReviewTake";
 import {
 	BrowserSetup,
@@ -57,50 +59,16 @@ import {
 } from "./StudioLive";
 import { BrowserNotes, SystemFacts } from "./SystemFacts";
 
-type Client = ReturnType<typeof createClient>;
-
 const CARD = "grid gap-3 rounded-lg border border-border bg-surface p-4";
 const COUNTDOWN_SECONDS = 3;
-const PAGE_OF_PROJECTS = 100;
-
-// Every project of the person, page by page; null until the first answer.
-function useProjects(client: Client): Option[] | null {
-	const [projects, setProjects] = useState<Option[] | null>(null);
-	useEffect(() => {
-		let active = true;
-		const read = async (): Promise<void> => {
-			const all: Option[] = [];
-			let cursor: string | undefined;
-			do {
-				const page = await client.listProjects({
-					limit: PAGE_OF_PROJECTS,
-					...(cursor === undefined ? {} : { cursor }),
-				});
-				all.push(
-					...page.projects.map((p) => ({
-						value: p.id,
-						label: p.name,
-					})),
-				);
-				cursor = page.next_cursor ?? undefined;
-			} while (active && cursor !== undefined);
-			if (active) setProjects(all);
-		};
-		void read().catch(() => undefined);
-		return () => {
-			active = false;
-		};
-	}, [client]);
-	return projects;
-}
 
 export default function Index(): ReactNode {
 	const t = useT();
 	const client = useMemo(() => createClient(apiTransport), []);
 	const projects = useProjects(client);
-	const projectList = projects ?? [];
-	// "" is a standalone session: the take needs no project (SDD-025 section 21.1)
+	// "" is a new standalone session: the take needs no project (SDD-025 section 21.1)
 	const [destination, setDestination] = useState("");
+	const [adjusted, setAdjusted] = useState<Option | null>(null);
 	const flow = useRecordFlow(
 		client,
 		destination === "" ? undefined : destination,
@@ -135,12 +103,6 @@ export default function Index(): ReactNode {
 	const setup = view.step === "pick" || view.step === "browser";
 	const counting = flow.countdown ?? null;
 	useUnsavedGuard(live !== null, t("ui.record.leave"));
-
-	const nameOf = (id: string): string =>
-		projectList.find((project) => project.value === id)?.label ??
-		t("ui.record.standalone");
-	const isSession = (id: string): boolean =>
-		projects !== null && !projects.some((project) => project.value === id);
 
 	const ready =
 		view.step === "pick"
@@ -182,7 +144,9 @@ export default function Index(): ReactNode {
 				events: plan.events === true,
 			},
 		});
-		setDestination(isSession(recording.project_id) ? "" : recording.project_id);
+		const target = namedProject(t, recording);
+		setAdjusted({ value: recording.project_id, label: target.label });
+		setDestination(target.standalone ? "" : recording.project_id);
 		document.getElementById(SETUP_FORM)?.scrollIntoView({ block: "start" });
 	}
 
@@ -197,7 +161,16 @@ export default function Index(): ReactNode {
 
 	const destinationField = {
 		value: destination,
-		options: [{ value: "", label: t("ui.record.standalone") }, ...projectList],
+		options: [
+			{ value: "", label: t("ui.record.standalone") },
+			// the project of an adjusted plan is chosen also when the list does not have it
+			...(adjusted !== null &&
+			adjusted.value === destination &&
+			!projects.options.some((option) => option.value === adjusted.value)
+				? [adjusted]
+				: []),
+			...projects.options,
+		],
 		onChange: setDestination,
 	};
 	const take = view.step === "added" ? view.recording : null;
@@ -218,9 +191,11 @@ export default function Index(): ReactNode {
 				title={
 					live === null
 						? t("ui.record.title")
-						: t("ui.record.live_title", {
-								project: nameOf(live.facts?.project_id ?? destination),
-							})
+						: live.facts === null
+							? t("ui.record.state.recording")
+							: t("ui.record.live_title", {
+									project: namedProject(t, live.facts).label,
+								})
 				}
 				description={
 					live !== null
@@ -300,14 +275,15 @@ export default function Index(): ReactNode {
 					<ReviewTake
 						key={view.recording.recording_id}
 						recording={view.recording}
-						projectName={nameOf(view.recording.project_id)}
-						standalone={isSession(view.recording.project_id)}
-						projects={projectList}
+						projects={projects}
 						busy={flow.busy}
 						onConfirm={(projectId) => {
 							setFresh(view.recording.recording_id);
 							void flow.confirm(undefined, projectId);
 						}}
+						onCheckAgain={() =>
+							void flow.openTake?.(view.recording.recording_id)
+						}
 						onDismiss={() => void flow.dismiss()}
 						onDelete={() => void flow.remove()}
 					/>
@@ -318,7 +294,7 @@ export default function Index(): ReactNode {
 					<Decided notice={flow.notice} />
 					{needsDecision(take) && (
 						<section className={CARD}>
-							<ProposalList recordings={[take]} flow={flow} />
+							<ProposalList recordings={[take]} flow={flow} studio />
 						</section>
 					)}
 					<PolishTake
@@ -328,7 +304,7 @@ export default function Index(): ReactNode {
 						style={style}
 						setStyle={setStyle}
 						fresh={fresh === take.recording_id}
-						projects={projectList}
+						projects={projects}
 						attach={(projectId) => attach(take.recording_id, projectId)}
 						onReset={() => {
 							setFresh(null);
@@ -446,7 +422,7 @@ export default function Index(): ReactNode {
 									key="teleprompter"
 									script={script}
 									setScript={setScript}
-									projects={projectList}
+									projects={projects.options}
 								/>
 							)}
 						</div>
@@ -459,7 +435,6 @@ export default function Index(): ReactNode {
 			<RecentTakes
 				flow={flow}
 				busy={live !== null || flow.busy}
-				nameOf={nameOf}
 				onOpen={(id) => {
 					setFresh(null);
 					void flow.openTake?.(id);
@@ -539,12 +514,10 @@ function TeleprompterCard({
 function RecentTakes({
 	flow,
 	busy,
-	nameOf,
 	onOpen,
 }: {
 	flow: RecordFlow;
 	busy: boolean;
-	nameOf(id: string): string;
 	onOpen(id: string): void;
 }): ReactNode {
 	const t = useT();
@@ -577,7 +550,9 @@ function RecentTakes({
 								<p className="text-sm tabular-nums text-text-muted">
 									{kind} · {formatClock(recording.duration_ms)} ·{" "}
 									{t(`ui.record.state.${recording.state}`)} ·{" "}
-									<UntrustedText>{nameOf(recording.project_id)}</UntrustedText>
+									<UntrustedText>
+										{namedProject(t, recording).label}
+									</UntrustedText>
 								</p>
 							</div>
 							{recording.state === "ready" && (

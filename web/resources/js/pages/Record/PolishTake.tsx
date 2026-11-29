@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { type Failure, FailureNote, failureOf } from "@/components/Failure";
 import { FieldLabel } from "@/components/FieldHelp";
-import type { Option } from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { ApiClient } from "../../editor/api/client";
@@ -25,6 +24,7 @@ import {
 } from "../../editor/commands/builders";
 import { PromoteProjectForm } from "../../editor/layout/PromoteProjectDialog";
 import { AttachTake } from "./AttachTake";
+import type { ProjectChoices } from "./Projects";
 
 export interface TakeStyle {
 	layout: Layout;
@@ -203,7 +203,7 @@ export function PolishTake({
 	style: TakeStyle;
 	setStyle(value: TakeStyle): void;
 	fresh: boolean;
-	projects: readonly Option[];
+	projects: ProjectChoices;
 	attach(projectId: string): Promise<void>;
 	onReset(): void;
 }): ReactNode {
