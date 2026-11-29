@@ -124,9 +124,9 @@ Five operations on `service.Service`, in `service/connection_ops.go`:
 | --- | --- | --- |
 | `ConnectionList` | read | `connections`: the records of section 2, oldest first |
 | `ConnectionGet` | read | one record; `E_CONNECTION_NOT_FOUND` for an unknown id |
-| `ConnectionCreate` | admin | the record created. The request carries `kind`, `label`, `endpoint`, `hosts` (optional), `accepts` and `secret` (1 to 16384 bytes); the secret goes into the vault and is not in the result |
+| `ConnectionCreate` | admin | the record created. The request carries `kind`, `label`, `endpoint`, `hosts` (optional; left out for an AI provider, it is the hosts the provider documents for its files, SDD-016 section 2.5), `accepts` and `secret` (1 to 16384 bytes); the secret goes into the vault and is not in the result |
 | `ConnectionRemove` | admin | the record removed. Deletes the vault entry first, then the row; the next request through the connection fails |
-| `ConnectionTest` | admin | `ok`, `status` and a `message` made of the response body as untrusted text (SDD-007 section 8); the request goes through the gate. A session of the UI (a person at the browser, or the local session opened without the launcher secret, actor `local:ui`) gets the cleaned text with no `untrusted_media_text` envelope, because the page draws it as text; every other caller (the CLI token, a key) gets the block (VV-322) |
+| `ConnectionTest` | admin | `ok`, `status` (0 with `ok` true when a provider has no check that costs nothing and no request was made: the credential was not checked, SDD-016 section 2.5) and a `message` made of the response body as untrusted text (SDD-007 section 8); the request goes through the gate. A session of the UI (a person at the browser, or the local session opened without the launcher secret, actor `local:ui`) gets the cleaned text with no `untrusted_media_text` envelope, because the page draws it as text; every other caller (the CLI token, a key) gets the block (VV-322) |
 
 `ConnectionCreate` and `ConnectionRemove` are audited (SDD-005 table `audit`) with the actor, the id, the kind and the label; the secret is never an audit field. `ConnectionTest` records `last_used_at`.
 

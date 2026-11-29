@@ -29,8 +29,8 @@ Two rules keep the cost in your hands:
 
 **Connections** shows one card for each AI provider, with the status **Connected** or **Not connected**, a link to where to find the key, and these actions:
 
-- **Save the key** connects it with an API key (stored encrypted, never shown again); **Sign in with ChatGPT** or **Sign in with OpenRouter** connect without a key to copy.
-- **Check the key** tests it, and **Show the models** lists what the provider offers, with the limits of each and its price.
+- **Connect with an API key** opens a form, and **Save the key** connects the provider (the key is stored encrypted and never shown again); **Sign in with ChatGPT** or **Sign in with OpenRouter** connect without a key to copy.
+- **Check the key** tests it, or says that the key was not checked when the provider has no check that costs nothing, and **Show the models** lists what the provider offers, with the limits of each and its price.
 - **Set the price** saves the price of a model, and the card shows what was **Spent today**.
 - A sign-in that the provider no longer accepts says **Needs sign-in**; nothing was deleted, and **Sign in again** fixes it.
 
@@ -100,11 +100,11 @@ stuarty video:generate --project prj_7k2m9x4q1b --connection con_0123456789 --mo
 
 Nine more services can be connected with your own key: **Higgsfield**, **fal.ai**, **Replicate**, **Runway**, **Luma**, **Black Forest Labs (FLUX)**, **Ideogram**, **Recraft** and **ElevenLabs**. On **Connections**, the filter above the cards shows only the ones that make text, images, video or voice. Each card is connected, tested, priced and approved exactly like the others: the price is shown before anything runs, and nothing is sent to a provider until you approve it or a rule you wrote does.
 
-- **Hosts of the generated files.** A provider answers with the address of the file it made. Stuarty fetches it only from a host the connection lists, without your key, and never follows a redirect. The card fills in the hosts the provider documents; for some (Higgsfield, Runway, Luma, Black Forest Labs, Replicate's subdomains) the documentation names no exact host, so if a generation ends with a message about a destination, add the host to the field **Hosts of the generated files** (or in **All connections**) and try again.
+- **Hosts of the generated files.** A provider answers with the address of the file it made. Stuarty fetches it only from a host the connection lists, without your key, and never follows a redirect. A new connection lists the hosts the provider documents. For some providers (Higgsfield, Runway, Luma, Black Forest Labs, Replicate's subdomains) the documentation names no exact host, so your first generation stops with a message that names the host. Check that the host belongs to the provider. Then connect the provider again, with that host in **Hosts of the generated files**, remove the old connection in **All connections** and generate again. The provider may have charged for the first file, so Stuarty counts its cost, and that file cannot be recovered. Start with a cheap generation.
 - **Higgsfield** takes a pair: paste `key id:key secret`.
 - **Prices.** None is built in. Read the price on the provider's page and enter it for the model with **Set the price**; a model with no price is not used.
 - **What is not offered.** A first frame for a video (except Luma), Runway images, retouching with FLUX or Ideogram, Recraft's vector (SVG) output, and Kling, whose documentation could not be read.
-- **Interruptions.** A video keeps its task at the provider, so a restart picks it up and does not pay twice. An image is one request: if the server stops while it runs, the job starts that image again.
+- **Interruptions.** A video keeps its task at the provider, so a restart picks it up and does not pay twice. An image is one request: if the server stops while it runs, the job starts that image again **and the provider can charge you for it twice**. If you cancel an image or a video after it was sent, the provider may still charge for it, so its cost stays counted unless the provider confirms that it is free. An image still waiting after 10 minutes ends with a timeout, and its cost is counted too.
 - **Tested without the services.** These adapters were checked against answers written from each provider's public documentation, not against the real services; the first generation with your own key is the first real check.
 
 ## Quick start
@@ -112,7 +112,7 @@ Nine more services can be connected with your own key: **Higgsfield**, **fal.ai*
 <Tabs>
 <Tab title="Browser or desktop">
 
-1. Open **Connections**, find the provider, and paste your API key under **Save the key**.
+1. Open **Connections**, find the provider, choose **Connect with an API key**, paste your key and choose **Save the key**.
 2. Choose **Show the models**, then **Set the price** for the model you want.
 3. Ask an agent for a text, or run the command in the other tab. Approve it on the **Approvals** page.
 

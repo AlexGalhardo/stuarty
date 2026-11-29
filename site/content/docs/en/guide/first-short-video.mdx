@@ -38,7 +38,7 @@ Each step has the path in the editor and the command that does the same. An agen
    stuarty brief:show --project prj_5k2m9x4q1b
    ```
 
-3. **Connect an AI provider and draft the script.** In the editor, open **Connections**, find the card of your provider, paste your key and choose **Save the key**: it goes into the vault and is never shown again. Then open the script of the project in **Writing**, find **Draft with a model** and choose **Ask for the draft**. A draft costs money, so it first becomes a request in **Approvals**, with the estimate, and waits for you to choose **Approve**. With the command line (the key is read from the standard input, never from an argument):
+3. **Connect an AI provider and draft the script.** In the editor, open **Connections**, find the card of your provider, choose **Connect with an API key**, paste your key and choose **Save the key**: it goes into the vault and is never shown again. Then open the script of the project in **Writing**, find **Draft with a model** and choose **Ask for the draft**. A draft costs money, so it first becomes a request in **Approvals**, with the estimate, and waits for you to choose **Approve**. With the command line (the key is read from the standard input, never from an argument):
 
    ```console
    printf '%s' "$OPENAI_API_KEY" | stuarty connection:add --kind openai --label "My AI" --accepts text
