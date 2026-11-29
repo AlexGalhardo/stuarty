@@ -54,7 +54,9 @@ func (l *recordingLocks) lock(id string) (unlock func()) {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 
-		if one.users--; one.users == 0 {
+		one.users--
+
+		if one.users == 0 {
 			delete(l.held, id)
 		}
 	}
