@@ -53,13 +53,25 @@ export class AudioEngine {
 	private current: HTMLAudioElement | null = null;
 	private pending: HTMLAudioElement | null = null;
 	private url: string | null = null;
-	private readonly sources = new WeakSet<HTMLAudioElement>();
+	// The node of each element in the graph, so that a render that is let go leaves it.
+	private readonly sources = new Map<HTMLAudioElement, AudioNode>();
 	private readonly listeners = new Set<() => void>();
-	private burst: ReturnType<typeof setTimeout> | null = null;
+	// The burst that sounds, and the time it goes back to when it ends: the one the playhead was put at.
+	private burst: {
+		el: HTMLAudioElement;
+		at: number;
+		timer: ReturnType<typeof setTimeout> | null;
+	} | null = null;
 	private retry: ReturnType<typeof setTimeout> | null = null;
 	private attempts = 0;
-	// A person pressed play and the render is still to come (it is being asked for again): play as soon as it is there.
+	// The time that is kept while the current element has no render (it failed, and is asked for again or replaced);
+	// an element that lost its source forgets its own.
+	private lost: number | null = null;
+	// A person pressed play: what plays when a render that is still to come is there.
 	private wanted = false;
+	// The last press of play or pause, or the last burst. Each waits for the graph, and gives up when it is not the
+	// last one any more.
+	private turn = 0;
 	failed = false;
 
 	constructor(deps: EngineDeps = {}) {
@@ -74,15 +86,16 @@ export class AudioEngine {
 		return this.pending !== null;
 	}
 
+	// A burst is not playing: the playhead stays where a person put it.
 	get playing(): boolean {
-		if (this.current === null) return false;
-		if (!this.current.paused && !this.current.ended) return true;
-		return this.wanted && this.retry !== null;
+		if (this.current === null || this.burst !== null) return false;
+		if (this.lost !== null) return this.wanted && !this.failed;
+		return !this.current.paused && !this.current.ended;
 	}
 
 	// Seconds, at the element that is playing or paused.
 	get time(): number {
-		return this.current?.currentTime ?? 0;
+		return this.burst?.at ?? this.lost ?? this.current?.currentTime ?? 0;
 	}
 
 	subscribe(listener: () => void): () => void {
@@ -101,6 +114,7 @@ export class AudioEngine {
 		this.url = url;
 		this.attempts = 0;
 		this.failed = false;
+		this.cancelRetry();
 		if (this.pending !== null) this.release(this.pending);
 		this.pending = null;
 
@@ -113,6 +127,27 @@ export class AudioEngine {
 		this.notify();
 	}
 
+	// The sound has nothing to play: the render that was there is let go, and the next one is the source again.
+	clear(): void {
+		this.turn += 1;
+		this.wanted = false;
+		this.failed = false;
+		this.endBurst();
+		this.cancelRetry();
+		if (this.current !== null) this.release(this.current);
+		if (this.pending !== null) this.release(this.pending);
+		this.current = null;
+		this.pending = null;
+		this.url = null;
+		this.lost = null;
+		this.notify();
+	}
+
+	private cancelRetry(): void {
+		if (this.retry !== null) clearTimeout(this.retry);
+		this.retry = null;
+	}
+
 	// A new element for a render. When it can play it is the one that plays (or takes over); when the server
 	// refuses or fails the request (a render is a heavy call, and a caller has only two at once), it is made again
 	// a few times, each a little later, and then the page says the preview is not there.
@@ -122,7 +157,12 @@ export class AudioEngine {
 			this.wanted = false;
 			this.notify();
 		});
-		el.addEventListener("pause", () => this.notify());
+		el.addEventListener("pause", () => {
+			// The browser or a media key paused it: a render that comes later does not start it again.
+			const ours = this.burst !== null || this.lost !== null;
+			if (el === this.current && el.paused && !ours) this.wanted = false;
+			this.notify();
+		});
 		el.addEventListener("play", () => this.notify());
 		el.addEventListener(
 			"canplay",
@@ -138,9 +178,17 @@ export class AudioEngine {
 
 	private broke(el: HTMLAudioElement, url: string): void {
 		const isPending = this.pending === el;
-		if ((!isPending && this.current !== el) || url !== this.url) return;
-		const time = el.currentTime;
+		if (!isPending && this.current !== el) return;
+		if (!isPending) {
+			this.endBurst();
+			this.lost = this.time;
+		}
 		this.release(el);
+		// The render of an older revision is not asked for again: the one that takes its place is on its way.
+		if (url !== this.url) {
+			this.notify();
+			return;
+		}
 		if (this.attempts >= MAX_ATTEMPTS) {
 			this.failed = true;
 			if (isPending) this.pending = null;
@@ -150,32 +198,36 @@ export class AudioEngine {
 		this.attempts += 1;
 		this.retry = setTimeout(() => {
 			this.retry = null;
-			if (url !== this.url) return;
 			const again = this.open(url);
-			again.currentTime = time;
 			if (isPending) {
 				this.pending = again;
 			} else {
-				this.current = again;
-				this.attach(again);
+				this.replace(again);
 				if (this.wanted) void this.play();
 			}
 			this.notify();
 		}, RETRY_MS * this.attempts);
+		this.notify();
+	}
+
+	// Puts an element in the place of the current one, at the same time, and lets the old one go.
+	private replace(next: HTMLAudioElement): void {
+		this.endBurst();
+		const old = this.current;
+		const time = this.time;
+		this.current = next;
+		this.lost = null;
+		next.currentTime = time;
+		this.attach(next);
+		if (old !== null) this.release(old);
 	}
 
 	private handOver(next: HTMLAudioElement): void {
-		const old = this.current;
+		const wasPlaying = this.playing;
 		this.pending = null;
-		this.current = next;
 		this.attempts = 0;
-		if (old !== null) {
-			const wasPlaying = !old.paused && !old.ended;
-			next.currentTime = old.currentTime;
-			this.attach(next);
-			if (wasPlaying) void next.play().catch(() => undefined);
-			this.release(old);
-		}
+		this.replace(next);
+		if (wasPlaying) void next.play().catch(() => undefined);
 		this.notify();
 	}
 
@@ -183,9 +235,7 @@ export class AudioEngine {
 	private reopen(url: string): void {
 		this.failed = false;
 		this.attempts = 0;
-		if (this.current !== null) this.release(this.current);
-		this.current = this.open(url);
-		this.attach(this.current);
+		this.replace(this.open(url));
 		this.notify();
 	}
 
@@ -193,13 +243,16 @@ export class AudioEngine {
 		el.pause();
 		el.removeAttribute("src");
 		el.load();
+		this.sources.get(el)?.disconnect();
+		this.sources.delete(el);
 	}
 
 	private attach(el: HTMLAudioElement): void {
 		if (this.context === null || this.gate === null || this.sources.has(el))
 			return;
-		this.sources.add(el);
-		this.context.createMediaElementSource(el).connect(this.gate);
+		const source = this.context.createMediaElementSource(el);
+		this.sources.set(el, source);
+		source.connect(this.gate);
 	}
 
 	// The context is made on the first gesture of a person (play, a drag on the ruler, a take): a browser refuses
@@ -214,17 +267,21 @@ export class AudioEngine {
 				this.gate = gate;
 				try {
 					await context.audioWorklet.addModule(METER_MODULE);
+					if (this.context !== context) return;
 					this.meter = this.tap(context, gate);
 					this.hasMeter = true;
 				} catch {
+					if (this.context !== context) return;
 					this.hasMeter = false;
 				}
 				if (this.current !== null) this.attach(this.current);
 			})();
 		}
 		await this.ready;
+		// Not waited for: a browser that refuses to start the sound leaves the promise open, and a take whose
+		// microphone is open must not wait for it.
 		if (this.context !== null && this.context.state === "suspended") {
-			await this.context.resume();
+			void this.context.resume().catch(() => undefined);
 		}
 	}
 
@@ -257,21 +314,26 @@ export class AudioEngine {
 
 	async play(fromSeconds?: number): Promise<boolean> {
 		if (this.failed && this.url !== null) this.reopen(this.url);
-		const el = this.current;
-		if (el === null) return false;
-		this.cancelBurst();
+		if (this.current === null) return false;
+		this.turn += 1;
+		const turn = this.turn;
+		this.endBurst();
 		this.wanted = true;
+		if (fromSeconds !== undefined) this.seek(fromSeconds);
 		// A browser with no Web Audio still plays the element: the graph is a gain in the immediacy, not a need.
 		await this.start().catch(() => undefined);
+		// A pause, another press or the end of the page came first; the render may have been replaced too.
+		const el: HTMLAudioElement | null = this.current;
+		if (turn !== this.turn || el === null) return false;
+		this.wanted = true;
+		if (this.lost !== null) return !this.failed;
 		try {
-			this.gate?.gain.cancelScheduledValues(0);
-			this.gate?.gain.setValueAtTime(1, this.context?.currentTime ?? 0);
-			if (fromSeconds !== undefined) el.currentTime = fromSeconds;
 			await el.play();
 			return true;
 		} catch {
+			if (turn !== this.turn || el !== this.current) return this.playing;
 			// The render is not there yet and is being asked for again: it plays when it comes.
-			if (this.retry !== null || (el.error !== null && !this.failed))
+			if (this.lost !== null || (el.error !== null && !this.failed))
 				return true;
 			this.wanted = false;
 			return false;
@@ -279,57 +341,67 @@ export class AudioEngine {
 	}
 
 	pause(): void {
+		this.turn += 1;
 		this.wanted = false;
-		this.cancelBurst();
+		this.endBurst();
 		this.current?.pause();
+		this.notify();
 	}
 
 	seek(seconds: number): void {
-		if (this.current !== null) this.current.currentTime = Math.max(0, seconds);
+		const time = Math.max(0, seconds);
+		if (this.burst !== null) this.burst.at = time;
+		if (this.lost !== null) this.lost = time;
+		else if (this.current !== null) this.current.currentTime = time;
 	}
 
 	// A short burst of the render at `seconds`, for the drag of the playhead while it is stopped. A burst that is
-	// still sounding is moved, not stacked.
+	// still sounding is moved, not stacked. When it ends, the time is the one the playhead was put at.
 	async scrub(seconds: number): Promise<void> {
-		const el = this.current;
-		if (el === null || (this.playing && this.burst === null)) return;
+		if (this.current === null || this.lost !== null || this.playing) return;
+		this.turn += 1;
+		const turn = this.turn;
+		this.wanted = false;
+		const at = Math.max(0, seconds);
+		this.seek(at);
 		try {
 			await this.start();
 		} catch {
 			return;
 		}
-		const gate = this.gate;
-		const context = this.context;
+		const { gate, context } = this;
+		const el: HTMLAudioElement | null = this.current;
+		if (turn !== this.turn || el === null || this.lost !== null) return;
 		if (gate === null || context === null) return;
-		this.cancelBurst();
-		el.currentTime = Math.max(0, seconds);
+		if (this.burst !== null && this.burst.timer !== null)
+			clearTimeout(this.burst.timer);
+		const burst: NonNullable<typeof this.burst> = { el, at, timer: null };
+		this.burst = burst;
+		el.currentTime = at;
 		const now = context.currentTime;
 		gate.gain.cancelScheduledValues(now);
 		gate.gain.setValueAtTime(0, now);
 		gate.gain.linearRampToValueAtTime(1, now + RAMP_S);
 		await el.play().catch(() => undefined);
-		this.burst = setTimeout(() => {
-			this.burst = null;
+		if (this.burst !== burst) return;
+		burst.timer = setTimeout(() => {
 			const end = context.currentTime;
 			gate.gain.setValueAtTime(1, end);
 			gate.gain.linearRampToValueAtTime(0, end + RAMP_S);
-			setTimeout(
-				() => {
-					if (this.burst === null) {
-						el.pause();
-						gate.gain.setValueAtTime(1, context.currentTime);
-					}
-				},
-				RAMP_S * 1000 * 2,
-			);
+			burst.timer = setTimeout(() => this.endBurst(), RAMP_S * 1000 * 2);
 		}, BURST_MS);
 	}
 
-	private cancelBurst(): void {
-		if (this.burst !== null) {
-			clearTimeout(this.burst);
-			this.burst = null;
-		}
+	// Stops the burst that sounds, puts its time back and opens the gate for what plays next.
+	private endBurst(): void {
+		const burst = this.burst;
+		if (burst === null) return;
+		if (burst.timer !== null) clearTimeout(burst.timer);
+		burst.el.pause();
+		burst.el.currentTime = burst.at;
+		this.burst = null;
+		this.gate?.gain.cancelScheduledValues(0);
+		this.gate?.gain.setValueAtTime(1, this.context?.currentTime ?? 0);
 	}
 
 	// The bar of the signal that plays, between 0 and 1; 0 when there is no level tap.
@@ -347,12 +419,16 @@ export class AudioEngine {
 		const route = context.createGain();
 		route.gain.value = 0;
 		source.connect(route).connect(context.destination);
+		let open = true;
 		return {
 			level: () => tap.read(),
 			hear: (on) => {
 				route.gain.value = on ? 1 : 0;
 			},
 			close: () => {
+				// A node that is disconnected twice throws.
+				if (!open) return;
+				open = false;
 				tap.close();
 				source.disconnect();
 				route.disconnect();
@@ -360,16 +436,13 @@ export class AudioEngine {
 		};
 	}
 
+	// Lets everything go, the graph too. The engine can be used again after it, with a new graph.
 	dispose(): void {
-		this.cancelBurst();
-		if (this.retry !== null) clearTimeout(this.retry);
-		this.retry = null;
+		this.clear();
 		this.meter?.close();
-		if (this.current !== null) this.release(this.current);
-		if (this.pending !== null) this.release(this.pending);
-		this.current = null;
-		this.pending = null;
-		this.url = null;
+		this.meter = null;
+		this.hasMeter = false;
+		this.gate = null;
 		void this.context?.close().catch(() => undefined);
 		this.context = null;
 		this.ready = null;
