@@ -411,7 +411,7 @@ func lookAlikes() map[string][2]string {
 	long := strings.Repeat("a", 300)
 
 	return map[string][2]string{
-		"a zero-width character": {"call_1", "call_1​"},
+		"a zero-width character": {"call_1", "call_1" + string(rune(0x200B))},
 		"after the cut":          {long + "1", long + "2"},
 	}
 }

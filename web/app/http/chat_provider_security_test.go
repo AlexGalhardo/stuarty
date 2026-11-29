@@ -456,6 +456,8 @@ func TestSecurity_T203_AKeyWrittenAsEscapesIsFoundHoweverTheAnswerIsDecoded(t *t
 
 	const key = "sk-fake-CANARY-1234567890"
 
+	// The zero-width joiner.
+	joiner := string(rune(0x200D))
 	hidden := escaped(key)
 	calls := func(args string) providers.ChatStepResult {
 		return providers.ChatStepResult{ToolCalls: []providers.ChatToolCall{call("e1", "library", args)}}
@@ -479,7 +481,7 @@ func TestSecurity_T203_AKeyWrittenAsEscapesIsFoundHoweverTheAnswerIsDecoded(t *t
 		"arguments, the first of two members":   calls(`{"action":"search","query":"` + hidden + `","query":"x"}`),
 		"raw turn, JSON in a string": raw(
 			`["{\"query\":\"` + strings.ReplaceAll(hidden, `\`, `\\`) + `\"}"]`),
-		"text, a joiner between the characters": {Text: strings.Join(strings.Split(key, ""), "‍")},
+		"text, a joiner between the characters": {Text: strings.Join(strings.Split(key, ""), joiner)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -509,7 +511,8 @@ func TestSecurity_T203_AKeyWrittenAsEscapesIsFoundHoweverTheAnswerIsDecoded(t *t
 				t.Fatalf("the echo ends the turn: %d requests, notices %v", p.fake.calls(), notes)
 			}
 
-			if used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID); err != nil || used != 140 {
+			used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID)
+			if err != nil || used != 140 {
 				t.Fatalf("the step was billed and is settled: used %d, %v", used, err)
 			}
 
@@ -555,7 +558,7 @@ func TestSecurity_T203_AKeyWrittenAsEscapesIsFoundHoweverTheAnswerIsDecoded(t *t
 				}
 			}
 
-			text := strings.ReplaceAll(strings.ReplaceAll(all.String(), "‍", ""), `\\`, `\`)
+			text := strings.ReplaceAll(strings.ReplaceAll(all.String(), joiner, ""), `\\`, `\`)
 			if strings.Contains(text, key) || strings.Contains(text, hidden) {
 				t.Error("the key reached an event, the export, the project, the log or the next request")
 			}

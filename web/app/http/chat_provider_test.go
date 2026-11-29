@@ -723,7 +723,7 @@ func TestProviderChat_ARefusedProfileNamesTheWrongMember(t *testing.T) {
 		{service.AgentProfileSetRequest{Name: "Bad Name", ConnectionID: p.conn, Model: "m1"}, "name"},
 		{service.AgentProfileSetRequest{Name: "ok", Model: "m1"}, "connection_id"},
 		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn}, "model"},
-		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn, Model: "m1​"}, "model"},
+		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn, Model: "m1" + string(rune(0x200B))}, "model"},
 		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn, Model: "m1", Command: "x"}, "command"},
 	} {
 		var se *service.Error

@@ -79,7 +79,7 @@ func unescapeJSON(text string) string {
 
 	out.Grow(len(text))
 
-	for len(text) > 0 {
+	for text != "" {
 		at := strings.IndexByte(text, '\\')
 		if at < 0 {
 			break

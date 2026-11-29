@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -65,7 +66,22 @@ func TestSecurity_T203_EscapesDeeperThanTheCheckReadsAreAnEcho(t *testing.T) {
 		t.Error("a text that still has escapes after the last level must be taken as an echo")
 	}
 
-	// The key itself, as escapes, some levels down.
+	// The whole key as escapes, some levels down: no part of it is in the text as it came.
+	var hidden strings.Builder
+	for _, r := range string(c.Secret) {
+		fmt.Fprintf(&hidden, "%cu%04x", '\\', r)
+	}
+
+	deep := nested(hidden.String(), 4)
+	if textEchoes(c, string(deep)) {
+		t.Fatal("the case must hide the key from a search of the text")
+	}
+
+	if !jsonEchoes(c, deep) {
+		t.Error("a key that is all escapes must be found inside JSON in a string")
+	}
+
+	// And with some characters as they are.
 	if !jsonEchoes(c, nested(`\u0073k-fake-\u0043ANARY\u002d1234567890`, 4)) {
 		t.Error("a key inside JSON in a string must be found")
 	}
