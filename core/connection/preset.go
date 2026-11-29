@@ -34,8 +34,8 @@ func Presets() []Preset {
 		},
 		{
 			ID: "artcraft", Name: "ArtCraft", Homepage: "https://getartcraft.com/",
-			Repository: "https://github.com/storytold/artcraft", License: "Apache-2.0",
-			Confirmed: false, Source: "https://github.com/storytold/artcraft (README, AGENTS.md)", Read: "2026-11-28",
+			Repository: "https://github.com/storytold/artcraft", License: "MIT OR Apache-2.0",
+			Confirmed: false, Source: "https://github.com/storytold/artcraft (README, AGENTS.md)", Read: "2026-11-29",
 		},
 		{
 			ID: "custom", Name: "Custom MCP server", Transports: []string{TransportHTTP, TransportStdio},
