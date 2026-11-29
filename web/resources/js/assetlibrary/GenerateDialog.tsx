@@ -15,6 +15,7 @@ import {
 	failureOfJob,
 } from "@/components/Failure";
 import { FieldLabel } from "@/components/FieldHelp";
+import { LoadingState } from "@/components/LoadingState";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
 import {
@@ -181,6 +182,16 @@ export function pickOption(
 		options,
 		value: options.includes(picked) ? picked : (options[0] ?? picked),
 	};
+}
+
+// A wait of unknown length is the skeleton and the sentence of the design system, never a spinner.
+export function ModelsLoading(): ReactNode {
+	const t = useT();
+	return (
+		<div data-testid="generate-models-loading">
+			<LoadingState message={t("ui.generate.limits.loading")} />
+		</div>
+	);
 }
 
 // What the service says the chosen model can be asked for (SDD-016 section 5.6), before anything is generated.
@@ -616,15 +627,7 @@ export function GenerateDialog({
 								))}
 							</select>
 						</div>
-						{modelsLoading && (
-							<p
-								role="status"
-								className="text-xs text-muted-foreground"
-								data-testid="generate-models-loading"
-							>
-								{t("ui.generate.limits.loading")}
-							</p>
-						)}
+						{modelsLoading && <ModelsLoading />}
 						<ModelLimitsNote
 							id={`generate-limits-${kind}`}
 							model={chosen}

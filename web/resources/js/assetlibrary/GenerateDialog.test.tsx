@@ -10,6 +10,7 @@ import {
 	firstFrames,
 	libraryOf,
 	ModelLimitsNote,
+	ModelsLoading,
 	orderedModels,
 	pickOption,
 } from "./GenerateDialog";
@@ -268,6 +269,7 @@ describe("the first frames of a production (VV-334)", () => {
 });
 
 const limitMessages = {
+	"ui.generate.limits.loading": "Reading the models.",
 	"ui.generate.limits.title": "What this model accepts",
 	"ui.generate.limits.none": "No limits documented.",
 	"ui.generate.limits.prompt": "Prompt: up to {chars} characters.",
@@ -381,6 +383,17 @@ describe("the limits of the chosen model", () => {
 		expect(html).toContain("Only 5, 10 seconds.");
 		expect(html).not.toContain("Length:");
 		expect(html).toContain("An image only with 5 seconds.");
+	});
+
+	test("while the models are read there is a skeleton and a sentence that is announced", () => {
+		const html = renderToString(
+			<I18nProvider messages={limitMessages} locale="en" locales={["en"]}>
+				<ModelsLoading />
+			</I18nProvider>,
+		);
+		expect(html).toContain('data-slot="loading-state"');
+		expect(html).toContain('role="status"');
+		expect(html).toContain("Reading the models.");
 	});
 
 	test("the options of a select are the model's, and what was picked stays only when it is one", () => {

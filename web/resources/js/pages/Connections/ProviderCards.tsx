@@ -871,6 +871,8 @@ export function ChatCard({
 									<Button
 										id={`chat-open-${c.connectionId}`}
 										type="button"
+										// The one primary action of the page is to add a connection
+										variant="outline"
 										disabled={!privileged}
 										aria-labelledby={`chat-open-${c.connectionId} chat-connection-${c.connectionId}`}
 										aria-describedby={

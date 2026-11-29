@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import { type Failure, FailureNote } from "@/components/Failure";
 import { FieldLabel } from "@/components/FieldHelp";
+import { LoadingState } from "@/components/LoadingState";
 import { Notice } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,23 @@ export function chatChoices(list: ProviderListResult): Choice[] {
 			? { ...choice, text: `${choice.text} · ${choice.connectionId}` }
 			: choice,
 	);
+}
+
+// What the read of the models is doing: a wait of unknown length is the skeleton and the sentence of the design
+// system, and a failure that appears is announced.
+export function ModelsStatus({
+	reading,
+	failed,
+}: {
+	reading: boolean;
+	failed: boolean;
+}): ReactNode {
+	const t = useT();
+	if (reading) {
+		return <LoadingState message={t("ui.chat.provider_models_reading")} />;
+	}
+	if (!failed) return null;
+	return <Notice tone="warning" title={t("ui.chat.provider_models_failed")} />;
 }
 
 // The first way to connect an agent: chat with a provider the person already connected (SDD-017 section 14,
@@ -209,17 +227,7 @@ export default function ProviderChatSetup({
 								</option>
 							))}
 						</select>
-						{reading && (
-							<p role="status" className="text-xs text-text-muted">
-								{t("ui.chat.provider_models_reading")}
-							</p>
-						)}
-						{modelsFailed && (
-							<Notice
-								tone="warning"
-								title={t("ui.chat.provider_models_failed")}
-							/>
-						)}
+						<ModelsStatus reading={reading} failed={modelsFailed} />
 						{connectionId !== "" && (attempt === 0 || modelsFailed) && (
 							<div className="flex flex-col items-start gap-1">
 								<p
