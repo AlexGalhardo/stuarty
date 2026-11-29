@@ -7,7 +7,7 @@ A creator who uses Stuarty on their own computer can give a script or an agent i
 ## Context and related decisions
 
 - Author decision D-166, item 10: the API Keys screen of the final design becomes an epic of its own.
-- ADR-0019 and SDD-007 section 3: local mode has **no users and no API keys** today; its credentials are the local token and the browser session. **This epic changes that decision, so the author must approve the amendment before any code.**
+- ADR-0019 and SDD-007 section 3: local mode has **no users and no API keys** today; its credentials are the local token and the browser session. **This epic changes that decision: the author approved the amendment at the end of ADR-0019 on 2026-11-29 (D-168), before any code. Where this plan and the amendment differ, the amendment wins.**
 - ADR-0052 and SDD-007 section 3.9: the optional local account, its lock and the privileged session.
 - ADR-0053: the sealed fields of the library. ADR-0032 and ADR-0033: approvals and the vault.
 - What exists: `KeyCreate`, `KeyList` and `KeyRevoke` (network mode only, a logged-in browser session only; `service/keys_ops.go`), the page `pages/Settings/Keys.tsx` at `/settings/keys` (404 in local mode) and the navigation entry that only network mode shows.
@@ -27,11 +27,11 @@ A creator who uses Stuarty on their own computer can give a script or an agent i
 
 ## Dependencies
 
-- The author's approval of the amendment of ADR-0019 (task 1). Nothing after task 1 starts before it.
+- The author's approval of the amendment of ADR-0019 (task 1), given on 2026-11-29 (D-168). Any change of a rule of the amendment needs a new approval.
 
 ## Technical design
 
-This is the proposal that task 1 writes as the amendment. The author may change it.
+The rules are those of the amendment. Items 1 to 6 are the proposal it came from, and it settles what they leave open: the owner of a key, its limits, its event streams, jobs and waiting requests after a revoke, and the local token.
 
 1. **Who manages keys.** Only a person in a privileged browser session (`E_PRIVILEGED_SESSION` for any other caller, the local token included). With the local account on, the studio must be unlocked to create a key.
 2. **What a key is.** The same format, hash, scopes, expiry and optional project as in network mode. Only the hash is stored, and the value is shown once. Every key has an expiry.
@@ -43,7 +43,7 @@ This is the proposal that task 1 writes as the amendment. The author may change 
 
 ## Tasks
 
-- [ ] 1. Write the amendment of ADR-0019 with the alternatives (no keys, scoped keys, more than one local token) and the effect on SDD-007 section 3 and on the threat model. **STOP: the author approves it before task 2.** Verify: `task lint:md` exits 0, and the amendment records the author decision that approves it.
+- [x] 1. (Done on 2026-11-29, approved by the author in D-168.) Write the amendment of ADR-0019 with the alternatives (no keys, scoped keys, more than one local token) and the effect on SDD-007 section 3 and on the threat model. **STOP: the author approves it before task 2.** Verify: `task lint:md` exits 0, and the amendment records the author decision that approves it.
 - [ ] 2. Amend SDD-000, SDD-003, SDD-007 (with its new threats and their tests) and SDD-012 as approved. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
 - [ ] 3. Accept and manage keys in local mode in the service and in the authentication, with their security tests. Verify: `go test ./service/... ./web/app/http/... ./web/app/store/... -run 'Key|TestSecurity_'` passes.
 - [ ] 4. Open the page and the navigation entry in local mode, with both languages and the user guide. Verify: `cd web && bun run typecheck && bun run check:thin-client && bun run check:i18n && bunx vitest run resources/js/pages/Settings/` passes.

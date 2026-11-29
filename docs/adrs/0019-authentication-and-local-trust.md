@@ -1,8 +1,8 @@
 # ADR-0019: Authentication: a local token on loopback, login and scoped keys on the network
 
-- Status: Accepted (2026-11-14); item 3 (no social login) amended by [ADR-0034](0034-local-login-and-optional-google-account.md) (2026-11-18); item 1 (local mode has no login) amended by [ADR-0052](0052-local-account-and-encrypted-workspace.md) (2026-11-20)
-- Deciders: author (D-012), architect
-- Links: author decision D-012, agents and MCP §9, ADR-0008, ADR-0020, SDD-007
+- Status: Accepted (2026-11-14); item 3 (no social login) amended by [ADR-0034](0034-local-login-and-optional-google-account.md) (2026-11-18); item 1 (local mode has no login) amended by [ADR-0052](0052-local-account-and-encrypted-workspace.md) (2026-11-20); items 2 and 3 (keys in network mode only) amended by the amendment at the end of this ADR (2026-11-29, D-168), to be implemented by epic 120
+- Deciders: author (D-012, D-168), architect
+- Links: author decisions D-012, D-166 and D-168, agents and MCP §9, ADR-0008, ADR-0020, SDD-007
 
 ## Context
 
@@ -30,3 +30,19 @@ Positive: zero-configuration local use that is still closed to other origins.
 Negative: two modes to test; the security tests must cover both.
 
 Negative: on a shared machine, another local user who can read the workspace directory can read the token; the directory permissions are the boundary and this is documented.
+
+## Amendment (2026-11-29, author decision D-168): API keys in local mode
+
+Amends item 2 (local mode) and item 3 (keys exist only in network mode). Everything else in this ADR stays.
+
+1. **Who manages keys.** Only a person in a privileged browser session creates, lists or revokes a key. Every other caller, the local token included, gets `E_PRIVILEGED_SESSION`. With the local account on, the studio must be unlocked to create a key.
+2. **What a key is.** The format, storage (only the hash), one-time value, optional project and expiry (1 to 365 days, 90 by default) of network mode. Local mode has no users, so its keys belong to the installation. They never work in network mode, and network keys never work in local mode. The specification says how the store keeps the two apart, with a migration if it needs one.
+3. **What a key can do.** At most `read`, `edit`, `media` and `render`, never `admin` or `posts:read`. A key is never a person, and the approval queue treats it as an agent. Its actor is `key:<id>`. It cannot manage keys, approve, start a capture, use the hosted agent or read the vault.
+4. **Where it is accepted.** Only in the `Authorization: Bearer` header of the HTTP API and the MCP endpoint of the loopback server, after the same peer, `Host` and `Origin` checks. The bind address and CORS do not change. A wrong, expired or revoked key is 401, with no fall back to the cookie. Each key has its own rate limits, and the specification limits how many keys can exist.
+5. **Locked studio.** A key gets what the local token gets while the studio is locked. It never unlocks it or opens a sealed field.
+6. **Revoking and expiry.** The next request with a revoked or expired key is refused, and its open event streams close within 60 seconds. Jobs it already started go on, and a person can cancel them. Requests that still wait for approval go on waiting, and a person decides them.
+7. **The local token.** Its power and its rotation do not change, and rotating it changes no key. Keys add a narrower credential: they do not protect from a program that can already read the `token` file.
+
+Alternatives: no keys (the local token is the only credential, so one script cannot be limited or revoked alone); more than one local token (each could be revoked alone, but each would keep the broad access).
+
+Consequences: SDD-000, SDD-003, SDD-005 (if a migration is needed), SDD-007 sections 3 and 4.2 and SDD-012 change before any code. New threats and their `TestSecurity_` tests cover key management by any other caller, the scopes, the project limit, a key outside its header, a locked studio, the wrong mode, the streams after a revoke and expiry. With no key created, local mode behaves as before.
