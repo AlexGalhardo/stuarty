@@ -43,6 +43,10 @@ type Process struct {
 // ErrStart is a child that could not be started.
 var ErrStart = errors.New("agenthost: the agent could not be started")
 
+// afterStart is a hook of the tests, nil in the product: it runs between the start of the child and
+// the moment the child is put in the handle that kills its tree.
+var afterStart func(cmd *exec.Cmd)
+
 // startProcess starts the child with pipes of its own. The standard streams are plain files
 // handed to the child, so no goroutine of the standard library copies them and no wait is held
 // by a grandchild that keeps a pipe open.
@@ -78,6 +82,10 @@ func startProcess(spec StartSpec) (*Process, error) {
 
 	// The child holds its ends now.
 	closeAll(inR, outW, errW)
+
+	if afterStart != nil {
+		afterStart(cmd)
+	}
 
 	tree, err := attach(cmd)
 	if err != nil {
