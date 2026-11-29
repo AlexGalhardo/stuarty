@@ -640,6 +640,57 @@ func TestProviderChat_OldResultsAreDroppedToFitTheContext(t *testing.T) {
 	}
 }
 
+// The daily limit of a rule for chats counts what the steps of the chats spent: past it, a person decides.
+func TestProviderChat_TheDailyLimitOfARuleCountsTheSteps(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(int, providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		// 60,000 micros at the price of the test.
+		return providers.ChatStepResult{
+			Text: "ok", Finish: providers.ChatFinishStop, Usage: provider.Usage{InputTokens: 60_000},
+		}, nil
+	}
+
+	item, day := int64(100_000), int64(120_000)
+	if _, err := p.svc.ApprovalRuleSet(person(), service.ApprovalRuleSetRequest{
+		Kind: service.KindChatSession, Currency: "USD", PerItemMicros: &item, PerDayMicros: &day,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := p.profile(t); err != nil {
+		t.Fatal(err)
+	}
+
+	start := func(name string) *service.ChatSession {
+		s, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+			ProjectID: p.createProject(t, name), Profile: "fake-chat", BudgetMicros: 100_000,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return s
+	}
+
+	first := start("first")
+	if first.State != chat.StateIdle {
+		t.Fatalf("the rule opens the first chat: %s", first.State)
+	}
+
+	p.send(t, first.ID)
+	waitFor(t, 20*time.Second, func() bool {
+		used, err := p.store.Approvals().Committed(context.Background(), first.BudgetRequestID)
+
+		return err == nil && used == 60_000
+	})
+
+	if second := start("second"); second.State != chat.StateStarting {
+		t.Fatalf("60000 spent and 100000 asked pass a limit of 120000: the chat must wait, got %s", second.State)
+	}
+}
+
 // A negative budget or number of steps is refused; only 0 is the default.
 func TestProviderChat_ANegativeBudgetOrStepsIsRefused(t *testing.T) {
 	t.Parallel()

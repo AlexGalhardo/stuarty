@@ -362,7 +362,9 @@ func Evaluate(ctx context.Context, st Store, a core.Action, today time.Time) (co
 				continue
 			}
 
-			rq := SpentQuery{Day: day, Currency: r.Currency, Project: r.Project, Kind: r.Kind, Connection: r.Connection}
+			rq := SpentQuery{
+				Day: day, Currency: r.Currency, Project: r.Project, Kind: ledgerKind(r.Kind), Connection: r.Connection,
+			}
 			if spent.ByRule[r.ID], err = st.Spent(ctx, rq); err != nil {
 				return core.Outcome{}, err
 			}
@@ -380,6 +382,22 @@ func Evaluate(ctx context.Context, st Store, a core.Action, today time.Time) (co
 	}
 
 	return core.Decide(a, plain, plainCeilings, spent), nil
+}
+
+// The kinds of a provider chat session (SDD-015 section 12): the request of its budget, and the entries of its steps.
+const (
+	KindChatSession = "chat.session"
+	KindChatStep    = "chat.step"
+)
+
+// ledgerKind is the kind the spending of a rule is kept under. The budget of a chat writes no entry of its own: its
+// steps do, so a daily limit counted by the kind of the rule would never be reached.
+func ledgerKind(kind string) string {
+	if kind == KindChatSession {
+		return KindChatStep
+	}
+
+	return kind
 }
 
 // Caller is what the check of the privileged session needs of a caller.
