@@ -770,7 +770,9 @@ func (s *svc) commitSound(ctx context.Context, tx Tx, row *SoundRow, b *soundBat
 		return 0, err
 	}
 
-	tx.AfterCommit(func() { s.dropSoundRenders(row.ID) })
+	key := soundKey(b.doc)
+
+	tx.AfterCommit(func() { s.dropSoundRenders(row.ID, key) })
 
 	return rev, nil
 }

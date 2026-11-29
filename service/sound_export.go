@@ -695,8 +695,8 @@ func (s *svc) SoundPreview(ctx context.Context, req SoundPreviewRequest) (*File,
 			withDetail("current_revision", row.Revision)
 	}
 
-	// An edit that commits between the render and the stat drops the renders of the document (dropSoundRenders):
-	// the render is made again once, for the revision that was asked for, before it is called a failure.
+	// A render whose files went between the render and the stat (a person cleaned the cache folder) is made again
+	// once, for the revision that was asked for, before it is called a failure.
 	var (
 		r    *soundRender
 		info os.FileInfo
