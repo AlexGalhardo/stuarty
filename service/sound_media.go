@@ -44,24 +44,45 @@ type soundFile struct {
 // soundLocks serializes the renders of one document: two requests for the same revision share the first render.
 type soundLocks struct {
 	mu    sync.Mutex
-	locks map[string]*sync.Mutex
+	locks map[string]*soundRenders
+	// after runs a function later; nil is time.AfterFunc. A test runs the function itself.
+	after func(time.Duration, func())
 }
 
-func (l *soundLocks) of(id string) *sync.Mutex {
+// soundRenders is what the service knows of the renders of one document. Its lock is held while one is made or
+// removed.
+type soundRenders struct {
+	sync.Mutex
+
+	state     sync.Mutex           // guards what follows, and is never held while a render is made
+	current   string               // the render of the last revision this process committed, "" before the first
+	used      map[string]time.Time // when a request last asked for each render
+	scheduled bool                 // a prune is waiting for its time
+}
+
+func (l *soundLocks) of(id string) *soundRenders {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	if l.locks == nil {
-		l.locks = map[string]*sync.Mutex{}
+		l.locks = map[string]*soundRenders{}
 	}
 
 	m, ok := l.locks[id]
 	if !ok {
-		m = &sync.Mutex{}
+		m = &soundRenders{used: map[string]time.Time{}}
 		l.locks[id] = m
 	}
 
 	return m
+}
+
+// touch says that a request reads a render from now on.
+func (r *soundRenders) touch(key string, now time.Time) {
+	r.state.Lock()
+	defer r.state.Unlock()
+
+	r.used[key] = now
 }
 
 func hexOf(hash string) string { return strings.TrimPrefix(hash, "sha256:") }
@@ -449,17 +470,54 @@ func soundKey(doc *coreaudio.Document) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// renderGrace is how long a render outlives the revision it was made for: a request that rendered it a moment before
-// an edit committed still reads its files (the waveform, the meters or the preview of the revision it was asked
-// for), and a take or an export does not lose its mix under it.
+// renderGrace is how long the render of an older revision is kept after it was made and after a request last asked
+// for it: a request that found it a moment before an edit committed still reads its files (the waveform, the meters
+// or the preview of the revision it was asked for).
 const renderGrace = 10 * time.Second
 
-// dropSoundRenders removes the renders of a document that is no longer at that revision, once they are older than
-// the grace, and again when the grace has passed, so the last renders of an edit do not stay on the disk.
-func (s *svc) dropSoundRenders(id string) {
-	dir := s.soundDir(id)
-	pruneSoundRenders(dir, "")
-	time.AfterFunc(renderGrace+time.Second, func() { pruneSoundRenders(dir, "") })
+// dropSoundRenders says that key is the render of the revision a document is at now. The renders of the older ones
+// are removed when their grace has passed; the render of the current revision never is, whatever its age, because
+// a player reads it for as long as the sound lasts.
+func (s *svc) dropSoundRenders(id, key string) {
+	r := s.soundRenders.of(id)
+
+	r.state.Lock()
+	r.current = key
+	r.state.Unlock()
+
+	s.schedulePrune(r, s.soundDir(id))
+}
+
+// schedulePrune prunes the renders of a document when the grace has passed, and again for as long as an older one is
+// still there (in its grace, or open in a system that does not remove an open file).
+func (s *svc) schedulePrune(r *soundRenders, dir string) {
+	r.state.Lock()
+	waiting := r.scheduled
+	r.scheduled = true
+	r.state.Unlock()
+
+	if waiting {
+		return
+	}
+
+	after := s.soundRenders.after
+	if after == nil {
+		after = func(d time.Duration, f func()) { time.AfterFunc(d, f) }
+	}
+
+	after(renderGrace+time.Second, func() {
+		// The lock waits for a render that is being made: its files are not old renders.
+		r.Lock()
+		defer r.Unlock()
+
+		r.state.Lock()
+		r.scheduled = false
+		r.state.Unlock()
+
+		if r.prune(dir, "", time.Now()) {
+			s.schedulePrune(r, dir)
+		}
+	})
 }
 
 // removeSoundRender removes the files of one render, a half-written one.
@@ -476,23 +534,51 @@ func removeSoundRender(dir, key string) {
 	}
 }
 
-// pruneSoundRenders removes the files of the renders in dir whose name does not start with keep and that nobody
-// wrote to for longer than renderGrace. A file that cannot be removed now (open elsewhere) goes with the next call.
-func pruneSoundRenders(dir, keep string) {
+// prune removes the renders in dir that are out of their grace, all the files of one together. It keeps the render
+// called keep (the one about to be made) and the one of the current revision. It says whether an older render is
+// still there. The caller holds the lock of r.
+func (r *soundRenders) prune(dir, keep string, now time.Time) (left bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return
+		return false
+	}
+
+	r.state.Lock()
+	defer r.state.Unlock()
+
+	last := map[string]time.Time{}
+
+	for _, e := range entries {
+		key, _, _ := strings.Cut(e.Name(), ".")
+
+		at := r.used[key]
+		if info, ierr := e.Info(); ierr == nil && info.ModTime().After(at) {
+			at = info.ModTime()
+		}
+
+		if at.After(last[key]) {
+			last[key] = at
+		}
 	}
 
 	for _, e := range entries {
-		if keep != "" && strings.HasPrefix(e.Name(), keep) {
+		key, _, _ := strings.Cut(e.Name(), ".")
+		if key == keep || key == r.current {
 			continue
 		}
 
-		if info, ierr := e.Info(); ierr == nil && time.Since(info.ModTime()) > renderGrace {
-			_ = os.Remove(filepath.Join(dir, e.Name()))
+		if now.Sub(last[key]) <= renderGrace || os.Remove(filepath.Join(dir, e.Name())) != nil {
+			left = true
 		}
 	}
+
+	for key, at := range r.used {
+		if now.Sub(at) > renderGrace {
+			delete(r.used, key)
+		}
+	}
+
+	return left
 }
 
 // cachedLevels reads the levels of the render of a document when the cache has it, and says nothing otherwise:
@@ -542,19 +628,21 @@ func (s *svc) renderSound(
 			s.maxRenderFrames()/audio.SampleRate).withHint("make it shorter").withDetail("limit", "sound_seconds")
 	}
 
-	lock := s.soundRenders.of(id)
+	renders := s.soundRenders.of(id)
 
-	lock.Lock()
-	defer lock.Unlock()
+	renders.Lock()
+	defer renders.Unlock()
 
 	dir, key := s.soundDir(id), soundKey(doc)
 	meta := filepath.Join(dir, key+".json")
+
+	defer func() { renders.touch(key, time.Now()) }()
 
 	if raw, err := os.ReadFile(meta); err == nil {
 		var r soundRender
 		if json.Unmarshal(raw, &r) == nil {
 			r.raw, r.preview = filepath.Join(dir, key+".f32"), filepath.Join(dir, key+".wav")
-			// Both files must be there: a render that lost one (an edit dropped the folder while it was read) is made again.
+			// Both files must be there: a render that lost one is made again.
 			if _, rawErr := os.Stat(r.raw); rawErr == nil {
 				if _, prevErr := os.Stat(r.preview); prevErr == nil {
 					return &r, nil
@@ -578,7 +666,7 @@ func (s *svc) renderSound(
 		return nil, internalError()
 	}
 
-	pruneSoundRenders(dir, key)
+	renders.prune(dir, key, time.Now())
 
 	r, err := s.writeRender(ctx, doc, src, dir, key)
 	if err != nil {
