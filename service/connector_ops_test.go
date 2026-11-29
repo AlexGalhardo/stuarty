@@ -9,12 +9,60 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections"
 )
 
-func stdioDefinition() coreconn.MCPServer {
-	return coreconn.MCPServer{Transport: coreconn.TransportStdio, Command: "/opt/mcp/server"}
+func stdioDefinition() []byte {
+	return []byte(`{"format":"stuarty-mcp-server","transport":"stdio","command":"/opt/mcp/server"}`)
 }
 
-func httpDefinition() coreconn.MCPServer {
-	return coreconn.MCPServer{Transport: coreconn.TransportHTTP}
+func httpDefinition() []byte { return []byte(`{"format":"stuarty-mcp-server","transport":"http"}`) }
+
+// The way around the guard of a new local server: an admin key that replaces or removes the one a person
+// wrote, that lets a remote server be called or shared, or that gives a Drive or Figma connection what only
+// a person gives.
+func TestSecurity_T220_AKeyCannotChangeWhatAPersonDecided(t *testing.T) {
+	t.Parallel()
+
+	s := &svc{}
+	key := Caller{Actor: "key:key_1", Scopes: []string{ScopeRead, ScopeAdmin}}
+	person := Caller{Actor: "local:ui", Scopes: key.Scopes, Browser: true}
+
+	cases := []struct {
+		name             string
+		kind             string
+		hosts            []string
+		secret, previous []byte
+	}{
+		{"replaces a local server", coreconn.KindMCPServer, nil, httpDefinition(), stdioDefinition()},
+		{"removes a local server", coreconn.KindMCPServer, nil, nil, stdioDefinition()},
+		{
+			"allows a tool", coreconn.KindMCPServer, nil,
+			[]byte(`{"format":"stuarty-mcp-server","transport":"http","allowed_tools":["write_file"]}`), nil,
+		},
+		{
+			"shares a server with agents", coreconn.KindMCPServer, nil,
+			[]byte(`{"format":"stuarty-mcp-server","transport":"http","share_with_agents":true}`), nil,
+		},
+		{
+			"allows exports to Drive", coreconn.KindGoogleDrive, nil,
+			[]byte(`{"format":"stuarty-gdrive","client_id":"a","client_secret":"b","allow_export":true}`), nil,
+		},
+		{
+			"adds an image host", coreconn.KindFigma, []string{coreconn.HostFigmaAPI, "images.example.com"},
+			[]byte(`{"format":"stuarty-figma","auth":"token","token":"t"}`), nil,
+		},
+	}
+
+	for _, c := range cases {
+		_, err := s.externalConnectionWriter(WithCaller(context.Background(), key), c.kind, c.hosts, c.secret, c.previous)
+		if got := codeOf(err); got != CodePrivilegedSession {
+			t.Errorf("a key that %s: code %q, want %q", c.name, got, CodePrivilegedSession)
+		}
+
+		if _, err := s.externalConnectionWriter(
+			WithCaller(context.Background(), person), c.kind, c.hosts, c.secret, c.previous,
+		); err != nil {
+			t.Errorf("a person who %s: %v", c.name, err)
+		}
+	}
 }
 
 func TestSecurity_T220_ALocalMCPServerIsWrittenByAPersonOnly(t *testing.T) {
@@ -26,7 +74,7 @@ func TestSecurity_T220_ALocalMCPServerIsWrittenByAPersonOnly(t *testing.T) {
 	cases := []struct {
 		name   string
 		caller *Caller
-		def    coreconn.MCPServer
+		def    []byte
 		want   string
 	}{
 		{
@@ -81,7 +129,7 @@ func TestSecurity_T220_ALocalMCPServerIsWrittenByAPersonOnly(t *testing.T) {
 			ctx = WithCaller(ctx, *c.caller)
 		}
 
-		_, err := s.mcpExtWriter(ctx, c.def)
+		_, err := s.externalConnectionWriter(ctx, coreconn.KindMCPServer, nil, c.def, nil)
 		if got := codeOf(err); got != c.want {
 			t.Errorf("%s: code %q, want %q", c.name, got, c.want)
 		}
@@ -134,7 +182,10 @@ func TestRegisterExternalKindsAddsTheThreeConnectors(t *testing.T) {
 	t.Parallel()
 
 	m := connections.NewManager(connections.Options{})
-	registerExternalKinds(m, "test")
+
+	if servers := registerExternalKinds(m, "test"); servers == nil {
+		t.Error("the service has nothing to stop the MCP servers with")
+	}
 
 	for _, k := range coreconn.Kinds() {
 		found := false
