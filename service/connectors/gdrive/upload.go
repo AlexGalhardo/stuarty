@@ -3,6 +3,8 @@ package gdrive
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +13,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -18,17 +22,88 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections"
 )
 
-// Approval is the proof that a person, or a rule a person wrote, approved an upload (ADR-0032). Only
-// Approved makes one, and it is called by the runner of the approved job of kind drive.export; a zero
-// Approval is refused before any request is built.
-type Approval struct{ id string }
+// Operation is the exact upload a person approved: which bytes go where, and under which name.
+type Operation struct {
+	ConnectionID string
+	Name         string
+	MimeType     string
+	FolderID     string
+	Size         int64
+	// SHA256 is the digest of the content, as Digest writes it.
+	SHA256 string
+}
 
-// Approved returns the proof for the approval request id. It is for the runner of an approved job and
-// for nothing else: the surfaces never call it.
-func Approved(id string) Approval { return Approval{id: id} }
+// Approval is the proof that a person, or a rule a person wrote, approved one upload (ADR-0032). Only
+// Approved makes one, and it is called by the runner of the approved job of kind drive.export. It is good
+// for that upload and for one use: a zero Approval, one of another operation and one already used are
+// refused before any request is built.
+type Approval struct{ proof *proof }
+
+type proof struct {
+	id   string
+	op   Operation
+	used atomic.Bool
+}
+
+// Approved returns the proof for the approval request id, which approved op. It is for the runner of an
+// approved job and for nothing else: the surfaces never call it. The runner takes op from the input that
+// was stored when the approval was asked for, never from the file or the connection it is about to use.
+func Approved(id string, op Operation) Approval { return Approval{proof: &proof{id: id, op: op}} }
 
 // ID is the approval request the proof came from, for the audit row.
-func (a Approval) ID() string { return a.id }
+func (a Approval) ID() string {
+	if a.proof == nil {
+		return ""
+	}
+
+	return a.proof.id
+}
+
+// Digest is the SHA-256 of the first size bytes of body, in lower-case hex. A body that is shorter is an
+// error.
+func Digest(ctx context.Context, body io.ReaderAt, size int64) (string, error) {
+	sum := sha256.New()
+	section := io.NewSectionReader(body, 0, size)
+
+	for left := size; left > 0; {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+
+		n, err := io.CopyN(sum, section, min(left, DefaultChunk))
+		if err != nil {
+			return "", fmt.Errorf("gdrive: read the file: %w", err)
+		}
+
+		left -= n
+	}
+
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// authorize checks that the approval is of exactly this upload, content included, and uses it up.
+func (r *UploadRequest) authorize(ctx context.Context, connectionID string) error {
+	p := r.Approval.proof
+
+	got := Operation{
+		ConnectionID: connectionID, Name: r.Name, MimeType: r.MimeType, FolderID: r.FolderID, Size: r.Size,
+		SHA256: p.op.SHA256,
+	}
+	if connectionID == "" || got != p.op || p.used.Load() {
+		return ErrNotApproved
+	}
+
+	digest, err := Digest(ctx, r.Body, r.Size)
+	if err != nil {
+		return err
+	}
+
+	if digest != p.op.SHA256 || !p.used.CompareAndSwap(false, true) {
+		return ErrNotApproved
+	}
+
+	return nil
+}
 
 // UploadRequest is one finished file to put in Drive.
 type UploadRequest struct {
@@ -43,16 +118,16 @@ type UploadRequest struct {
 }
 
 func (r *UploadRequest) check() error {
-	if r.Approval.id == "" {
+	if r.Approval.ID() == "" {
 		return ErrNotApproved
 	}
 
-	if n := utf8.RuneCountInString(r.Name); n < 1 || n > MaxName || strings.ContainsFunc(r.Name, unicode.IsControl) ||
-		strings.ContainsAny(r.Name, `/\`) {
+	if n := utf8.RuneCountInString(r.Name); n < 1 || n > MaxName || !utf8.ValidString(r.Name) ||
+		strings.ContainsFunc(r.Name, unicode.IsControl) || strings.ContainsAny(r.Name, `/\`) {
 		return fail(KindInvalid, "name", 0)
 	}
 
-	if _, ok := coreconn.DriveMedia(r.MimeType); !ok || strings.ContainsAny(r.MimeType, "\r\n;,") {
+	if _, ok := coreconn.DriveMedia(r.MimeType); !ok {
 		return fail(KindInvalid, "mime_type", 0)
 	}
 
@@ -68,7 +143,8 @@ func (r *UploadRequest) check() error {
 }
 
 // Upload puts one file in Drive with the resumable upload. It refuses, before any request, a request
-// without the proof of an approval and a connection whose person did not allow exports.
+// without the proof that this exact upload was approved and a connection whose person did not allow
+// exports.
 func (c *Client) Upload(ctx context.Context, cred connections.Credential, req UploadRequest) (File, error) {
 	if err := req.check(); err != nil {
 		return File{}, err
@@ -81,6 +157,10 @@ func (c *Client) Upload(ctx context.Context, cred connections.Credential, req Up
 
 	if !secret.AllowExport {
 		return File{}, ErrExportDisabled
+	}
+
+	if err := req.authorize(ctx, cred.Connection.ID); err != nil {
+		return File{}, err
 	}
 
 	token, err := c.access(ctx, cred)
@@ -158,57 +238,86 @@ func (c *Client) sendChunks(
 	session string,
 	req *UploadRequest,
 ) (File, error) {
-	var offset int64
+	// offset is what Drive says it holds, and sent the end of the furthest chunk given to it.
+	var offset, sent int64
 
-	resumes := 0
+	wait := c.cfg.Backoff
+	ask := false
 
-	for {
-		end := min(offset+c.cfg.ChunkSize, req.Size)
+	for resumes := 0; ; {
 		h := http.Header{}
-		h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, end-1, req.Size))
-		h.Set("Content-Type", req.MimeType)
 
-		body := io.NewSectionReader(req.Body, offset, end-offset)
+		var body io.Reader = http.NoBody
+
+		asked := ask || offset == req.Size
+		if asked {
+			h.Set("Content-Range", fmt.Sprintf("bytes */%d", req.Size))
+		} else {
+			end := min(offset+c.cfg.ChunkSize, req.Size)
+			sent = max(sent, end)
+			body = io.NewSectionReader(req.Body, offset, end-offset)
+
+			h.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, end-1, req.Size))
+			h.Set("Content-Type", req.MimeType)
+		}
 
 		next, file, done, err := c.put(ctx, cred, session, body, h, req.Size)
-		if err == nil && done {
+
+		switch {
+		case err != nil && !retryable(err):
+			return File{}, err
+		case err == nil && (done && sent < req.Size || !done && next > sent):
+			// Drive cannot hold what was not sent: going on would leave a hole in the file.
+			return File{}, fail(KindInvalid, "range", 0)
+		case done:
 			return file, nil
-		}
-
-		if err == nil {
-			// A 308 that holds nothing new is no progress; it counts as a failed attempt.
-			if next <= offset {
-				if resumes >= c.cfg.Resumes {
-					return File{}, fail(KindUnavailable, "stalled", http.StatusPermanentRedirect)
-				}
-
-				resumes++
-			}
-
-			offset = max(next, offset)
+		case err == nil && progressed(asked, offset, next, req.Size):
+			offset, ask = next, false
 
 			continue
+		case err == nil:
+			err = fail(KindUnavailable, "stalled", http.StatusPermanentRedirect)
+			offset, ask = next, false
+		default:
+			ask = true
 		}
 
-		if !retryable(err) || resumes >= c.cfg.Resumes {
+		if resumes == c.cfg.Resumes {
 			return File{}, err
 		}
 
 		resumes++
 
-		ask := http.Header{}
-		ask.Set("Content-Range", fmt.Sprintf("bytes */%d", req.Size))
-
-		next, file, done, serr := c.put(ctx, cred, session, http.NoBody, ask, req.Size)
-		if serr != nil {
-			return File{}, serr
+		if err := pause(ctx, wait); err != nil {
+			return File{}, err
 		}
 
-		if done {
-			return file, nil
-		}
+		wait *= 2
+	}
+}
 
-		offset = next
+// progressed says whether an answer moves the upload on, so that it does not count as a resume: the state
+// that was asked for, when bytes are still missing, or a chunk of which Drive kept at least 256 KiB or the
+// whole rest of the file. The page manage-uploads says to go on from what Drive kept, which may be less
+// than what was sent. The minimum bounds the number of requests by the size of the file.
+func progressed(asked bool, offset, next, size int64) bool {
+	if asked {
+		return next >= offset && next < size
+	}
+
+	return next-offset >= chunkUnit || next > offset && next == size
+}
+
+// pause waits before a resume, or until the context ends.
+func pause(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -224,6 +333,12 @@ func (c *Client) put(
 ) (int64, File, bool, error) {
 	res, err := c.do(ctx, cred.Client, "", http.MethodPut, session, body, h) //nolint:bodyclose // progress closes it
 	if err != nil {
+		// The time limit of the client is for one request: while the operation itself may go on, the chunk
+		// is resumed.
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			err = fail(KindUnavailable, "timeout", 0)
+		}
+
 		return 0, File{}, false, err
 	}
 
@@ -250,7 +365,14 @@ func (c *Client) progress(res *http.Response, total int64) (next int64, file Fil
 			return 0, File{}, false, fail(KindUnavailable, "unreadable", res.StatusCode)
 		}
 
-		return total, File{ID: f.ID, Name: f.Name, MimeType: f.MimeType, Size: total}, true, nil
+		f.Size = ""
+		if view, ok := f.view(); ok {
+			file = view
+		}
+
+		file.ID, file.Size = f.ID, total
+
+		return total, file, true, nil
 	case http.StatusPermanentRedirect:
 		next, err = received(res.Header.Get("Range"), total)
 
@@ -266,13 +388,13 @@ func received(h string, total int64) (int64, error) {
 		return 0, nil
 	}
 
-	_, last, ok := strings.Cut(strings.TrimPrefix(h, "bytes="), "-")
+	last, ok := strings.CutPrefix(h, "bytes=0-")
 	if !ok {
 		return 0, fail(KindUnavailable, "range", http.StatusPermanentRedirect)
 	}
 
 	n, err := strconv.ParseInt(last, 10, 64)
-	if err != nil || n < 0 || n+1 > total {
+	if err != nil || n < 0 || n >= total {
 		return 0, fail(KindUnavailable, "range", http.StatusPermanentRedirect)
 	}
 

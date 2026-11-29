@@ -13,8 +13,8 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
+	"time"
 
 	coreconn "github.com/AlexGalhardo/stuarty/core/connection"
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
@@ -86,6 +86,8 @@ type Config struct {
 	// ChunkSize of an upload, a multiple of 256 KiB; Resumes is how many times a failed chunk is resumed.
 	ChunkSize int64
 	Resumes   int
+	// Backoff is the wait before the first resume; it doubles at each one.
+	Backoff time.Duration
 }
 
 // Default is the production configuration.
@@ -93,7 +95,7 @@ func Default() Config {
 	return Config{ //nolint:gosec // G101: public addresses of Google, no credential
 		APIBase: "https://www.googleapis.com", UploadBase: "https://www.googleapis.com/upload",
 		TokenURL:  "https://oauth2.googleapis.com/token",
-		ChunkSize: DefaultChunk, Resumes: 5,
+		ChunkSize: DefaultChunk, Resumes: 5, Backoff: time.Second,
 	}
 }
 
@@ -125,6 +127,10 @@ func New(cfg Config) *Client {
 		cfg.Resumes = d.Resumes
 	}
 
+	if cfg.Backoff <= 0 {
+		cfg.Backoff = d.Backoff
+	}
+
 	return &Client{cfg: cfg}
 }
 
@@ -133,25 +139,44 @@ func gateError(err error) bool {
 		errors.Is(err, outbound.ErrNotPublic)
 }
 
-// transport turns a failure to reach the network into an error; the refusal of the gate and the end of
-// the context pass through, because the service maps them to their own codes.
+// transport turns a failure to reach the network into an error. The refusal of the gate and the end of
+// the context keep their identity, because the service maps them to their own codes, but not the error
+// that carries them: the text of a *url.Error holds the address, and the address of an upload session is
+// all it takes to write to it.
 func transport(err error) error {
-	if gateError(err) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return err
+	for _, known := range []error{
+		outbound.ErrNoConnection, outbound.ErrDestination, outbound.ErrNotPublic, context.Canceled,
+		context.DeadlineExceeded,
+	} {
+		if errors.Is(err, known) {
+			return known
+		}
 	}
 
 	return fail(KindUnavailable, "network", 0)
 }
 
-var reasonCode = regexp.MustCompile(`^[A-Za-z0-9_]{1,40}$`)
-
-var quotaReasons = map[string]bool{
-	"rateLimitExceeded": true, "userRateLimitExceeded": true, "quotaExceeded": true,
-	"dailyLimitExceeded": true, "sharingRateLimitExceeded": true,
-}
+// The codes an error may carry: the reasons the page handle-errors lists (read 2026-11-29), and the error
+// codes of RFC 6749 section 5.2. A code is matched against the list and not only by its shape, because a
+// credential can have the shape of a code and an answer can echo it.
+var (
+	quotaReasons = map[string]bool{
+		"rateLimitExceeded": true, "userRateLimitExceeded": true, "dailyLimitExceeded": true,
+		"sharingRateLimitExceeded": true, "storageQuotaExceeded": true,
+	}
+	otherReasons = map[string]bool{
+		"badRequest": true, "authError": true, "appNotAuthorizedToFile": true, "insufficientFilePermissions": true,
+		"domainPolicy": true, "notFound": true, "fileNotDownloadable": true, "teamDriveFileLimitExceeded": true,
+		"activeItemCreationLimitExceeded": true, "numChildrenInNonRootLimitExceeded": true,
+	}
+	tokenCodes = map[string]bool{
+		"invalid_request": true, "invalid_client": true, "invalid_grant": true, "unauthorized_client": true,
+		"unsupported_grant_type": true, "invalid_scope": true,
+	}
+)
 
 // classify turns a status and the body of an error answer into an Error. Only the reason code of
-// Google's error document is kept, and only when it is a plain code.
+// Google's error document is kept, and only when it is a known one.
 func classify(status int, body []byte) *Error {
 	var doc struct {
 		Error struct {
@@ -163,9 +188,10 @@ func classify(status int, body []byte) *Error {
 
 	reason := ""
 
-	if json.Unmarshal(body, &doc) == nil && len(doc.Error.Errors) > 0 &&
-		reasonCode.MatchString(doc.Error.Errors[0].Reason) {
-		reason = doc.Error.Errors[0].Reason
+	if json.Unmarshal(body, &doc) == nil && len(doc.Error.Errors) > 0 {
+		if r := doc.Error.Errors[0].Reason; quotaReasons[r] || otherReasons[r] {
+			reason = r
+		}
 	}
 
 	switch {
@@ -204,7 +230,7 @@ func tokenError(err error) error {
 		return fail(KindQuota, "token", te.Status)
 	default:
 		reason := "refused"
-		if reasonCode.MatchString(te.Code) {
+		if tokenCodes[te.Code] {
 			reason = te.Code
 		}
 
@@ -229,6 +255,10 @@ func (c *Client) access(ctx context.Context, cred connections.Credential) (strin
 		return "", tokenError(err)
 	}
 
+	if !coreconn.ValidToken(tok.AccessToken) {
+		return "", fail(KindUnavailable, "token", http.StatusOK)
+	}
+
 	return tok.AccessToken, nil
 }
 
@@ -241,6 +271,12 @@ func (c *Client) do(
 	}
 
 	maps.Copy(req.Header, header)
+
+	// net/http does not know the length of a section: without this, a chunk of an upload would go without
+	// the Content-Length that the page manage-uploads requires.
+	if chunk, ok := body.(*io.SectionReader); ok {
+		req.ContentLength = chunk.Size()
+	}
 
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -301,7 +337,7 @@ func refusal(err error) (connections.TestResult, error) {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return connections.TestResult{
 			Status:  e.Status,
-			Message: "Google Drive does not accept the sign-in: " + e.Kind + ".",
+			Message: "the test of Google Drive failed: " + e.Kind + ".",
 		}, nil
 	}
 
