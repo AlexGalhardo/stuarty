@@ -35,6 +35,7 @@ import type {
 	SoundCreateResult,
 	SoundSummary,
 } from "../../sound-editor/api/types";
+import { TakeRecorder } from "../../sound-editor/takeRecorder";
 
 const NAME_MAX = 120;
 
@@ -106,7 +107,32 @@ export default function Index(): ReactNode {
 		canPickFiles(getDesktopBridge()),
 	);
 	const fileRef = useRef<HTMLInputElement | null>(null);
-	const recorder = useRef<MediaRecorder | null>(null);
+	// A take of the launcher starts at once and becomes a sound when it stops; leaving the page throws it away and
+	// closes the microphone.
+	const openTake = useRef<(take: Blob) => void>(() => {});
+	const take = useMemo(
+		() =>
+			new TakeRecorder(
+				null,
+				{
+					begin: () => ({
+						mixFrom: null,
+						done: (blob) => openTake.current(blob),
+					}),
+				},
+				{ countIn: 0 },
+			),
+		[],
+	);
+	useEffect(() => {
+		const unsubscribe = take.subscribe(() =>
+			setRecording(take.phase !== "idle"),
+		);
+		return () => {
+			unsubscribe();
+			take.discard();
+		};
+	}, [take]);
 	const assetHandled = useRef(false);
 
 	const opened = useCallback((result: SoundCreateResult): void => {
@@ -145,6 +171,7 @@ export default function Index(): ReactNode {
 			),
 		[api, linked, run, t],
 	);
+	openTake.current = (blob) => void openFile(blob, `take-${Date.now()}.webm`);
 
 	const openPath = useCallback(
 		(path: string) =>
@@ -223,27 +250,11 @@ export default function Index(): ReactNode {
 
 	async function toggleRecording(): Promise<void> {
 		if (recording) {
-			recorder.current?.stop();
-			recorder.current = null;
-			setRecording(false);
+			take.stop();
 			return;
 		}
-		try {
-			const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-			const chunks: Blob[] = [];
-			const rec = new MediaRecorder(stream);
-			rec.ondataavailable = (event) => chunks.push(event.data);
-			rec.onstop = () => {
-				for (const track of stream.getTracks()) track.stop();
-				void openFile(
-					new Blob(chunks, { type: rec.mimeType }),
-					`take-${Date.now()}.webm`,
-				);
-			};
-			rec.start();
-			recorder.current = rec;
-			setRecording(true);
-		} catch {
+		await take.start();
+		if (take.denied) {
 			setFailure({
 				code: "E_PERMISSION",
 				message: t("ui.sound.record.denied"),
