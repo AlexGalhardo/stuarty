@@ -53,7 +53,13 @@ export function ModelsStatus({
 		return <LoadingState message={t("ui.chat.provider_models_reading")} />;
 	}
 	if (!failed) return null;
-	return <Notice tone="warning" title={t("ui.chat.provider_models_failed")} />;
+	return (
+		<Notice
+			role="alert"
+			tone="warning"
+			title={t("ui.chat.provider_models_failed")}
+		/>
+	);
 }
 
 // The first way to connect an agent: chat with a provider the person already connected (SDD-017 section 14,
