@@ -184,16 +184,33 @@ func TestQueueUnknownSpend_ACancelThatARunAlreadyEndedSettlesNothing(t *testing.
 		}
 	}
 
+	// The run stops between its end and the settling of its cost until the cancel is done.
+	ended, settle, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+
+	read := func(row service.JobRow) {
+		if row.State == service.JobCancelled && l.st.readHook.Swap(nil) != nil {
+			close(ended)
+			<-settle
+		}
+	}
+
 	hook := func() {
 		l.st.cancelHook.Store(nil)
+		l.st.readHook.Store(&read)
 
-		if err := l.runner.RunJob(context.Background(), id); err != nil {
-			t.Error(err)
-		}
+		go func() { done <- l.runner.RunJob(context.Background(), id) }()
+
+		<-ended
 	}
 	l.st.cancelHook.Store(&hook)
 
 	if err := l.runner.Cancel(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+
+	close(settle)
+
+	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 
