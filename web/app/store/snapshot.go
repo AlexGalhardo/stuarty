@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/AlexGalhardo/stuarty/service"
+
 	"github.com/AlexGalhardo/vukem/database"
 )
 
@@ -59,39 +61,61 @@ func SnapshotDatabase(ctx context.Context, dbPath, dest string) error {
 	return os.Chmod(dest, 0o600)
 }
 
-// installationKeyOwner is the owner of the API keys of local mode (service.InstallationKeyOwner; the store does
-// not import the service).
-const installationKeyOwner = "installation"
+// uriPath escapes the characters that would end the path of a SQLite URI, or change it: the folder of a backup
+// is the person's choice and may hold them.
+var uriPath = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
 
 // dropInstallationKeys leaves the keys of local mode out of a backup: their rows in api_keys and in the token
-// table, and then compacts the copy so that the deleted rows do not stay in its free pages. A backup holds no
-// credential, as it holds no token file and no master key, so a restore brings back no key and cannot bring
-// back one that was revoked after the copy (SDD-007 section 3.11 item 14). The keys of network mode are users'
-// and are copied as they were. A copy made before the tables existed has nothing to drop.
-func dropInstallationKeys(ctx context.Context, dest string) error {
-	path := filepath.ToSlash(dest)
-
-	db, err := database.Open(ctx, "file:"+path)
+// table. When it deleted one it compacts the copy, so that the deleted rows do not stay in its free pages; with
+// none, the copy is left as VACUUM INTO wrote it. A backup holds no credential, as it holds no token file and no
+// master key, so a restore brings back no key and cannot bring back one that was revoked after the copy (SDD-007
+// section 3.11 item 14). The keys of network mode are users' and are copied as they were. A copy made before
+// the tables existed has nothing to drop.
+//
+// The copy is opened in place (mode=rw never creates another file), on one connection and with no write-ahead
+// log: what it deletes is in the one file that the manifest of the backup lists, or the backup fails.
+func dropInstallationKeys(ctx context.Context, dest string) (err error) {
+	db, err := sql.Open("sqlite", "file:"+uriPath.Replace(filepath.ToSlash(dest))+
+		"?mode=rw&_pragma=journal_mode(DELETE)&_pragma=temp_store(MEMORY)")
 	if err != nil {
 		return fmt.Errorf("open the copy: %w", err)
 	}
 
-	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(1)
 
-	for _, table := range []string{"api_keys", "access_tokens"} {
+	defer func() { err = errors.Join(err, db.Close()) }()
+
+	var dropped int64
+
+	for _, t := range []struct{ name, drop string }{
+		{"api_keys", `DELETE FROM api_keys WHERE user_id = ?`},
+		{"access_tokens", `DELETE FROM access_tokens WHERE user_id = ?`},
+	} {
 		var one int
 
 		switch err := db.QueryRowContext(ctx,
-			`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&one); {
+			`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`, t.name).Scan(&one); {
 		case errors.Is(err, sql.ErrNoRows):
 			continue
 		case err != nil:
 			return err
 		}
 
-		if _, err := db.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, installationKeyOwner); err != nil {
+		res, err := db.ExecContext(ctx, t.drop, service.InstallationKeyOwner)
+		if err != nil {
 			return fmt.Errorf("drop the keys of the installation: %w", err)
 		}
+
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+
+		dropped += n
+	}
+
+	if dropped == 0 {
+		return nil
 	}
 
 	if _, err := db.ExecContext(ctx, `VACUUM`); err != nil {
