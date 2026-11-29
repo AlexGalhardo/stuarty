@@ -107,9 +107,21 @@ func TestATaskThatEndedIsFreeOnlyWhenItSaysItCostNothing(t *testing.T) {
 		charged      bool
 	}{
 		{`{"id":"` + tid + `","status":"FAILED"}`, providers.KindUnavailable, true},
-		{`{"id":"` + tid + `","status":"FAILED","failureCode":"INTERNAL","cost":{"credits":0}}`, providers.KindUnavailable, false},
-		{`{"id":"` + tid + `","status":"FAILED","failureCode":"SAFETY.INPUT.TEXT","cost":{"credits":60}}`, providers.KindRefused, true},
-		{`{"id":"` + tid + `","status":"FAILED","failureCode":"INPUT_PREPROCESSING.SAFETY.TEXT","cost":{"credits":0}}`, providers.KindRefused, false},
+		{
+			`{"id":"` + tid + `","status":"FAILED","failureCode":"INTERNAL","cost":{"credits":0}}`,
+			providers.KindUnavailable,
+			false,
+		},
+		{
+			`{"id":"` + tid + `","status":"FAILED","failureCode":"SAFETY.INPUT.TEXT","cost":{"credits":60}}`,
+			providers.KindRefused,
+			true,
+		},
+		{
+			`{"id":"` + tid + `","status":"FAILED","failureCode":"INPUT_PREPROCESSING.SAFETY.TEXT","cost":{"credits":0}}`,
+			providers.KindRefused,
+			false,
+		},
 		{`{"id":"` + tid + `","status":"CANCELLED"}`, providers.KindUnavailable, true},
 		{`{"id":"` + tid + `","status":"CANCELLED","cost":{"credits":0}}`, providers.KindUnavailable, false},
 	}
@@ -119,7 +131,8 @@ func TestATaskThatEndedIsFreeOnlyWhenItSaysItCostNothing(t *testing.T) {
 			st, err := a.Poll(ctx, c, tid)
 			pe, ok := providers.AsError(st.Err)
 
-			if err != nil || !ok || st.State != providers.VideoFailed || st.Charged != tc.charged || pe.Kind != tc.kind {
+			if err != nil || !ok || st.State != providers.VideoFailed || st.Charged != tc.charged ||
+				pe.Kind != tc.kind {
 				t.Errorf("%s: poll = %+v, %v; want charged %v and %s", tc.answer, st, err, tc.charged, tc.kind)
 			}
 		}, providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, tc.answer))

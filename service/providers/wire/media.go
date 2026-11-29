@@ -114,7 +114,9 @@ func Every(
 		}
 
 		if err := read(poll); err != nil {
-			if failures++; ctx.Err() != nil || !mayPass(err) || failures >= maxReadFailures {
+			failures++
+
+			if ctx.Err() != nil || !mayPass(err) || failures >= maxReadFailures {
 				return err
 			}
 
