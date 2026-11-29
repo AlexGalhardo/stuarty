@@ -335,7 +335,7 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 
 		// Every call gets a result, also after a cancel: a provider refuses a history with a call that has none, and
 		// the next message of the person would fail.
-		for _, call := range res.ToolCalls {
+		for i, call := range res.ToolCalls {
 			result, isErr := "The person cancelled this message: the call did not run.", true
 
 			switch {
@@ -343,7 +343,7 @@ func (s *liveSession) providerLoop(ctx context.Context, text string) string {
 			case cut:
 				result = "The answer was cut before its calls were complete, so none ran. Write a shorter call."
 			default:
-				result, isErr = s.runToolCall(ctx, prov.steps, call, known)
+				result, isErr = s.runToolCall(ctx, callKey(prov.steps, i), call, known)
 			}
 
 			prov.history = append(prov.history, providers.ChatMessage{
@@ -364,6 +364,13 @@ func (s *liveSession) flooded() bool {
 
 	return true
 }
+
+// callKey is the id of a call in the transcript and in its confirmation: the step of the session, which never
+// repeats, and the place of the call in it. Nothing of it comes from the provider. The recorder changes the event of
+// a key it knows instead of adding one, so a key made from the provider's id, which must be cleaned and cut to be
+// shown, would let a second call take the event of another and run with none of its own (SDD-007 T-204). The
+// provider's id goes only into the history, back to the provider, as it came.
+func callKey(step, index int) string { return fmt.Sprintf("step-%d-call-%d", step, index+1) }
 
 // repeatedID reports whether two calls of a step have the same id.
 func repeatedID(calls []providers.ChatToolCall) bool {
@@ -424,24 +431,21 @@ func (s *liveSession) recordStep(n int, out *StepOutcome) {
 // failure. The server, not the model, decides whether the call needs the confirmation of a person.
 func (s *liveSession) runToolCall(
 	ctx context.Context,
-	step int,
+	key string,
 	call providers.ChatToolCall,
 	known map[string]bool,
 ) (string, bool) {
 	name, _ := chat.Clip(chat.CleanText(call.Name), 64)
 	title := "stuarty/" + name
-	action := actionOf(call.Arguments)
-
-	// A provider may use an id again in a later step: the step keeps the event of the earlier call as it is.
-	call.ID, _ = chat.Clip(chat.CleanText(fmt.Sprintf("%d:%s", step, call.ID)), 128)
+	args, action, valid := chat.CanonicalArguments(call.Arguments)
 
 	s.rec.Tool(Update{Kind: chat.KindToolCall, Tool: &chat.Tool{
-		CallID: call.ID, Title: title, Kind: "other", Action: s.rec.Scrub(action), Status: chat.ToolPending,
+		CallID: key, Title: title, Kind: "other", Action: chat.ToolAction(call.Name, action), Status: chat.ToolPending,
 	}, HasTool: map[string]bool{"title": true, "kind": true, "action": true, "status": true}})
 
 	fail := func(msg string) (string, bool) {
 		s.rec.Tool(Update{
-			Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: call.ID, Status: chat.ToolFailed, Output: msg},
+			Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: key, Status: chat.ToolFailed, Output: msg},
 			HasTool: map[string]bool{"status": true, "output": true},
 		})
 
@@ -452,12 +456,11 @@ func (s *liveSession) runToolCall(
 		return fail("This tool is not available in this session.")
 	}
 
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(call.Arguments, &obj); err != nil || obj == nil {
-		return fail("The arguments of the call must be a JSON object.")
+	if !valid {
+		return fail("The arguments of the call must be a JSON object, with each member named as the tool names it.")
 	}
 
-	if chat.ClassifyCall(call.Name, action) != chat.CallRead && !s.confirmed(ctx, call, title) {
+	if chat.ClassifyCall(call.Name, action) != chat.CallRead && !s.confirmed(ctx, key, call.Name, title, args) {
 		return fail("The person did not allow this call.")
 	}
 
@@ -468,7 +471,7 @@ func (s *liveSession) runToolCall(
 	}
 
 	s.rec.Tool(Update{
-		Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: call.ID, Status: chat.ToolInProgress},
+		Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: key, Status: chat.ToolInProgress},
 		HasTool: map[string]bool{"status": true},
 	})
 
@@ -478,7 +481,7 @@ func (s *liveSession) runToolCall(
 
 	// A call that began is left to finish: an operation is not stopped half way (SDD-017 section 14.3). It is bounded
 	// by the timeout of the client, and a cancel takes effect when it returns.
-	text, isErr, err := prov.mcp.callTool(context.WithoutCancel(ctx), call.Name, call.Arguments)
+	text, isErr, err := prov.mcp.callTool(context.WithoutCancel(ctx), call.Name, args)
 	if err != nil {
 		return fail("The tool could not be reached.")
 	}
@@ -493,39 +496,22 @@ func (s *liveSession) runToolCall(
 
 	shown, _ := chat.Clip(chat.CleanText(text), 2000)
 	s.rec.Tool(Update{
-		Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: call.ID, Status: status, Output: shown},
+		Kind: chat.KindToolCall, Tool: &chat.Tool{CallID: key, Status: status, Output: shown},
 		HasTool: map[string]bool{"status": true, "output": true},
 	})
 
 	return text, isErr
 }
 
-// actionOf reads the action member of the arguments, at most 32 characters: the name the server classifies
-// the call by. It decides nothing else.
-func actionOf(args json.RawMessage) string {
-	// The exact member: decoded into a struct, "Action" would also be read as the action, and a call could be
-	// classified by a member that the server does not run.
-	var members map[string]json.RawMessage
-	if json.Unmarshal(args, &members) != nil {
-		return ""
-	}
-
-	var action string
-	if json.Unmarshal(members["action"], &action) != nil || len(action) > 32 {
-		return ""
-	}
-
-	return action
-}
-
 // confirmed asks the person, in the panel, to allow a call that is not a read, unless the person turned the
-// switch on for this session and the tool is not one that is always confirmed.
-func (s *liveSession) confirmed(ctx context.Context, call providers.ChatToolCall, title string) bool {
+// switch on for this session and the tool is not one that is always confirmed. key is the call's in the transcript,
+// and args are the canonical ones, which the server receives.
+func (s *liveSession) confirmed(ctx context.Context, key, tool, title string, args json.RawMessage) bool {
 	s.mu.Lock()
 	auto := s.prov.autoEdits
 	s.mu.Unlock()
 
-	if auto && !chat.AlwaysConfirm(call.Name) {
+	if auto && !chat.AlwaysConfirm(tool) {
 		return true
 	}
 
@@ -534,10 +520,10 @@ func (s *liveSession) confirmed(ctx context.Context, call providers.ChatToolCall
 		{ID: "reject", Name: "Reject", Kind: chat.RejectOnce},
 	}
 	p := &pendingPerm{
-		id: s.h.newID(chat.PermissionPrefix), options: opts, title: title, toolKind: "other", callID: call.ID,
+		id: s.h.newID(chat.PermissionPrefix), options: opts, title: title, toolKind: "other", callID: key,
 		ch: make(chan permResult, 1), skill: s.rec.Scrub(s.skillNow()), asked: s.h.o.Now().UTC(),
 		// What the call is about, by the allowlist of the card (SDD-017 section 7.1): a title alone does not say it.
-		detail: s.rec.ScrubDetail(chat.ReadDetail(title, call.Arguments)),
+		detail: s.rec.ScrubDetail(chat.ReadDetail(title, args)),
 	}
 
 	s.mu.Lock()
@@ -559,6 +545,11 @@ func (s *liveSession) confirmed(ctx context.Context, call providers.ChatToolCall
 		RequestID: p.id, CallID: p.callID, Title: p.title, ToolKind: p.toolKind, Options: p.options, Detail: p.detail,
 	})
 	s.rec.State(chat.StateInfo{State: chat.StateAwaitingPermission})
+
+	// A confirmation that the transcript cannot hold is not one the person can read: it is not waited for.
+	if s.flooded() {
+		return false
+	}
 
 	timeout := time.NewTimer(s.h.lim.Permission)
 	defer timeout.Stop()

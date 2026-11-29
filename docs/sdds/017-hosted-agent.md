@@ -269,7 +269,7 @@ The agent runs **where the server runs**: it is a child of the server process, w
 
 ## 14. Provider sessions (ADR-0054, implemented)
 
-**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107 (the notes of section 14.6 say where the code differs from the first proposal). Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows, and each part of this section loses its marker in the commit that builds it. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_AGENT_UNAVAILABLE` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
+**Status of this section.** Accepted with ADR-0054 (2026-11-28, D-164) and implemented by epic 107 (the notes of section 14.6 say where the code differs from the first proposal). Sections 1 to 13 describe the local agent and stay true for it; a provider session is the exception to section 1 rule 1 that ADR-0054 allows. Decisions of D-164 that bind this section: a provider session exists only in local mode, a server in network mode refuses it with `E_AGENT_UNAVAILABLE` (`details.reason` `local_only`); a connection made by Sign in with ChatGPT is refused (`details.reason` `sign_in_not_supported`); the limits are constants and the person may only lower the steps; and the server alone decides which calls need a confirmation (section 14.4).
 
 ### 14.1 Session modes
 
@@ -277,7 +277,7 @@ A session has a `mode`, fixed when it starts:
 
 | `mode` | What runs | Credential |
 | --- | --- | --- |
-| `local_acp` | the child process of a profile, over ACP (sections 2 to 8). The only mode today | the user's own, inside the agent |
+| `local_acp` | the child process of a profile, over ACP (sections 2 to 8) | the user's own, inside the agent |
 | `oauth` | the runner of section 14.2, over a connection whose credential is a sign-in that a chat accepts: OpenRouter only (Sign in with ChatGPT is refused, D-164) | the vault, kind `oauth` |
 | `api_key` | the same runner, over a connection whose credential is an API key | the vault, kind `api_key` |
 
@@ -285,10 +285,10 @@ The mode of a provider session is read from the credential kind of the connectio
 
 ### 14.2 The runner
 
-The runner (`service/agenthost/`, proposed file `provider_runner.go`) drives one conversation:
+The runner (`service/agenthost/provider.go`) drives one conversation:
 
 1. It reads the tools with `tools/list` of Stuarty's own MCP endpoint, `<origin>/mcp`, with the session token of section 6.1 (never a constructed caller, never a call to the service in process), and offers the model exactly those tools in the provider's own format.
-2. For each turn it sends the history and the person's message to the model of the connection through `connections.Manager.With` (SDD-016 section 13), reads the answer as a stream, turns the text into `agent_message` events and each tool call into a `tool_call` event.
+2. For each turn it sends the history and the person's message to the model of the connection through `connections.Manager.With` (SDD-016 section 13), reads the whole answer when the step ends, turns the text into `agent_message` events and each tool call into a `tool_call` event.
 3. It runs a tool call only through `tools/call` of the same endpoint with the same token, so the guard, the scopes, the project binding, the operation log and the approval queue are those of any caller. A result is passed back to the model as a tool result; the text of a result is untrusted (SDD-007 section 8) and is never promoted to an instruction.
 4. A call that the person must confirm (section 14.4) waits as a `permission_request` before it is run.
 5. It stops when the model answers with no tool call, when a limit of section 14.3 is hit, or when the person cancels.
@@ -316,9 +316,11 @@ A cancel (`ChatCancel`) cancels the request in flight. A `tools/call` already in
 
 ### 14.4 Events and consent
 
-The events are those of section 8; the stream, the activity (section 8.1), the transcript and the Markdown export read a provider session as they read an ACP one. Proposed additions:
+The events are those of section 8; the stream, the activity (section 8.1), the transcript and the Markdown export read a provider session as they read an ACP one. A provider session adds:
 
 - `usage` (a new kind): after each model request, `step`, `input_tokens`, `output_tokens`, `cost` (`micros`, `currency`, with `micros` 0 for a plan) and `estimate`. It is text the product wrote, never from the body of a provider.
+- `tool_call_id`, in a `tool_call`, its updates and its confirmation, is made by the runner from the step of the session and the place of the call in it (`step-3-call-2`), and holds nothing of the provider. The id of the provider goes only into the history, as it came, and two calls of a step with the same one make the answer unreadable (`model_unreadable`). So each call has its own event, confirmation and result whatever its id looks like, and a call, or a confirmation, whose event the transcript cannot hold does not run: the session ends (`flood`, section 4).
+- The arguments have one form (`chat.CanonicalArguments`): the call is classified by it, the card reads it and the server receives it, so a member written twice is one value for all of them. A call does not run when its arguments are not a JSON object, or when a member of them, or of an operation of an edit, has a name that is not of `a` to `z`, `0` to `9` and `_`, since a decoder with no regard to case could read it as another member. The names inside a value are the creator's.
 - `tool_call`: the `title` is the name the runner knows, not one the model chose, so `from_agent` of section 8.1 is false for a tool of Stuarty's server and the recognition of that section is exact.
 - `permission_request` and `permission_answer`: for a call that is not a read. The options are fixed by Stuarty (`allow_once`, `reject_once`) and the card is the one of section 7, with the same sentence about Approvals. `undo` stays `not_verified` (section 7.1, D-140). A person may switch the session to "run edits without asking"; the switch is for one session, is recorded as a `notice`, never applies to a costly generation or a publication (they wait in Approvals regardless), and only a person's browser session can set it: the session token, a key and the model cannot.
 - `notice`: every end of a turn by a limit, with its `reason` and the sentence of section 14.5.
@@ -357,6 +359,6 @@ For a local agent the start reasons of section 11 get sentences in the same tabl
 
 As built: no new operation, only members of the requests. `AgentProfileSet` takes `connection_id` and `model` in place of `command` and `args` for a provider profile (HTTP `PUT /agents/profiles/{name}`). `ChatSessionStart` takes `budget_micros` (0 is one unit of the currency of the price of the model) and `max_steps` (a lowering only), makes the approval request of the budget (SDD-015 section 12) and leaves the session `starting`, with the notice `budget_pending`, until it is decided; a rule that covers the kind opens it at once. `ChatSend` takes `edits_without_asking` (a person only). The `usage` event is a line of text the product wrote (step, tokens, cost, reserved), and a notice of a failure is the message key `ui.agent_failure.<reason>`, translated by the panel. The session view carries `mode`, `connection_id`, `model` and the budget with what is left of it. `ChatSend` and `ChatCancel` are as in section 10. The same rules hold: a person only, the session token is refused (section 10), and a hosted provider session cannot start, steer, cancel, answer or delete a chat, nor write a profile.
 
-### 14.7 Tests (to be written by epic 107 when ADR-0054 is accepted)
+### 14.7 Tests
 
-Contract tests with a fake provider server per wire format and no network; the runner against a fake MCP endpoint and against the real one, with a token for another project; the limits of steps, time, cost and context; a cancel in flight; the permission flow with a call that is a read and one that is not; the reasons of section 14.5 one by one; and the security tests of SDD-007 section 16 once they have threat numbers. No test makes a paid call.
+Contract tests with a fake provider server per wire format and no network (SDD-016 section 13.4); the runner against a fake MCP endpoint (`service/agenthost/provider_test.go`) and against the real one, with a model that names another project (`web/app/http/chat_provider*_test.go`); the limits of steps, time, cost, context and the transcript; a cancel before, during and between the calls; the permission flow with a call that is a read and one that is not; the reason of each status of a provider; and the security tests T-200 to T-207 of SDD-007. No test makes a paid call. The Playwright specs of a provider chat are not written yet (epic 107).

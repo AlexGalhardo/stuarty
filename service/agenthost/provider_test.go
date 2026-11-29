@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -17,18 +18,32 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/providers"
 )
 
-// fakeMCP is an MCP endpoint with one tool that reads. It answers as an event stream with a notification before the
-// answer, as a server may.
+// fakeMCP is an MCP endpoint with a tool that reads and one that changes. It answers as an event stream with a
+// notification before the answer, as a server may. The result of a call names the project it was asked for.
 type fakeMCP struct {
 	calls atomic.Int64
 	// hold, when set, runs inside tools/call with the context of the request.
 	hold func(ctx context.Context)
+
+	mu   sync.Mutex
+	args []string
+}
+
+// ran is the arguments of each call that reached the server, as it received them.
+func (f *fakeMCP) ran() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.args)
 }
 
 func (f *fakeMCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID     int64  `json:"id"`
 		Method string `json:"method"`
+		Params struct {
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"params"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -37,10 +52,15 @@ func (f *fakeMCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result := `{"tools":[{"name":"project_list","description":"d","inputSchema":{"type":"object"}}]}`
+	result := `{"tools":[{"name":"project_list","description":"d","inputSchema":{"type":"object"}},` +
+		`{"name":"project_trash","description":"d","inputSchema":{"type":"object"}},` +
+		`{"name":"library","description":"d","inputSchema":{"type":"object"}}]}`
 
 	if req.Method == "tools/call" {
 		f.calls.Add(1)
+		f.mu.Lock()
+		f.args = append(f.args, string(req.Params.Arguments))
+		f.mu.Unlock()
 
 		if f.hold != nil {
 			f.hold(r.Context())
@@ -383,6 +403,222 @@ func TestSecurity_T202_AFullTranscriptEndsAProviderSessionAndRunsNoCall(t *testi
 				t.Errorf("%d calls and %d steps ran, want 0 and 1", n, p.gateway.count())
 			}
 		})
+	}
+}
+
+// lookAlikes are pairs of ids that differ for the provider and read the same once cleaned or cut.
+func lookAlikes() map[string][2]string {
+	long := strings.Repeat("a", 300)
+
+	return map[string][2]string{
+		"a zero-width character": {"call_1", "call_1​"},
+		"after the cut":          {long + "1", long + "2"},
+	}
+}
+
+func (p *providerEnv) stored(t *testing.T, id string, kind chat.Kind) []chat.Event {
+	t.Helper()
+
+	events, err := p.store.EventList(context.Background(), id, 0, chat.MaxEventsPerChat)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return slices.DeleteFunc(events, func(ev chat.Event) bool { return ev.Kind != kind })
+}
+
+// Two calls whose ids read the same are two calls: each has its event, its confirmation and its result, and the
+// provider gets each result under the id it gave (SDD-007 T-204).
+func TestSecurity_T204_CallsWithLookAlikeIDsKeepTheirOwnEventConfirmationAndResult(t *testing.T) {
+	t.Parallel()
+
+	for name, ids := range lookAlikes() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			p := newProviderEnv(t, Limits{}, time.Now)
+			history := make(chan []providers.ChatMessage, 1)
+
+			p.gateway.step = func(_ context.Context, in StepRequest) (StepOutcome, error) {
+				if in.N > 1 {
+					history <- slices.Clone(in.Req.History)
+
+					return answer("done"), nil
+				}
+
+				out := answer("", ids[0], ids[1])
+				for i, project := range []string{"prj_aaaaaaaaaa", "prj_bbbbbbbbbb"} {
+					out.Result.ToolCalls[i].Name = "project_trash"
+					out.Result.ToolCalls[i].Arguments = json.RawMessage(`{"project_id":"` + project + `"}`)
+				}
+
+				return out, nil
+			}
+
+			s := p.open(t, "prj_0000000007", true)
+			id := s.req.SessionID
+			f := follow(t, p.host, id)
+
+			if err := p.host.Send(id, "go"); err != nil {
+				t.Fatal(err)
+			}
+
+			// The first call is allowed and the second is rejected.
+			first := f.next(kind(chat.KindPermissionAsked)).Permission
+			if err := p.host.Answer(id, first.RequestID, chat.AnswerAllow); err != nil {
+				t.Fatal(err)
+			}
+
+			second := f.next(kind(chat.KindPermissionAsked)).Permission
+			if err := p.host.Answer(id, second.RequestID, chat.AnswerReject); err != nil {
+				t.Fatal(err)
+			}
+
+			sent := <-history
+			tools := p.stored(t, id, chat.KindToolCall)
+
+			if len(tools) != 2 {
+				t.Fatalf("%d events for 2 calls", len(tools))
+			}
+
+			one, two := tools[0].Tool, tools[1].Tool
+			if one.CallID == two.CallID || first.CallID != one.CallID || second.CallID != two.CallID ||
+				first.Detail == nil || first.Detail.Project != "prj_aaaaaaaaaa" ||
+				second.Detail == nil || second.Detail.Project != "prj_bbbbbbbbbb" {
+				t.Errorf("each confirmation is of its call: %+v %+v for %+v %+v", first, second, one, two)
+			}
+
+			if one.Status != chat.ToolCompleted || two.Status != chat.ToolFailed {
+				t.Errorf("each result is of its call: %+v %+v", one, two)
+			}
+
+			if ran := p.mcp.ran(); len(ran) != 1 || ran[0] != `{"project_id":"prj_aaaaaaaaaa"}` {
+				t.Errorf("only the allowed call runs: %v", ran)
+			}
+
+			results := sent[len(sent)-2:]
+			if results[0].ToolCallID != ids[0] || results[0].IsError || results[0].Text != "the list" ||
+				results[1].ToolCallID != ids[1] || !results[1].IsError {
+				t.Errorf("the provider gets each result under its own id: %+v", results)
+			}
+		})
+	}
+}
+
+// At the limit of the transcript, a call that has no event of its own does not run, whatever its id looks like.
+func TestSecurity_T204_ALookAlikeIDDoesNotRunACallPastTheTranscriptLimit(t *testing.T) {
+	t.Parallel()
+
+	for name, ids := range lookAlikes() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			p := newProviderEnv(t, Limits{}, time.Now)
+			p.gateway.step = func(context.Context, StepRequest) (StepOutcome, error) {
+				return answer("", ids[0], ids[1]), nil
+			}
+
+			s := p.open(t, "prj_0000000008", true)
+
+			// Room for the message, the state, the usage and the event of the first call.
+			s.rec.mu.Lock()
+			s.rec.seq = chat.MaxEventsPerChat - 4
+			s.rec.mu.Unlock()
+
+			if err := p.host.Send(s.req.SessionID, "go"); err != nil {
+				t.Fatal(err)
+			}
+
+			waitDone(t, s)
+
+			if row := s.row(); row.EndReason != chat.EndFlood {
+				t.Errorf("the session ended with %q, want flood", row.EndReason)
+			}
+
+			tools, ran := p.stored(t, s.req.SessionID, chat.KindToolCall), p.mcp.ran()
+			if len(tools) != 1 || len(ran) != 1 || p.gateway.count() != 1 {
+				t.Errorf("%d events, %d calls and %d steps, want 1 of each", len(tools), len(ran), p.gateway.count())
+			}
+		})
+	}
+}
+
+// A confirmation that the transcript cannot hold is not waited for: the session ends as a flood and nothing runs.
+func TestSecurity_T204_AConfirmationPastTheTranscriptLimitRunsNothing(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderEnv(t, Limits{}, time.Now)
+	p.gateway.step = func(context.Context, StepRequest) (StepOutcome, error) {
+		out := answer("", "a")
+		out.Result.ToolCalls[0].Name = "project_trash"
+
+		return out, nil
+	}
+
+	s := p.open(t, "prj_0000000009", true)
+
+	s.rec.mu.Lock()
+	s.rec.seq = chat.MaxEventsPerChat - 4
+	s.rec.mu.Unlock()
+
+	if err := p.host.Send(s.req.SessionID, "go"); err != nil {
+		t.Fatal(err)
+	}
+
+	waitDone(t, s)
+
+	if row := s.row(); row.EndReason != chat.EndFlood || len(p.mcp.ran()) != 0 {
+		t.Errorf("ended with %q after %d calls, want flood and none", row.EndReason, len(p.mcp.ran()))
+	}
+}
+
+// What is classified is what is sent: a member written twice is one value, the same one, for the runner and the
+// server, and a call with a member that a decoder could take for the action does not run at all (SDD-007 T-200).
+func TestSecurity_T200_TheArgumentsThatAreClassifiedAreTheOnesThatAreSent(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderEnv(t, Limits{}, time.Now)
+	calls := []string{
+		`{"action":"write","action":"list"}`,
+		`{"action":"list","Action":"write"}`,
+		`{"ACTION":"write"}`,
+	}
+
+	p.gateway.step = func(_ context.Context, in StepRequest) (StepOutcome, error) {
+		if in.N > 1 {
+			return answer("done"), nil
+		}
+
+		out := answer("", "a", "b", "c")
+		for i, args := range calls {
+			out.Result.ToolCalls[i].Name = "library"
+			out.Result.ToolCalls[i].Arguments = json.RawMessage(args)
+		}
+
+		return out, nil
+	}
+
+	s := p.open(t, "prj_0000000010", true)
+	f := follow(t, p.host, s.req.SessionID)
+
+	if err := p.host.Send(s.req.SessionID, "go"); err != nil {
+		t.Fatal(err)
+	}
+
+	f.next(kind(chat.KindAgentMessage))
+
+	if ran := p.mcp.ran(); len(ran) != 1 || ran[0] != `{"action":"list"}` {
+		t.Errorf("the server received %v, want only the list that was classified", ran)
+	}
+}
+
+func waitDone(t *testing.T, s *liveSession) {
+	t.Helper()
+
+	select {
+	case <-s.done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the session did not end")
 	}
 }
 
