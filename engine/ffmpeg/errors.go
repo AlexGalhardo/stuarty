@@ -24,8 +24,8 @@ type Error struct {
 	Hint    string
 	Details map[string]any
 	Err     error
-	// Skipped is, for E_FFMPEG_MISSING, the candidates passed over and why. It is not part of Details:
-	// no surface carries it today, the log and doctor do (SDD-011 8.1).
+	// Skipped is, for E_FFMPEG_MISSING of Discover, the candidates tried and why each one failed. It is not
+	// part of Details, so a job or a tool does not answer it; the log and doctor say it (SDD-011 8.1).
 	Skipped []Skip
 }
 

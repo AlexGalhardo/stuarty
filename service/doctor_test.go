@@ -120,18 +120,65 @@ func TestDoctorVerifyAgainstTheEmbeddedPins(t *testing.T) {
 	}
 }
 
-// doctor says which candidate was passed over and why, by source and reason (VV-453).
+// doctor says which candidate was passed over and why, by source and reason, when another one is used and
+// when none is (VV-453, SDD-011 section 8.1).
 func TestDoctorSaysWhichFFmpegWasSkipped(t *testing.T) {
-	if got := skippedDetail(nil); got != "" {
-		t.Errorf("nothing skipped: %q", got)
-	}
+	t.Parallel()
 
-	got := skippedDetail([]ffmpeg.Skip{
+	skipped := []ffmpeg.Skip{
 		{Source: ffmpeg.SourceBundled, Reason: ffmpeg.SkipTimeout},
 		{Source: ffmpeg.SourceBundled, Reason: ffmpeg.SkipMissing},
-	})
-	if want := "; skipped: bundled (timeout), bundled (missing)"; got != want {
-		t.Errorf("detail = %q, want %q", got, want)
+	}
+
+	const tail = "; skipped: bundled (timeout), bundled (missing)"
+
+	binary := func(m Media) string {
+		t.Helper()
+
+		s := &svc{media: m, doctorCaps: &ffmpeg.Capabilities{}}
+
+		got, _ := s.ffmpegCoreChecks(t.Context(), false)
+		if len(got) == 0 || got[0].Name != "ffmpeg.binary" {
+			t.Fatalf("checks = %+v, want ffmpeg.binary first", got)
+		}
+
+		return got[0].Detail
+	}
+
+	used := func(skipped []ffmpeg.Skip) Media {
+		t.Helper()
+
+		r, err := ffmpeg.NewRunner(&ffmpeg.Installation{
+			Source: ffmpeg.SourcePath, Info: ffmpeg.VersionInfo{Version: "n9"},
+			ProbeInfo: ffmpeg.VersionInfo{Version: "n9"}, Skipped: skipped,
+		}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return Media{Runner: r}
+	}
+
+	const missing = "E_FFMPEG_MISSING: no usable FFmpeg was found"
+
+	for _, c := range []struct {
+		name  string
+		media Media
+		want  string
+	}{
+		{"another one is used", used(skipped), "path, n9, ffprobe n9" + tail},
+		{"nothing was skipped", used(nil), "path, n9, ffprobe n9"},
+		{
+			"none is usable",
+			Media{FFmpegMissing: &ffmpeg.Error{Code: ffmpeg.CodeFFmpegMissing, Skipped: skipped}},
+			missing + tail,
+		},
+		{"none was tried", Media{FFmpegMissing: &ffmpeg.Error{Code: ffmpeg.CodeFFmpegMissing}}, missing},
+		{"no media at all", Media{}, missing},
+	} {
+		if got := binary(c.media); got != c.want {
+			t.Errorf("%s: detail = %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

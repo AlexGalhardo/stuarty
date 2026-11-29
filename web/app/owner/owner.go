@@ -573,6 +573,12 @@ func (o *Owner) media(ctx context.Context, cfg Config) (service.Media, service.E
 	}
 
 	in, err := ffmpeg.Discover(ctx, fc)
+	if _, missing := errors.AsType[*ffmpeg.Error](err); err != nil && !missing {
+		// The caller stopped during the start, which says nothing about FFmpeg. Kept on Media it would
+		// answer every later import and export as cancelled, so the start ends instead.
+		return service.Media{}, nil, fmt.Errorf("owner: %w", err)
+	}
+
 	if err != nil {
 		cfg.Log.WarnContext(ctx, "FFmpeg was not found: import and export are unavailable", "error", err)
 		media.FFmpegMissing = err

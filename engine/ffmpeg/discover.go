@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/AlexGalhardo/vukem/contrib/engine"
@@ -45,11 +47,12 @@ type SkipReason string
 
 // The reasons a candidate is skipped.
 const (
-	// SkipMissing: the file, or the ffprobe next to it, does not exist.
+	// SkipMissing: ffmpeg, or the ffprobe that goes with it, does not exist.
 	SkipMissing SkipReason = "missing"
-	// SkipNotUsable: it ran and failed, did not print its version, or is a mixed pair.
+	// SkipNotUsable: any other failure, such as a tool that cannot be read or started, ran and failed,
+	// did not print its version, or is a mixed pair.
 	SkipNotUsable SkipReason = "not_usable"
-	// SkipTimeout: it did not answer "-version" within versionTimeout.
+	// SkipTimeout: one of its "-version" runs did not answer within versionTimeout.
 	SkipTimeout SkipReason = "timeout"
 )
 
@@ -60,8 +63,8 @@ type Skip struct {
 }
 
 // errVersionTimeout marks the candidate that did not answer in time, as opposed to a caller whose own
-// context ended.
-var errVersionTimeout = errors.New("ffmpeg did not answer -version in time")
+// context ended. The error it wraps names the tool, which can be ffprobe.
+var errVersionTimeout = errors.New("no answer to -version in time")
 
 // Config says where to look and how runs are bounded.
 type Config struct {
@@ -85,8 +88,9 @@ type Config struct {
 	LookPath func(string) (string, error)
 	Log      *slog.Logger
 
-	// limitFor is the time a candidate has to answer "-version"; versionTimeout when nil. Tests set it
-	// so a slow candidate is made without waiting, and so a load-bound test cannot reach the limit.
+	// limitFor is the time one "-version" run of a source has to answer, asked before each run;
+	// versionTimeout when nil. Tests set it so any of the runs is made slow without waiting, and so a
+	// busy machine cannot reach the limit.
 	limitFor func(Source) time.Duration
 }
 
@@ -138,8 +142,13 @@ type candidate struct {
 }
 
 // Discover finds FFmpeg in the order of ADR-0011 and SDD-011 8.1: the configured path,
-// the copy next to the executable, then the PATH. The first usable pair wins.
+// the copy next to the executable, then the PATH. The first usable pair wins. The error is an *Error, or
+// the error of ctx when the caller cancelled or its deadline passed: that one says nothing about FFmpeg,
+// so a caller must not keep it as the state of the machine.
 func Discover(ctx context.Context, cfg Config) (*Installation, error) {
+	if stop := stopped(ctx); stop != nil {
+		return nil, stop
+	}
 	look := cfg.LookPath
 	if look == nil {
 		look = exec.LookPath
@@ -184,7 +193,7 @@ func Discover(ctx context.Context, cfg Config) (*Installation, error) {
 	var last error
 	var skipped []Skip
 	for _, c := range cands {
-		if _, err := os.Stat(c.ffmpeg); err != nil && c.source == SourceBundled {
+		if c.source == SourceBundled && absent(c.ffmpeg) {
 			continue
 		}
 		in, err := tryPair(ctx, cfg, c)
@@ -215,12 +224,30 @@ func stopped(ctx context.Context) error {
 	return nil
 }
 
-// skipOf tells the three ways a candidate is passed over apart (SDD-011 8.1).
+// absent reports a place with no bundled copy. A directory counts: outside Windows the folder of the
+// second layout (<executable directory>/ffmpeg/ffmpeg) has the name of the file of the first one. A file
+// that is there and cannot be read is not absent, so it is tried and its reason is said.
+func absent(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return notExist(err)
+	}
+	return info.IsDir()
+}
+
+// notExist also covers a path that goes through a file: outside Windows that is ENOTDIR, and it is what
+// the second layout answers when the ffmpeg of the first one is there.
+func notExist(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// skipOf tells the three ways a candidate is passed over apart (SDD-011 8.1). engine.ErrNotFound alone is
+// not enough for "missing": the engine answers it for every file it cannot stat and for a directory.
 func skipOf(src Source, err error) Skip {
 	switch {
 	case errors.Is(err, errVersionTimeout):
 		return Skip{Source: src, Reason: SkipTimeout}
-	case errors.Is(err, engine.ErrNotFound):
+	case errors.Is(err, engine.ErrNotFound) && notExist(err):
 		return Skip{Source: src, Reason: SkipMissing}
 	default:
 		return Skip{Source: src, Reason: SkipNotUsable}
@@ -279,20 +306,15 @@ func tryPair(ctx context.Context, cfg Config, c candidate) (*Installation, error
 		probePath, _ = resolveScoopShim(probePath)
 	}
 
-	limit := versionTimeout
-	if cfg.limitFor != nil {
-		limit = cfg.limitFor(c.source)
-	}
-
-	ff, info, err := openTool(ctx, cfg, limit, "ffmpeg", ffmpegPath, ffmpegMaxOutput, nil)
+	ff, info, err := openTool(ctx, cfg, c.source, "ffmpeg", ffmpegPath, ffmpegMaxOutput, nil)
 	if err != nil {
 		return nil, err
 	}
-	lib, ff, err := attachOpenH264(ctx, cfg, limit, ffmpegPath, info, ff)
+	lib, ff, err := attachOpenH264(ctx, cfg, c.source, ffmpegPath, info, ff)
 	if err != nil {
 		return nil, err
 	}
-	fp, pinfo, err := openTool(ctx, cfg, limit, "ffprobe", probePath, 0, nil)
+	fp, pinfo, err := openTool(ctx, cfg, c.source, "ffprobe", probePath, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +345,7 @@ func tryPair(ctx context.Context, cfg Config, c candidate) (*Installation, error
 
 // openTool resolves one binary through engine.Find and requires it to print "<name> version".
 func openTool(
-	ctx context.Context, cfg Config, limit time.Duration, name, path string, maxOutput int, env map[string]string,
+	ctx context.Context, cfg Config, src Source, name, path string, maxOutput int, env map[string]string,
 ) (*engine.Tool, VersionInfo, error) {
 	t, err := engine.Find(ctx, engine.Config{
 		Name: name, Path: path, VersionArgs: []string{},
@@ -332,6 +354,10 @@ func openTool(
 	})
 	if err != nil {
 		return nil, VersionInfo{}, err
+	}
+	limit := versionTimeout
+	if cfg.limitFor != nil {
+		limit = cfg.limitFor(src)
 	}
 	vctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
@@ -359,7 +385,7 @@ func openTool(
 // reopens ffmpeg with EnvOpenH264Dir set so the build can load it. Any other build is left as it is:
 // it never sees the variable.
 func attachOpenH264(
-	ctx context.Context, cfg Config, limit time.Duration, path string, info VersionInfo, ff *engine.Tool,
+	ctx context.Context, cfg Config, src Source, path string, info VersionInfo, ff *engine.Tool,
 ) (OpenH264State, *engine.Tool, error) {
 	if info.Flavour().Name != FlavourOwn {
 		return OpenH264State{}, ff, nil
@@ -377,7 +403,7 @@ func attachOpenH264(
 	}
 	env := map[string]string{EnvOpenH264Dir: st.Dir, EnvOpenH264DirLegacy: st.Dir}
 
-	withLib, _, err := openTool(ctx, cfg, limit, "ffmpeg", path, ffmpegMaxOutput, env)
+	withLib, _, err := openTool(ctx, cfg, src, "ffmpeg", path, ffmpegMaxOutput, env)
 	if err != nil {
 		return OpenH264State{}, nil, err
 	}
