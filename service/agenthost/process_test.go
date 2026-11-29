@@ -983,6 +983,6 @@ func readPidWithin(path string, limit time.Duration, onNotReady func()) (int, er
 			onNotReady()
 		}
 
-		time.Sleep(5 * time.Millisecond)
+		<-time.After(5 * time.Millisecond)
 	}
 }
