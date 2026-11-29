@@ -49,7 +49,7 @@ Raised around the commands: sign-in, imports, exports, jobs and limits. They app
 | `E_CAPTURE_UNAVAILABLE` | 503 | no | screen capture cannot run here: `details.reason` `platform` (not Windows), `web`, `network_mode`, `ffmpeg_missing`, `helper_missing` or `protocol_version` (SDD-025 §1) |
 | `E_CHAT_NOT_FOUND` | 404 | no | the chat session does not exist, or the caller may not see its project (SDD-017 §11) |
 | `E_CLIENT_CLOSED` | 499 | no | the caller closed the request (or its deadline passed) before the answer; status 499, logged below error level, never a server fault |
-| `E_CONNECTION_DESTINATION` | 403 | no | a request through a connection is for a host or a scheme it does not allow (SDD-014 §6) |
+| `E_CONNECTION_DESTINATION` | 403 | no | a request through a connection is for a host or a scheme it does not allow (SDD-014 §6); a generated file on a host the connection does not list has `details.reason` `media_host` and `details.host` (SDD-016 §2.5) |
 | `E_CONNECTION_NOT_FOUND` | 404 | no | the connection does not exist or was removed (SDD-014 §7) |
 | `E_COST_CEILING` | 422 | no | an estimate is over a cost ceiling; `details` hold `scope`, `reason`, `limit_micros`, `spent_micros`, `estimate_micros`, `currency`; nothing was spent (SDD-015 §6) |
 | `E_EXPORT_FAILED` | 500 | no | the export process failed; `details.reason` |
