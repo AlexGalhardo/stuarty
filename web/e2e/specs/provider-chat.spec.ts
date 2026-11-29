@@ -189,9 +189,8 @@ async function fakeProvider(): Promise<FakeProvider> {
 				} else if (order[1] === "FAIL") {
 					json(401, { error: { code: 401, message: "No auth credentials" } });
 				} else if (order[1] === "SLOW") {
-					const timer = setTimeout(() => answer("Too late."), 40_000);
+					// It never answers: the request ends when the client cancels it (or when the fake is closed).
 					response.on("close", () => {
-						clearTimeout(timer);
 						if (!response.writableEnded) fake.aborted++;
 					});
 				} else if (last?.role === "tool") {
@@ -652,17 +651,19 @@ test.describe("provider chat @chromium-only", () => {
 		});
 		let connection = "";
 		try {
-			for (let attempt = 0; ; attempt++) {
-				const login = await context.post("/auth/login", {
-					data: NETWORK_ADMIN,
-					headers: { Origin: NETWORK_URL },
-				});
-				if (login.ok()) break;
-				if (login.status() !== 429 || attempt === 12) {
-					throw new Error(`admin login: ${login.status()}`);
-				}
-				await new Promise((resolve) => setTimeout(resolve, 5_000));
-			}
+			// The login answers five attempts a minute for one email, so a 429 is asked again, never slept on.
+			await expect
+				.poll(
+					async () =>
+						(
+							await context.post("/auth/login", {
+								data: NETWORK_ADMIN,
+								headers: { Origin: NETWORK_URL },
+							})
+						).status(),
+					{ intervals: [5_000], timeout: 60_000 },
+				)
+				.toBe(200);
 			const label = `Network ${unique()}`;
 			const made = await context.post("/api/v1/connections", {
 				data: {
