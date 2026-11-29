@@ -165,6 +165,14 @@ async function openPanel(page: Page): Promise<void> {
 	await expect(page.getByTestId("chat-panel")).toBeVisible();
 }
 
+// The local agents, with the program to type, are collapsed until the person opens them (epic 107).
+async function openLocalAgents(page: Page): Promise<void> {
+	const program = page.locator("#chat-profile-command");
+	await expect(program).toBeHidden();
+	await page.getByText("Local CLI agent (advanced)").click();
+	await expect(program).toBeVisible();
+}
+
 async function connect(
 	page: Page,
 	name: string,
@@ -178,10 +186,8 @@ async function connect(
 	const managingExistingProfiles = await manage.isVisible();
 	if (managingExistingProfiles) await manage.click();
 	await expect(page.getByTestId("chat-setup")).toBeVisible();
-	await page
-		.getByTestId("chat-panel")
-		.getByLabel("Name", { exact: true })
-		.fill(name);
+	await openLocalAgents(page);
+	await page.locator("#chat-profile-name").fill(name);
 	await page
 		.getByTestId("chat-panel")
 		.getByLabel(/^Program/)
@@ -251,6 +257,7 @@ test.describe("agent chat", () => {
 		await expect(page.getByTestId("chat-setup")).toContainText(
 			"never installs an agent",
 		);
+		await openLocalAgents(page);
 		await expect(page.getByTestId("chat-suggestion").first()).toBeVisible();
 		// the form shows the full command before it is saved, and the panel closes with Escape
 		await page
