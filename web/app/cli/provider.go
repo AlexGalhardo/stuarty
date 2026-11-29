@@ -132,11 +132,63 @@ func providerModelsText(r *service.ProviderModelsResult) string {
 var providerPriceCmd = &spec{
 	person:  true,
 	name:    "provider:price",
+		lines = append(lines, limitLines(m.Limits)...)
 	summary: "set or remove the price of a model (for a person in the app; the local token is refused)",
 	usage: []string{
 		"stuarty provider:price --provider <id> --model <id> --currency USD --price-in <micros> --price-out <micros>",
 	},
 	example: "stuarty provider:price --provider openai --model a-model --currency USD --price-in 2500000 --price-out 10000000",
+// limitLines says the limits a request with a model is checked against (SDD-016 section 5.6), one line for each kind
+// of file the model may make.
+func limitLines(l *provider.ModelLimits) []string {
+	if l == nil {
+		return nil
+	}
+
+	var lines []string
+
+	if i := l.Image; i != nil {
+		sizes := strings.Join(i.Sizes, ", ")
+		if sizes == "" {
+			sizes = fmt.Sprintf("any from %d to %d pixels a side", i.MinSide, i.MaxSide)
+		}
+
+		lines = append(lines, fmt.Sprintf("  image: prompt up to %d characters; sizes: %s; up to %d per request",
+			i.PromptChars, sizes, i.MaxCount))
+	}
+
+	if v := l.Video; v != nil {
+		unit := "characters"
+		if v.PromptUTF16 {
+			unit = "UTF-16 code units"
+		}
+
+		seconds := fmt.Sprintf("%d to %d", v.MinSeconds, v.MaxSeconds)
+		if len(v.Lengths) > 0 {
+			seconds = strings.Trim(strings.ReplaceAll(fmt.Sprint(v.Lengths), " ", " or "), "[]")
+		}
+
+		frame := "no first frame"
+
+		switch {
+		case v.FirstFrameSeconds > 0:
+			frame = fmt.Sprintf("a first frame only with %d seconds", v.FirstFrameSeconds)
+		case v.FirstFrame:
+			frame = "takes a first frame"
+		}
+
+		lines = append(lines, fmt.Sprintf("  video: prompt up to %d %s; %s seconds; aspects: %s; %s",
+			v.PromptChars, unit, seconds, strings.Join(v.Aspects, ", "), frame))
+	}
+
+	if v := l.Voice; v != nil {
+		lines = append(lines, fmt.Sprintf("  voice: text up to %d characters; formats: %s",
+			v.TextChars, strings.Join(v.Formats, ", ")))
+	}
+
+	return lines
+}
+
 	write:   true,
 	flags: []flagDef{
 		{Name: "provider", Kind: kindString, Usage: "the provider id (required)"},

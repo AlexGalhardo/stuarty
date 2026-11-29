@@ -85,8 +85,8 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 	return out, nil
 }
 
-// VoiceLimits implements providers.VoiceGenerator: mp3 and wav. The documentation names no longest text, so the
-// default of SDD-016 section 5.2 applies and the provider is the judge.
+// VoiceLimits implements providers.VoiceGenerator: mp3 and wav. The longest text of a model is only in the live list
+// of models, which is not read here, so the default of SDD-016 section 5.2 applies and the provider is the judge.
 func (*Adapter) VoiceLimits(string) provider.VoiceLimits {
 	return provider.VoiceLimits{Formats: []string{"mp3", "wav"}}
 }

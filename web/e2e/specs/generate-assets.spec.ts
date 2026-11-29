@@ -196,6 +196,7 @@ test.describe("Generate images and voice", () => {
 		const voiceModel = `tts-${tag}`;
 		const fake = await fakeProvider(imageModel, voiceModel);
 		const label = `OpenAI media ${tag}`;
+		const brokenLabel = `No models ${tag}`;
 		const project = validName(`Generated ${tag}`);
 		try {
 			const api = await caller(request);
@@ -205,6 +206,18 @@ test.describe("Generate images and voice", () => {
 						kind: "openai",
 						label,
 						endpoint: fake.url,
+						accepts: ["text"],
+						secret: KEY,
+					})
+				).id,
+			);
+			// The models of this one cannot be read: its base address has no list.
+			const brokenId = String(
+				(
+					await api("POST", "/connections", {
+						kind: "openai",
+						label: brokenLabel,
+						endpoint: `${fake.url}/broken`,
 						accepts: ["text"],
 						secret: KEY,
 					})
@@ -246,6 +259,33 @@ test.describe("Generate images and voice", () => {
 				"Sizes: 1024x1024, 1536x1024, 1024x1536.",
 			);
 			await expect(limits).toContainText("Up to 10 per request.");
+
+			// Another connection shows nothing of this one: not while its models are read (the answer is held here) and
+			// not when they cannot be. Going back shows the limits again.
+			let release = (): void => undefined;
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const models = `**/api/v1/connections/${brokenId}/models*`;
+			await page.route(models, async (route) => {
+				await held;
+				await route.continue();
+			});
+			await dialog.getByLabel("Connection").selectOption(brokenId);
+			await expect(dialog.getByTestId("generate-models-loading")).toBeVisible();
+			await expect(limits).toHaveCount(0);
+			await expect(dialog.getByLabel("Model").locator("option")).toHaveCount(0);
+			release();
+			await expect(dialog.getByTestId("generate-models-loading")).toHaveCount(
+				0,
+			);
+			await expect(dialog.getByRole("alert")).toBeVisible();
+			await expect(limits).toHaveCount(0);
+			await page.unroute(models);
+			await dialog.getByLabel("Connection").selectOption(connectionId);
+			await expect(limits).toContainText("Up to 10 per request.");
+			await expect(dialog.getByRole("alert")).toHaveCount(0);
+
 			await dialog.getByLabel("What to draw").fill("A red fox in the snow");
 			await dialog.getByLabel("How many").fill("2");
 
@@ -331,6 +371,7 @@ test.describe("Generate images and voice", () => {
 			await page.keyboard.press("Escape");
 		} finally {
 			await removeConnection(page, label);
+			await removeConnection(page, brokenLabel);
 			await fake.close();
 		}
 	});

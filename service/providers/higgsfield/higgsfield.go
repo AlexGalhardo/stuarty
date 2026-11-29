@@ -92,12 +92,14 @@ func (*Adapter) ImageLimits(model string) provider.ImageLimits {
 }
 
 // VideoLimits implements providers.VideoGenerator for the model the documentation spells out: 3 to 15 seconds, 16:9,
-// 9:16 or 1:1. No model takes a first frame: the image-to-video endpoints want the public URL of an image, and
-// the product sends no file to a public address.
+// 9:16 or 1:1, and a prompt of 2,500 characters, since a longer one is cut there and the person would pay for a
+// clip of another prompt. No model takes a first frame: the image-to-video endpoints want the public URL of an
+// image, and the product sends no file to a public address.
 func (*Adapter) VideoLimits(model string) provider.VideoLimits {
 	if model == VideoModel {
 		return provider.VideoLimits{
 			MinSeconds: 3, MaxSeconds: 15, Aspects: []string{"16:9", "9:16", "1:1"}, NoFirstFrame: true,
+			MaxPrompt: 2500,
 		}
 	}
 
