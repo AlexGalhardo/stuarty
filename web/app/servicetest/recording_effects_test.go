@@ -46,7 +46,7 @@ func (r *recEnv) takePlaced(t *testing.T, events bool) (project, clip string) {
 
 	r.waitState(t, rec.ID, "ready")
 
-	if _, err = r.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID}); err != nil {
+	if _, err = r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID}); err != nil {
 		t.Fatal(err)
 	}
 

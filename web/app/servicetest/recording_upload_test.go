@@ -238,7 +238,7 @@ func TestRecordingUploadRecordsFinishesConfirmsAndPlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := u.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID}); err != nil {
+	if _, err := u.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID}); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
 
@@ -283,7 +283,7 @@ func TestRecordingUploadCarriesTheCameraOnItsOwnTrack(t *testing.T) {
 		t.Fatalf("tracks = %+v", ready.Tracks)
 	}
 
-	if _, err := u.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID}); err != nil {
+	if _, err := u.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -985,7 +985,7 @@ func TestSecurity_T137_AHostileFileIsNeverAssembledIntoARecording(t *testing.T) 
 
 			if _, err := u.svc.RecordingConfirm(
 				personCtx(),
-				service.RecordingRef{ID: rec.ID},
+				service.RecordingConfirmRequest{ID: rec.ID},
 			); code(
 				err,
 			) != "E_INVALID_STATE" {

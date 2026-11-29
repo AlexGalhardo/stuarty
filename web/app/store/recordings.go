@@ -105,14 +105,14 @@ func (r recordingRepo) Find(ctx context.Context, id string) (recordings.Row, err
 // recovery of start-up while the studio is locked) must not be able to blank it.
 func (r recordingRepo) Update(ctx context.Context, row recordings.Row) error {
 	res, err := r.ex.ExecContext(ctx,
-		`UPDATE recordings SET state = ?, review = ?, width = ?, height = ?, encoder = ?,
+		`UPDATE recordings SET project_id = ?, state = ?, review = ?, width = ?, height = ?, encoder = ?,
  started_ms = ?, ended_ms = ?, duration_ms = ?, frames = ?, dropped = ?, bytes = ?, stop_reason = ?, error_code = ?,
  error_message = ?, asset_hash = ?, asset_id = ?, tracks = ?, pauses = ?, events_count = ?, plan = ?, marks = ?,
  proposals = ? WHERE id = ?`,
-		row.State, row.Review, row.Width, row.Height, row.Encoder, row.StartedMs, row.EndedMs, row.DurationMs,
-		row.Frames, row.Dropped, row.Bytes, row.StopReason, row.ErrorCode, row.ErrorMessage, row.AssetHash,
-		row.AssetID, jsonListOrEmpty(row.Tracks), jsonListOrEmpty(row.Pauses), row.EventsCount, row.Plan,
-		jsonListOrEmpty(row.Marks), jsonListOrEmpty(row.Proposals), row.ID)
+		row.ProjectID, row.State, row.Review, row.Width, row.Height, row.Encoder, row.StartedMs, row.EndedMs,
+		row.DurationMs, row.Frames, row.Dropped, row.Bytes, row.StopReason, row.ErrorCode, row.ErrorMessage,
+		row.AssetHash, row.AssetID, jsonListOrEmpty(row.Tracks), jsonListOrEmpty(row.Pauses), row.EventsCount,
+		row.Plan, jsonListOrEmpty(row.Marks), jsonListOrEmpty(row.Proposals), row.ID)
 	if err != nil {
 		return err
 	}

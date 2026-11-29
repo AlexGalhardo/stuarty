@@ -136,7 +136,7 @@ func TestSecurity_T06_RecordingTenantIsolation(t *testing.T) {
 	_, err = e.svc.RecordingCancel(bob, service.RecordingRef{ID: up.ID})
 	assertRecordingNotFound("RecordingCancel", err)
 
-	_, err = e.svc.RecordingConfirm(bob, service.RecordingRef{ID: up.ID})
+	_, err = e.svc.RecordingConfirm(bob, service.RecordingConfirmRequest{ID: up.ID})
 	assertRecordingNotFound("RecordingConfirm", err)
 
 	_, err = e.svc.RecordingDismiss(bob, service.RecordingRef{ID: up.ID})

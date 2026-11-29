@@ -27,7 +27,9 @@ Send the secret in the header `Authorization: Bearer <secret>`: the local token 
 
 Content type `application/json`.
 
-The body has no members.
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project_id` | `string` | no | The project that takes the recording of a standalone session, added to the session or not. Omit to add it to the project it was made for. |
 
 ## Responses
 
@@ -64,6 +66,7 @@ Content type `application/json`. Schema: [`Recording`](/docs/api/schemas#recordi
 | `state` | `string` | no |  |
 | `stop_reason` | `string` | no |  |
 | `text` | `string` | no |  |
+| `timeline_id` | `string` | no |  |
 | `tracks` | array of [`RecordingTrack`](/docs/api/schemas#recordingtrack) | no |  |
 | `upload` | [`RecordingUpload`](/docs/api/schemas#recordingupload) or `any` or `null` or `null` | no |  |
 | `width` | `integer` | no |  |
@@ -362,6 +365,7 @@ puts "#{response.code} #{response.body}"
   "state": "string",
   "stop_reason": "string",
   "text": "string",
+  "timeline_id": "string",
   "tracks": [
     {
       "asset_id": "string",

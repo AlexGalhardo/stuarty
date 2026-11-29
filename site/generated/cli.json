@@ -2878,9 +2878,16 @@
       "domain": "video",
       "summary": "add a finished recording to the project (for a person in the app; the local token is refused)",
       "usage": [
-        "stuarty recording:confirm <recording id>"
+        "stuarty recording:confirm <recording id> [--project <id>]"
       ],
       "example": "stuarty recording:confirm rec_0123456789",
+      "flags": [
+        {
+          "name": "project",
+          "type": "string",
+          "usage": "send the take of a standalone session to this project"
+        }
+      ],
       "globals": [
         "json",
         "workspace",

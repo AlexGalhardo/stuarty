@@ -86,7 +86,13 @@ func (s *svc) resolvePointer(
 
 // screenRecordingOf is the recording of the project that a person added and whose screen track became the asset with
 // that hash.
-func screenRecordingOf(ctx context.Context, tx Tx, projectID, hash string) (recordings.Row, bool, error) {
+func screenRecordingOf(ctx context.Context, tx Tx, timelineID, hash string) (recordings.Row, bool, error) {
+	// A recording belongs to a project, and a later timeline of the project has an id of its own.
+	projectID, oerr := tx.Productions().ProjectOfTimeline(ctx, timelineID)
+	if oerr != nil {
+		projectID = timelineID
+	}
+
 	rows, err := tx.Recordings().ListByProject(ctx, projectID)
 	if err != nil {
 		return recordings.Row{}, false, asError(err)

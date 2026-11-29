@@ -97,7 +97,7 @@ func TestRecordingEndToEndWithTheRealHelper(t *testing.T) {
 	t.Logf("recorded %.2f s of wall time, the file lasts %.2f s, %d frames, %d repeated, encoder %s",
 		wall, got, ready.Frames, ready.Dropped, ready.Encoder)
 
-	if _, err := m.svc.RecordingConfirm(ctx, service.RecordingRef{ID: rec.ID}); err != nil {
+	if _, err := m.svc.RecordingConfirm(ctx, service.RecordingConfirmRequest{ID: rec.ID}); err != nil {
 		t.Fatalf("RecordingConfirm: %v", err)
 	}
 

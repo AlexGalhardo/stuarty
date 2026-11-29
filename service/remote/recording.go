@@ -78,8 +78,14 @@ func (c *Client) RecordingList(
 }
 
 // RecordingConfirm implements service.Service.
-func (c *Client) RecordingConfirm(ctx context.Context, req service.RecordingRef) (*service.Recording, error) {
-	return post[service.Recording](ctx, c, "/recordings/"+segment(req.ID)+"/confirm", struct{}{})
+func (c *Client) RecordingConfirm(
+	ctx context.Context, req service.RecordingConfirmRequest,
+) (*service.Recording, error) {
+	body := struct {
+		ProjectID string `json:"project_id,omitempty"`
+	}{req.ProjectID}
+
+	return post[service.Recording](ctx, c, "/recordings/"+segment(req.ID)+"/confirm", body)
 }
 
 // RecordingDismiss implements service.Service.

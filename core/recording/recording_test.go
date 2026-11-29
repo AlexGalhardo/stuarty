@@ -119,6 +119,23 @@ func TestReviewRules(t *testing.T) {
 	}
 }
 
+func TestAttachTakesAReadyStandaloneRecordingToAProject(t *testing.T) {
+	for _, s := range allStates {
+		for _, from := range []bool{true, false} {
+			for _, to := range []bool{true, false} {
+				err := Attach(s, from, to)
+				if allowed := s == Ready && from && !to; allowed != (err == nil) {
+					t.Errorf("Attach(%s, %t, %t) = %v", s, from, to, err)
+				}
+
+				if err != nil && !errors.Is(err, ErrAttach) {
+					t.Errorf("Attach(%s, %t, %t) = %v, want ErrAttach", s, from, to, err)
+				}
+			}
+		}
+	}
+}
+
 func TestVisibilityPlacementAndDelete(t *testing.T) {
 	if VisibleTo(ReviewDismissed, false) || !VisibleTo(ReviewDismissed, true) {
 		t.Error("a dismissed recording must be for a person only")

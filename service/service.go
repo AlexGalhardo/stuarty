@@ -284,7 +284,7 @@ type Service interface {
 	RecordingCancel(ctx context.Context, req RecordingRef) (*Recording, error)
 	RecordingGet(ctx context.Context, req RecordingRef) (*Recording, error)
 	RecordingList(ctx context.Context, req RecordingListRequest) (*RecordingListResult, error)
-	RecordingConfirm(ctx context.Context, req RecordingRef) (*Recording, error)
+	RecordingConfirm(ctx context.Context, req RecordingConfirmRequest) (*Recording, error)
 	RecordingDismiss(ctx context.Context, req RecordingRef) (*Recording, error)
 	RecordingPlace(ctx context.Context, req RecordingPlaceRequest) (*EditResult, error)
 	// RecordingPrepare, RecordingMark and RecordingProposeCuts are the agent flow of SDD-025 section 19; none starts

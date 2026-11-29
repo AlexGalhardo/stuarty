@@ -54,6 +54,10 @@ func recordingCommand(s step) (name string, argv []string, ok bool, err error) {
 		return "recording:list", []string{"--project", a.ProjectID}, true, nil
 	}
 
+	if s.Call == "RecordingConfirm" && a.ProjectID != "" {
+		return "recording:confirm", []string{a.ID, "--project", a.ProjectID}, true, nil
+	}
+
 	names := map[string]string{
 		"RecordingStop":    "recording:stop",
 		"RecordingPause":   "recording:pause",

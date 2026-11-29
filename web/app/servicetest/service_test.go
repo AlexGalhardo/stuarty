@@ -896,7 +896,7 @@ func TestSecurity_T05_ServiceRejectsMissingCaller(t *testing.T) {
 			return err
 		},
 		"RecordingConfirm": func() error {
-			_, err := e.svc.RecordingConfirm(ctx, service.RecordingRef{ID: "rec_0000000001"})
+			_, err := e.svc.RecordingConfirm(ctx, service.RecordingConfirmRequest{ID: "rec_0000000001"})
 			return err
 		},
 		"RecordingDismiss": func() error {
