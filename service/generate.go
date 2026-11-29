@@ -90,12 +90,15 @@ type generateInput struct {
 	Price       provider.Price `json:"price"`
 	PriceSource string         `json:"price_source"`
 	Estimate    core.Money     `json:"estimate"`
+	// imageResume are the tasks of an image whose provider makes it as a task: saved before the first poll, so that
+	// a restart never asks for the same image twice (SDD-016 section 6.7).
+	imageResume
 }
 
 func (s *svc) imageGenerateKind() ApprovableKind {
 	return ApprovableKind{
 		Name: JobImageGenerate, Scope: ScopeEdit, ProjectWide: true,
-		Prepare: s.prepareImage, Run: s.runImage,
+		Prepare: s.prepareImage, Run: s.runImage, Abandon: s.abandonImage,
 	}
 }
 
@@ -314,29 +317,40 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	req, limit := *in.Image, s.generationLimit(maxGeneratedImage)
 
-	if lerr := s.checkFreeSpace(limit * int64(req.Count)); lerr != nil {
-		return JobOutcome{}, lerr
-	}
-
-	run.Report(ctx, 0.1, "asking the provider")
-
 	var res providers.ImageResult
 
-	err = s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
-		var gerr error
-
-		res, gerr = gen.GenerateImages(ctx, c, req, limit)
-		for i := range res.Files {
-			// A server that speaks the protocol may repeat the key it was sent (T-55).
-			if c.Echoes(res.Files[i].RevisedPrompt) {
-				res.Files[i].RevisedPrompt = connections.EchoedAnswer
-			}
+	if tasks, isTask := s.providers.ImageTasks(in.Provider); isTask {
+		// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7). The
+		// disk is checked before each submission, not here.
+		res, err = s.runImageTasks(ctx, &imageTaskRun{
+			run: &run, gen: tasks, connectionID: in.ConnectionID, req: req, st: &in.imageResume, limit: limit,
+		})
+		if err != nil {
+			return billedOutcome(&res, in.Price), err
+		}
+	} else {
+		if lerr := s.checkFreeSpace(limit * int64(req.Count)); lerr != nil {
+			return JobOutcome{}, lerr
 		}
 
-		return gerr
-	})
-	if err != nil {
-		return billedOutcome(&res, in.Price), providerError(err)
+		run.Report(ctx, 0.1, "asking the provider")
+
+		err = s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+			var gerr error
+
+			res, gerr = gen.GenerateImages(ctx, c, req, limit)
+			for i := range res.Files {
+				// A server that speaks the protocol may repeat the key it was sent (T-55).
+				if c.Echoes(res.Files[i].RevisedPrompt) {
+					res.Files[i].RevisedPrompt = connections.EchoedAnswer
+				}
+			}
+
+			return gerr
+		})
+		if err != nil {
+			return billedOutcome(&res, in.Price), providerError(err)
+		}
 	}
 
 	// The provider billed what it made, whatever the product makes of the files.

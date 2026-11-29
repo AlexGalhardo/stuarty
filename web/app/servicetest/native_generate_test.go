@@ -58,6 +58,9 @@ func newNativeEnv(t *testing.T) *nativeEnv {
 		defer n.mu.Unlock()
 
 		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/cancel"):
+			// A request that already started cannot be cancelled (the billing page of Higgsfield): no confirmation.
+			w.WriteHeader(http.StatusBadRequest)
 		case r.Method == http.MethodPost:
 			n.submits.Add(1)
 

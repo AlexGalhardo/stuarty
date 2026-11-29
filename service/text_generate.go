@@ -329,6 +329,10 @@ func providerError(err error) error {
 }
 
 func providerSentence(pe *providers.Error) string {
+	if pe.Code == codeNotResubmitted {
+		return "the image was not asked for again after a restart, because the provider may have started it."
+	}
+
 	switch pe.Kind {
 	case providers.KindAuth:
 		if pe.Code == signInProviderCode {
@@ -352,6 +356,10 @@ func providerSentence(pe *providers.Error) string {
 }
 
 func providerHint(pe *providers.Error) string {
+	if pe.Code == codeNotResubmitted {
+		return "the provider may have charged for it and the price is recorded; ask again as a new job to get the image"
+	}
+
 	switch pe.Kind {
 	case providers.KindAuth:
 		if pe.Code == signInProviderCode {
