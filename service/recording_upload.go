@@ -314,7 +314,7 @@ func (s *svc) RecordingUploadBegin(ctx context.Context, req RecordingUploadBegin
 		}
 	}
 
-	return s.liveView(row), nil
+	return s.liveView(ctx, row), nil
 }
 
 func uploadValidation(path, format string, args ...any) *Error {
@@ -602,7 +602,7 @@ func (s *svc) RecordingUploadFinish(ctx context.Context, req RecordingUploadFini
 	}
 
 	if recording.State(r.State).Final() || r.State == string(recording.Finishing) {
-		return s.liveView(r), nil
+		return s.liveView(ctx, r), nil
 	}
 
 	if req.ElapsedMS < 0 {
@@ -616,7 +616,7 @@ func (s *svc) RecordingUploadFinish(ctx context.Context, req RecordingUploadFini
 
 	s.auditRecording(ctx, c, "recording.upload_finish", got)
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // finishUpload moves a browser recording that receives chunks to finishing and starts the assembly. It serialises
@@ -760,7 +760,7 @@ func (s *svc) uploadStop(ctx context.Context, r recordings.Row) (*Recording, err
 		return nil, err
 	}
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // uploadDiscard is the cancel of a browser recording that is not final: it is discarded with its chunks, and an
@@ -818,7 +818,7 @@ func (s *svc) uploadDiscard(ctx context.Context, r recordings.Row) (*Recording, 
 		return nil, asError(err)
 	}
 
-	return s.liveView(got), nil
+	return s.liveView(ctx, got), nil
 }
 
 // waitAssemblies waits for the assemblies that are running, up to the time given; one that is not done stays

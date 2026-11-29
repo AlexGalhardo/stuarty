@@ -8506,6 +8506,16 @@
               }
             ]
           },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordingProject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "project_id": {
             "type": "string"
           },
@@ -8764,6 +8774,18 @@
             "type": "string"
           },
           "system_audio": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "RecordingProject": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "x-untrusted": true
+          },
+          "standalone": {
             "type": "boolean"
           }
         },

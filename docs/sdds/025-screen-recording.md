@@ -562,3 +562,21 @@ The page draws what frames 24a to 24f draw, except the points below. A specifica
 - **A project with no timeline** (a text, D-134) gets its first one, "Screen recording", 16:9 at the frame rate of the take, by the rule of `ProjectItemAdd`. This holds for every `RecordingConfirm`, so a take recorded for such a project can be added. The transaction that adds the timeline looks for an active one first and uses it, so two takes, or a take and a person, do not add one each.
 - **One decision at a time.** A confirm imports the files before it writes the row. A confirm, "Not now", the deletion of a finished take and the decision on its cuts wait for each other, by recording, and each reads the row after its turn. So a decision that comes second is `E_INVALID_STATE` (or the not found of section 4) and imports nothing: two decisions made at the same time never leave the files of a pending take in a project that did not win. The same holds for a confirm with no `project_id`.
 - **A confirm that fails half way** (the disk fills up, a file is refused) leaves the row as it was, and the timeline and the files that already went in stay in the project the person chose. The same request again uses them and finishes: it makes no second timeline and no second copy of a file. Nothing is undone: when the person then chooses another project, "Not now" or the deletion, what already went in stays in the first project, where its agents can read it, until it is removed from there.
+
+### 21.7 The project of a recording
+
+Every `Recording` an operation answers carries `project`: what its `project_id` is now. The HTTP API, the CLI, `job_get` with `recordings` and the remote client carry the same member; `job_get` with a `rec_` id answers a job, which has none. It adds no operation, no request member and no tool.
+
+- `standalone` is the stored mark of the project (`projects.standalone`, SDD-005 §5.12.5), never its name: a promoted session is a project, and so is a project in the trash.
+- `name` is the name of the project, untrusted text. It is left out for a caller without the `read` scope, which every other answer with that name needs, because some operations of a recording need only `media`.
+- `project` is left out when the project cannot be read. A caller gets it only with a recording it may see (section 4).
+
+What a person sees before they decide is what they consent to (ADR-0051 item 7), so the page follows these rules:
+
+- It says "a standalone session" for a take only when `project.standalone` is true. A project that is missing from the list of projects (the list is loading or failed, the project is in the trash or is new) is named from `project`. With no `project`, or no name for one that is not a session, it says "Unknown project" with the id.
+- The review, the kept takes of every project ("Not now"), the prepared plans, the title of a capture, the proposals of cuts and the recent takes all name the project. The title names none until the service has answered.
+- The review and the kept takes send the `project_id` they show, or the one the person picked in the review, and never rely on the default of the service. While the page cannot name the project, "Confirm", the "Add" of a kept take and the Start of a prepared plan are off; the review has a button that asks the service again.
+- "Adjust" of a prepared plan puts its project in the setup, also when the list does not have it.
+- A list of projects that is loading or failed says so, with a button to try again, in the review of a session and in "Attach to project". It is never shown as "no project".
+
+The record dialog of the editor (section 12) is opened in one project and lists only its recordings, so it does not name it.

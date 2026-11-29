@@ -58,6 +58,7 @@ Content type `application/json`. Schema: [`Recording`](/docs/api/schemas#recordi
 | `marks` | array of [`RecordingMark`](/docs/api/schemas#recordingmark) | no |  |
 | `pauses` | array of [`RecordingPause`](/docs/api/schemas#recordingpause) | no |  |
 | `plan` | [`RecordingPlan`](/docs/api/schemas#recordingplan) or `any` or `null` or `null` | no |  |
+| `project` | [`RecordingProject`](/docs/api/schemas#recordingproject) or `any` or `null` or `null` | no |  |
 | `project_id` | `string` | no |  |
 | `proposals` | array of [`RecordingProposal`](/docs/api/schemas#recordingproposal) | no |  |
 | `recording_id` | `string` | no |  |
@@ -334,6 +335,10 @@ puts "#{response.code} #{response.body}"
     "script_id": "string",
     "source_id": "string",
     "system_audio": false
+  },
+  "project": {
+    "name": "string",
+    "standalone": false
   },
   "project_id": "string",
   "proposals": [

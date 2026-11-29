@@ -73,6 +73,7 @@ var Provenance = map[string]string{
 	"connections.Connection.Label":           SourceProjectText,
 	"service.ChatConnection.Label":           SourceProjectText,
 	"service.Webhook.Name":                   SourceProjectText,
+	"service.RecordingProject.Name":          SourceProjectText,
 	"service.RecordingSource.Name":           SourceMetadata,
 	"service.RecordingSourceInfo.Name":       SourceMetadata,
 	"service.RecordingDevice.Name":           SourceMetadata,
