@@ -156,7 +156,9 @@ func (w *foreignWorld) each(ctx context.Context, seen func(method, id, answer st
 			continue
 		}
 
-		for _, id := range w.ids {
+		// With no other id, the project stands alone: a timeline named beside it has a check of its own, which
+		// would hide that the one of the project is missing.
+		for _, id := range append([]string{""}, w.ids...) {
 			for _, project := range []string{"", w.mine, w.foreign} {
 				req := reflect.New(m.Type.In(1)).Elem()
 				fillIDs(req, project, id, 0)
