@@ -1,6 +1,8 @@
+import type { ApiClient } from "../api/client";
 import { ApiError } from "../api/errors";
 import type {
 	Recording,
+	RecordingListResult,
 	RecordingProposal,
 	RecordingSourcesResult,
 } from "../api/types";
@@ -138,6 +140,43 @@ export function unavailableReason(error: unknown): string | null {
 // FFmpeg, which the server needs to assemble the file too.
 export function browserOffered(reason: string): boolean {
 	return reason !== "ffmpeg_missing";
+}
+
+// What the service said when the recorder opened: a recording that waits for the person, the sources to pick from,
+// or that native capture is not here for a reason. The list is every time the one the service answered.
+export type Opening =
+	| { kind: "waiting"; list: RecordingListResult; recording: Recording }
+	| { kind: "pick"; list: RecordingListResult; sources: RecordingSourcesResult }
+	| { kind: "no_native"; list: RecordingListResult; reason: string };
+
+// Opens the recorder with the calls it needs, and no more (SDD-025 section 21.8). The list says whether native
+// capture is here, so a machine with no helper never asks for the sources and the browser never logs a failed
+// request for a state that is normal. The sources are asked only when capture is there; if the helper then says it
+// cannot work (another version of Stuarty), that is the reason, and any other failure is the person's to see.
+export async function openRecording(
+	client: Pick<ApiClient, "listRecordings" | "recordingSources">,
+	scope: string | undefined,
+): Promise<Opening> {
+	const list = await client.listRecordings(scope);
+	const waiting = list.recordings.find(
+		(r) => isLive(r) || (r.state === "ready" && r.review === "pending"),
+	);
+	if (waiting !== undefined)
+		return { kind: "waiting", list, recording: waiting };
+	if (!list.capture.available) {
+		return {
+			kind: "no_native",
+			list,
+			reason: list.capture.reason ?? "platform",
+		};
+	}
+	try {
+		return { kind: "pick", list, sources: await client.recordingSources() };
+	} catch (error) {
+		const reason = unavailableReason(error);
+		if (reason === null) throw error;
+		return { kind: "no_native", list, reason };
+	}
 }
 
 const KNOWN_REASONS = [

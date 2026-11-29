@@ -18,13 +18,12 @@ import {
 	browserOffered,
 	browserViewOf,
 	isKept,
-	isLive,
 	isPrepared,
 	LIVE_POLL_MS,
 	needsDecision,
+	openRecording,
 	type RecordView,
 	type StartOptions,
-	unavailableReason,
 	viewOf,
 } from "./recordFlow";
 
@@ -119,55 +118,37 @@ export function useRecordFlow(
 		setView({ step: "loading" });
 		setFailure(null);
 		try {
-			const list = await client.listRecordings(scope);
-			if (alive.current && workspace) setRecent(list.recordings);
-			const waiting = list.recordings.find(
-				(r) => isLive(r) || (r.state === "ready" && r.review === "pending"),
-			);
-			if (waiting !== undefined) {
+			const opened = await openRecording(client, scope);
+			if (!alive.current) return;
+			const { list } = opened;
+			if (workspace) setRecent(list.recordings);
+			if (opened.kind === "waiting") {
 				const own = browser.current;
-				if (own !== null && own.recordingId === waiting.recording_id) {
-					if (alive.current)
-						setView({ step: "browser_live", state: own.state() });
-				} else if (alive.current) setView(viewOf(waiting));
-				return;
-			}
-			const sources = await client.recordingSources();
-			if (alive.current)
+				if (own !== null && own.recordingId === opened.recording.recording_id) {
+					setView({ step: "browser_live", state: own.state() });
+				} else setView(viewOf(opened.recording));
+			} else if (opened.kind === "pick") {
 				setView({
 					step: "pick",
-					sources,
+					sources: opened.sources,
 					kept: list.recordings.filter(isKept),
 					prepared: list.recordings.filter(isPrepared),
 					proposals: list.recordings.filter(needsDecision),
 				});
-		} catch (error) {
-			const reason = unavailableReason(error);
-			if (!alive.current) return;
-			if (reason !== null && browserOffered(reason)) {
+			} else if (browserOffered(opened.reason)) {
 				// no native capture here: the browser records and uploads instead
-				try {
-					const list = await client.listRecordings(scope);
-					if (alive.current && workspace) setRecent(list.recordings);
-					if (alive.current)
-						setView({
-							step: "browser",
-							capability: currentCapability(),
-							kept: list.recordings.filter(isKept),
-							prepared: list.recordings.filter(isPrepared),
-							proposals: list.recordings.filter(needsDecision),
-						});
-				} catch (inner) {
-					if (alive.current) {
-						setView({ step: "loading" });
-						setFailure(failureOf(inner));
-					}
-				}
-			} else if (reason !== null) setView({ step: "unavailable", reason });
-			else {
-				setView({ step: "loading" });
-				setFailure(failureOf(error));
-			}
+				setView({
+					step: "browser",
+					capability: currentCapability(),
+					kept: list.recordings.filter(isKept),
+					prepared: list.recordings.filter(isPrepared),
+					proposals: list.recordings.filter(needsDecision),
+				});
+			} else setView({ step: "unavailable", reason: opened.reason });
+		} catch (error) {
+			if (!alive.current) return;
+			setView({ step: "loading" });
+			setFailure(failureOf(error));
 		}
 	}, [client, scope, workspace]);
 
