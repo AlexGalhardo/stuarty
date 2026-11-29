@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -84,9 +83,7 @@ func TestSecurity_T202_ARunawayModelEndsAtTheStepLimitAndAtTheBudget(t *testing.
 	p.send(t, s.ID)
 	p.waitState(t, s.ID, chat.StateIdle)
 
-	for p.fake.calls() < chat.MaxSteps {
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitFor(t, 30*time.Second, func() bool { return p.fake.calls() >= chat.MaxSteps })
 
 	if err := waitNotice(t, p, s.ID, chat.ReasonStepLimit); err != nil || p.fake.calls() != chat.MaxSteps {
 		t.Fatalf("the turn must end at %d steps with step_limit: calls=%d err=%v", chat.MaxSteps, p.fake.calls(), err)
@@ -105,13 +102,21 @@ func TestSecurity_T202_ARunawayModelEndsAtTheStepLimitAndAtTheBudget(t *testing.
 func waitNotice(t *testing.T, p *providerChat, id, reason string) error {
 	t.Helper()
 
-	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if hasNotice(p.notices(t, id), reason) {
-			return nil
-		}
-	}
+	found := false
 
-	return errors.New("no notice " + reason + ": " + strings.Join(p.notices(t, id), ","))
+	defer func() {
+		if !found {
+			t.Logf("no notice %s: %v", reason, p.notices(t, id))
+		}
+	}()
+
+	waitFor(t, 30*time.Second, func() bool {
+		found = hasNotice(p.notices(t, id), reason)
+
+		return found
+	})
+
+	return nil
 }
 
 func TestSecurity_T202_TheBudgetStopsAStepBeforeItIsSent(t *testing.T) {
@@ -347,17 +352,19 @@ func TestSecurity_T200_AMemberThatLooksLikeTheActionDoesNotMakeACallARead(t *tes
 func (p *providerChat) waitAsked(t *testing.T, id string) *chat.Permission {
 	t.Helper()
 
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+	var asked *chat.Permission
+
+	waitFor(t, 20*time.Second, func() bool {
 		for _, ev := range p.transcript(t, id) {
 			if ev.Kind == chat.KindPermissionAsked {
-				return ev.Permission
+				asked = ev.Permission
 			}
 		}
-	}
 
-	t.Fatal("no permission request was asked")
+		return asked != nil
+	})
 
-	return nil
+	return asked
 }
 
 // Two reservations that together pass the budget cannot both be made (SDD-015 section 12).
@@ -434,10 +441,7 @@ func TestSecurity_T203_AKeyThatTheProviderEchoesReachesNoTranscriptAndNoPrompt(t
 	for n := 1; n <= len(leaks)+1; n++ {
 		p.send(t, s.ID)
 
-		for deadline := time.Now().Add(20 * time.Second); p.fake.calls() < n && time.Now().Before(deadline); {
-			time.Sleep(10 * time.Millisecond)
-		}
-
+		waitFor(t, 20*time.Second, func() bool { return p.fake.calls() >= n })
 		p.waitState(t, s.ID, chat.StateIdle)
 	}
 
@@ -533,16 +537,21 @@ func TestSecurity_T205_ATurnCannotApproveItsOwnJobOrWidenItsOwnBudget(t *testing
 		t.Fatal(err)
 	}
 
-	asked := false
-
-	for deadline := time.Now().Add(20 * time.Second); !asked && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		for _, ev := range p.transcript(t, s.ID) {
-			asked = asked || ev.Kind == chat.KindPermissionAsked
-		}
+	// A call of job_start is confirmed even when edits run without asking.
+	if asked := p.waitAsked(t, s.ID); asked.Title != "stuarty/job_start" {
+		t.Fatalf("asked about %q, want job_start", asked.Title)
 	}
 
-	if !asked {
-		t.Fatal("a call of job_start must be confirmed even when edits run without asking")
+	// The switch comes with a message: one that is refused since a turn runs does not change it.
+	off := false
+	if _, err := p.svc.ChatSend(person(), service.ChatSendRequest{
+		SessionID: s.ID, Text: "again", EditsWithoutAsking: &off,
+	}); err == nil {
+		t.Fatal("a message while a turn runs must be refused")
+	}
+
+	if notes := p.notices(t, s.ID); !slices.Contains(notes, "edits_auto") || slices.Contains(notes, "edits_ask") {
+		t.Errorf("the switch of a refused message must not apply: %v", notes)
 	}
 }
 
