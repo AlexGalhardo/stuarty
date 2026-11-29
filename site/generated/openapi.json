@@ -26562,7 +26562,7 @@
             "bearer": []
           }
         ],
-        "summary": "List your API keys (a logged-in session only; network mode)"
+        "summary": "List your API keys (only a person in a browser session)"
       },
       "post": {
         "operationId": "keys.create",
@@ -26643,7 +26643,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create an API key (a logged-in session only; network mode)"
+        "summary": "Create an API key (only a person in a browser session)"
       }
     },
     "/api/v1/keys/{key_id}": {
@@ -26695,7 +26695,7 @@
             "bearer": []
           }
         ],
-        "summary": "Revoke an API key (a logged-in session only; network mode)"
+        "summary": "Revoke an API key (only a person in a browser session)"
       }
     },
     "/api/v1/library/memory": {

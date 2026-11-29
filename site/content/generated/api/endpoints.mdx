@@ -380,9 +380,9 @@ Every operation has its own page with the parameters, the body, the responses an
 
 | Method | Path | Operation | Summary |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/keys` | [`keys.list`](/docs/api/keys.list) | List your API keys (a logged-in session only; network mode) |
-| `POST` | `/api/v1/keys` | [`keys.create`](/docs/api/keys.create) | Create an API key (a logged-in session only; network mode) |
-| `DELETE` | `/api/v1/keys/{key_id}` | [`keys.revoke`](/docs/api/keys.revoke) | Revoke an API key (a logged-in session only; network mode) |
+| `GET` | `/api/v1/keys` | [`keys.list`](/docs/api/keys.list) | List your API keys (only a person in a browser session) |
+| `POST` | `/api/v1/keys` | [`keys.create`](/docs/api/keys.create) | Create an API key (only a person in a browser session) |
+| `DELETE` | `/api/v1/keys/{key_id}` | [`keys.revoke`](/docs/api/keys.revoke) | Revoke an API key (only a person in a browser session) |
 
 ## Users
 
