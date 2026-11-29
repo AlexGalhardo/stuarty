@@ -779,6 +779,31 @@ test("leaving the page during the countdown, or while the browser is asked, star
 		.toBe(before + 1);
 	await expect.poll(() => liveTracks(page)).toBe(0);
 	expect(uploads).toEqual([]);
+
+	// the server answers the begin after the page was left: the recording is cancelled, so nobody records unseen
+	let answer: () => void = () => {};
+	const answered = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	await page.route("**/api/v1/recordings/upload", async (route) => {
+		await answered;
+		await route.fulfill({ json: { ...browserTake, state: "recording" } });
+	});
+	await page.route(`**/api/v1/recordings/${recordingId}/cancel`, (route) =>
+		route.fulfill({ json: { ...browserTake, state: "cancelled" } }),
+	);
+	await page.goto("/record");
+	const begun = page.waitForRequest("**/api/v1/recordings/upload");
+	await page.locator("[data-record-start]").click();
+	await begun;
+	await home.click();
+	await expect(page).toHaveURL(/\/$/);
+	const cancelled = page.waitForRequest(
+		`**/api/v1/recordings/${recordingId}/cancel`,
+	);
+	answer();
+	await cancelled;
+	await expect.poll(() => liveTracks(page)).toBe(0);
 });
 
 test("the setup fits a desktop and a phone in Brazilian Portuguese", async ({
