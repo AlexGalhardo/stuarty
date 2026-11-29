@@ -46,21 +46,30 @@ func TestSecurity_T220_AKeyCannotChangeWhatAPersonDecided(t *testing.T) {
 			[]byte(`{"format":"stuarty-gdrive","client_id":"a","client_secret":"b","allow_export":true}`), nil,
 		},
 		{
-			"adds an image host", coreconn.KindFigma, []string{coreconn.HostFigmaAPI, "images.example.com"},
+			"adds an image host", coreconn.KindFigma,
+			[]string{coreconn.HostFigmaAPI, "images.example.com"},
 			[]byte(`{"format":"stuarty-figma","auth":"token","token":"t"}`), nil,
 		},
 	}
 
 	for _, c := range cases {
-		_, err := s.externalConnectionWriter(WithCaller(context.Background(), key), c.kind, c.hosts, c.secret, c.previous)
+		_, err := s.externalConnectionWriter(
+			WithCaller(context.Background(), key),
+			c.kind,
+			c.hosts,
+			c.secret,
+			c.previous,
+		)
 		if got := codeOf(err); got != CodePrivilegedSession {
 			t.Errorf("a key that %s: code %q, want %q", c.name, got, CodePrivilegedSession)
 		}
 
-		if _, err := s.externalConnectionWriter(
+		// The caller is what the write is recorded under.
+		who, err := s.externalConnectionWriter(
 			WithCaller(context.Background(), person), c.kind, c.hosts, c.secret, c.previous,
-		); err != nil {
-			t.Errorf("a person who %s: %v", c.name, err)
+		)
+		if err != nil || who.Actor != person.Actor {
+			t.Errorf("a person who %s: %v, recorded as %q", c.name, err, who.Actor)
 		}
 	}
 }

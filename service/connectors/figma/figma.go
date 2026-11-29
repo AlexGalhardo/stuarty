@@ -410,7 +410,8 @@ func (c *Client) Exchange(
 	}
 
 	form := url.Values{
-		"redirect_uri": {redirectURI}, "code": {code}, "grant_type": {"authorization_code"}, "code_verifier": {verifier},
+		"grant_type": {"authorization_code"}, "redirect_uri": {redirectURI},
+		"code": {code}, "code_verifier": {verifier},
 	}
 
 	a, err := c.tokenCall(ctx, cred.Client, "/v1/oauth/token", form, &s)

@@ -81,30 +81,6 @@ func Digest(ctx context.Context, body io.ReaderAt, size int64) (string, error) {
 	return hex.EncodeToString(sum.Sum(nil)), nil
 }
 
-// authorize checks that the approval is of exactly this upload, content included, and uses it up.
-func (r *UploadRequest) authorize(ctx context.Context, connectionID string) error {
-	p := r.Approval.proof
-
-	got := Operation{
-		ConnectionID: connectionID, Name: r.Name, MimeType: r.MimeType, FolderID: r.FolderID, Size: r.Size,
-		SHA256: p.op.SHA256,
-	}
-	if connectionID == "" || got != p.op || p.used.Load() {
-		return ErrNotApproved
-	}
-
-	digest, err := Digest(ctx, r.Body, r.Size)
-	if err != nil {
-		return err
-	}
-
-	if digest != p.op.SHA256 || !p.used.CompareAndSwap(false, true) {
-		return ErrNotApproved
-	}
-
-	return nil
-}
-
 // UploadRequest is one finished file to put in Drive.
 type UploadRequest struct {
 	Name     string
@@ -137,6 +113,31 @@ func (r *UploadRequest) check() error {
 
 	if r.Body == nil || r.Size <= 0 {
 		return fail(KindInvalid, "body", 0)
+	}
+
+	return nil
+}
+
+// authorize checks that the approval is of exactly this upload, content included, and uses it up. It runs
+// after check, which has seen that there is an approval.
+func (r *UploadRequest) authorize(ctx context.Context, connectionID string) error {
+	p := r.Approval.proof
+
+	got := Operation{
+		ConnectionID: connectionID, Name: r.Name, MimeType: r.MimeType, FolderID: r.FolderID, Size: r.Size,
+		SHA256: p.op.SHA256,
+	}
+	if connectionID == "" || got != p.op || p.used.Load() {
+		return ErrNotApproved
+	}
+
+	digest, err := Digest(ctx, r.Body, r.Size)
+	if err != nil {
+		return err
+	}
+
+	if digest != p.op.SHA256 || !p.used.CompareAndSwap(false, true) {
+		return ErrNotApproved
 	}
 
 	return nil
