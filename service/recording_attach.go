@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/project"
@@ -13,6 +14,51 @@ import (
 )
 
 // Where the take of a RecordingConfirm goes (SDD-025 section 21.6).
+
+// recordingLocks lets one person decide about a recording at a time: its confirm, "Not now", its deletion and its
+// cuts. A confirm imports the files before it writes the row, so without this a take could be dismissed, deleted or
+// sent to another project in between, and its content would stay in the first project. It is by recording, so a
+// large import does not hold the decisions about the others. A lock nobody uses is dropped.
+type recordingLocks struct {
+	mu   sync.Mutex
+	held map[string]*recordingLock
+}
+
+type recordingLock struct {
+	mu    sync.Mutex
+	users int
+}
+
+// lock waits for the recording and returns what releases it. The caller reads the row after it.
+func (l *recordingLocks) lock(id string) (unlock func()) {
+	l.mu.Lock()
+
+	if l.held == nil {
+		l.held = map[string]*recordingLock{}
+	}
+
+	one := l.held[id]
+	if one == nil {
+		one = &recordingLock{}
+		l.held[id] = one
+	}
+
+	one.users++
+	l.mu.Unlock()
+
+	one.mu.Lock()
+
+	return func() {
+		one.mu.Unlock()
+
+		l.mu.Lock()
+		defer l.mu.Unlock()
+
+		if one.users--; one.users == 0 {
+			delete(l.held, id)
+		}
+	}
+}
 
 // confirmTarget is the project the take goes to, and whether it was already added to the one it is in.
 func (s *svc) confirmTarget(
@@ -89,7 +135,8 @@ func takeFiles(folder string, tracks []recording.Track, added bool) ([]ImportFil
 }
 
 // recordingTimeline is the timeline a recording is added to: the first one of the project. A project can hold
-// only a text (D-134): the take brings its first timeline, as adding a video to it does.
+// only a text (D-134): the take brings its first timeline, as adding a video to it does. The transaction that adds it
+// looks for one again, so two takes, or a take and a person, do not make one each.
 func (s *svc) recordingTimeline(ctx context.Context, projectID string, fps int) (string, error) {
 	tls, err := s.store.Productions().ActiveTimelines(ctx, projectID)
 	if err != nil {
@@ -102,11 +149,30 @@ func (s *svc) recordingTimeline(ctx context.Context, projectID string, fps int) 
 
 	res, err := s.ProjectItemAdd(ctx, ProjectItemAddRequest{
 		ProjectID: projectID, Kind: string(project.Timeline), Title: recordingTitle,
-		Preset: recordingPreset, FPS: strconv.Itoa(recording.FPSOrDefault(fps)),
+		Preset: recordingPreset, FPS: strconv.Itoa(recording.FPSOrDefault(fps)), onlyFirstTimeline: true,
 	})
 	if err != nil {
 		return "", err
 	}
 
 	return res.Item.TimelineID, nil
+}
+
+// timelineOfRecording is the timeline that holds the screen of an added take, or the first one of the project, where
+// a take that was not added will go. It is empty while the project has no timeline.
+func (s *svc) timelineOfRecording(ctx context.Context, r recordings.Row) string {
+	tls, err := s.store.Productions().ActiveTimelines(ctx, r.ProjectID)
+	if err != nil || len(tls) == 0 {
+		return ""
+	}
+
+	if len(tls) > 1 && r.AssetHash != "" {
+		for _, tl := range tls {
+			if _, ferr := s.store.Assets().FindProjectAssetByHash(ctx, tl.TimelineID, r.AssetHash); ferr == nil {
+				return tl.TimelineID
+			}
+		}
+	}
+
+	return tls[0].TimelineID
 }

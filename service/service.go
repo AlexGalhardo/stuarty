@@ -556,7 +556,7 @@ type svc struct {
 	captureReason string
 	recMaxSeconds int
 	recMu         sync.Mutex
-	decideMu      sync.Mutex
+	recLocks      recordingLocks
 	recSessions   map[string]*recSession
 	recUploads    map[string]*upload
 	recAssembling map[string]*assembly

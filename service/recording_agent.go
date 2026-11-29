@@ -402,8 +402,7 @@ func (s *svc) RecordingProposalDecide(
 		return nil, err
 	}
 
-	s.decideMu.Lock()
-	defer s.decideMu.Unlock()
+	defer s.recLocks.lock(req.ID)()
 
 	r, err := s.recordingFor(ctx, c, req.ID)
 	if err != nil {

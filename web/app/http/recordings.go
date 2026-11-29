@@ -95,7 +95,7 @@ type recordingListIn struct {
 
 type recordingPlaceIn struct {
 	ID         string `json:"id"                    validate:"required" doc:"A recording a person added to the project."`
-	TimelineID string `json:"timeline_id,omitempty"                     doc:"The timeline of the project; the first one, where the recording was added, when it is left out."`
+	TimelineID string `json:"timeline_id,omitempty"                     doc:"The timeline of the project; the one the recording was added to when it is left out."`
 }
 
 type recordingConfirmIn struct {
