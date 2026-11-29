@@ -195,6 +195,16 @@ Every UI epic in this section updates `docs/design/final/stuarty-redesign-final-
 | [117](117-screen-recording-ui-and-record-page.md) | Screen recording UI: dedicated `/record` studio page, sidebar entry and standalone polish flow | L | 61, 62, 63, 65, 66, 75, 105, 116 | IN PROGRESS (the v0.61.0 studio, standalone capture and Chromium flow are implemented; full acceptance and specialist review are pending) |
 | [118](118-professional-sound-editor.md) | Professional Sound Editor: multi-track audio core, waveform and spectrogram UI, mastering FX rack, live recording and multi-format export | L | 34, 51, 58, 71, 105, 106, 116 | IN PROGRESS (first delivery approved after fixes and merged 2026-11-28, `324b4e855`..`8c4d8df79` plus the integration fixes up to `1a6daba86`; second delivery merged 2026-11-28, `13cc5d6a5`..`a9cd20da0`: the MCP options, the player over the server render, punch-in monitoring and the axe checks; its review approved it after fixes, integrated 2026-11-29, `23e8fef68`..`48ad6e209`; D-166 dropped the mix in the browser; still owed: a clean full `task test` and the repository-wide `TestSecurity_` on the final line) |
 
+### 1.10 Follow-ups of author decision D-166
+
+`119` and `121` change different modules, and their edits to shared files are ordered as `.agents/rules/plans.md` section 4 says. `120` starts with an amendment of ADR-0019, and no code is written before the author approves it.
+
+| Epic | Title | Size | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | TODO |
+| [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 | TODO |
+| [121](121-local-models-page.md) | Local models page: local tools and models, with their size, licence and state, and the install | M | none | TODO |
+
 ## 2. Dependency graph
 
 ```text
