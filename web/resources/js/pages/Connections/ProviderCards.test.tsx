@@ -671,6 +671,8 @@ describe("the card that uses a connection in chat", () => {
 			() => undefined,
 		);
 		expect(html.match(/data-testid="connections-open-chat"/g)).toHaveLength(2);
+		// The accent is for the one primary action of the page, which is not in this card (design system 4.2).
+		expect(html).not.toContain("bg-accent ");
 		for (const id of ["con_1", "con_2"]) {
 			expect(html).toContain(
 				`aria-labelledby="chat-open-${id} chat-connection-${id}"`,
