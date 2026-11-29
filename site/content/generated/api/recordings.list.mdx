@@ -25,6 +25,7 @@ Content type `application/json`. Schema: [`RecordingListResult`](/docs/api/schem
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `capture` | [`CaptureState`](/docs/api/schemas#capturestate) | no |  |
 | `recordings` | array of [`Recording`](/docs/api/schemas#recording) | no |  |
 
 ### 401 Unauthorized
@@ -195,6 +196,10 @@ puts "#{response.code} #{response.body}"
 
 ```json title="200"
 {
+  "capture": {
+    "available": false,
+    "reason": "string"
+  },
   "recordings": [
     {
       "actor": "string",
