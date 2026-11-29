@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -399,40 +398,6 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 	return agenthost.StepOutcome{
 		Result: res, CostMicros: actual, EstimateMicros: estimate.Micros, Currency: sess.BudgetCurrency,
 	}, nil
-}
-
-// stepEchoes reports whether any part of an answer holds the credential it was asked with (SDD-016 section 13.3): a
-// server that speaks the protocol may repeat the key it was sent. Not only the text: the arguments of a call are
-// written into the project, and the raw turn goes back to the provider.
-func stepEchoes(c connections.Credential, res *providers.ChatStepResult) bool {
-	if c.Echoes(res.Text) || jsonEchoes(c, res.Raw) {
-		return true
-	}
-
-	for _, call := range res.ToolCalls {
-		if c.Echoes(call.ID) || c.Echoes(call.Name) || jsonEchoes(c, call.Arguments) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// jsonEchoes looks for the credential in a JSON value as it was written and as it is read: any character of a string
-// may be written as an escape, and what the server writes into the project is the character.
-func jsonEchoes(c connections.Credential, raw json.RawMessage) bool {
-	if c.Echoes(string(raw)) {
-		return true
-	}
-
-	var value any
-	if json.Unmarshal(raw, &value) != nil {
-		return false
-	}
-
-	plain, err := json.Marshal(value)
-
-	return err == nil && c.Echoes(string(plain))
 }
 
 // Ended withdraws the budget request of a session that ended before anyone decided it.
