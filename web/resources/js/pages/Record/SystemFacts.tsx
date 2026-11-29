@@ -1,3 +1,4 @@
+import { CircleCheck, CircleX } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { useT } from "@/lib/i18n";
@@ -152,13 +153,22 @@ export function SystemFacts({
 	}
 	if (rows.length === 0) return null;
 
+	const noClicks = rows.some((row) => row.key === "clicks" && !row.ok);
+	// The icon says it to the eye; a detail that already says it is not read twice.
+	const status = (row: Row): string => {
+		const word = t(
+			row.ok ? "ui.record.facts.available" : "ui.record.facts.unavailable",
+		);
+		return row.detail.startsWith(word) ? "" : `${word}. `;
+	};
+
 	return (
 		<section
 			className="grid gap-2 rounded-lg border border-border bg-surface p-4"
 			data-record-facts=""
 			aria-labelledby="record-facts"
 		>
-			<h2 id="record-facts" className="text-base font-semibold">
+			<h2 id="record-facts" className="scroll-mt-20 text-base font-semibold">
 				{t("ui.record.facts_title")}
 			</h2>
 			<table className="w-full text-left text-sm">
@@ -175,20 +185,57 @@ export function SystemFacts({
 								{t(`ui.record.facts.${row.key}`)}
 							</th>
 							<td className="py-2 text-text-muted">
-								<span className="sr-only">
-									{t(
-										row.ok
-											? "ui.record.facts.available"
-											: "ui.record.facts.unavailable",
+								<span className="flex items-start gap-2">
+									{row.ok ? (
+										<CircleCheck
+											aria-hidden="true"
+											className="mt-0.5 size-4 shrink-0 text-success-text"
+										/>
+									) : (
+										<CircleX
+											aria-hidden="true"
+											className="mt-0.5 size-4 shrink-0 text-danger-text"
+										/>
 									)}
-									.{" "}
+									<span>
+										<span className="sr-only">{status(row)}</span>
+										{row.detail}
+									</span>
 								</span>
-								{row.detail}
 							</td>
 						</tr>
 					))}
 				</tbody>
 			</table>
+			{noClicks && (
+				<p className="text-sm text-text-muted">
+					{t("ui.record.facts_no_clicks")}
+				</p>
+			)}
 		</section>
+	);
+}
+
+const NOTES = ["tab", "limits", "indicator"] as const;
+
+// Frame 24f: what a person must know before they record in a browser.
+export function BrowserNotes(): ReactNode {
+	const t = useT();
+	return (
+		<div className="grid gap-4 md:grid-cols-3" data-record-web-notes="">
+			{NOTES.map((note) => (
+				<section
+					key={note}
+					className="grid content-start gap-2 rounded-lg border border-border bg-surface p-4"
+				>
+					<h2 className="text-base font-semibold">
+						{t(`ui.record.web_notes.${note}_title`)}
+					</h2>
+					<p className="text-sm text-text-muted">
+						{t(`ui.record.web_notes.${note}_text`)}
+					</p>
+				</section>
+			))}
+		</div>
 	);
 }

@@ -6,6 +6,7 @@ import type { Recording } from "../api/types";
 import {
 	type CaptureChoice,
 	endKey,
+	GAVE_UP,
 	type RecorderState,
 	startBrowserRecording,
 } from "./browserRecorder";
@@ -20,7 +21,9 @@ class FakeTrack {
 	addEventListener(type: string, fn: () => void): void {
 		this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
 	}
+	readyState: "live" | "ended" = "live";
 	end(): void {
+		this.readyState = "ended";
 		for (const fn of this.listeners.get("ended") ?? []) fn();
 	}
 }
@@ -94,6 +97,7 @@ interface World {
 		finishRecordingUpload: ReturnType<typeof vi.fn>;
 		stopRecording: ReturnType<typeof vi.fn>;
 		getRecording: ReturnType<typeof vi.fn>;
+		cancelRecording: ReturnType<typeof vi.fn>;
 	};
 	getDisplayMedia: ReturnType<typeof vi.fn>;
 	getUserMedia: ReturnType<typeof vi.fn>;
@@ -111,8 +115,8 @@ function world(
 	const camera = new FakeStream([new FakeTrack("video")]);
 	const getDisplayMedia = vi.fn(async () => display);
 	const getUserMedia = vi.fn(
-		async (c: { audio?: boolean; video?: boolean }) => {
-			if (c.audio === true) {
+		async (c: { audio?: unknown; video?: unknown }) => {
+			if (c.audio !== undefined) {
 				if (over.micDenied === true) throw new Error("NotAllowedError");
 				return mic;
 			}
@@ -161,6 +165,7 @@ function world(
 			finishRecordingUpload: vi.fn(async () => rec({ state: "finishing" })),
 			stopRecording: vi.fn(async () => rec({ state: "finishing" })),
 			getRecording: vi.fn(async () => rec()),
+			cancelRecording: vi.fn(async () => rec({ state: "cancelled" })),
 		},
 	};
 }
@@ -330,6 +335,64 @@ describe("a recording the browser makes", () => {
 		const end = await r.stop();
 		expect(end.stoppedBy).toBe("browser");
 		expect(w.client.finishRecordingUpload).toHaveBeenCalledTimes(1);
+	});
+
+	test("asks for the kind of surface and the devices the person picked", async () => {
+		const w = world();
+		const r = await startBrowserRecording(
+			setup(
+				w,
+				choice({
+					camera: true,
+					surface: "window",
+					microphoneId: "mic-2",
+					cameraId: "cam-2",
+				}),
+			),
+		);
+		expect(w.getDisplayMedia).toHaveBeenCalledWith({
+			video: { displaySurface: "window" },
+			audio: false,
+		});
+		expect(w.getUserMedia).toHaveBeenCalledWith({
+			audio: { deviceId: "mic-2" },
+		});
+		expect(w.getUserMedia).toHaveBeenCalledWith({
+			video: { deviceId: "cam-2" },
+		});
+		expect(r.streams().screen).toBe(w.display);
+		await r.stop();
+	});
+
+	test("a countdown the person cancels records nothing and releases every stream", async () => {
+		const w = world();
+		await expect(
+			startBrowserRecording({
+				...setup(w, choice()),
+				beforeRecord: async () => false,
+			}),
+		).rejects.toMatchObject({ name: GAVE_UP });
+		expect(w.client.beginRecordingUpload).not.toHaveBeenCalled();
+		for (const t of [...w.display.tracks, ...w.mic.tracks]) {
+			expect(t.stop).toHaveBeenCalled();
+		}
+	});
+
+	test("Stop sharing while the server is asked records nothing and leaves nothing on the server", async () => {
+		const w = world();
+		w.client.cancelRecording.mockResolvedValue(rec({ state: "cancelled" }));
+		w.client.beginRecordingUpload.mockImplementation(async () => {
+			w.display.getVideoTracks()[0]?.end();
+			return rec();
+		});
+		await expect(
+			startBrowserRecording(setup(w, choice())),
+		).rejects.toMatchObject({ name: GAVE_UP });
+		expect(recorders).toHaveLength(0);
+		expect(w.client.cancelRecording).toHaveBeenCalledWith("rec_0123456789");
+		for (const t of [...w.display.tracks, ...w.mic.tracks]) {
+			expect(t.stop).toHaveBeenCalled();
+		}
 	});
 
 	test("a limit of the server stops the capture and keeps what was sent", async () => {

@@ -41,19 +41,18 @@ export default function RecordPanel({
 	onClose,
 	studio = false,
 	studioLive,
-	setupExtras,
-	reviewExtra,
+	studioActions,
+	studioSetup,
 }: {
 	flow: RecordFlow;
 	onClose: () => void;
 	studio?: boolean;
-	// The page of the studio draws the clock, the levels, the marks and the limits of a recording that runs; the
-	// controls and the notices below stay this panel's.
+	// The page of the studio draws the clock and the picture of a recording that runs; the controls and the notices
+	// below stay this panel's, with the actions of the studio (marks) among the controls.
 	studioLive?: ReactNode;
-	// What the studio adds to the setup, above the Start button (a check of the microphone and of the camera).
-	setupExtras?: (kind: "native" | "browser") => ReactNode;
-	// What the studio adds to the review of a take: where it goes and what it holds (frame 24d).
-	reviewExtra?: ReactNode;
+	studioActions?: ReactNode;
+	// The setup of the studio: it takes the place of the prepared plans and of the picker.
+	studioSetup?: ReactNode;
 }): ReactNode {
 	return (
 		<div className="flex flex-col gap-3" data-record-step={flow.view.step}>
@@ -63,8 +62,8 @@ export default function RecordPanel({
 				onClose={onClose}
 				studio={studio}
 				studioLive={studioLive}
-				setupExtras={setupExtras}
-				reviewExtra={reviewExtra}
+				studioActions={studioActions}
+				studioSetup={studioSetup}
 			/>
 			<FailureNote failure={flow.failure as Failure | null} />
 		</div>
@@ -77,16 +76,16 @@ function Step({
 	onClose,
 	studio,
 	studioLive,
-	setupExtras,
-	reviewExtra,
+	studioActions,
+	studioSetup,
 }: {
 	view: RecordView;
 	flow: RecordFlow;
 	onClose: () => void;
 	studio: boolean;
 	studioLive: ReactNode;
-	setupExtras: ((kind: "native" | "browser") => ReactNode) | undefined;
-	reviewExtra: ReactNode;
+	studioActions: ReactNode;
+	studioSetup: ReactNode;
 }): ReactNode {
 	const t = useT();
 	const locale = useLocale();
@@ -113,22 +112,25 @@ function Step({
 				<>
 					<Decided notice={flow.notice} />
 					<ProposalList recordings={view.proposals ?? []} flow={flow} />
-					<PreparedList
-						prepared={view.prepared ?? []}
-						sources={view.sources}
-						flow={flow}
-					/>
+					{studioSetup === undefined && (
+						<PreparedList
+							prepared={view.prepared ?? []}
+							sources={view.sources}
+							flow={flow}
+						/>
+					)}
 					{view.kept.length > 0 && (
 						<Kept kept={view.kept} busy={flow.busy} flow={flow} />
 					)}
-					<Picker
-						sources={view.sources}
-						extras={setupExtras?.("native")}
-						busy={flow.busy}
-						onStart={(kind, id, name, fps, extras) =>
-							void flow.start(kind, id, name, fps, extras)
-						}
-					/>
+					{studioSetup ?? (
+						<Picker
+							sources={view.sources}
+							busy={flow.busy}
+							onStart={(kind, id, name, fps, extras) =>
+								void flow.start(kind, id, name, fps, extras)
+							}
+						/>
+					)}
 				</>
 			);
 		case "browser":
@@ -139,13 +141,14 @@ function Step({
 					{view.kept.length > 0 && (
 						<Kept kept={view.kept} busy={flow.busy} flow={flow} />
 					)}
-					<BrowserPicker
-						capability={view.capability}
-						extras={setupExtras?.("browser")}
-						busy={flow.busy}
-						onStart={(choice) => void flow.startBrowser(choice)}
-						onClose={onClose}
-					/>
+					{studioSetup ?? (
+						<BrowserPicker
+							capability={view.capability}
+							busy={flow.busy}
+							onStart={(choice) => void flow.startBrowser(choice)}
+							onClose={onClose}
+						/>
+					)}
 				</>
 			);
 		case "browser_live":
@@ -154,6 +157,7 @@ function Step({
 					state={view.state}
 					busy={flow.busy}
 					header={studioLive}
+					actions={studioActions}
 					onStop={() => void flow.stopBrowser()}
 					onPause={studio ? flow.toggleBrowserPause : undefined}
 					onCancel={studio ? flow.cancelBrowser : undefined}
@@ -239,6 +243,7 @@ function Step({
 								{t("ui.editor.record.pause")}
 							</Button>
 						)}
+						{studioActions}
 						<Button
 							type="button"
 							variant="destructive"
@@ -271,7 +276,6 @@ function Step({
 					<h3 className="text-sm font-medium">
 						{t("ui.editor.record.review_title")}
 					</h3>
-					{reviewExtra}
 					<p className="text-sm tabular-nums">
 						{t("ui.editor.record.review_length", {
 							time: formatClock(view.recording.duration_ms),
@@ -410,7 +414,7 @@ function Step({
 // The recordings a person set aside with "Not now": still out of the project and out of sight of agents, until the
 // person adds or deletes them here (SDD-025 section 4).
 // What the service said about the last decision on a proposal of cuts.
-function Decided({ notice }: { notice: string | null }): ReactNode {
+export function Decided({ notice }: { notice: string | null }): ReactNode {
 	if (notice === null) return null;
 	return (
 		<p role="status" className="text-sm" data-record-decided="">
@@ -514,7 +518,7 @@ function PreparedList({
 }
 
 // The cuts that wait for a person (SDD-025 section 19): one card for each pending proposal.
-function ProposalList({
+export function ProposalList({
 	recordings,
 	flow,
 }: {
@@ -697,13 +701,11 @@ interface Choice {
 // person starts, and, when it cannot record here, why, with Start disabled.
 function BrowserPicker({
 	capability,
-	extras,
 	busy,
 	onStart,
 	onClose,
 }: {
 	capability: Capability;
-	extras?: ReactNode;
 	busy: boolean;
 	onStart: (choice: CaptureChoice) => void;
 	onClose: () => void;
@@ -807,7 +809,6 @@ function BrowserPicker({
 					</p>
 				)}
 			</fieldset>
-			{extras}
 			<Button type="submit" disabled={busy} data-record-start="">
 				{busy ? t("ui.editor.record.starting") : t("ui.editor.record.start")}
 			</Button>
@@ -821,6 +822,7 @@ function BrowserLive({
 	state,
 	busy,
 	header,
+	actions,
 	onStop,
 	onPause,
 	onCancel,
@@ -829,6 +831,7 @@ function BrowserLive({
 	busy: boolean;
 	// the studio draws the clock and the status itself (frame 24c) and passes them here
 	header?: ReactNode;
+	actions?: ReactNode;
 	onStop: () => void;
 	onPause?: () => void;
 	onCancel?: () => Promise<void>;
@@ -922,6 +925,7 @@ function BrowserLive({
 							: t("ui.editor.record.pause")}
 					</Button>
 				)}
+				{actions}
 				<Button
 					type="button"
 					variant="destructive"
@@ -986,12 +990,10 @@ function Meters({ recording }: { recording: Recording }): ReactNode {
 
 function Picker({
 	sources,
-	extras: addition,
 	busy,
 	onStart,
 }: {
 	sources: RecordingSourcesResult;
-	extras?: ReactNode;
 	busy: boolean;
 	onStart: (
 		kind: "display" | "window",
@@ -1166,7 +1168,6 @@ function Picker({
 					{t("ui.editor.record.events_note")}
 				</p>
 			</fieldset>
-			{addition}
 			<Button
 				type="submit"
 				disabled={busy || chosen === undefined}

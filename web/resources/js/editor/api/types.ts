@@ -27,6 +27,7 @@ export interface ProjectCounts {
 export interface ProjectGetResult {
 	project_id: string;
 	name: string;
+	standalone?: boolean;
 	revision: number;
 	state: ProjectState;
 	width: number;
@@ -1846,6 +1847,8 @@ export interface RecordingUploadFinishRequest {
 export interface Recording {
 	recording_id: string;
 	project_id: string;
+	// the timeline the take is added to, placed on and opened in (SDD-025 section 21.2)
+	timeline_id?: string;
 	state: RecordingState;
 	review?: RecordingReview;
 	source: { kind: string; id?: string; name?: string };
