@@ -17,6 +17,10 @@ func TestMain(m *testing.M) {
 }
 
 func run(m *testing.M) int {
+	if role := os.Getenv(helperRoleEnv); role != "" {
+		return helperMain(role)
+	}
+
 	dir, err := os.MkdirTemp("", "stuarty-fakeagent-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "agenthost tests:", err)
