@@ -135,9 +135,7 @@ func (n *nativeEnv) higgsfieldImage() *service.Job {
 
 	job, err := n.svc.ImageGenerate(n.as(token), service.ImageGenerateRequest{
 		ProjectID: n.prj, ConnectionID: n.connect(higgsfield.ID, higgsfield.ImageModel, provider.UnitImage),
-		ImageRequest: provider.ImageRequest{
-			Model: higgsfield.ImageModel, Prompt: "A red fox", Size: "1024x1024", Count: 1,
-		},
+		Model: higgsfield.ImageModel, Prompt: "A red fox", Size: "1024x1024", Count: 1,
 	})
 	if err != nil {
 		n.t.Fatal(err)
@@ -179,7 +177,7 @@ func TestNativeGenerate_EveryProviderWaitsForAPersonAndAsksNothing(t *testing.T)
 		case provider.UnitImage:
 			job, err = n.svc.ImageGenerate(n.as(token), service.ImageGenerateRequest{
 				ProjectID: n.prj, ConnectionID: conn,
-				ImageRequest: provider.ImageRequest{Model: tc.model, Prompt: "p", Size: "1024x1024", Count: 1},
+				Model: tc.model, Prompt: "p", Size: "1024x1024", Count: 1,
 			})
 		case provider.UnitSecond:
 			job, err = n.svc.VideoGenerate(n.as(token), service.VideoGenerateRequest{
@@ -188,7 +186,7 @@ func TestNativeGenerate_EveryProviderWaitsForAPersonAndAsksNothing(t *testing.T)
 		default:
 			job, err = n.svc.VoiceGenerate(n.as(token), service.VoiceGenerateRequest{
 				ProjectID: n.prj, ConnectionID: conn,
-				VoiceRequest: provider.VoiceRequest{Model: tc.model, Text: "hello", Voice: "Rachel01", Format: "mp3"},
+				Model: tc.model, Text: "hello", Voice: "Rachel01", Format: "mp3",
 			})
 		}
 
@@ -266,6 +264,34 @@ func TestNativeGenerate_AnImageOnAnUnlistedHostIsChargedAndNamesTheHost(t *testi
 
 	if spent := n.spentToday(); spent != nativePrice {
 		t.Errorf("spent %d, want %d", spent, nativePrice)
+	}
+
+	// The same file asked for from the image editor is charged too.
+	doc, err := n.svc.ImageCreate(n.as(token), service.ImageCreateRequest{Preset: "video_thumbnail"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	job, err = n.svc.ImageModelEdit(n.as(token), service.ImageModelEditRequest{
+		ProjectID:    n.prj,
+		ConnectionID: n.connect(higgsfield.ID, higgsfield.ImageModel, provider.UnitImage), ImageID: doc.ImageID,
+		Operation: provider.OperationGenerate, Model: higgsfield.ImageModel, Prompt: "A red fox", Size: "1024x1024",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := n.approve(job.ApprovalID); err != nil {
+		t.Fatal(err)
+	}
+
+	done = n.job(job.JobID)
+	if done.State != service.JobFailed || done.Error == nil || done.Error.Details["host"] != "cdn.example.test" {
+		t.Fatalf("job = %+v (%+v)", done, done.Error)
+	}
+
+	if spent := n.spentToday(); spent != 2*nativePrice {
+		t.Errorf("spent %d, want %d", spent, 2*nativePrice)
 	}
 }
 

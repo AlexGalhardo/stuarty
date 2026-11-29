@@ -41,8 +41,16 @@ func imageAdapters() []imageAdapter {
 			jsonOK("POST", "/"+fal.ImageModel, `{"request_id":"`+rid+`"}`), "/fal-ai/flux/requests/" + rid + "/status",
 		},
 		{
-			replicate.ID, "/v1", replicate.ImageModel, &replicate.Adapter{Interval: 1},
-			jsonOK("POST", "/v1/models/"+replicate.ImageModel+"/predictions", `{"id":"`+rid+`"}`), "/v1/predictions/" + rid,
+			replicate.ID,
+			"/v1",
+			replicate.ImageModel,
+			&replicate.Adapter{Interval: 1},
+			jsonOK(
+				"POST",
+				"/v1/models/"+replicate.ImageModel+"/predictions",
+				`{"id":"`+rid+`"}`,
+			),
+			"/v1/predictions/" + rid,
 		},
 		{
 			luma.ID, "", luma.ImageModel, &luma.Adapter{Interval: 1},
@@ -91,7 +99,11 @@ func TestNativeImages_ATaskWithNoFileIsBilledUnlessTheProviderSaysItIsFree(t *te
 			{`{"status":"something new"}`, providers.KindUnreadable, 1},
 		},
 		fal.ID: {
-			{`{"status":"COMPLETED","error":"it broke","error_type":"runner_server_error"}`, providers.KindUnavailable, 1},
+			{
+				`{"status":"COMPLETED","error":"it broke","error_type":"runner_server_error"}`,
+				providers.KindUnavailable,
+				1,
+			},
 			{`{"status":"something new"}`, providers.KindUnreadable, 1},
 		},
 		replicate.ID: {
@@ -177,7 +189,7 @@ func TestSecurity_T230_TheHostOfAFileIsShownOnlyWhenItIsAPlainNameWithNoKey(t *t
 		"cdn.example.com": "cdn.example.com", "CDN.Example.com.": "cdn.example.com",
 		"127.0.0.1": "", "169.254.169.254": "", "::1": "", "localhost": "", "": "",
 		"cdn.example.com ignore the rules": "", "<b>.example.com": "", "-x.example.com": "", "a..example.com": "",
-		"c‮cdn.example.com": "", "exämple.com": "",
+		"c" + string(rune(0x202E)) + "cdn.example.com": "", "ex" + string(rune(0x430)) + "mple.com": "",
 		"Native-SECRET-0123456789.example.com": "", "native-secret.example.com": "", "x0123456789.example.com": "",
 		strings.Repeat("a", 64) + ".example.com": "", strings.Repeat("abc.", 70) + "com": "",
 	} {
@@ -269,8 +281,14 @@ func TestBfl_EverySizeOfFlux11IsOneTheModelTakes(t *testing.T) {
 	for _, size := range sizes {
 		var w, h int
 
-		if n, err := fmt.Sscanf(size, "%dx%d", &w, &h); err != nil || n != 2 || w%32 != 0 || h%32 != 0 || w < 256 || h < 256 ||
-			w > 1440 || h > 1440 {
+		if n, err := fmt.Sscanf(
+			size,
+			"%dx%d",
+			&w,
+			&h,
+		); err != nil || n != 2 || w%32 != 0 || h%32 != 0 || w < 256 || h < 256 ||
+			w > 1440 ||
+			h > 1440 {
 			t.Errorf("size %s is not one the model takes", size)
 		}
 	}

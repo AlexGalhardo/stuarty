@@ -63,20 +63,35 @@ func TestGenerateAsksForBase64PngAndReadsEachImage(t *testing.T) {
 func TestAnUndecodableOrOversizeImageIsOneThatDidNotArrive(t *testing.T) {
 	b64 := base64.StdEncoding.EncodeToString(png)
 
-	run(t, func(ctx context.Context, c connections.Credential, a *recraft.Adapter) {
-		// None arrived: the batch fails with the error of the first, and the two images were made and charged.
-		res, err := a.GenerateImages(ctx, c, req, 16)
-		if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindUnreadable || res.Billed != 2 {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
+	run(
+		t,
+		func(ctx context.Context, c connections.Credential, a *recraft.Adapter) {
+			// None arrived: the batch fails with the error of the first, and the two images were made and charged.
+			res, err := a.GenerateImages(ctx, c, req, 16)
+			if pe, ok := providers.AsError(err); !ok || pe.Kind != providers.KindUnreadable || res.Billed != 2 {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
 
-		res, err = a.GenerateImages(ctx, c, req, 1<<20)
-		if err != nil || len(res.Files) != 1 || res.Failed != 1 || res.Err == nil || res.Billed != 1 {
-			t.Fatalf("result = %+v, %v", res, err)
-		}
-	},
-		providertest.JSON("POST", "/v1/images/generations", auth, 200, `{"data":[{"b64_json":"%%%"},{"b64_json":"`+b64+`"}]}`),
-		providertest.JSON("POST", "/v1/images/generations", auth, 200, `{"data":[{"b64_json":"%%%"},{"b64_json":"`+b64+`"}]}`))
+			res, err = a.GenerateImages(ctx, c, req, 1<<20)
+			if err != nil || len(res.Files) != 1 || res.Failed != 1 || res.Err == nil || res.Billed != 1 {
+				t.Fatalf("result = %+v, %v", res, err)
+			}
+		},
+		providertest.JSON(
+			"POST",
+			"/v1/images/generations",
+			auth,
+			200,
+			`{"data":[{"b64_json":"%%%"},{"b64_json":"`+b64+`"}]}`,
+		),
+		providertest.JSON(
+			"POST",
+			"/v1/images/generations",
+			auth,
+			200,
+			`{"data":[{"b64_json":"%%%"},{"b64_json":"`+b64+`"}]}`,
+		),
+	)
 }
 
 func TestMoreImagesThanAskedForAreNotKept(t *testing.T) {
