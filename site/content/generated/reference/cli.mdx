@@ -2919,13 +2919,15 @@ stuarty sound:export aud_7k2m9x4q1b --format mp3 --bitrate 192 --title "Episode 
 Measure the mix of an audio document: loudness, true peak, range, and the response of an equaliser
 
 ```text
-stuarty sound:analyze <id> [--fx afx_...] [--series]
+stuarty sound:analyze <id> [--fx afx_...] [--series [--from n] [--until n]]
 ```
 
 | Flag | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `--fx` | string |  | the id of an eq effect: its response is returned |
 | `--series` | boolean | `false` | one point per 100 ms of the meters and the spectrum |
+| `--from` | integer |  | where the series starts, in samples of the sound (default the start) |
+| `--until` | integer |  | where the series ends, in samples of the sound (default the end) |
 
 Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
 

@@ -13,6 +13,9 @@
 		{"call": "SoundAnalyze", "args": {"sound_id": "aud_0000000001", "fx_id": "afx_aaaaaaaaaa"}, "expect_error": {"code": "E_NOT_FOUND"}},
 		{"call": "SoundExport", "args": {"sound_id": "aud_0000000001", "format": "mp3", "bitrate_kbps": 5, "title": "Episode 13", "artist": "Ana", "album": "Season 1", "date": "2026", "comment": "draft"}, "expect_error": {"code": "E_VALIDATION"}},
 		{"call": "SoundExport", "args": {"sound_id": "aud_0000000001", "format": "mp3", "vbr_quality": 12}, "expect_error": {"code": "E_VALIDATION"}},
-		{"call": "SoundExport", "args": {"sound_id": "aud_0000000001", "format": "wav", "bit_depth": 20, "to_library": true}, "expect_error": {"code": "E_VALIDATION"}}
+		{"call": "SoundExport", "args": {"sound_id": "aud_0000000001", "format": "wav", "bit_depth": 20, "to_library": true}, "expect_error": {"code": "E_VALIDATION"}},
+		{"call": "SoundAnalyze", "args": {"sound_id": "aud_0000000001", "series": true, "from": 480, "until": 96000}},
+		{"call": "SoundCreate", "args": {"name": "Episode 15", "id": "aud_aaaaaaaaaa"}},
+		{"call": "SoundCreate", "args": {"name": "Episode 16", "id": "aud_aaaaaaaaaa"}, "expect_error": {"code": "E_ID_EXISTS"}}
 	]
 }

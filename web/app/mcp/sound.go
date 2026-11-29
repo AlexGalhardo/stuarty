@@ -74,7 +74,7 @@ func soundTool(ctx context.Context, svc service.Service, raw json.RawMessage, in
 	case "create":
 		res, err := svc.SoundCreate(ctx, service.SoundCreateRequest{
 			Name: in.Name, Hash: in.Hash, Path: in.Path, ProjectID: opts.ProjectID, SampleRate: opts.SampleRate,
-			WaitMS: opts.WaitMS,
+			WaitMS: opts.WaitMS, ID: opts.ID,
 		})
 		if err != nil {
 			return nil, err

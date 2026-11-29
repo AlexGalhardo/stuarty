@@ -127,6 +127,7 @@ type soundStep struct {
 	Date           string          `json:"date"`
 	Comment        string          `json:"comment"`
 	WaitMS         int64           `json:"wait_ms"`
+	ID             string          `json:"id"`
 	Cursor         string          `json:"cursor"`
 	Limit          int64           `json:"limit"`
 	ToLibrary      bool            `json:"to_library"`
@@ -165,8 +166,7 @@ var soundHistoryActions = map[string]string{
 }
 
 // soundTool maps a step to a call of an MCP tool with domain audio. A member the tool does not carry for that
-// action (the export options, the series of the analysis, a project) is not encodable and fails the step, as a
-// base_revision does on the history tool.
+// action (a base_revision on the history tool) is not encodable and fails the step.
 func soundTool(s step) (tool string, args map[string]any, ok bool, err error) {
 	if !strings.HasPrefix(s.Call, "Sound") {
 		return "", nil, false, nil
@@ -286,6 +286,7 @@ func soundToolOptions(a soundStep) map[string]any {
 	set("project_id", a.ProjectID)
 	set("sample_rate", a.SampleRate)
 	set("wait_ms", a.WaitMS)
+	set("id", a.ID)
 	set("cursor", a.Cursor)
 	set("limit", a.Limit)
 	set("bit_depth", a.BitDepth)
@@ -343,6 +344,7 @@ func soundCommand(s step) (name string, argv []string, stdin string, ok bool, er
 		flag("project", a.ProjectID)
 		number("rate", a.SampleRate)
 		number("wait-ms", a.WaitMS)
+		flag("id", a.ID)
 
 		return "sound:create", argv, "", true, nil
 	case "SoundList":
@@ -384,6 +386,8 @@ func soundCommand(s step) (name string, argv []string, stdin string, ok bool, er
 	case "SoundAnalyze":
 		flag("fx", a.FxID)
 		boolean("series", a.Series)
+		number("from", a.From)
+		number("until", a.Until)
 
 		return "sound:analyze", argv, "", true, nil
 	case "SoundRevert":
