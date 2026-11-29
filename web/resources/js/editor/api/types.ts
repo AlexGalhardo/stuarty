@@ -1734,8 +1734,16 @@ export interface RecordingSourcesResult {
 	system_audio: boolean;
 }
 
+// Whether native capture is here, answered without an error (SDD-025 section 21.8): `reason` is a
+// `details.reason` of E_CAPTURE_UNAVAILABLE, present only when `available` is false.
+export interface CaptureState {
+	available: boolean;
+	reason?: string;
+}
+
 export interface RecordingListResult {
 	recordings: Recording[];
+	capture: CaptureState;
 }
 
 export interface RecordingStartRequest {
