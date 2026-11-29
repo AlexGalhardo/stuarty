@@ -401,6 +401,10 @@ func (s *liveSession) finish(reason chat.EndReason) {
 	s.rec.Close()
 	s.save()
 	s.h.remove(s)
+
+	if g := s.h.gateway(); g != nil && s.isProvider() {
+		g.Ended(s.req.Budget.RequestID)
+	}
 }
 
 // agentSession is the id the agent gave the session; empty until session/new was answered.

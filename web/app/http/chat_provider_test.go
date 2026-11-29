@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/agenthost"
+	"github.com/AlexGalhardo/stuarty/service/approval"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/connections/oauth"
 	"github.com/AlexGalhardo/stuarty/service/providers"
@@ -55,7 +57,9 @@ func (f *fakeChat) Descriptor() providers.Descriptor {
 }
 
 func (f *fakeChat) Models(context.Context, connections.Credential) ([]providers.Model, error) {
-	return []providers.Model{{ID: "m1", Name: "m1"}}, nil
+	return []providers.Model{
+		{ID: "m1", Name: "m1", ContextTokens: 60_000}, {ID: "plain", Name: "plain", NoTools: true},
+	}, nil
 }
 
 func (f *fakeChat) Framing() int { return 0 }
@@ -529,6 +533,130 @@ func TestSecurity_T207_AStoredChatGPTSignInIsNeitherOfferedNorRun(t *testing.T) 
 	})
 	if err != nil || got.Mode != chat.ModeOAuth || len(r.offered(t)) != 1 {
 		t.Fatalf("a session over an OpenRouter sign-in = %+v, %v", got, err)
+	}
+}
+
+// A model its catalogue says takes no tools is refused when the profile is written, and nothing is asked of it.
+func TestProviderChat_AModelWithNoToolsIsRefused(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+
+	var se *service.Error
+	if _, err := p.svc.AgentProfileSet(person(), service.AgentProfileSetRequest{
+		Name: "plain", ConnectionID: p.conn, Model: "plain",
+	}); !errors.As(err, &se) || se.Details["reason"] != chat.ReasonModelNoTools {
+		t.Errorf("a model with no tools = %v, want model_no_tools", err)
+	}
+}
+
+// A session that ends before its budget was decided takes its request out of Approvals, also when the server stopped
+// in between (SDD-015 section 12).
+func TestProviderChat_AnEndedSessionLeavesNoBudgetRequestWaiting(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	if err := p.profile(t); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: p.createProject(t, "gone"), Profile: "fake-chat",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.svc.ChatCancel(person(), service.ChatCancelRequest{SessionID: s.ID, End: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	row, err := p.store.Approvals().GetRequest(context.Background(), s.BudgetRequestID)
+	if err != nil || row.State != approval.StateRejected {
+		t.Fatalf("the request of an ended session = %q, %v; want rejected", row.State, err)
+	}
+
+	if strings.Contains(row.Summary, "micros") || !strings.Contains(row.Summary, "1.000000 USD") {
+		t.Errorf("the person reads an amount of money: %q", row.Summary)
+	}
+
+	// Rejecting a request ends its session, with no withdrawal on top of the decision of the person.
+	again, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: s.ProjectID, Profile: "fake-chat",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := p.svc.ApprovalDecide(person(), service.ApprovalDecideRequest{
+		ID: again.BudgetRequestID, Decision: "reject",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	p.waitState(t, again.ID, chat.StateEnded)
+
+	row, err = p.store.Approvals().GetRequest(context.Background(), again.BudgetRequestID)
+	if err != nil || row.DecidedBy != "local:ui" {
+		t.Errorf("the decision of the person stays: %+v, %v", row, err)
+	}
+}
+
+// What does not fit the context of the model is left out, oldest result first, and only of what is sent (SDD-017
+// section 14.3): a conversation of more than 60,000 tokens goes on.
+func TestProviderChat_OldResultsAreDroppedToFitTheContext(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	if _, err := p.svc.ProviderModels(person(), service.ProviderModelsRequest{ConnectionID: p.conn}); err != nil {
+		t.Fatal(err)
+	}
+
+	const steps = 9
+
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n > steps {
+			return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+		}
+
+		return providers.ChatStepResult{
+			Finish: providers.ChatFinishToolCalls, Usage: usage(),
+			ToolCalls: []providers.ChatToolCall{call(fmt.Sprintf("h%d", n), "command_help", `{}`)},
+			Raw:       json.RawMessage(`"` + strings.Repeat("x", 18_000) + `"`),
+		}, nil
+	}
+
+	s := p.started(t, p.createProject(t, "long"), 10_000_000, 0)
+	p.send(t, s.ID)
+
+	for deadline := time.Now().Add(30 * time.Second); p.fake.calls() <= steps && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+
+		if hasNotice(p.notices(t, s.ID), chat.ReasonContextFull) {
+			break
+		}
+	}
+
+	dropped, kept := 0, 0
+
+	for _, req := range p.fake.seen {
+		for i, m := range req.History {
+			switch {
+			case m.Role != providers.RoleTool:
+			case m.Text == chat.DroppedResult:
+				dropped++
+
+				if i == len(req.History)-1 {
+					t.Error("the newest result must never be dropped")
+				}
+			default:
+				kept++
+			}
+		}
+	}
+
+	if dropped == 0 || kept == 0 {
+		t.Fatalf("dropped %d and kept %d results in %d steps: %v", dropped, kept, p.fake.calls(), p.notices(t, s.ID))
 	}
 }
 

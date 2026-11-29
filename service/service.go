@@ -764,6 +764,7 @@ func New(o Options) (Service, error) {
 		// server left in flight are settled at their estimate (SDD-015 section 12).
 		s.agents.SetGateway(chatGateway{s})
 		s.sweepChatSteps(context.Background())
+		s.sweepChatBudgets(context.Background())
 	}
 
 	if st := o.Store.Webhooks(); st != nil {

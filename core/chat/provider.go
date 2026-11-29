@@ -72,6 +72,26 @@ func ClipToolResult(text string) (string, bool) {
 
 func isRuneStart(b byte) bool { return b&0xC0 != 0x80 }
 
+// DefaultContextTokens is the context of a model whose catalogue does not say it (SDD-017 section 14.3).
+const DefaultContextTokens = 128_000
+
+// DroppedResult takes the place of an old tool result that no longer fits the context of the model. The result
+// itself stays in the history, since a call with none is refused.
+const DroppedResult = "[this old result was dropped to fit the context of the model: call the tool again if needed]"
+
+// DropResults is how many of the old tool results of a conversation, oldest first, become DroppedResult so that a
+// request of total bytes fits limit, and false when it does not fit even with all of them dropped. A result that is
+// not longer than DroppedResult saves nothing.
+func DropResults(total int, old []int, limit int) (int, bool) {
+	n := 0
+
+	for ; n < len(old) && total > limit; n++ {
+		total -= max(old[n]-len(DroppedResult), 0)
+	}
+
+	return n, total <= limit
+}
+
 // The reasons a turn of a provider session ends or a provider session cannot start (SDD-017 section 14.5).
 // Each has a plain sentence in the language files under MessageKey.
 const (

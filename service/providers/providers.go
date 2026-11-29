@@ -65,6 +65,9 @@ type Model struct {
 	// Capability is a hint from the adapter (provider.Capability*), or empty: it orders what a picker shows
 	// and is never a rule (SDD-016 section 2.2).
 	Capability string `json:"capability,omitempty"`
+	// NoTools is true when the catalogue says which models take tools and this one is not among them: a chat
+	// refuses it (SDD-016 section 13.1). False when the catalogue does not say.
+	NoTools bool `json:"no_tools,omitempty"`
 }
 
 // Provider is the part every adapter implements.

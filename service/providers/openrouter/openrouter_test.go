@@ -78,6 +78,10 @@ func TestModelsCarryLimitsAndThePriceOfTheCatalogue(t *testing.T) {
 		t.Errorf("claude: %+v %+v", claude, claude.Price)
 	}
 
+	if claude.NoTools || !byID["vendor/free-model:free"].NoTools {
+		t.Error("only a model the catalogue marks with tools takes them")
+	}
+
 	if p := byID["vendor/free-model:free"].Price; p == nil || p.InputMicrosPerMTok != 0 || p.OutputMicrosPerMTok != 0 {
 		t.Errorf("a free model has a price of zero: %+v", p)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	core "github.com/AlexGalhardo/stuarty/core/approval"
@@ -115,6 +116,16 @@ func (s *svc) offersChat(ctx context.Context, kind, connectionID string) bool {
 	return err == nil && !refusesChat(kind, signedIn)
 }
 
+// modelTakesTools refuses a model whose catalogue, as it is in memory, says that it takes no tools.
+func (s *svc) modelTakesTools(connectionID, model string) error {
+	if m, ok := s.providers.Peek(connectionID, model); ok && m.NoTools {
+		return providerSessionRefused(chat.ReasonModelNoTools,
+			"this model cannot use Stuarty's tools.", "choose another model")
+	}
+
+	return nil
+}
+
 // providerProfile makes the provider profile of AgentProfileSet: a connection and a model, no command.
 func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSetRequest) (*agenthost.Profile, error) {
 	if err := s.refuseNetwork(); err != nil {
@@ -135,8 +146,20 @@ func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSet
 			withDetail("reason", "profile_name")
 	}
 
-	mode, _, err := s.providerMode(ctx, req.ConnectionID)
+	mode, conn, err := s.providerMode(ctx, req.ConnectionID)
 	if err != nil {
+		return nil, err
+	}
+
+	// The catalogue says which models take tools. It is read here, when a person writes the profile, so that a
+	// session asks for nothing before its budget is approved. With no answer, what is already known decides.
+	if _, ok := s.providers.Peek(conn.ID, req.Model); !ok {
+		if _, merr := s.providers.Models(ctx, conn.ID, false); merr != nil {
+			s.log.DebugContext(ctx, "the models of a chat profile were not read", "error", merr)
+		}
+	}
+
+	if err := s.modelTakesTools(conn.ID, req.Model); err != nil {
 		return nil, err
 	}
 
@@ -188,6 +211,10 @@ func (s *svc) startProviderSession(
 
 	mode, conn, err := s.providerMode(ctx, profile.ConnectionID)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.modelTakesTools(conn.ID, profile.Model); err != nil {
 		return nil, err
 	}
 
@@ -245,6 +272,8 @@ func (s *svc) startProviderSession(
 			RequestID: requestID, Micros: budget, Currency: price.Currency, MaxSteps: req.MaxSteps, Approved: approved,
 		},
 	}); err != nil {
+		s.chatBudgetWithdraw(context.WithoutCancel(ctx), requestID)
+
 		return nil, startError(err)
 	}
 
@@ -292,6 +321,15 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 	if perr != nil || source == provider.SourceNone || price.Unit != provider.UnitTokens ||
 		price.Currency != sess.BudgetCurrency {
 		return agenthost.StepOutcome{}, &agenthost.StepError{Reason: chat.ReasonPriceUnknown}
+	}
+
+	known, _ := s.providers.Peek(conn.ID, sess.Model)
+	if known.NoTools {
+		return agenthost.StepOutcome{}, &agenthost.StepError{Reason: chat.ReasonModelNoTools}
+	}
+
+	if !fitContext(&in.Req, known.ContextTokens, chatter.Framing()) {
+		return agenthost.StepOutcome{}, &agenthost.StepError{Reason: chat.ReasonContextFull}
 	}
 
 	// The estimate is an upper bound: the whole input at the bytes-per-token of the product, plus the largest
@@ -380,7 +418,51 @@ func stepEchoes(c connections.Credential, res *providers.ChatStepResult) bool {
 	return false
 }
 
+// Ended withdraws the budget request of a session that ended before anyone decided it.
+func (g chatGateway) Ended(budgetRequest string) {
+	g.s.chatBudgetWithdraw(context.Background(), budgetRequest)
+}
+
 var errChatSignIn = errors.New("service: a sign-in with ChatGPT cannot run a chat")
+
+// fitContext makes a request fit the context of its model, by dropping old tool results as core/chat says, and
+// reports whether it fits. The results of the last step are never dropped: the model has not read them yet. The
+// history of the session is not changed, only what this request sends.
+func fitContext(r *providers.ChatStepRequest, contextTokens, framing int) bool {
+	if contextTokens <= 0 {
+		contextTokens = chat.DefaultContextTokens
+	}
+
+	last := len(r.History)
+	for last > 0 && r.History[last-1].Role == providers.RoleTool {
+		last--
+	}
+
+	var at, sizes []int
+
+	for i := range r.History[:last] {
+		if r.History[i].Role == providers.RoleTool {
+			at, sizes = append(at, i), append(sizes, len(r.History[i].Text))
+		}
+	}
+
+	limit := (contextTokens - r.MaxTokens - framing) * provider.BytesPerToken
+
+	n, fits := chat.DropResults(chatRequestBytes(r), sizes, limit)
+	if !fits || n == 0 {
+		return fits
+	}
+
+	r.History = slices.Clone(r.History)
+
+	for _, i := range at[:n] {
+		if len(r.History[i].Text) > len(chat.DroppedResult) {
+			r.History[i].Text = chat.DroppedResult
+		}
+	}
+
+	return true
+}
 
 // chatRequestBytes is the size of what a step sends, for its estimate.
 func chatRequestBytes(r *providers.ChatStepRequest) int {
