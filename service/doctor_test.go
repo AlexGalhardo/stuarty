@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AlexGalhardo/stuarty/engine/ffmpeg"
 	"github.com/AlexGalhardo/stuarty/internal/ffmpegpins"
 )
 
@@ -116,6 +117,21 @@ func TestDoctorVerifyAgainstTheEmbeddedPins(t *testing.T) {
 	s = &svc{doctor: DoctorOptions{FFmpegPins: map[string]string{"ffprobe": sum}}}
 	if c := s.digestCheck("ffprobe", path, false); !c.OK {
 		t.Errorf("a file equal to its pin did not verify: %+v", c)
+	}
+}
+
+// doctor says which candidate was passed over and why, by source and reason (VV-453).
+func TestDoctorSaysWhichFFmpegWasSkipped(t *testing.T) {
+	if got := skippedDetail(nil); got != "" {
+		t.Errorf("nothing skipped: %q", got)
+	}
+
+	got := skippedDetail([]ffmpeg.Skip{
+		{Source: ffmpeg.SourceBundled, Reason: ffmpeg.SkipTimeout},
+		{Source: ffmpeg.SourceBundled, Reason: ffmpeg.SkipMissing},
+	})
+	if want := "; skipped: bundled (timeout), bundled (missing)"; got != want {
+		t.Errorf("detail = %q, want %q", got, want)
 	}
 }
 

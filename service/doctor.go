@@ -462,6 +462,10 @@ func (s *svc) ffmpegCoreChecks(ctx context.Context, privileged bool) (checks []D
 		detail += ", " + in.FFmpeg.Path()
 	}
 
+	// A candidate that was tried first and passed over is said by source and reason, never by path
+	// (SDD-011 8.1): the person sees why the build they installed is not the one in use.
+	detail += skippedDetail(in.Skipped)
+
 	out := []DoctorCheck{{
 		Name: "ffmpeg.binary", OK: true, Detail: detail, Hint: strings.Join(in.Warnings(), ", "),
 	}}
@@ -499,6 +503,21 @@ func (s *svc) ffmpegCoreChecks(ctx context.Context, privileged bool) (checks []D
 		Name: "ffmpeg.encoder", OK: true,
 		Detail: fmt.Sprintf("%s (forced %t); %s", det.Chosen, det.Forced, strings.Join(parts, ", ")),
 	}), det.Chosen
+}
+
+// skippedDetail is the tail of the ffmpeg.binary detail that names the candidates passed over, by source
+// and reason, and nothing else.
+func skippedDetail(skipped []ffmpeg.Skip) string {
+	if len(skipped) == 0 {
+		return ""
+	}
+
+	parts := make([]string, 0, len(skipped))
+	for _, sk := range skipped {
+		parts = append(parts, fmt.Sprintf("%s (%s)", sk.Source, sk.Reason))
+	}
+
+	return "; skipped: " + strings.Join(parts, ", ")
 }
 
 // capabilities reads what FFmpeg can do once; the doctor lock serialises the callers.
