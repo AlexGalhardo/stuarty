@@ -47,7 +47,7 @@ func TestExtraSearchDirsNameTheFoldersOfTheInstallers(t *testing.T) {
 
 // With no variable set, no folder is relative: a relative one would be searched in the working directory of the
 // server, where a program of somebody else may be.
-func TestSecurity_T72_AnUnsetVariableAddsNoRelativeFolderToTheSearch(t *testing.T) {
+func TestExtraSearchDirsAddNoRelativeFolderForAnUnsetVariable(t *testing.T) {
 	t.Parallel()
 
 	none := func(string) string { return "" }
