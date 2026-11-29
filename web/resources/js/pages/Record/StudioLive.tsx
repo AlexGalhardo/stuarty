@@ -108,7 +108,9 @@ export function StudioLive({
 			<div className="flex flex-wrap items-center gap-3">
 				<span
 					className={`inline-flex items-center gap-2 rounded-md px-3 py-1 text-sm font-semibold ${
-						paused ? "bg-muted text-text" : "bg-destructive text-white"
+						paused
+							? "bg-surface-hover text-text"
+							: "bg-danger text-text-on-danger"
 					}`}
 				>
 					<span aria-hidden="true" className="size-2 rounded-full bg-current" />
@@ -127,7 +129,7 @@ export function StudioLive({
 			</div>
 			<p
 				role="status"
-				className="text-sm"
+				className="sr-only"
 				data-record-status=""
 				data-record-browser-live={browser?.phase}
 			>

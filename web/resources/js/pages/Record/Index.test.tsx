@@ -306,8 +306,8 @@ describe("the record page", () => {
 		});
 		let html = draw();
 		expect(html).toContain('data-record-fact="screen"');
-		expect(html).toContain("1 screens, 1 windows");
-		expect(html).toContain("1 found");
+		expect(html).toContain("Screens: 1. Windows: 1.");
+		expect(html).toContain("Found: 1");
 		expect(html).toContain('data-record-fact="clicks"');
 		expect(html).toContain(en.ui.record.native_levels);
 

@@ -59,7 +59,7 @@ export function SystemFacts({
 	const microphone = usePermission("microphone", browser);
 	const camera = usePermission("camera", browser);
 	const permission = (state: Permission): string =>
-		state === null ? "" : ` ${t(`ui.record.permission.${state}`)}.`;
+		state === null ? "" : `. ${t(`ui.record.permission.${state}`)}.`;
 
 	const rows: Row[] = [];
 	if (sources !== undefined) {
