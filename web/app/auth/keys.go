@@ -69,12 +69,17 @@ func NewLocalKeys(db *database.DB, now func() time.Time, log *slog.Logger) *Loca
 		log = slog.Default()
 	}
 
-	tokens := auth.NewTokens(db)
+	return &LocalKeys{db: db, tokens: keyTokens(db, now, log), now: now}
+}
+
+// keyTokens is vukem's token store as the keys use it, over the database or over one transaction of it.
+func keyTokens(ex database.Executor, now func() time.Time, log *slog.Logger) *auth.Tokens {
+	tokens := auth.NewTokens(ex)
 	tokens.Prefix = KeyPrefix
 	tokens.Now = now
 	tokens.Log = log
 
-	return &LocalKeys{db: db, tokens: tokens, now: now}
+	return tokens
 }
 
 // Store is the service.KeyStore of local mode.
@@ -103,66 +108,59 @@ func (l *LocalKeys) Caller(ctx context.Context, secret string) (service.Caller, 
 	return service.Caller{Actor: "key:" + keyID, Scopes: scopes, ProjectID: project}, nil
 }
 
-// tokenID is the id that names the token in a secret, read as vukem reads it (auth.Tokens.Find).
-func tokenID(secret string) (string, bool) {
-	id, rest, ok := strings.Cut(secret, ".")
-	if i := strings.LastIndexByte(id, '_'); i >= 0 {
-		id = id[i+1:]
+// splitKey splits a key into the id of its token and its secret. It takes only the form that is issued, the
+// prefix, the id, a dot and the secret: vukem also drops whatever precedes the last "_" of the id, and a key
+// with more than one spelling would have more than one bucket of requests (SDD-007 section 4.4).
+func splitKey(key string) (id, secret string, ok bool) {
+	rest, ok := strings.CutPrefix(key, KeyPrefix)
+	if !ok {
+		return "", "", false
 	}
 
-	return id, ok && id != "" && rest != ""
+	id, secret, ok = strings.Cut(rest, ".")
+
+	return id, secret, ok && id != "" && secret != "" && !strings.Contains(id, "_")
 }
 
-// findKey finds the live token of a secret and the row of api_keys that names it, for the mode of the caller
-// (installation true is local mode). Every reason a secret is not a live key of this mode is ErrBadKey. A key of
-// the other mode is refused before vukem looks at its secret, so a refused request never records a use of it;
-// for every other secret the comparison is vukem's, in constant time, and an id that names nothing costs what a
-// known one does.
-func findKey(ctx context.Context, db *database.DB, tokens *auth.Tokens, secret string, installation bool) (
+// noToken is the id of no token: vukem generates none with this character and refuses it in a chosen id.
+const noToken = "~"
+
+// findKey finds the live token of a key and the row of api_keys that names it, for the mode of the caller
+// (installation true is local mode). Every reason a key is not a live key of this mode is ErrBadKey. The two
+// rows are read first. When either is missing or of the other mode, vukem compares the secret with that of no
+// token: the refusal costs the same reads and comparison as a wrong secret, and it never records a use.
+func findKey(ctx context.Context, db *database.DB, tokens *auth.Tokens, key string, installation bool) (
 	tok auth.Token, keyID, project string, err error,
 ) {
-	if !strings.HasPrefix(secret, KeyPrefix) {
-		return auth.Token{}, "", "", ErrBadKey
-	}
-
-	id, ok := tokenID(secret)
+	id, secret, ok := splitKey(key)
 	if !ok {
 		return auth.Token{}, "", "", ErrBadKey
 	}
 
-	var owner string
+	var (
+		keyOwner, tokenOwner string
+		p                    sql.NullString
+	)
 
-	switch err = db.QueryRowContext(ctx, `SELECT user_id FROM api_keys WHERE token_id = ?`, id).Scan(&owner); {
-	case err == nil && (owner == service.InstallationKeyOwner) != installation:
-		return auth.Token{}, "", "", ErrBadKey
-	case err != nil && !errors.Is(err, sql.ErrNoRows):
+	err = db.QueryRowContext(ctx, `SELECT k.id, k.project_id, k.user_id, t.user_id
+FROM api_keys k JOIN access_tokens t ON t.id = k.token_id WHERE t.id = ?`, id).
+		Scan(&keyID, &p, &keyOwner, &tokenOwner)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return auth.Token{}, "", "", err
 	}
 
-	tok, err = tokens.Find(ctx, secret)
-	if errors.Is(err, auth.ErrInvalidToken) {
-		return auth.Token{}, "", "", ErrBadKey
+	ours := err == nil && (keyOwner == service.InstallationKeyOwner) == installation &&
+		(tokenOwner == service.InstallationKeyOwner) == installation
+	if !ours {
+		key = KeyPrefix + noToken + "." + secret
 	}
 
-	if err != nil {
+	tok, err = tokens.Find(ctx, key)
+
+	switch {
+	case err != nil && !errors.Is(err, auth.ErrInvalidToken):
 		return auth.Token{}, "", "", err
-	}
-
-	var p sql.NullString
-
-	err = db.QueryRowContext(ctx, `SELECT id, project_id, user_id FROM api_keys WHERE token_id = ?`, tok.ID).
-		Scan(&keyID, &p, &owner)
-	if errors.Is(err, sql.ErrNoRows) {
-		return auth.Token{}, "", "", ErrBadKey
-	}
-
-	if err != nil {
-		return auth.Token{}, "", "", err
-	}
-
-	// The token row and the key row must name the same mode (a row of the other mode never gets here).
-	if (owner == service.InstallationKeyOwner) != installation ||
-		(tok.UserID == service.InstallationKeyOwner) != installation {
+	case err != nil || !ours:
 		return auth.Token{}, "", "", ErrBadKey
 	}
 
@@ -177,8 +175,8 @@ const keySelect = `SELECT k.id, k.name, k.user_id, k.project_id, k.created_ms, t
   t.last_used_at, t.expires_at, t.revoked_at, k.token_id
 FROM api_keys k JOIN access_tokens t ON t.id = k.token_id `
 
-// CreateKey issues the secret and records the key; a failure to record revokes
-// the token again, so no secret exists without its row.
+// CreateKey counts, issues the secret, records the key and reads it back in one
+// transaction, so a failure at any step leaves neither a token nor a row.
 func (s keyStore) CreateKey(ctx context.Context, k service.NewKey) (string, service.Key, error) {
 	// A store never writes a row of the other mode, whatever the caller says (SDD-007 section 3.11 item 3).
 	if (k.UserID == service.InstallationKeyOwner) != s.installation {
@@ -188,7 +186,28 @@ func (s keyStore) CreateKey(ctx context.Context, k service.NewKey) (string, serv
 	keyMu.Lock()
 	defer keyMu.Unlock()
 
-	counts, err := s.counts(ctx, k)
+	var (
+		secret string
+		key    service.Key
+	)
+
+	err := s.db.Tx(ctx, func(tx *database.Tx) error {
+		var err error
+
+		secret, key, err = s.create(ctx, tx, k)
+
+		return err
+	})
+	if err != nil {
+		return "", service.Key{}, err
+	}
+
+	return secret, key, nil
+}
+
+// create is the body of CreateKey, in the transaction tx.
+func (s keyStore) create(ctx context.Context, tx *database.Tx, k service.NewKey) (string, service.Key, error) {
+	counts, err := keyCounts(ctx, tx, k)
 	if err != nil {
 		return "", service.Key{}, err
 	}
@@ -202,32 +221,43 @@ func (s keyStore) CreateKey(ctx context.Context, k service.NewKey) (string, serv
 		return "", service.Key{}, counts
 	}
 
-	secret, tok, err := s.tokens.Create(ctx, k.UserID, k.Name, k.Scopes, k.TTL)
+	secret, tok, err := keyTokens(tx, s.now, s.tokens.Log).Create(ctx, k.UserID, k.Name, k.Scopes, k.TTL)
 	if err != nil {
 		return "", service.Key{}, err
 	}
 
 	var project any
+
 	if k.ProjectID != "" {
+		// The project may have been deleted since the Service found it. A key left behind would reach a later
+		// project that is given the same id (SDD-007 section 3.11 item 12).
+		var one int
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM projects WHERE id = ?`, k.ProjectID).Scan(&one); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				err = service.ErrNotFound
+			}
+
+			return "", service.Key{}, err
+		}
+
 		project = k.ProjectID
 	}
 
-	_, err = s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO api_keys (id, token_id, user_id, project_id, name, created_ms) VALUES (?, ?, ?, ?, ?, ?)`,
 		k.KeyID, tok.ID, k.UserID, project, k.Name, s.now().UnixMilli())
 	if err != nil {
-		_ = s.tokens.Revoke(ctx, tok.ID)
-
 		return "", service.Key{}, err
 	}
 
-	key, _, err := s.one(ctx, `WHERE k.id = ?`, k.KeyID)
+	key, _, err := oneKey(ctx, tx, `WHERE k.id = ?`, k.KeyID)
 
 	return secret, key, err
 }
 
 func (s keyStore) ListKeys(ctx context.Context, userID string) ([]service.Key, error) {
-	keys, _, err := s.many(ctx, `WHERE k.user_id = ? AND `+s.ownerClause()+` ORDER BY k.created_ms DESC, k.id`, userID)
+	keys, _, err := manyKeys(ctx, s.db,
+		`WHERE k.user_id = ? AND `+s.ownerClause()+` ORDER BY k.created_ms DESC, k.id`, userID)
 
 	return keys, err
 }
@@ -238,7 +268,7 @@ func (s keyStore) RevokeKey(ctx context.Context, keyID, userID string) (service.
 		where, args = where+` AND k.user_id = ?`, append(args, userID)
 	}
 
-	key, tokenID, err := s.one(ctx, where, args...)
+	key, tokenID, err := oneKey(ctx, s.db, where, args...)
 	if err != nil {
 		return service.Key{}, err
 	}
@@ -248,15 +278,15 @@ func (s keyStore) RevokeKey(ctx context.Context, keyID, userID string) (service.
 			return service.Key{}, err
 		}
 
-		key, _, err = s.one(ctx, where, args...)
+		key, _, err = oneKey(ctx, s.db, where, args...)
 	}
 
 	return key, err
 }
 
-// counts are the numbers of the limits for the owner of k.
-func (s keyStore) counts(ctx context.Context, k service.NewKey) (*service.KeyLimitError, error) {
-	keys, _, err := s.many(ctx, `WHERE k.user_id = ?`, k.UserID)
+// keyCounts are the numbers of the limits for the owner of k.
+func keyCounts(ctx context.Context, ex database.Executor, k service.NewKey) (*service.KeyLimitError, error) {
+	keys, _, err := manyKeys(ctx, ex, `WHERE k.user_id = ?`, k.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -282,8 +312,8 @@ func (s keyStore) counts(ctx context.Context, k service.NewKey) (*service.KeyLim
 	return c, nil
 }
 
-func (s keyStore) one(ctx context.Context, where string, args ...any) (service.Key, string, error) {
-	keys, tokens, err := s.many(ctx, where, args...)
+func oneKey(ctx context.Context, ex database.Executor, where string, args ...any) (service.Key, string, error) {
+	keys, tokens, err := manyKeys(ctx, ex, where, args...)
 	if err != nil {
 		return service.Key{}, "", err
 	}
@@ -295,9 +325,9 @@ func (s keyStore) one(ctx context.Context, where string, args ...any) (service.K
 	return keys[0], tokens[0], nil
 }
 
-// many returns the keys and, alongside, the id of the token of each.
-func (s keyStore) many(ctx context.Context, where string, args ...any) ([]service.Key, []string, error) {
-	rows, err := s.db.QueryContext(ctx, keySelect+where, args...)
+// manyKeys returns the keys and, alongside, the id of the token of each.
+func manyKeys(ctx context.Context, ex database.Executor, where string, args ...any) ([]service.Key, []string, error) {
+	rows, err := ex.QueryContext(ctx, keySelect+where, args...)
 	if err != nil {
 		return nil, nil, err
 	}

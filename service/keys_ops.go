@@ -82,7 +82,8 @@ type KeyStore interface {
 	// (InstallationKeyOwner), and false for the store of network mode, whose keys belong to users.
 	Installation() bool
 	// CreateKey checks the limits of k and, in the same step, issues the secret
-	// and records the key; it returns *KeyLimitError when a limit is reached.
+	// and records the key; it returns *KeyLimitError when a limit is reached and
+	// ErrNotFound when the project of the key no longer exists.
 	CreateKey(ctx context.Context, k NewKey) (secret string, key Key, err error)
 	// ListKeys returns the keys of a user, newest first.
 	ListKeys(ctx context.Context, userID string) ([]Key, error)
@@ -201,6 +202,10 @@ func (s *svc) KeyCreate(ctx context.Context, req KeyCreateRequest) (*KeyCreateRe
 	})
 	if limit, ok := errors.AsType[*KeyLimitError](kerr); ok {
 		return nil, keyLimitError(limit, now, maxActive)
+	}
+
+	if errors.Is(kerr, ErrNotFound) {
+		return nil, projectNotFound(req.ProjectID, kerr)
 	}
 
 	if kerr != nil {
