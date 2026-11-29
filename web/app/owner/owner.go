@@ -709,18 +709,28 @@ func (o *Owner) Work(ctx context.Context) error {
 		defer func() { <-done }()
 	}
 
-	err := o.Queue.Work(ctx, queue.WorkOptions{
-		Queues:      jobs.Queues,
-		Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2,
-		Limits:      map[string]int{jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports},
-		Sleep:       100 * time.Millisecond,
-		StopTimeout: ShutdownTimeout,
-	})
+	err := o.Queue.Work(ctx, o.workOptions())
 	if errors.Is(err, context.Canceled) {
 		return nil
 	}
 
 	return err
+}
+
+// workOptions are the workers of the queue (SDD-005 section 14.1): the three queues of the jobs that run a program
+// are capped, the queue of the jobs that wait at a provider is capped too, and the server has the workers of the
+// short jobs besides, so a wait of 30 minutes never holds a worker that a short job needs (section 14.9).
+func (o *Owner) workOptions() queue.WorkOptions {
+	return queue.WorkOptions{
+		Queues:      jobs.Queues,
+		Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2 + jobs.MaxGenerations,
+		Limits: map[string]int{
+			jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports,
+			jobs.QueueGenerate: jobs.MaxGenerations,
+		},
+		Sleep:       100 * time.Millisecond,
+		StopTimeout: ShutdownTimeout,
+	}
 }
 
 // Close is the last step of a graceful shutdown: the runtime file, the

@@ -21,10 +21,16 @@ const (
 	QueueIngest  = "ingest"
 	QueueExport  = "export"
 	QueueDefault = "default"
+	// QueueGenerate is the queue of the jobs that wait at a provider (SDD-005 section 14.9): its workers are capped,
+	// and the server has that many workers more than the other queues need, so a wait never holds a short job.
+	QueueGenerate = "generate"
 )
 
 // Queues is the value of QUEUE_NAMES.
-var Queues = []string{QueueIngest, QueueExport, QueueDefault}
+var Queues = []string{QueueIngest, QueueExport, QueueDefault, QueueGenerate}
+
+// MaxGenerations is how many jobs run on QueueGenerate at once.
+const MaxGenerations = 8
 
 // Timeouts are the per-run ceilings of SDD-007 section 6.5 plus 10 minutes, so
 // that the queue never kills a job that its own deadline still allows
@@ -33,6 +39,10 @@ const (
 	IngestTimeout = 4*time.Hour + 10*time.Minute
 	ExportTimeout = 2*time.Hour + 10*time.Minute
 	FrameTimeout  = 2 * time.Minute
+	// GenerateTimeout is the limit of one run of a job that waits at a provider: the longest wait the specification
+	// gives (30 minutes for a clip), the longest download (10 minutes), a minute to submit, a minute for the ingest of
+	// the file, and what is left over (SDD-005 section 14.9).
+	GenerateTimeout = time.Hour
 	// BatchTimeout is the ceiling of the parent of an export batch (SDD-004 section 8.4): up to 12 exports
 	// one after the other, each under its own ExportTimeout and deadline.
 	BatchTimeout = 24 * time.Hour
@@ -43,8 +53,8 @@ type Payload struct {
 	JobID string `json:"job_id"`
 }
 
-// Registrations are the handlers of video.ingest, video.export, video.export_batch and
-// video.frame. Retries are off: a failure ends the job, it is never silently
+// Registrations are the handlers of video.ingest, video.export, video.export_batch,
+// video.frame and video.generation. Retries are off: a failure ends the job, it is never silently
 // retried (SDD-011 section 7.2).
 func Registrations(r service.JobRunner) []queue.Registration {
 	run := func(ctx context.Context, p Payload) error { return r.RunJob(ctx, p.JobID) }
@@ -77,6 +87,13 @@ func Registrations(r service.JobRunner) []queue.Registration {
 			queue.Retries(0),
 			queue.OnQueue(QueueDefault),
 			queue.Timeout(FrameTimeout),
+		),
+		queue.HandleKind(
+			service.QueueKindGenerate,
+			run,
+			queue.Retries(0),
+			queue.OnQueue(QueueGenerate),
+			queue.Timeout(GenerateTimeout),
 		),
 	}
 }

@@ -492,15 +492,16 @@ func pollMayPass(err error) bool {
 }
 
 // videoInterrupted ends the wait of a run whose context ended. A shutdown is not a cancellation: the job is
-// queued again and the task goes on at the provider. A person's cancel asks the provider to stop the task; the
-// cost already incurred is the estimate unless the provider confirms that nothing will be charged.
+// queued again and the task goes on at the provider. A person's cancel and the deadline of the queue end the job:
+// the provider is asked to stop the task, and the cost already incurred is the estimate unless the provider
+// confirms that nothing will be charged (SDD-016 section 6.4).
 func (s *svc) videoInterrupted(
 	ctx context.Context, run *JobRun, gen providers.VideoGenerator, in *generateInput,
 ) error {
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), videoCallTimeout)
 	defer cancel()
 
-	if run.CancelRequested == nil || !run.CancelRequested(bg) {
+	if !errors.Is(ctx.Err(), context.DeadlineExceeded) && (run.CancelRequested == nil || !run.CancelRequested(bg)) {
 		return ctx.Err()
 	}
 

@@ -25,6 +25,9 @@ const (
 	// QueueKindExportBatch is the parent job of an export batch (SDD-004 section 8.4). It runs on the default
 	// queue: it holds no encoder, its children are exports that take their own slots.
 	QueueKindExportBatch = "video.export_batch"
+	// QueueKindGenerate is a job that waits at a provider for up to 10 minutes (an image) or 30 (a clip): it has a
+	// queue and a limit of its own, so the wait never holds the worker of a short job (SDD-005 section 14.9).
+	QueueKindGenerate = "video.generation"
 )
 
 // Enqueuer hands a job to the workers. Enqueue runs inside the write

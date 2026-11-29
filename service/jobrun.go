@@ -1083,11 +1083,14 @@ func (s *svc) enqueueKind(ctx context.Context, tx Tx, j *JobRow) error {
 }
 
 // queueKindFor is the queue message kind of a job kind. A transcription runs
-// on the ingest queue (its timeout fits a long transcription).
+// on the ingest queue (its timeout fits a long transcription), and a job that
+// waits at a provider on a queue of its own (SDD-005 section 14.9).
 func queueKindFor(jobKind string) string {
 	switch jobKind {
 	case JobIngest, JobTranscribe, JobFaceTrack, JobVideoAnalysis:
 		return QueueKindIngest
+	case JobImageGenerate, JobImageEdit, JobVideoGenerate:
+		return QueueKindGenerate
 	case JobExport:
 		return QueueKindExport
 	case JobExportBatch:
