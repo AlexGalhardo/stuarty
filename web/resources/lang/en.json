@@ -5221,6 +5221,14 @@
       "key_hint": {
         "higgsfield": "Paste the key id and the key secret joined by a colon, as id:secret. Stored encrypted on this machine; no agent can read it."
       },
+      "chat": {
+        "title": "Use in chat",
+        "intro": "Chat with Stuarty about a project over a connection you already have. Opening the chat starts nothing and asks nothing of a provider: you set and approve a budget before the first message is sent.",
+        "offered": "Connections that can run a chat",
+        "none": "No connection can run a chat yet. Connect OpenAI or Anthropic with an API key, or OpenRouter with its key or its sign-in, below.",
+        "refused": "Not offered for a chat",
+        "open": "Open the chat"
+      },
       "capabilities": "What this provider makes",
       "capability": {
         "text": "Text",

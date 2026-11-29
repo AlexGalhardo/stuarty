@@ -98,12 +98,18 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 // 12.1), so the service refuses it, and the screen does not offer it.
 func refusesChat(kind string, signedIn bool) bool { return signedIn && kind == "openai" }
 
-// offersChat reports whether a screen may offer a connection for a chat. It reads how the credential was made from
-// the vault as it is stored, so it renews nothing and opens no connection; providerMode decides again when a profile
-// is written and when a session starts. A credential that cannot be read is not offered.
-func (s *svc) offersChat(ctx context.Context, kind, connectionID string) bool {
-	if _, ok := s.providers.Chat(kind); !ok || s.network {
-		return false
+// chatOffer says whether a screen may offer a connection for a chat and, when it may not and the provider could run
+// one, the reason the service itself gives when a profile or a session is refused (`local_only`,
+// `sign_in_not_supported`). It reads how the credential was made from the vault as it is stored, so it renews nothing
+// and opens no connection; providerMode decides again when a profile is written and when a session starts. A
+// provider that runs no chat, and a credential that cannot be read, are neither offered nor given a reason.
+func (s *svc) chatOffer(ctx context.Context, kind, connectionID string) (bool, string) {
+	if _, ok := s.providers.Chat(kind); !ok {
+		return false, ""
+	}
+
+	if s.network {
+		return false, chat.ReasonLocalOnly
 	}
 
 	signedIn := false
@@ -113,7 +119,14 @@ func (s *svc) offersChat(ctx context.Context, kind, connectionID string) bool {
 		return nil
 	})
 
-	return err == nil && !refusesChat(kind, signedIn)
+	switch {
+	case err != nil:
+		return false, ""
+	case refusesChat(kind, signedIn):
+		return false, chat.ReasonSignInNotSupported
+	}
+
+	return true, ""
 }
 
 // modelTakesTools refuses a model whose catalogue, as it is in memory, says that it takes no tools.

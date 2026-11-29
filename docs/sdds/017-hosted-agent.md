@@ -283,6 +283,8 @@ A session has a `mode`, fixed when it starts:
 
 The mode of a provider session is read from the credential kind of the connection at the start and does not change if the connection is signed in again or replaced; a connection that is removed, or that needs a sign-in, ends the turn (section 14.5). A provider profile names a `connection_id` and a `model` and has no `command` and no `args`; it is written under the rule of section 3 (a person, the `admin` scope), is validated against the connection (it exists, its kind is a provider with the capability `chat`, SDD-016 section 13) and counts toward the 16 profiles.
 
+`ProviderList` tells the Connections page which connections may be used (`chat_connections`) and which may not, with the reason (`chat_refused`: `local_only` or `sign_in_not_supported`, the same `details.reason` a profile or a session over it gets), so the page shows the sentence of section 14.5 and decides nothing. The card "Use in chat" of that page opens the panel and its setup; opening it starts no session, approves no budget and calls no provider.
+
 ### 14.2 The runner
 
 The runner (`service/agenthost/provider.go`) drives one conversation:
