@@ -4795,7 +4795,8 @@
       "secret_set": "Credencial guardada",
       "secret_missing": "Sem credencial: conecte de novo",
       "test_ok": "O destino respondeu {status}.",
-      "test_failed": "O destino não respondeu bem (status {status})."
+      "test_failed": "O destino não respondeu bem (status {status}).",
+      "test_not_checked": "A chave foi guardada e não foi verificada: este provedor não tem uma verificação sem custo. A primeira geração verifica a chave."
     },
     "webhooks": {
       "title": "Webhooks de saída",
@@ -5058,12 +5059,14 @@
       "status_connected": "Conectado",
       "status_none": "Não conectado",
       "connect_title": "Conectar {provider} com uma chave de API",
+      "connect_action": "Conectar com uma chave de API",
+      "connect_intro": "Copie a chave no site do provedor e cole aqui. Nada é gerado nem cobrado agora.",
       "connect_name": "Nome desta conexão",
       "connect_address": "Endereço base da API",
       "connect_key": "Chave de API",
       "connect_hint": "Guardada criptografada neste computador. Nunca é mostrada de novo e nenhum agente consegue lê-la.",
       "connect_hosts": "Endereços dos arquivos gerados",
-      "connect_hosts_help": "O Stuarty busca um arquivo gerado só em um endereço listado aqui, sem a sua chave. Acrescente o endereço que um resultado citar quando o provedor não documentar nenhum.",
+      "connect_hosts_help": "O Stuarty busca um arquivo gerado só em um endereço listado aqui, sem a sua chave. Quando uma geração para em outro endereço, o erro diz qual é: confira se ele é do provedor, conecte de novo com ele aqui e remova a conexão antiga.",
       "connect_hosts_ph": "arquivos.exemplo.com, cdn.exemplo.com",
       "key_hint": {
         "higgsfield": "Cole o id da chave e o segredo da chave unidos por dois pontos, no formato id:segredo. Guardados criptografados neste computador; nenhum agente consegue lê-los."
@@ -6385,6 +6388,9 @@
           "unsupported_size": "O codificador de vídeo escolhido não suporta a resolução ou taxa de quadros deste projeto.",
           "webp_unavailable": "A exportação em WebP não está disponível porque o FFmpeg não possui o codificador libwebp."
         },
+        "E_CONNECTION_DESTINATION": {
+          "media_host": "O arquivo gerado está em {host}, um endereço que a conexão não lista."
+        },
         "E_NO_ENCODER": {
           "codec_unavailable": "Nenhum codificador compatível com o codec solicitado funciona nesta máquina."
         },
@@ -6499,6 +6505,9 @@
           "size_limit": "Exporte um projeto mais curto ou aumente STUARTY_MAX_EXPORT_BYTES.",
           "unsupported_size": "Tente outra resolução, taxa de quadros ou codec, ou execute \"stuarty doctor\".",
           "webp_unavailable": "Exporte em PNG ou JPEG, ou instale um FFmpeg com suporte a libwebp."
+        },
+        "E_CONNECTION_DESTINATION": {
+          "media_host": "Confira se o endereço é do provedor. Depois, conecte o provedor de novo na página Conexões, com esse endereço em Endereços dos arquivos gerados, e remova a conexão antiga."
         },
         "E_AGENT_UNAVAILABLE": {
           "sign_in_required": "Abra o agente, faça login e tente conectar novamente.",

@@ -9,7 +9,8 @@ import type {
 	ModelView,
 	ProviderView,
 } from "../../editor/api/types";
-import ProviderCards, { ModelRow } from "./ProviderCards";
+import ProviderCards, { ConnectForm, ModelRow } from "./ProviderCards";
+import { testResultText } from "./testResult";
 
 const PAYLOAD = "<img src=x onerror=window.__pwned=1>";
 
@@ -19,6 +20,7 @@ const messages = {
 	"ui.providers.docs": "Where to find the key",
 	"ui.providers.none": "Not connected yet.",
 	"ui.providers.connect_title": "Connect {provider} with an API key",
+	"ui.providers.connect_action": "Connect with an API key",
 	"ui.providers.connect_name": "Name for this connection",
 	"ui.providers.connect_address": "Base address of the API",
 	"ui.providers.connect_key": "API key",
@@ -98,6 +100,12 @@ function wrap(node: React.ReactNode): string {
 	);
 }
 
+function form(provider: ProviderView): string {
+	return wrap(
+		<ConnectForm provider={provider} onConnected={() => undefined} />,
+	);
+}
+
 const cost = (micros: number): CostSummary => ({
 	ceilings: [],
 	today: [],
@@ -153,7 +161,7 @@ describe("the provider cards render text from people and from the network as tex
 });
 
 describe("a provider card", () => {
-	test("names the provider, links to where the key is, and has a form that takes a key without showing it", () => {
+	test("names the provider, links to where the key is, and has the button that opens the form", () => {
 		const html = wrap(
 			<ProviderCards
 				providers={[provider]}
@@ -164,6 +172,13 @@ describe("a provider card", () => {
 		);
 		expect(html).toContain("OpenAI");
 		expect(html).toContain("https://platform.openai.com/api-keys");
+		expect(html).toContain('data-provider-connect="openai"');
+		expect(html).toContain("Connect with an API key");
+		expect(html).not.toContain('type="password"');
+	});
+
+	test("the form takes a key without showing it", () => {
+		const html = form(provider);
 		expect(html).toContain('type="password"');
 		expect(html).toContain("https://api.openai.com/v1");
 		expect(html).toContain("Save the key");
@@ -522,14 +537,31 @@ describe("the cards of the native media providers", () => {
 	});
 
 	test("a provider that makes media has the hosts field, filled with the hosts its documentation names", () => {
-		const out = html([fal]);
+		const out = form(fal);
 		expect(out).toContain('id="provider-hosts-fal"');
 		expect(out).toContain('value="v3.fal.media, fal.media"');
-		expect(html([provider])).not.toContain("provider-hosts-openai");
+		expect(form(provider)).not.toContain("provider-hosts-openai");
 	});
 
 	test("Higgsfield says what to paste as its key", () => {
-		expect(html([higgsfield])).toContain("Paste id:secret.");
-		expect(html([fal])).toContain("Stored encrypted.");
+		expect(form(higgsfield)).toContain("Paste id:secret.");
+		expect(form(fal)).toContain("Stored encrypted.");
 	});
+});
+
+test("the test of a connection says the destination answered only when it was asked", () => {
+	const t = (key: string, params?: Record<string, string>) =>
+		`${key} ${params?.status ?? ""}`.trim();
+	expect(testResultText(t, { ok: true, status: 200 })).toBe(
+		"ui.connections.test_ok 200",
+	);
+	expect(testResultText(t, { ok: false, status: 401 })).toBe(
+		"ui.connections.test_failed 401",
+	);
+	expect(testResultText(t, { ok: false, status: 0 })).toBe(
+		"ui.connections.test_failed 0",
+	);
+	expect(testResultText(t, { ok: true, status: 0 })).toBe(
+		"ui.connections.test_not_checked",
+	);
 });

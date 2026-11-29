@@ -145,6 +145,23 @@ describe("localizeError", () => {
 		}
 	});
 
+	it("names the host of a generated file that the connection does not list, in both languages", () => {
+		for (const locale of ["en", "pt-BR"] as const) {
+			const res = localizeError(
+				makeT(locale),
+				{
+					code: "E_CONNECTION_DESTINATION",
+					message: "RAW",
+					details: { reason: "media_host", host: "cdn.example.com" },
+				},
+				{ locale },
+			);
+			expect(res.message).toContain("cdn.example.com");
+			expect(res.message).not.toContain("RAW");
+			expect(res.hint).toBeDefined();
+		}
+	});
+
 	it("localizes every E_* error code in en.json without falling back to raw English", () => {
 		const tEn = makeT("en");
 		const tPt = makeT("pt-BR");

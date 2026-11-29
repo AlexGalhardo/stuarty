@@ -112,6 +112,7 @@ export function ModelJobStrip(): ReactNode {
 						code: job.error.code,
 						message: job.error.message,
 						hint: job.error.hint,
+						details: job.error.details,
 					}}
 				/>
 			)}

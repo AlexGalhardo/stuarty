@@ -106,17 +106,25 @@ test.describe("AI providers", () => {
 			).toBeVisible();
 
 			const card = page.locator('[data-provider="openai"]');
-			await card.getByLabel("Name for this connection").fill(label);
-			await card.getByLabel("Base address of the API").fill(fake.url);
-			await card.getByLabel("API key").fill(KEY);
-			await card.getByRole("button", { name: "Save the key" }).click();
+			const connect = card.getByRole("button", {
+				name: "Connect with an API key OpenAI",
+			});
+			await connect.click();
+			const form = page.getByRole("dialog");
+			await form.getByLabel("Name for this connection").fill(label);
+			await form.getByLabel("Base address of the API").fill(fake.url);
+			await form.getByLabel("API key").fill(KEY);
+			await form.getByRole("button", { name: "Save the key" }).click();
+			await expect(form).toHaveCount(0);
 
 			const connection = card
 				.locator("[data-provider-connection]")
 				.filter({ hasText: label });
 			await expect(connection).toContainText(label);
 			await expect(page.locator("body")).not.toContainText(KEY);
-			await expect(card.getByLabel("API key")).toHaveValue("");
+			await connect.click();
+			await expect(form.getByLabel("API key")).toHaveValue("");
+			await page.keyboard.press("Escape");
 			await expect(connection).toContainText("Nothing spent today.");
 
 			await connection.getByRole("button", { name: "Check the key" }).click();
@@ -253,11 +261,12 @@ test.describe("AI providers", () => {
 			await expect(
 				page.getByRole("heading", { name: "Provedores de IA", level: 2 }),
 			).toBeVisible();
-			const card = page.locator('[data-provider="anthropic"]');
+			await page.locator('[data-provider-connect="anthropic"]').click();
+			const form = page.getByRole("dialog");
 			await expect(
-				card.getByRole("button", { name: "Guardar a chave" }),
+				form.getByRole("button", { name: "Guardar a chave" }),
 			).toBeDisabled();
-			await expect(card.getByLabel("Chave de API")).toBeVisible();
+			await expect(form.getByLabel("Chave de API")).toBeVisible();
 
 			const api = await caller(request);
 			await api("POST", "/connections", {

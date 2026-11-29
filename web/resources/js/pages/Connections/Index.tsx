@@ -43,6 +43,7 @@ import type {
 import BlogSection from "./BlogSection";
 import ProviderCards from "./ProviderCards";
 import SocialSection from "./SocialSection";
+import { testResultText } from "./testResult";
 
 const ACCEPTS = [
 	"text",
@@ -172,13 +173,7 @@ export function ConnectionRow({
 					className="rounded-lg border border-border bg-surface-sunken p-3 text-sm"
 					data-test-result=""
 				>
-					<p className="font-medium">
-						{result.ok
-							? t("ui.connections.test_ok", { status: String(result.status) })
-							: t("ui.connections.test_failed", {
-									status: String(result.status),
-								})}
-					</p>
+					<p className="font-medium">{testResultText(t, result)}</p>
 					<pre className="mt-1 whitespace-pre-wrap break-all">
 						<UntrustedText>{result.message}</UntrustedText>
 					</pre>
