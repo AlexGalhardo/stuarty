@@ -45,6 +45,9 @@ func (l *Live) check() error {
 	return nil
 }
 
+// Installed says whether the helper is where it is looked for. It runs nothing.
+func (l *Live) Installed() bool { return l.check() == nil }
+
 func (l *Live) start(ctx context.Context, name string, deadline time.Duration) (*Helper, *ffmpeg.RunDir, error) {
 	if err := l.check(); err != nil {
 		return nil, nil, err

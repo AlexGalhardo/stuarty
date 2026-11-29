@@ -172,9 +172,19 @@ type RecordingListRequest struct {
 	ProjectID string `json:"project_id"`
 }
 
-// RecordingListResult is the visible recordings of a project.
+// RecordingListResult is the visible recordings of a project, and whether native capture is here (SDD-025
+// section 21.8).
 type RecordingListResult struct {
-	Recordings []Recording `json:"recordings"`
+	Recordings []Recording  `json:"recordings"`
+	Capture    CaptureState `json:"capture"`
+}
+
+// CaptureState says whether native capture is here without an error: a machine with no helper is a normal place.
+// Reason is only set when Available is false, and is a details.reason of E_CAPTURE_UNAVAILABLE that is known
+// without starting the helper.
+type CaptureState struct {
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
 }
 
 // RecordingPlaceRequest places a recording a person added on a timeline of its project.
@@ -289,12 +299,32 @@ func captureUnavailable(reason, why string) *Error {
 		withHint("recording works in the desktop app on Windows; the web, Docker, macOS and Linux come later")
 }
 
+// noCaptureReason is why a service that has no capture has none.
+func (s *svc) noCaptureReason() string {
+	if s.captureReason == "" {
+		return "platform"
+	}
+
+	return s.captureReason
+}
+
+// captureState is the answer of RecordingList about native capture. It reads what the process knows and whether
+// the helper file is there; it never starts the helper (SDD-025 section 21.8).
+func (s *svc) captureState() CaptureState {
+	if s.capture == nil {
+		return CaptureState{Reason: s.noCaptureReason()}
+	}
+
+	if p, ok := s.capture.(interface{ Installed() bool }); ok && !p.Installed() {
+		return CaptureState{Reason: "helper_missing"}
+	}
+
+	return CaptureState{Available: true}
+}
+
 // unavailable is the error of a service that has no capture.
 func (s *svc) unavailable() *Error {
-	reason := s.captureReason
-	if reason == "" {
-		reason = "platform"
-	}
+	reason := s.noCaptureReason()
 
 	why := map[string]string{
 		"platform":       "this system has no capture helper yet",
@@ -1266,7 +1296,7 @@ func (s *svc) RecordingList(ctx context.Context, req RecordingListRequest) (*Rec
 		return nil, asError(err)
 	}
 
-	out := &RecordingListResult{Recordings: make([]Recording, 0, len(rows))}
+	out := &RecordingListResult{Recordings: make([]Recording, 0, len(rows)), Capture: s.captureState()}
 
 	for i := range rows {
 		if recording.VisibleTo(recording.Review(rows[i].Review), isPerson(c)) {

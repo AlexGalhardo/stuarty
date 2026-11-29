@@ -70,6 +70,9 @@ func NewLiveCapturer(l *capturehost.Live) Capturer { return liveCapturer{l} }
 
 type liveCapturer struct{ l *capturehost.Live }
 
+// Installed says whether the file of the helper is where the server looks for it. It starts nothing.
+func (a liveCapturer) Installed() bool { return a.l.Installed() }
+
 func (a liveCapturer) Sources(ctx context.Context) (capturehost.Sources, error) {
 	return a.l.Sources(ctx)
 }

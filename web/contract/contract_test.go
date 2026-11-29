@@ -434,6 +434,8 @@ func finalDocument(t *testing.T, d driver, project string) []byte {
 var renderedByAdapter = map[string]bool{
 	"Edit": true, "Undo": true, "Redo": true, "ImageEdit": true, "ImageUndo": true, "ImageRedo": true,
 	"ImageExport": true, "BriefGet": true, "BriefSet": true, "BriefingAnswer": true,
+	// the CLI and the MCP tool write the count and one line for each recording; the Service has no text
+	"RecordingList": true,
 }
 
 func TestScenarioIsTheSameThroughEverySurface(t *testing.T) {

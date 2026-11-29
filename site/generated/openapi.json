@@ -1208,6 +1208,17 @@
         },
         "type": "object"
       },
+      "CaptureState": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CeilingView": {
         "properties": {
           "currency": {
@@ -8697,6 +8708,9 @@
       },
       "RecordingListResult": {
         "properties": {
+          "capture": {
+            "$ref": "#/components/schemas/CaptureState"
+          },
           "recordings": {
             "items": {
               "$ref": "#/components/schemas/Recording"

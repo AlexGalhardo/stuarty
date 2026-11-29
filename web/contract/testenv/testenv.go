@@ -87,6 +87,8 @@ type Options struct {
 	// Social is the registry of the social network connectors (SDD-020); it needs MasterKey, since an account
 	// is reached through a connection.
 	Social *social.Registry
+	// CaptureReason is why this service has no native capture (SDD-025 section 1); empty is "platform".
+	CaptureReason string
 }
 
 // Env is a service with a worker running behind it.
@@ -203,7 +205,7 @@ func New(tb testing.TB, o Options) *Env {
 	}
 
 	svc, err := service.New(service.Options{
-		Connections: conns, Providers: reg, Social: o.Social,
+		Connections: conns, Providers: reg, Social: o.Social, CaptureReason: o.CaptureReason,
 		Store: st, Registry: command.Default(), Now: o.Clock, NewIDs: e.newID,
 		Workspace:   string(dir),
 		Limits:      limits,

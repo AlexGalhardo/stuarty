@@ -1,0 +1,7 @@
+{
+	"name": "recording-capture-state",
+	"actor": "contract",
+	"steps": [
+		{"call": "RecordingList", "args": {}}
+	]
+}
