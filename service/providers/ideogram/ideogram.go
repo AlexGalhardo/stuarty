@@ -85,29 +85,35 @@ func (*Adapter) GenerateImages(
 
 	call := wire.Call{Method: http.MethodPost, Path: "/v2/image/generate" + path, Header: headers(c), Form: form}
 	if err := wire.JSON(ctx, c, call, &ans); err != nil {
+		if pe, ok := providers.AsError(err); ok && pe.Status == http.StatusUnprocessableEntity {
+			// The page documents a 422 as a prompt that did not pass the safety checks.
+			pe.Kind = providers.KindRefused
+		}
+
 		return providers.ImageResult{}, err
+	}
+
+	if len(ans.Data) == 0 {
+		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	var out providers.ImageResult
 
-	for _, d := range ans.Data {
-		if d.URL == "" || d.IsImageSafe != nil && !*d.IsImageSafe {
-			out.Failed++
+	// Only the images asked for are fetched and held, whatever the answer lists. One that does not arrive was made,
+	// and the documentation does not say that it is free.
+	for _, d := range ans.Data[:min(len(ans.Data), max(req.Count, 1))] {
+		var (
+			data []byte
+			err  error = &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK}
+		)
 
-			if out.Err == nil {
-				out.Err = &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK}
-			}
-
-			continue
+		if d.URL != "" && (d.IsImageSafe == nil || *d.IsImageSafe) {
+			data, err = wire.Media(ctx, c, d.URL, maxBytes, "image/")
 		}
 
-		data, err := wire.Media(ctx, c, d.URL, maxBytes, "image/")
 		if err != nil {
-			if len(out.Files) == 0 && len(ans.Data) == 1 {
-				return providers.ImageResult{}, err
-			}
-
 			out.Failed++
+			out.Billed++
 
 			if out.Err == nil {
 				out.Err = err
@@ -117,6 +123,14 @@ func (*Adapter) GenerateImages(
 		}
 
 		out.Files = append(out.Files, providers.GeneratedFile{Data: data})
+	}
+
+	// A cancelled or expired context ends the whole request; a batch that delivers none fails with its first error.
+	switch {
+	case ctx.Err() != nil:
+		return providers.ImageResult{Billed: len(out.Files) + out.Billed}, ctx.Err()
+	case len(out.Files) == 0:
+		return providers.ImageResult{Billed: out.Billed}, out.Err
 	}
 
 	return out, nil

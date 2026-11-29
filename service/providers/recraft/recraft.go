@@ -117,12 +117,18 @@ func (*Adapter) GenerateImages(
 		return providers.ImageResult{}, err
 	}
 
+	if len(ans.Data) == 0 {
+		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	}
+
 	var out providers.ImageResult
 
-	for _, d := range ans.Data {
+	// Only the images asked for are kept, whatever the answer lists. One that cannot be read was made and charged.
+	for _, d := range ans.Data[:min(len(ans.Data), n)] {
 		data, err := base64.StdEncoding.DecodeString(d.B64)
 		if err != nil || len(data) == 0 || int64(len(data)) > maxBytes {
 			out.Failed++
+			out.Billed++
 
 			if out.Err == nil {
 				out.Err = &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
@@ -132,6 +138,10 @@ func (*Adapter) GenerateImages(
 		}
 
 		out.Files = append(out.Files, providers.GeneratedFile{Data: data})
+	}
+
+	if len(out.Files) == 0 {
+		return providers.ImageResult{Billed: out.Billed}, out.Err
 	}
 
 	return out, nil

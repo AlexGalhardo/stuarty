@@ -32,10 +32,10 @@ func Media(
 		return nil, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
-	if !slices.Contains(c.Connection.Hosts, strings.ToLower(u.Hostname())) {
+	if !slices.Contains(c.Connection.Hosts, outbound.NormalizeHost(u.Hostname())) {
 		// The gate would refuse it too; saying so here keeps a request from being built for a host the person
-		// never listed.
-		return nil, outbound.ErrDestination
+		// never listed, and tells the person which host it was.
+		return nil, providers.NewMediaHostError(c, u.Hostname())
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), http.NoBody)
@@ -51,7 +51,13 @@ func Media(
 	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, StatusError(res.StatusCode, res.Header.Get("Retry-After"), nil)
+		e := StatusError(res.StatusCode, res.Header.Get("Retry-After"), nil)
+		if e.Kind == providers.KindAuth {
+			// No key was sent: a 401 or a 403 here is a signed link that expired, not a key that was refused.
+			e.Kind = providers.KindUnavailable
+		}
+
+		return nil, e
 	}
 
 	if !typeAllowed(res.Header.Get("Content-Type"), kinds) {
@@ -73,26 +79,66 @@ func typeAllowed(contentType string, kinds []string) bool {
 	return slices.ContainsFunc(kinds, func(k string) bool { return strings.HasPrefix(ct, k) })
 }
 
-// Every polls a task: it calls step at each interval until it says it is done or fails, or the context ends.
-// The first call is made at once.
-func Every(ctx context.Context, interval time.Duration, step func(ctx context.Context) (done bool, err error)) error {
+// Limits of the wait for an image a provider makes in the background (SDD-016 section 6.1).
+const (
+	// MaxWait is how long Every polls before it gives up with a timeout.
+	MaxWait = 10 * time.Minute
+	// maxReadFailures is how many reads in a row may fail for a reason that may pass before Every fails.
+	maxReadFailures = 5
+)
+
+// Every polls a task that was already submitted: it calls read at each interval and then judge, until judge says
+// the task is done or failed, the context ends or MaxWait passes. The first read is made at once. The task is
+// already paid for, so a read that fails for a reason that may pass (a rate limit, an unavailable provider, a
+// request that timed out) is tried again, waiting longer each time; what judge says is final.
+func Every(
+	ctx context.Context, interval time.Duration, read func(context.Context) error, judge func() (done bool, err error),
+) error {
+	poll, cancel := context.WithTimeout(ctx, MaxWait)
+	defer cancel()
+
 	t := time.NewTimer(0)
 	defer t.Stop()
 
+	failures := 0
+
 	for {
 		select {
-		case <-ctx.Done():
-			return ctx.Err()
+		case <-poll.Done():
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+
+			return &providers.Error{Kind: providers.KindTimeout}
 		case <-t.C:
 		}
 
-		done, err := step(ctx)
+		if err := read(poll); err != nil {
+			if failures++; ctx.Err() != nil || !mayPass(err) || failures >= maxReadFailures {
+				return err
+			}
+
+			t.Reset(interval << failures)
+
+			continue
+		}
+
+		failures = 0
+
+		done, err := judge()
 		if err != nil || done {
 			return err
 		}
 
 		t.Reset(interval)
 	}
+}
+
+func mayPass(err error) bool {
+	pe, ok := providers.AsError(err)
+
+	return ok && (pe.Kind == providers.KindRateLimited || pe.Kind == providers.KindUnavailable ||
+		pe.Kind == providers.KindTimeout)
 }
 
 // ModelPath turns a model id that names a path at the provider (Higgsfield, fal.ai) into the path of a request,

@@ -233,36 +233,40 @@ func (a *Adapter) GenerateImages(
 
 	var ans generation
 
-	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
-		var rerr error
+	// Once started, a generation that ends with no file may have been charged, unless its failure is refunded.
+	owed := providers.ImageResult{Billed: 1}
 
+	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (rerr error) {
 		ans, rerr = read(ctx, c, id)
-		if rerr != nil {
-			return false, rerr
-		}
 
+		return rerr
+	}, func() (bool, error) {
 		switch ans.State {
 		case "queued", "processing":
 			return false, nil
 		case "completed":
 			return true, nil
 		case "failed":
+			if slices.Contains(refunded, ans.FailureCode) {
+				owed.Billed = 0
+			}
+
 			return false, failure(ans.FailureCode)
 		}
 
 		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	})
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	if len(ans.Output) == 0 || ans.Output[0].URL == "" {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	data, err := wire.Media(ctx, c, ans.Output[0].URL, maxBytes, "image/")
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil

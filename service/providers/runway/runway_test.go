@@ -99,18 +99,31 @@ func TestSubmitPollFetchCancel(t *testing.T) {
 	}
 }
 
-func TestFailedIsChargedAndCancelledIsNot(t *testing.T) {
-	run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
-		for _, want := range []bool{true, false} {
+// A task that ended says what it cost: one that does not, or that cost something, is charged; "fully refunded tasks
+// report 0". A failure whose code says it was moderated is a refusal.
+func TestATaskThatEndedIsFreeOnlyWhenItSaysItCostNothing(t *testing.T) {
+	cases := []struct {
+		answer, kind string
+		charged      bool
+	}{
+		{`{"id":"` + tid + `","status":"FAILED"}`, providers.KindUnavailable, true},
+		{`{"id":"` + tid + `","status":"FAILED","failureCode":"INTERNAL","cost":{"credits":0}}`, providers.KindUnavailable, false},
+		{`{"id":"` + tid + `","status":"FAILED","failureCode":"SAFETY.INPUT.TEXT","cost":{"credits":60}}`, providers.KindRefused, true},
+		{`{"id":"` + tid + `","status":"FAILED","failureCode":"INPUT_PREPROCESSING.SAFETY.TEXT","cost":{"credits":0}}`, providers.KindRefused, false},
+		{`{"id":"` + tid + `","status":"CANCELLED"}`, providers.KindUnavailable, true},
+		{`{"id":"` + tid + `","status":"CANCELLED","cost":{"credits":0}}`, providers.KindUnavailable, false},
+	}
+
+	for _, tc := range cases {
+		run(t, func(ctx context.Context, c connections.Credential, a *runway.Adapter) {
 			st, err := a.Poll(ctx, c, tid)
-			if err != nil || st.State != providers.VideoFailed || st.Charged != want {
-				t.Fatalf("poll = %+v, %v; want charged %v", st, err, want)
+			pe, ok := providers.AsError(st.Err)
+
+			if err != nil || !ok || st.State != providers.VideoFailed || st.Charged != tc.charged || pe.Kind != tc.kind {
+				t.Errorf("%s: poll = %+v, %v; want charged %v and %s", tc.answer, st, err, tc.charged, tc.kind)
 			}
-		}
-	},
-		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("FAILED", "null")),
-		providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, task("CANCELLED", "null")),
-	)
+		}, providertest.JSON("GET", "/v1/tasks/"+tid, auth, 200, tc.answer))
+	}
 }
 
 func TestAResultOnAHostTheConnectionDoesNotListIsRefused(t *testing.T) {

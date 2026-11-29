@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,8 @@ const ID = "bfl"
 // DefaultEndpoint is the base URL of the global API; the paths carry the /v1.
 const DefaultEndpoint = "https://api.bfl.ai"
 
+const flux11 = "flux-pro-1.1"
+
 // Regional are the regional API hosts the documentation names; a polling address may name one of them.
 var Regional = []string{"api.eu.bfl.ai", "api.us.bfl.ai"}
 
@@ -32,7 +35,7 @@ var models = []providers.Model{
 	{ID: "flux-2-pro", Name: "FLUX.2 [pro]", Capability: provider.CapabilityImage},
 	{ID: "flux-2-max", Name: "FLUX.2 [max]", Capability: provider.CapabilityImage},
 	{ID: "flux-2-klein-4b", Name: "FLUX.2 [klein] 4B", Capability: provider.CapabilityImage},
-	{ID: "flux-pro-1.1", Name: "FLUX1.1 [pro]", Capability: provider.CapabilityImage},
+	{ID: flux11, Name: "FLUX1.1 [pro]", Capability: provider.CapabilityImage},
 }
 
 // Adapter is the Black Forest Labs provider.
@@ -80,9 +83,16 @@ func (*Adapter) Models(ctx context.Context, c connections.Credential) ([]provide
 	return slices.Clone(models), nil
 }
 
-// ImageLimits implements providers.ImageGenerator: one image of one of five sizes (every FLUX.2 model takes a width
-// and a height of at least 64, and FLUX1.1 [pro] from 256 to 1440).
-func (*Adapter) ImageLimits(string) provider.ImageLimits {
+// ImageLimits implements providers.ImageGenerator: one image of one of five sizes. Every FLUX.2 model takes a width
+// and a height of at least 64; FLUX1.1 [pro] takes multiples of 32 from 256 to 1440, so not 720.
+func (*Adapter) ImageLimits(model string) provider.ImageLimits {
+	if model == flux11 {
+		return provider.ImageLimits{
+			Sizes:    []string{"1024x1024", "1344x768", "768x1344", "1024x768", "768x1024"},
+			MaxCount: 1,
+		}
+	}
+
 	return provider.ImageLimits{
 		Sizes:    []string{"1024x1024", "1280x720", "720x1280", "1024x768", "768x1024"},
 		MaxCount: 1,
@@ -103,10 +113,12 @@ type resultAnswer struct {
 
 // pollURL accepts the polling address of an answer only when it is on the endpoint of the connection (same scheme
 // and host) or on one of the two regional hosts of the documentation over https, has no user information, and its
-// path is under /v1/. The answer is untrusted text and the key goes with the request, so nothing else is followed.
+// path is under /v1/, with no dot segment and nothing escaped that could become one. The answer is untrusted text
+// and the key goes with the request, so nothing else is followed.
 func pollURL(c connections.Credential, raw string) (string, bool) {
 	u, err := url.Parse(raw)
-	if err != nil || u.User != nil || u.Host == "" || u.Fragment != "" || !strings.HasPrefix(u.Path, "/v1/") {
+	if err != nil || u.User != nil || u.Host == "" || u.Fragment != "" || !strings.HasPrefix(u.Path, "/v1/") ||
+		u.EscapedPath() != path.Clean(u.Path) {
 		return "", false
 	}
 
@@ -135,7 +147,7 @@ func pollURL(c connections.Credential, raw string) (string, bool) {
 func (a *Adapter) GenerateImages(
 	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
 ) (providers.ImageResult, error) {
-	path, ok := wire.ModelPath(req.Model)
+	modelPath, ok := wire.ModelPath(req.Model)
 	if !ok || strings.Contains(req.Model, "/") {
 		return providers.ImageResult{}, &providers.Error{Kind: providers.KindBadRequest}
 	}
@@ -148,30 +160,26 @@ func (a *Adapter) GenerateImages(
 
 	var sub submitAnswer
 
-	call := wire.Call{Method: http.MethodPost, Path: "/v1" + path, Header: headers(c), Body: body}
+	call := wire.Call{Method: http.MethodPost, Path: "/v1" + modelPath, Header: headers(c), Body: body}
 	if err := wire.JSON(ctx, c, call, &sub); err != nil {
 		return providers.ImageResult{}, err
 	}
 
+	// The task started: the documentation does not say that one with no file is free, so it counts as charged.
+	owed := providers.ImageResult{Billed: 1}
+
 	target, ok := pollURL(c, sub.PollingURL)
 	if !ok || !provider.ValidTaskID(sub.ID) {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	var ans resultAnswer
 
-	err := wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
+	err := wire.Every(ctx, a.interval(), func(ctx context.Context) error {
 		ans = resultAnswer{}
 
-		if err := wire.JSON(
-			ctx,
-			c,
-			wire.Call{Method: http.MethodGet, URL: target, Header: headers(c)},
-			&ans,
-		); err != nil {
-			return false, err
-		}
-
+		return wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, URL: target, Header: headers(c)}, &ans)
+	}, func() (bool, error) {
 		switch ans.Status {
 		case "Pending", "Reasoning", "Generating":
 			return false, nil
@@ -179,23 +187,23 @@ func (a *Adapter) GenerateImages(
 			return true, nil
 		case "Request Moderated", "Content Moderated":
 			return false, &providers.Error{Kind: providers.KindRefused, Status: http.StatusOK}
-		case "Error", "Task not found", "No Card Generated":
+		case "Error", "Failed", "Task not found", "No Card Generated":
 			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
 		}
 
 		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	})
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	if ans.Result.Sample == "" {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	data, err := wire.Media(ctx, c, ans.Result.Sample, maxBytes, "image/")
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil

@@ -138,6 +138,13 @@ type submitAnswer struct {
 
 type statusAnswer struct {
 	Status string `json:"status"`
+	// Error and ErrorType are present only on a COMPLETED request that failed; their text is never shown.
+	Error     json.RawMessage `json:"error"`
+	ErrorType string          `json:"error_type"`
+}
+
+func (a *statusAnswer) failed() bool {
+	return a.Status == "COMPLETED" && (a.ErrorType != "" || len(a.Error) > 0 && string(a.Error) != "null")
 }
 
 type resultAnswer struct {
@@ -186,19 +193,17 @@ func requestPath(id, tail string) (string, error) {
 	return "/" + ownerApp + "/requests/" + url.PathEscape(requestID) + tail, nil
 }
 
-func status(ctx context.Context, c connections.Credential, id string) (string, error) {
-	path, err := requestPath(id, "/status")
-	if err != nil {
-		return "", err
-	}
-
+func status(ctx context.Context, c connections.Credential, id string) (statusAnswer, error) {
 	var ans statusAnswer
 
-	if err := wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans); err != nil {
-		return "", err
+	path, err := requestPath(id, "/status")
+	if err != nil {
+		return ans, err
 	}
 
-	return ans.Status, nil
+	err = wire.JSON(ctx, c, wire.Call{Method: http.MethodGet, Path: path, Header: headers(c)}, &ans)
+
+	return ans, err
 }
 
 func result(ctx context.Context, c connections.Credential, id string) (resultAnswer, error) {
@@ -236,18 +241,24 @@ func itoa(n int) string {
 	return "5"
 }
 
-// Poll implements providers.VideoGenerator: IN_QUEUE and IN_PROGRESS are pending, COMPLETED is done. The
-// documentation lists no failed status: a request that failed answers an error when its result is read.
+// Poll implements providers.VideoGenerator: IN_QUEUE and IN_PROGRESS are pending, COMPLETED is done, or failed when
+// it names an error. A failure the model reports instead is an error when its result is read. The documentation
+// says only that a failure with a 5xx is free, so a failed request is charged.
 func (*Adapter) Poll(ctx context.Context, c connections.Credential, id string) (providers.VideoStatus, error) {
 	st, err := status(ctx, c, id)
 	if err != nil {
 		return providers.VideoStatus{}, err
 	}
 
-	switch st {
-	case "IN_QUEUE", "IN_PROGRESS":
+	switch {
+	case st.Status == "IN_QUEUE" || st.Status == "IN_PROGRESS":
 		return providers.VideoStatus{State: providers.VideoPending}, nil
-	case "COMPLETED":
+	case st.failed():
+		return providers.VideoStatus{
+			State: providers.VideoFailed, Charged: true,
+			Err: &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK},
+		}, nil
+	case st.Status == "COMPLETED":
 		return providers.VideoStatus{State: providers.VideoDone}, nil
 	}
 
@@ -321,37 +332,43 @@ func (a *Adapter) GenerateImages(
 		return providers.ImageResult{}, err
 	}
 
-	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (bool, error) {
-		st, serr := status(ctx, c, id)
-		if serr != nil {
-			return false, serr
-		}
+	var st statusAnswer
 
-		switch st {
-		case "IN_QUEUE", "IN_PROGRESS":
+	// Once submitted, a request that ends with no file may have been charged: only some failures are said to be free.
+	owed := providers.ImageResult{Billed: 1}
+
+	err = wire.Every(ctx, a.interval(), func(ctx context.Context) (rerr error) {
+		st, rerr = status(ctx, c, id)
+
+		return rerr
+	}, func() (bool, error) {
+		switch {
+		case st.Status == "IN_QUEUE" || st.Status == "IN_PROGRESS":
 			return false, nil
-		case "COMPLETED":
+		case st.failed():
+			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
+		case st.Status == "COMPLETED":
 			return true, nil
 		}
 
 		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	})
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	ans, err := result(ctx, c, id)
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	if len(ans.Images) == 0 || ans.Images[0].URL == "" {
-		return providers.ImageResult{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return owed, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
 	}
 
 	data, err := wire.Media(ctx, c, ans.Images[0].URL, maxBytes, "image/")
 	if err != nil {
-		return providers.ImageResult{}, err
+		return owed, err
 	}
 
 	return providers.ImageResult{Files: []providers.GeneratedFile{{Data: data}}}, nil

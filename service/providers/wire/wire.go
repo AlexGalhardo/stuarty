@@ -133,7 +133,7 @@ func StatusError(status int, retryAfter string, body []byte) *providers.Error {
 		}
 	case status >= 500:
 		e.Kind = providers.KindUnavailable
-	case status == http.StatusBadRequest && refusedCodes[e.Code]:
+	case (status == http.StatusBadRequest || status == http.StatusUnprocessableEntity) && refusedCodes[e.Code]:
 		e.Kind = providers.KindRefused
 	case status >= 400:
 		e.Kind = providers.KindBadRequest
@@ -145,8 +145,19 @@ func StatusError(status int, retryAfter string, body []byte) *providers.Error {
 }
 
 // errorCode reads error.code, else error.type, of the body of a failure, as both OpenAI and Anthropic
-// write them, and returns it only when it is a safe short code.
+// write them, else the type of the first entry of detail, as fal.ai writes it, and returns it only when it is
+// a safe short code.
 func errorCode(body []byte) string {
+	var detailed struct {
+		Detail []struct {
+			Type string `json:"type"`
+		} `json:"detail"`
+	}
+
+	if json.Unmarshal(body, &detailed) == nil && len(detailed.Detail) > 0 {
+		return providers.SafeCode(detailed.Detail[0].Type)
+	}
+
 	var v struct {
 		Error struct {
 			Code any    `json:"code"`

@@ -120,6 +120,9 @@ type ImageResult struct {
 	// batch keeps what arrived (SDD-016 section 6.2).
 	Failed int
 	Err    error
+	// Billed is how many images that are not in Files the provider made, or may have made, and charged for. It may
+	// come with an error: the ledger records it (SDD-016 section 2.5 rule 6).
+	Billed int
 }
 
 // ImageGenerator is a provider that makes images (SDD-016 section 2.2).
