@@ -71,6 +71,7 @@ var Provenance = map[string]string{
 	"service.SoundAnalyzeResult.Text":        SourceProjectText,
 	"service.SoundHistoryEntry.Description":  SourceProjectText,
 	"connections.Connection.Label":           SourceProjectText,
+	"service.ChatConnection.Label":           SourceProjectText,
 	"service.Webhook.Name":                   SourceProjectText,
 	"service.RecordingSource.Name":           SourceMetadata,
 	"service.RecordingSourceInfo.Name":       SourceMetadata,

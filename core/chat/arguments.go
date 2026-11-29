@@ -38,7 +38,7 @@ func CanonicalArguments(raw json.RawMessage) (json.RawMessage, string, bool) {
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
 
-	if enc.Encode(members) != nil {
+	if err := enc.Encode(members); err != nil {
 		return nil, "", false
 	}
 
