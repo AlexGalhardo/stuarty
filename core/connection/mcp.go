@@ -100,6 +100,16 @@ func ParseMCPServer(raw []byte) (MCPServer, *FieldError) {
 	return s, nil
 }
 
+// Check applies the rules of a definition that was not read from a document: the transport, the command,
+// the arguments, the environment and the list of tools. A client calls it before it starts anything.
+func (s MCPServer) Check() *FieldError {
+	if ferr := s.checkTransport(); ferr != nil {
+		return ferr
+	}
+
+	return s.checkTools()
+}
+
 func (s MCPServer) checkTransport() *FieldError {
 	switch s.Transport {
 	case TransportStdio:
