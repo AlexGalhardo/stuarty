@@ -57,7 +57,8 @@ func patient(Source) time.Duration { return 10 * time.Minute }
 func slowRun(n int) func(Source) time.Duration {
 	run := 0
 	return func(s Source) time.Duration {
-		if run++; run == n {
+		run++
+		if run == n {
 			return -time.Second
 		}
 		return patient(s)
@@ -186,7 +187,8 @@ func TestDiscoverSlowInstalledBuildIsSkippedAndSaid(t *testing.T) {
 
 			var said []string
 			for l := range strings.Lines(logs.String()) {
-				if _, rest, ok := strings.Cut(strings.TrimSpace(l), " "); ok && strings.Contains(l, "candidate skipped") {
+				_, rest, _ := strings.Cut(strings.TrimSpace(l), " ")
+				if strings.Contains(rest, "candidate skipped") {
 					said = append(said, rest)
 				}
 			}
