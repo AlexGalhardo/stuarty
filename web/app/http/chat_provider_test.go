@@ -93,6 +93,8 @@ type providerChat struct {
 	fake  *fakeChat
 	conn  string
 	conns *connections.Manager
+	// opts are the options of the service, for a test that starts it again over the same store.
+	opts service.Options
 }
 
 func person() context.Context {
@@ -135,6 +137,8 @@ func newProviderChatOf(t *testing.T, network bool, kind string) *providerChat {
 		if network {
 			o.Doctor.Mode = service.ModeNetwork
 		}
+
+		p.opts = *o
 	})
 
 	conn, err := p.svc.ConnectionCreate(person(), service.ConnectionCreateRequest{
@@ -437,7 +441,13 @@ func (p *providerChat) offered(t *testing.T) []string {
 
 	var out []string
 	for i := range list.Providers {
-		out = append(out, list.Providers[i].ChatConnections...)
+		for _, c := range list.Providers[i].ChatConnections {
+			if c.Label != "fake" {
+				t.Errorf("a connection is picked by its label: %+v", c)
+			}
+
+			out = append(out, c.ID)
+		}
 	}
 
 	return out
@@ -688,6 +698,190 @@ func TestProviderChat_TheDailyLimitOfARuleCountsTheSteps(t *testing.T) {
 
 	if second := start("second"); second.State != chat.StateStarting {
 		t.Fatalf("60000 spent and 100000 asked pass a limit of 120000: the chat must wait, got %s", second.State)
+	}
+}
+
+// A refused profile names the member that is wrong.
+func TestProviderChat_ARefusedProfileNamesTheWrongMember(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+
+	for _, tc := range []struct {
+		req  service.AgentProfileSetRequest
+		path string
+	}{
+		{service.AgentProfileSetRequest{Name: "Bad Name", ConnectionID: p.conn, Model: "m1"}, "name"},
+		{service.AgentProfileSetRequest{Name: "ok", Model: "m1"}, "connection_id"},
+		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn}, "model"},
+		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn, Model: "m1​"}, "model"},
+		{service.AgentProfileSetRequest{Name: "ok", ConnectionID: p.conn, Model: "m1", Command: "x"}, "command"},
+	} {
+		var se *service.Error
+		if _, err := p.svc.AgentProfileSet(person(), tc.req); !errors.As(err, &se) ||
+			se.Code != command.CodeValidation || se.Path != tc.path {
+			t.Errorf("%+v = %v, want the path %s", tc.req, err, tc.path)
+		}
+	}
+}
+
+// A ceiling set after the budget was approved still refuses a step, before anything is sent: the step is not
+// reserved, the person reads why, and the chat goes on once the ceiling allows it (SDD-015 sections 6 and 12).
+func TestSecurity_T202_ACeilingRefusesAStepOfAnApprovedChat(t *testing.T) {
+	t.Parallel()
+
+	low := int64(1_000)
+
+	for name, ceiling := range map[string]service.CostCeilingSetRequest{
+		"per item": {Currency: "USD", PerItemMicros: &low},
+		"per day":  {Currency: "USD", PerDayMicros: &low},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			p := newProviderChat(t, false)
+			p.fake.script = func(int, providers.ChatStepRequest) (providers.ChatStepResult, error) {
+				return providers.ChatStepResult{Text: "ok", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+			}
+
+			s := p.started(t, p.createProject(t, "ceiling"), 100_000, 0)
+
+			if _, err := p.svc.CostCeilingSet(person(), ceiling); err != nil {
+				t.Fatal(err)
+			}
+
+			p.send(t, s.ID)
+
+			if err := waitNotice(t, p, s.ID, chat.ReasonCostCeiling); err != nil {
+				t.Fatal(err)
+			}
+
+			p.waitState(t, s.ID, chat.StateIdle)
+
+			used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID)
+			if err != nil || used != 0 || p.fake.calls() != 0 {
+				t.Fatalf("a refused step used %d and made %d requests, %v", used, p.fake.calls(), err)
+			}
+
+			if _, err := p.svc.CostCeilingSet(person(), service.CostCeilingSetRequest{Currency: "USD"}); err != nil {
+				t.Fatal(err)
+			}
+
+			p.send(t, s.ID)
+			waitFor(t, 20*time.Second, func() bool { return p.fake.calls() == 1 })
+		})
+	}
+}
+
+// What a server that stopped left behind is put right when the next one starts: the budget requests of its chats
+// are withdrawn, over every page of the queue, and the step in flight is settled at its estimate. Requests and
+// entries of other kinds are left as they are (SDD-015 section 12).
+func TestProviderChat_ARestartWithdrawsTheRequestsAndSettlesTheSteps(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	ctx := context.Background()
+	open := p.started(t, p.createProject(t, "open"), 100_000, 0)
+
+	waiting, err := p.svc.ChatSessionStart(person(), service.ChatSessionStartRequest{
+		ProjectID: p.createProject(t, "waiting"), Profile: "fake-chat",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	reserve, ok := p.svc.(interface {
+		ChatStepReserve(context.Context, *service.ChatStepSession, int, int64) error
+	})
+	if !ok {
+		t.Fatal("the service does not expose the reservation")
+	}
+
+	if err := reserve.ChatStepReserve(ctx, &service.ChatStepSession{
+		SessionID: open.ID, ProjectID: open.ProjectID, ConnectionID: open.ConnectionID,
+		BudgetRequest: open.BudgetRequestID, BudgetMicros: open.BudgetMicros, BudgetCurrency: open.BudgetCurrency,
+	}, 1, 30_000); err != nil {
+		t.Fatal(err)
+	}
+
+	// More requests than one page of the queue holds, and one of another kind.
+	const many = 205
+
+	id := func(n int) string { return fmt.Sprintf("apr_r%09d", n) }
+	now := time.Now().UnixMilli()
+
+	if err := p.store.Write(ctx, func(ctx context.Context, tx service.Tx) error {
+		for n := range many + 1 {
+			row := approval.Row{
+				ID: id(n), Actor: "local:ui", Kind: service.KindChatSession, Summary: "A chat",
+				PayloadRef: fmt.Sprintf("chat:cht_r%09d", n), State: approval.StatePending,
+				CreatedMs: now, ExpiresMs: now + time.Hour.Milliseconds(),
+			}
+			if n == many {
+				row.Kind, row.PayloadRef = "text.generate", ""
+			}
+
+			if err := tx.Approvals().InsertRequest(ctx, &row); err != nil {
+				return err
+			}
+		}
+
+		return tx.Approvals().Reserve(ctx, &approval.Entry{
+			ID: "led_r000000001", RequestID: id(many), JobID: "job_r000000001", Kind: "text.generate", Currency: "USD",
+			EstimateMicros: 500, Day: approval.Day(time.Now()), CreatedMs: now,
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The next server: a host and a service over the same store.
+	opts := p.opts
+	opts.Agents = agenthost.New(agenthost.Options{Store: p.store.Chat(), Workspace: opts.Workspace})
+	t.Cleanup(opts.Agents.Shutdown)
+
+	if _, err := service.New(opts); err != nil {
+		t.Fatal(err)
+	}
+
+	state := func(id string) (string, string) {
+		row, err := p.store.Approvals().GetRequest(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return row.State, row.DecidedBy
+	}
+
+	ids := []string{waiting.BudgetRequestID}
+	for n := range many {
+		ids = append(ids, id(n))
+	}
+
+	for _, id := range ids {
+		if st, by := state(id); st != approval.StateRejected || by != "system" {
+			t.Fatalf("the request %s of a chat that is gone is %s by %q", id, st, by)
+		}
+	}
+
+	if st, _ := state(id(many)); st != approval.StatePending {
+		t.Errorf("a request of another kind became %s", st)
+	}
+
+	if st, by := state(open.BudgetRequestID); st != approval.StateApproved || by != "local:ui" {
+		t.Errorf("a decided request became %s by %q", st, by)
+	}
+
+	step, err := p.store.Approvals().Reserved(ctx, open.ID+":1")
+	if err != nil || step {
+		t.Errorf("the step in flight is still reserved: %v, %v", step, err)
+	}
+
+	if used, err := p.store.Approvals().Committed(ctx, open.BudgetRequestID); err != nil || used != 30_000 {
+		t.Errorf("the step in flight counts for %d, %v; want its estimate, 30000", used, err)
+	}
+
+	if other, err := p.store.Approvals().Reserved(ctx, "job_r000000001"); err != nil || !other {
+		t.Errorf("an entry of another kind must stay reserved: %v, %v", other, err)
 	}
 }
 

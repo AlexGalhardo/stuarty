@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -145,6 +146,12 @@ func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSet
 		return nil, profileValidation(err)
 	}
 
+	// The person approves the model by its id, so the whole id is plain text: one that only reads like another is
+	// not a model (SDD-016 section 2).
+	if !provider.ValidModel(req.Model) {
+		return nil, profileValidation(chat.ErrProviderModel)
+	}
+
 	mode, conn, err := s.providerMode(ctx, req.ConnectionID)
 	if err != nil {
 		return nil, err
@@ -250,7 +257,7 @@ func (s *svc) startProviderSession(
 	requestID, approved, err := s.chatBudgetAsk(ctx, c, chatBudgetRequest{
 		SessionID: id, ProjectID: head.ID, ConnectionID: conn.ID, Budget: cost,
 		Summary: fmt.Sprintf("Chat with %s, model %s, in a project: up to %s for this session.",
-			conn.Kind, safeModel(profile.Model), money(budget, price.Currency)),
+			conn.Kind, profile.Model, money(budget, price.Currency)),
 	})
 	if err != nil {
 		return nil, err
@@ -290,12 +297,6 @@ func (s *svc) startProviderSession(
 		map[string]any{"profile": profile.Name, "mode": string(mode), "budget_request_id": requestID})
 
 	return s.chatReload(ctx, id)
-}
-
-func safeModel(m string) string {
-	out, _ := chat.Clip(chat.CleanText(m), 64)
-
-	return out
 }
 
 // chatGateway is the ModelGateway of the host: the one place where a model request is estimated, reserved,
@@ -404,17 +405,34 @@ func (g chatGateway) Step(ctx context.Context, in agenthost.StepRequest) (agenth
 // server that speaks the protocol may repeat the key it was sent. Not only the text: the arguments of a call are
 // written into the project, and the raw turn goes back to the provider.
 func stepEchoes(c connections.Credential, res *providers.ChatStepResult) bool {
-	if c.Echoes(res.Text) || c.Echoes(string(res.Raw)) {
+	if c.Echoes(res.Text) || jsonEchoes(c, res.Raw) {
 		return true
 	}
 
 	for _, call := range res.ToolCalls {
-		if c.Echoes(call.ID) || c.Echoes(call.Name) || c.Echoes(string(call.Arguments)) {
+		if c.Echoes(call.ID) || c.Echoes(call.Name) || jsonEchoes(c, call.Arguments) {
 			return true
 		}
 	}
 
 	return false
+}
+
+// jsonEchoes looks for the credential in a JSON value as it was written and as it is read: any character of a string
+// may be written as an escape, and what the server writes into the project is the character.
+func jsonEchoes(c connections.Credential, raw json.RawMessage) bool {
+	if c.Echoes(string(raw)) {
+		return true
+	}
+
+	var value any
+	if json.Unmarshal(raw, &value) != nil {
+		return false
+	}
+
+	plain, err := json.Marshal(value)
+
+	return err == nil && c.Echoes(string(plain))
 }
 
 // Ended withdraws the budget request of a session that ended before anyone decided it.

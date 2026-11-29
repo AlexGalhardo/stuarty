@@ -1568,7 +1568,7 @@ export interface ProviderView {
 	media_hosts?: string[];
 	connections: string[];
 	// Those a provider chat may use: the service leaves out a ChatGPT sign-in, and all of them on a network server.
-	chat_connections?: string[];
+	chat_connections?: { id: string; label: string }[];
 }
 
 export interface ProviderListResult {

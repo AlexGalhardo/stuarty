@@ -9,17 +9,16 @@ import {
 	useState,
 } from "react";
 import { FailureNote } from "@/components/Failure";
-import { FieldLabel } from "@/components/FieldHelp";
 import { Notice } from "@/components/Notice";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale, useT } from "@/lib/i18n";
 import { PersonOnlyNote, useSession } from "@/lib/session";
-import { formatMoney, parseMicros } from "../approval/money";
+import { formatMoney } from "../approval/money";
 import ActivityStrip from "./ActivityStrip";
+import BudgetField, { budgetOf } from "./BudgetField";
 import ChatEventView from "./ChatEventView";
 import { canSend, isBusy, isVisible, openRequests } from "./chatState";
 import StarterPrompts from "./StarterPrompts";
@@ -71,9 +70,7 @@ export default function ChatConversation({
 		profiles?.profiles.some(
 			(p) => p.name === chosen && (p.mode === "api_key" || p.mode === "oauth"),
 		) === true;
-	// what is not an amount starts nothing: sent as 0, the service would take it as its default budget
-	const budgetMicros = parseMicros(budget) ?? 0;
-	const budgetMissing = providerChosen && budgetMicros <= 0;
+	const budgetMicros = providerChosen ? budgetOf(budget) : undefined;
 	// What drives a chat is refused to a session that is not a person's; reading and exporting it are not.
 	const personOnly = privileged ? undefined : `${ids}-person-only`;
 
@@ -143,22 +140,7 @@ export default function ChatConversation({
 				</div>
 			</div>
 			{providerChosen && (
-				<div className="flex flex-col gap-1" data-testid="chat-budget">
-					<FieldLabel
-						htmlFor={`${ids}-budget`}
-						label={t("ui.chat.budget_label")}
-						help={t("ui.chat.budget_field_help")}
-					/>
-					<Input
-						id={`${ids}-budget`}
-						placeholder={t("ui.chat.budget_ph")}
-						inputMode="decimal"
-						value={budget}
-						aria-invalid={budgetMissing}
-						onChange={(event) => setBudget(event.target.value)}
-					/>
-					<p className="text-xs text-text-muted">{t("ui.chat.budget_help")}</p>
-				</div>
+				<BudgetField id={`${ids}-budget`} value={budget} onChange={setBudget} />
 			)}
 			{session !== null &&
 				session.mode !== undefined &&
@@ -182,12 +164,12 @@ export default function ChatConversation({
 						chat.busy ||
 						chat.projectId === null ||
 						chosen === "" ||
-						budgetMissing
+						budgetMicros === null
 					}
 					aria-describedby={personOnly}
-					onClick={() =>
-						void chat.start(chosen, providerChosen ? budgetMicros : undefined)
-					}
+					onClick={() => {
+						if (budgetMicros !== null) void chat.start(chosen, budgetMicros);
+					}}
 				>
 					{live ? t("ui.chat.new_session") : t("ui.chat.start")}
 				</Button>
