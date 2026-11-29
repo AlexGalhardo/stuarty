@@ -1,10 +1,7 @@
 package connection
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
 	"strings"
 	"time"
 	"unicode"
@@ -71,40 +68,26 @@ const (
 	maxAccount     = 120
 )
 
-// decode reads a credential document strictly: one JSON object, no unknown member, no trailing data.
-func decode(raw []byte, into any) *FieldError {
-	if len(raw) == 0 || len(raw) > MaxSecretDocument {
-		return bad("secret", "must be a JSON document of 1 to %d bytes", MaxSecretDocument)
-	}
-
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-
-	if err := dec.Decode(into); err != nil {
-		// The text of a decoding error can quote the input, which holds a credential: say only where.
-		return bad("secret", "is not a valid credential document")
-	}
-
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return bad("secret", "has data after the document")
-	}
-
-	return nil
-}
-
-// plain checks a value that goes into a header or a form: no white space and no control character.
+// plain checks a value that goes into a header or a form: visible ASCII only, so it is sent as it is.
 func plain(path, v string, minLen, maxLen int) *FieldError {
 	if len(v) < minLen || len(v) > maxLen {
 		return bad(path, "must be %d to %d bytes", minLen, maxLen)
 	}
 
-	if !utf8.ValidString(v) ||
-		strings.ContainsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
-		return bad(path, "must have no white space or control character")
+	if !visibleASCII(v) {
+		return bad(path, "must be visible ASCII characters, with no white space")
 	}
 
 	return nil
 }
+
+func visibleASCII(v string) bool {
+	return !strings.ContainsFunc(v, func(r rune) bool { return r <= ' ' || r > '~' })
+}
+
+// ValidToken says whether a token a server issued can be sent back in a header: 1 to 4096 bytes of
+// visible ASCII. A token that cannot is refused before it is used or stored.
+func ValidToken(v string) bool { return v != "" && len(v) <= maxTokenField && visibleASCII(v) }
 
 // ParseDriveSecret reads and checks the document of a google_drive connection.
 func ParseDriveSecret(raw []byte) (DriveSecret, *FieldError) {
