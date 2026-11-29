@@ -3,30 +3,36 @@ package wire
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
+	"net/http/httptrace"
+	"sync/atomic"
 
-	"github.com/AlexGalhardo/stuarty/internal/outbound"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/providers"
 )
 
 // Submission is JSON for the one call that spends, the submission of an image task (SDD-016 section 6.7), and it
-// says what a failure of it may have cost: the request may have been charged when it may have reached the provider
-// or when the provider accepted it, so those failures are a *providers.SubmittedError around the error that JSON
-// would have returned, and a refusal, or a failure before anything was sent, is that error as it is. A 2xx answer
-// that cannot be read, is too long or cannot be decoded, a connection that was cut, a timeout and a cancel are the
-// first kind; a status of 4xx or 5xx (the provider answered and said no), a refusal of the gate and a request that
-// could not be built are the second.
+// says what a failure of it may have cost: a failure after which the provider may have the request is a
+// *providers.SubmittedError around the error that JSON would have returned, and one that certainly cost nothing is
+// that error as it is. Only two kinds certainly cost nothing: a request that never had a connection to leave on (it
+// could not be built, the gate refused it, the name, the dial or the TLS handshake failed, or the context ended
+// first), and a 4xx, with which the provider refuses the request. Every other failure may have been charged: a
+// connection that was cut, a timeout or a cancel after that, a redirect (never followed) or a 5xx, which do not say
+// that nothing was started, and a 2xx answer that cannot be read, is too long or cannot be decoded.
 func Submission(ctx context.Context, c connections.Credential, call Call, out any) error {
-	res, err := send(ctx, c, &call)
+	var connected atomic.Bool
+
+	// GotConn is called once the connection is ready, its TLS handshake included, and before a byte is written.
+	res, err := send(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	}), c, &call)
 	if err != nil {
-		if mayHaveReached(err) {
-			return &providers.SubmittedError{Err: err}
+		if pe, ok := providers.AsError(err); !connected.Load() || ok && pe.Status >= 400 && pe.Status <= 499 {
+			return err
 		}
 
-		return err
+		return &providers.SubmittedError{Err: err}
 	}
 
 	defer func() { _ = res.Body.Close() }()
@@ -67,22 +73,6 @@ func Unusable(image bool) error {
 	}
 
 	return e
-}
-
-// mayHaveReached says whether the error of a request that was not answered with a status leaves it possible that the
-// provider has the request: a failure of the connection or a timeout (an error with no status), or the end of the
-// context. The gate refuses before it dials, and an error that is not one of these happened before the send.
-func mayHaveReached(err error) bool {
-	if errors.Is(err, outbound.ErrNoConnection) || errors.Is(err, outbound.ErrDestination) ||
-		errors.Is(err, outbound.ErrNotPublic) {
-		return false
-	}
-
-	if pe, ok := providers.AsError(err); ok {
-		return pe.Status == 0
-	}
-
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // JudgeImage is the verdict of the one-call form of an image task (GenerateImages) on the state of a task, for the

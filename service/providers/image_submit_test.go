@@ -44,6 +44,8 @@ type answerMode struct {
 	body   string
 	// cut closes the connection after the headers and part of the body; drop closes it with no answer.
 	cut, drop bool
+	// location is the Location header of the answer, a path of the same server.
+	location string
 }
 
 func serveSubmission(t *testing.T, m answerMode) (*httptest.Server, *atomic.Int32) {
@@ -73,6 +75,10 @@ func serveSubmission(t *testing.T, m answerMode) (*httptest.Server, *atomic.Int3
 			_ = conn.(*net.TCPConn).SetLinger(0)
 			_ = conn.Close()
 		default:
+			if m.location != "" {
+				w.Header().Set("Location", m.location)
+			}
+
 			status := m.status
 			if status == 0 {
 				status = 200

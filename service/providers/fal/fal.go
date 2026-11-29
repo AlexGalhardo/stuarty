@@ -8,6 +8,7 @@ package fal
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -177,6 +178,13 @@ func submit(
 		wire.Call{Method: http.MethodPost, Path: path, Header: headers(c), Body: body},
 		&ans,
 	); err != nil {
+		// The reliability page says that a failure answered with a 5xx is not charged.
+		if lost, ok := errors.AsType[*providers.SubmittedError](err); ok {
+			if pe, isStatus := providers.AsError(err); isStatus && pe.Status >= http.StatusInternalServerError {
+				return "", lost.Err
+			}
+		}
+
 		return "", err
 	}
 

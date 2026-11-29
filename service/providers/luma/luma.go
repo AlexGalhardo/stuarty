@@ -107,17 +107,13 @@ type generation struct {
 }
 
 // create is the one call that spends. For an image task it says what a failure may have cost (wire.Submission), and
-// an answer of 5xx counts as possibly charged too: the documentation says that a generation may have started when
-// the submission answers 500, and that it must not be sent again.
+// the documentation says that a generation may have started when the submission answers 500, and that it must not be
+// sent again.
 func create(ctx context.Context, c connections.Credential, body map[string]any, image bool) (string, error) {
 	var ans generation
 
 	call := wire.Call{Method: http.MethodPost, Path: "/v1/generations", Header: headers(c), Body: body}
 	if err := wire.Spender(image)(ctx, c, call, &ans); err != nil {
-		if pe, ok := providers.AsError(err); ok && image && pe.Status >= http.StatusInternalServerError {
-			return "", &providers.SubmittedError{Err: err}
-		}
-
 		return "", err
 	}
 
