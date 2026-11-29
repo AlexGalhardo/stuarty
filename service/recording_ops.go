@@ -1105,18 +1105,7 @@ func (s *svc) RecordingEvents(ctx context.Context, req RecordingEventsRequest) (
 
 // RecordingCancel discards a recording in progress (anyone with the media scope), or deletes a finished one that
 // was not added (a person only).
-//
-// The standalone session the recording was made for goes to the trash when nothing else is in it.
 func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording, error) {
-	res, err := s.cancelRecording(ctx, req)
-	if err == nil && res.State == string(recording.Cancelled) {
-		s.trashEmptySession(ctx, res.ProjectID)
-	}
-
-	return res, err
-}
-
-func (s *svc) cancelRecording(ctx context.Context, req RecordingRef) (*Recording, error) {
 	c, err := s.authorize(ctx, "RecordingCancel", "")
 	if err != nil {
 		return nil, err
@@ -1366,10 +1355,6 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest)
 	})
 	if uerr != nil {
 		return nil, asError(uerr)
-	}
-
-	if target != from {
-		s.trashEmptySession(ctx, from)
 	}
 
 	// The import copied the bytes into the content store; the media files are not needed any more. The pointer

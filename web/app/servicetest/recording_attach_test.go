@@ -85,8 +85,8 @@ func TestRecordingConfirmTakesAStandaloneTakeToAProject(t *testing.T) {
 		t.Fatalf("added = %+v", added)
 	}
 
-	if left := r.sessions(t); len(left) != 0 {
-		t.Errorf("the empty session stays in the list: %+v", left)
+	if left := r.sessions(t); len(left) != 1 || left[0].ID != take.ProjectID {
+		t.Errorf("the session of the take is not in the list: %+v", left)
 	}
 
 	r.placeTake(t, take.ID)
@@ -172,19 +172,6 @@ func TestRecordingGoesOnTheFirstTimelineOfAProjectWithSeveral(t *testing.T) {
 	r.placeTake(t, rec.ID)
 	clip := r.screenClip(t, first, added.AssetID)
 	r.mustEdit(agent, first, r.revision(t, first), op("recording.auto_zoom", `{"item_id":"`+clip+`"}`))
-}
-
-func TestDiscardingAStandaloneTakeTakesItsEmptySessionAway(t *testing.T) {
-	r := newRecEnv(t)
-	take := r.standaloneTake(t)
-
-	if _, err := r.svc.RecordingCancel(personCtx(), service.RecordingRef{ID: take.ID}); err != nil {
-		t.Fatal(err)
-	}
-
-	if left := r.sessions(t); len(left) != 0 {
-		t.Errorf("the empty session stays in the list: %+v", left)
-	}
 }
 
 // SDD-007 T-250: a take reaches another project only when a person sends it there, and only a project of theirs.

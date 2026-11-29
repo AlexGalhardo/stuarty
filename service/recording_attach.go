@@ -110,15 +110,3 @@ func (s *svc) recordingTimeline(ctx context.Context, projectID string, fps int) 
 
 	return res.Item.TimelineID, nil
 }
-
-// trashEmptySession puts the standalone session of a take that left it, or was discarded, in the trash, where a
-// person can restore it. A session that holds anything else stays. It is a tidy-up: a refusal changes nothing.
-func (s *svc) trashEmptySession(ctx context.Context, id string) {
-	head, err := s.store.Productions().Get(ctx, id)
-	if err != nil || !head.Standalone || head.State == ProjectTrashed || head.Timelines > 1 ||
-		head.Timeline.Summary.Items > 0 || head.Timeline.Summary.Assets > 0 {
-		return
-	}
-
-	_, _ = s.ProjectTrash(ctx, ProjectTrashRequest{ProjectID: id})
-}
