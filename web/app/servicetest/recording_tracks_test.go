@@ -312,7 +312,7 @@ func TestRecordingConfirmImportsEveryTrackAndPlaceAlignsThem(t *testing.T) {
 
 	r.waitState(t, rec.ID, "ready")
 
-	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID})
+	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -601,7 +601,7 @@ func TestEmptyingTheTrashRemovesThePointerFileWithTheScreenAsset(t *testing.T) {
 
 	r.waitState(t, rec.ID, "ready")
 
-	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID})
+	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

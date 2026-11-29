@@ -144,6 +144,20 @@ func Confirm(s State, r Review) (Review, error) {
 	return ReviewAdded, nil
 }
 
+// ErrAttach is returned when a recording cannot go to another project.
+var ErrAttach = errors.New("recording: the recording cannot go to that project")
+
+// Attach checks that a person may send a recording to another project (SDD-025 section 21.6): a ready recording of
+// a standalone session, added or not, to a project that is not one.
+func Attach(s State, fromStandalone, toStandalone bool) error {
+	if s != Ready || !fromStandalone || toStandalone {
+		return fmt.Errorf("%w: a %q recording, from a session %t, to a session %t",
+			ErrAttach, s, fromStandalone, toStandalone)
+	}
+
+	return nil
+}
+
 // Dismiss is the review after "Not now": only a ready recording that is pending.
 func Dismiss(s State, r Review) (Review, error) {
 	if s != Ready || r != ReviewPending {

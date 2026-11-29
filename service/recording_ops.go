@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
+	"github.com/AlexGalhardo/stuarty/core/project"
 	"github.com/AlexGalhardo/stuarty/core/recording"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/engine/capturehost"
@@ -32,6 +33,11 @@ const (
 	captureFile    = "capture.mp4"
 	maxLabelRunes  = 120
 	progressSaveMS = 5000
+
+	// The name and the size of a timeline a recording brings: a standalone session, or the first timeline of a
+	// project that has none.
+	recordingTitle  = "Screen recording"
+	recordingPreset = "16:9"
 )
 
 // RecordingSourceInfo is a display or a window that can be captured. A window title is untrusted text.
@@ -155,6 +161,13 @@ type RecordingRef struct {
 	ID string `json:"recording_id"`
 }
 
+// RecordingConfirmRequest adds a recording to its project or, with a ProjectID, sends the take of a standalone
+// session to another project (SDD-025 section 21.6).
+type RecordingConfirmRequest struct {
+	ID        string `json:"recording_id"`
+	ProjectID string `json:"project_id,omitempty"`
+}
+
 // RecordingListRequest lists the recordings of a project, newest first.
 type RecordingListRequest struct {
 	ProjectID string `json:"project_id"`
@@ -173,8 +186,11 @@ type RecordingPlaceRequest struct {
 
 // Recording is a recording as a surface sees it (SDD-025 section 9.2).
 type Recording struct {
-	ID         string          `json:"recording_id"`
-	ProjectID  string          `json:"project_id"`
+	ID        string `json:"recording_id"`
+	ProjectID string `json:"project_id"`
+	// TimelineID is the timeline the recording is added to and placed on, the first one of its project; it is left
+	// out while the project has none. RecordingGet, RecordingList and RecordingConfirm set it (section 21.2).
+	TimelineID string          `json:"timeline_id,omitempty"`
 	State      string          `json:"state"`
 	Review     string          `json:"review,omitempty"`
 	Source     RecordingSource `json:"source"`
@@ -814,7 +830,7 @@ func (s *svc) recordingDestination(ctx context.Context, c Caller, id string, fps
 	}
 
 	doc, err := s.newDocument(ProjectCreateRequest{
-		Name: "Screen recording", Preset: "16:9", FPS: strconv.Itoa(recording.FPSOrDefault(fps)),
+		Name: recordingTitle, Preset: recordingPreset, FPS: strconv.Itoa(recording.FPSOrDefault(fps)),
 	})
 	if err != nil {
 		return nil, err
@@ -1090,7 +1106,18 @@ func (s *svc) RecordingEvents(ctx context.Context, req RecordingEventsRequest) (
 
 // RecordingCancel discards a recording in progress (anyone with the media scope), or deletes a finished one that
 // was not added (a person only).
+//
+// The standalone session the recording was made for goes to the trash when nothing else is in it.
 func (s *svc) RecordingCancel(ctx context.Context, req RecordingRef) (*Recording, error) {
+	res, err := s.cancelRecording(ctx, req)
+	if err == nil && res.State == string(recording.Cancelled) {
+		s.trashEmptySession(ctx, res.ProjectID)
+	}
+
+	return res, err
+}
+
+func (s *svc) cancelRecording(ctx context.Context, req RecordingRef) (*Recording, error) {
 	c, err := s.authorize(ctx, "RecordingCancel", "")
 	if err != nil {
 		return nil, err
@@ -1200,7 +1227,18 @@ func (s *svc) RecordingGet(ctx context.Context, req RecordingRef) (*Recording, e
 		return nil, err
 	}
 
-	return s.liveView(r), nil
+	return s.placedView(ctx, r), nil
+}
+
+// placedView is liveView with the timeline the recording is added to and placed on.
+func (s *svc) placedView(ctx context.Context, r recordings.Row) *Recording {
+	v := s.liveView(r)
+
+	if tls, err := s.store.Productions().ActiveTimelines(ctx, r.ProjectID); err == nil && len(tls) > 0 {
+		v.TimelineID = tls[0].TimelineID
+	}
+
+	return v
 }
 
 // RecordingList returns the caller's recordings, optionally limited to a project.
@@ -1235,7 +1273,7 @@ func (s *svc) RecordingList(ctx context.Context, req RecordingListRequest) (*Rec
 
 	for i := range rows {
 		if recording.VisibleTo(recording.Review(rows[i].Review), isPerson(c)) {
-			out.Recordings = append(out.Recordings, *s.liveView(rows[i]))
+			out.Recordings = append(out.Recordings, *s.placedView(ctx, rows[i]))
 		}
 	}
 
@@ -1243,8 +1281,10 @@ func (s *svc) RecordingList(ctx context.Context, req RecordingListRequest) (*Rec
 }
 
 // RecordingConfirm is the person's yes: the recording becomes a library asset of its project by the ordinary
-// import, and agents with access to the project can read it from then on (ADR-0051 item 7).
-func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recording, error) {
+// import, and agents with access to the project can read it from then on (ADR-0051 item 7). With the id of another
+// project the take of a standalone session goes there instead, also when it was already added to the session
+// (SDD-025 section 21.6).
+func (s *svc) RecordingConfirm(ctx context.Context, req RecordingConfirmRequest) (*Recording, error) {
 	c, err := s.person(ctx, "RecordingConfirm")
 	if err != nil {
 		return nil, err
@@ -1255,8 +1295,19 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recordin
 		return nil, err
 	}
 
-	if _, rerr := recording.Confirm(recording.State(r.State), recording.Review(r.Review)); rerr != nil {
-		return nil, newError(command.CodeInvalidState, "the recording is %s and cannot be added.", r.State)
+	from, target := r.ProjectID, r.ProjectID
+	added := recording.Placeable(recording.State(r.State), recording.Review(r.Review))
+
+	if req.ProjectID != "" && req.ProjectID != from {
+		if aerr := s.checkAttach(ctx, c, r, req.ProjectID); aerr != nil {
+			return nil, aerr
+		}
+
+		target = req.ProjectID
+	}
+
+	if added && target == from || !added && !confirmable(r) {
+		return nil, notConfirmable(r)
 	}
 
 	path := s.recordingPath(r.ID)
@@ -1265,12 +1316,21 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recordin
 	// Every track is a file of its own and becomes an asset of its own, the screen first (SDD-025 section 16.8).
 	tracks := decodeTracks(r.Tracks)
 	if len(tracks) == 0 {
-		tracks = []recording.Track{{Kind: recording.TrackScreen, File: recording.TrackScreen.File()}}
+		tracks = []recording.Track{
+			{Kind: recording.TrackScreen, File: recording.TrackScreen.File(), AssetHash: r.AssetHash},
+		}
 	}
 
 	files := make([]ImportFile, 0, len(tracks))
 
 	for _, t := range tracks {
+		// The bytes of a take that was added are in the store: the other project uses the same file.
+		if added {
+			files = append(files, ImportFile{Hash: t.AssetHash})
+
+			continue
+		}
+
 		p := filepath.Join(folder, t.File)
 		if _, serr := os.Stat(p); serr != nil {
 			return nil, newError(CodeCaptureFailed, "the file of the recording is gone.").withDetail("reason", "io")
@@ -1279,10 +1339,16 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recordin
 		files = append(files, ImportFile{Path: p, recording: true, soundKind: t.Kind.SoundKind()})
 	}
 
+	timelineID, terr := s.recordingTimeline(ctx, target, r.FPS)
+	if terr != nil {
+		return nil, terr
+	}
+
 	res, ierr := s.MediaImport(ctx, MediaImportRequest{
-		ProjectID: r.ProjectID,
-		Files:     files,
-		Info:      &AssetInfo{Tags: []string{"recording"}},
+		ProjectID:  target,
+		TimelineID: timelineID,
+		Files:      files,
+		Info:       &AssetInfo{Tags: []string{"recording"}},
 	})
 	if ierr != nil {
 		return nil, ierr
@@ -1310,17 +1376,22 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recordin
 	asset := res.Assets[0]
 
 	got, uerr := s.updateRecording(ctx, r.ID, func(x *recordings.Row) error {
-		rv, rerr := recording.Confirm(recording.State(x.State), recording.Review(x.Review))
-		if rerr != nil {
-			return rerr
+		// Another request may have moved the recording since it was read: it is added once, to one project.
+		if x.ProjectID != from || x.State != r.State || x.Review != r.Review {
+			return notConfirmable(*x)
 		}
 
-		x.Review, x.AssetHash, x.AssetID, x.Tracks = string(rv), asset.Hash, asset.AssetID, string(tj)
+		x.ProjectID, x.Review = target, string(recording.ReviewAdded)
+		x.AssetHash, x.AssetID, x.Tracks = asset.Hash, asset.AssetID, string(tj)
 
 		return nil
 	})
 	if uerr != nil {
 		return nil, asError(uerr)
+	}
+
+	if target != from {
+		s.trashEmptySession(ctx, from)
 	}
 
 	// The import copied the bytes into the content store; the media files are not needed any more. The pointer
@@ -1335,7 +1406,81 @@ func (s *svc) RecordingConfirm(ctx context.Context, req RecordingRef) (*Recordin
 
 	s.auditRecording(ctx, c, "recording.confirm", got)
 
-	return s.liveView(got), nil
+	return s.placedView(ctx, got), nil
+}
+
+func confirmable(r recordings.Row) bool {
+	_, err := recording.Confirm(recording.State(r.State), recording.Review(r.Review))
+
+	return err == nil
+}
+
+func notConfirmable(r recordings.Row) *Error {
+	return newError(command.CodeInvalidState, "the recording is %s and cannot be added.", r.State)
+}
+
+// checkAttach checks that the recording may go to another project of the caller (SDD-025 section 21.6).
+func (s *svc) checkAttach(ctx context.Context, c Caller, r recordings.Row, projectID string) error {
+	if _, err := s.authorizeProject(ctx, "RecordingConfirm", projectID); err != nil {
+		return err
+	}
+
+	if err := s.recordingProject(ctx, c, projectID, false); err != nil {
+		return err
+	}
+
+	from, err := s.store.Productions().Get(ctx, r.ProjectID)
+	if err != nil {
+		return projectNotFound(r.ProjectID, err)
+	}
+
+	to, err := s.store.Productions().Get(ctx, projectID)
+	if err != nil {
+		return projectNotFound(projectID, err)
+	}
+
+	if recording.Attach(recording.State(r.State), from.Standalone, to.Standalone) != nil {
+		return newError(command.CodeInvalidState, "the recording cannot go to the project %s.", projectID).
+			withPath("project_id").
+			withHint("only a ready take of a standalone session goes to a project, and to one that is not a session")
+	}
+
+	return nil
+}
+
+// recordingTimeline is the timeline a recording is added to: the first one of the project. A project can hold
+// only a text (D-134): the take brings its first timeline, as adding a video to it does.
+func (s *svc) recordingTimeline(ctx context.Context, projectID string, fps int) (string, error) {
+	tls, err := s.store.Productions().ActiveTimelines(ctx, projectID)
+	if err != nil {
+		return "", asError(err)
+	}
+
+	if len(tls) > 0 {
+		return tls[0].TimelineID, nil
+	}
+
+	res, err := s.ProjectItemAdd(ctx, ProjectItemAddRequest{
+		ProjectID: projectID, Kind: string(project.Timeline), Title: recordingTitle,
+		Preset: recordingPreset, FPS: strconv.Itoa(recording.FPSOrDefault(fps)),
+	})
+	if err != nil {
+		return "", err
+	}
+
+	return res.Item.TimelineID, nil
+}
+
+// trashEmptySession puts the standalone session of a take that left it, or was discarded, in the trash, where a
+// person can restore it. A session that holds anything else stays. It is a tidy-up: a refusal changes nothing.
+func (s *svc) trashEmptySession(ctx context.Context, id string) {
+	head, err := s.store.Productions().Get(ctx, id)
+	if err != nil || !head.Standalone || head.State == ProjectTrashed || head.Timelines > 1 ||
+		head.Timeline.Summary.Items > 0 || head.Timeline.Summary.Assets > 0 {
+		return
+	}
+
+	_, _ = s.ProjectTrash(ctx, ProjectTrashRequest{ProjectID: id})
 }
 
 // RecordingDismiss is "Not now": the recording stays out of the project and invisible to agents until a person
@@ -1386,6 +1531,11 @@ func (s *svc) RecordingPlace(ctx context.Context, req RecordingPlaceRequest) (*E
 	if !recording.Placeable(recording.State(r.State), recording.Review(r.Review)) {
 		return nil, newError(command.CodeInvalidState, "the recording is not in the project yet.").
 			withHint("a person adds the recording to the project first")
+	}
+
+	// Without a timeline the take goes on the one it was added to, also in a project that has several.
+	if req.TimelineID == "" {
+		req.TimelineID = s.placedView(ctx, r).TimelineID
 	}
 
 	pg, err := s.ProjectGet(

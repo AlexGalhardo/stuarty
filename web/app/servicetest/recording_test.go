@@ -321,14 +321,14 @@ func TestRecordingRecordStopConfirmAndPlace(t *testing.T) {
 	// an agent cannot add it
 	if _, err := r.svc.RecordingConfirm(
 		agentCtx,
-		service.RecordingRef{ID: rec.ID},
+		service.RecordingConfirmRequest{ID: rec.ID},
 	); code(
 		err,
 	) != "E_PRIVILEGED_SESSION" {
 		t.Errorf("confirm by an agent: %v", err)
 	}
 
-	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: rec.ID})
+	added, err := r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: rec.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -516,7 +516,7 @@ func TestSecurity_T119_ADismissedRecordingIsInvisibleToAgents(t *testing.T) {
 
 	if got, err := r.svc.RecordingConfirm(
 		personCtx(),
-		service.RecordingRef{ID: rec.ID},
+		service.RecordingConfirmRequest{ID: rec.ID},
 	); err != nil ||
 		got.Review != "added" {
 		t.Fatalf("confirm after dismiss: %+v %v", got, err)

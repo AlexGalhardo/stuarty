@@ -64,7 +64,7 @@ func (s stub) RecordingList(
 	return reply[service.RecordingListResult](s.err)
 }
 
-func (s stub) RecordingConfirm(context.Context, service.RecordingRef) (*service.Recording, error) {
+func (s stub) RecordingConfirm(context.Context, service.RecordingConfirmRequest) (*service.Recording, error) {
 	return reply[service.Recording](s.err)
 }
 

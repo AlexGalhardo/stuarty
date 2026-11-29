@@ -8540,6 +8540,9 @@
           "text": {
             "type": "string"
           },
+          "timeline_id": {
+            "type": "string"
+          },
           "tracks": {
             "items": {
               "$ref": "#/components/schemas/RecordingTrack"
@@ -35613,7 +35616,12 @@
           "content": {
             "application/json": {
               "schema": {
-                "properties": {},
+                "properties": {
+                  "project_id": {
+                    "description": "The project that takes the recording of a standalone session, added to the session or not. Omit to add it to the project it was made for.",
+                    "type": "string"
+                  }
+                },
                 "type": "object"
               }
             }
@@ -36079,7 +36087,7 @@
               "schema": {
                 "properties": {
                   "timeline_id": {
-                    "description": "The timeline of the project; required when the project has several.",
+                    "description": "The timeline of the project; the first one, where the recording was added, when it is left out.",
                     "type": "string"
                   }
                 },

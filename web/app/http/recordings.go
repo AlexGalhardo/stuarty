@@ -95,7 +95,12 @@ type recordingListIn struct {
 
 type recordingPlaceIn struct {
 	ID         string `json:"id"                    validate:"required" doc:"A recording a person added to the project."`
-	TimelineID string `json:"timeline_id,omitempty"                     doc:"The timeline of the project; required when the project has several."`
+	TimelineID string `json:"timeline_id,omitempty"                     doc:"The timeline of the project; the first one, where the recording was added, when it is left out."`
+}
+
+type recordingConfirmIn struct {
+	ID        string `json:"id"                   validate:"required" doc:"A recording id, rec_ and 10 characters."`
+	ProjectID string `json:"project_id,omitempty"                     doc:"The project that takes the recording of a standalone session, added to the session or not. Omit to add it to the project it was made for."`
 }
 
 func (h *apiHandler) recordingSources(c *web.Ctx, _ noIn) (service.RecordingSourcesResult, error) {
@@ -202,8 +207,9 @@ func (h *apiHandler) recordingListRecent(c *web.Ctx, _ noIn) (service.RecordingL
 	return h.recordingList(c, recordingListIn{})
 }
 
-func (h *apiHandler) recordingConfirm(c *web.Ctx, in recordingRefIn) (service.Recording, error) {
-	res, err := h.Service.RecordingConfirm(c.Context(), service.RecordingRef{ID: in.ID})
+func (h *apiHandler) recordingConfirm(c *web.Ctx, in recordingConfirmIn) (service.Recording, error) {
+	res, err := h.Service.RecordingConfirm(
+		c.Context(), service.RecordingConfirmRequest{ID: in.ID, ProjectID: in.ProjectID})
 
 	return deref(res), err
 }

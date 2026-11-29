@@ -137,8 +137,8 @@ FFmpeg (started by the helper with a minimal environment) reads raw BGRA from a 
 | `RecordingStop` | `media` | any | `recording` to `finishing`; idempotent on `finishing` |
 | `RecordingCancel` | `media` | any for a recording in progress (it is discarded); **a person** to delete a finished one | removes the file |
 | `RecordingGet`, `RecordingList` | `read` | any | the visibility of section 4; the list is by project |
-| `RecordingConfirm`, `RecordingDismiss` | `media` | **a person** | `ready` and `pending` (or `dismissed`) only |
-| `RecordingPlace` | `edit` | any | `added` only; one batch that puts the asset in the document if needed and adds one clip at the end of a video track (created if none), so one undo removes it |
+| `RecordingConfirm`, `RecordingDismiss` | `media` | **a person** | `ready` and `pending` (or `dismissed`) only; `RecordingConfirm` with a `project_id` is section 21.6 |
+| `RecordingPlace` | `edit` | any | `added` only; without a `timeline_id`, the first timeline of the project, where the take was added; one batch that puts the asset in the document if needed and adds one clip at the end of a video track (created if none), so one undo removes it |
 
 ### 9.2 What a recording row holds
 
@@ -187,6 +187,7 @@ The threats of this domain, with their tests, are rows T-118 to T-122 of SDD-007
 | T-165 | An agent starts or resumes a capture by any path, through a prepared recording or through an approval rule (section 19.3) |
 | T-166 | An agent applies a cut, or a proposal changes a timeline before a person decides (section 19.5) |
 | T-167 | A capture that is on and cannot be seen (section 19.4) |
+| T-250 | A take sent to another project by someone who may not (section 21.6) |
 
 ## 14. Measures
 
@@ -514,7 +515,7 @@ Implements author decision D-160: screen recording is a first-class destination 
 
 ### 21.2 Workspace-wide recording listing
 
-`RecordingList` accepts an empty `project_id` to return recent recordings across the workspace, newest first (`created_ms DESC, id`). A project-scoped caller sees only that project. Network callers see only recordings of projects they own. Visibility follows section 4: pending takes expose metadata, and dismissed takes remain visible only to a person.
+`RecordingList` accepts an empty `project_id` to return recent recordings across the workspace, newest first (`created_ms DESC, id`). A project-scoped caller sees only that project. Network callers see only recordings of projects they own. Visibility follows section 4: pending takes expose metadata, and dismissed takes remain visible only to a person. `RecordingGet`, `RecordingList` and `RecordingConfirm` also answer `timeline_id`, the first timeline of the project of the take, absent while the project has none: it is the timeline the take is added to, placed on and opened in.
 
 Surfaces:
 
@@ -535,6 +536,15 @@ Surfaces:
 
 While a recording is `recording` or `paused`, the `Recording` carries `limits`: `max_seconds` (`STUARTY_MAX_RECORDING_SECONDS`, 14,400 by default), `max_bytes` (`STUARTY_MAX_IMPORT_BYTES`), `min_free_bytes` (`STUARTY_MIN_FREE_BYTES`) and, when the disk of the workspace can be read, `free_bytes`. It is absent once the recording ended. It is the same value on HTTP, the CLI (`recording:show`, `recording:list`) and MCP (`job_get` with `recordings`); it adds no operation and no name to SDD-000. The studio page draws the free space and the longest recording from it and computes no limit.
 
+### 21.6 A take goes to another project
+
+`RecordingConfirm` takes an optional `project_id` (`recording:confirm --project <id>`, the body of `POST /api/v1/recordings/{id}/confirm`; the CLI never reads it from `STUARTY_PROJECT`). Without it nothing changes. With the id of another project it sends the take there, and it is the same decision of a person, with the same sentence about agents (ADR-0051 item 7, T-250):
+
+- **Rule** (`core/recording.Attach`). Only a `ready` take of a standalone session goes, whether it was already added to the session or not, and only to a project that is not a session. Anything else is `E_INVALID_STATE` with `path` `project_id`. A project that is not the caller's, or is in the trash, is the same not found as one that does not exist.
+- **What moves.** Every track becomes an asset of the first timeline of the project (a take that was added reuses its file by hash), and the recording row moves with its marks, proposals and pointer events, so `recording.auto_zoom` and the others work there. `RecordingPlace` then puts it on that timeline.
+- **What stays.** The edit of the session, with its clips and effects, stays in the session: it is not copied. A session that holds nothing goes to the trash, where a person can restore it, and so does the empty session of a take that is discarded or deleted.
+- **A project with no timeline** (a text, D-134) gets its first one, "Screen recording", 16:9 at the frame rate of the take, by the rule of `ProjectItemAdd`. This holds for every `RecordingConfirm`, so a take recorded for such a project can be added.
+
 ### 21.5 Where the frames and the specification differ
 
 The order of `AGENTS.md` section 10 applies: a specification wins over a frame on behaviour; the frame is fixed in its own change.
@@ -542,7 +552,7 @@ The order of `AGENTS.md` section 10 applies: a specification wins over a frame o
 - **Frame 24a, Gradiente and Formato 9:16.** D-166 removes the gradient and the corner radius of the recording background, so the page offers a plain colour or none. Recording has no output format (the format of a take is the size of its source), so the page draws no Formato control.
 - **Frame 24b, the table of every system.** The page shows one row of facts for the system it runs on, from what the service (`RecordingSources`) or the browser (capability, Permissions API) reports. It does not draw a table of other systems.
 - **Frame 24c, marked takes.** A person marks a take with `RecordingMark` (`good`, `bad`, `mistake`); the marks come back in `marks`.
-- **Frame 24d, confirm entry into the project.** The review step of `/record` is this frame: it lists the destination (a standalone session, or the project the person chose before recording), the length, the tracks and the marks, and the take is added only when the person confirms. After the take is placed, "Save as Project" is `StandalonePromote`; attaching a finished standalone take to an existing project has no operation, so the destination is chosen before recording (`RecordingStart` with a `project_id`).
+- **Frame 24d, confirm entry into the project.** The review step of `/record` is this frame: it lists the destination (a standalone session, or the project the person chose before recording), the length, the tracks and the marks, and the take is added only when the person confirms. "Save as Project" is `StandalonePromote` and "Attach to project" is section 21.6.
 - **Frame 24a, the source card.** The desktop list is radio buttons by name and size, not a picture of the source: the helper reports names and sizes only, and a browser would have to ask for the screen twice to show a live one.
 - **Frame 24e, an agent prepared the recording.** Native capture only: `RecordingPrepare` needs a listed source. Nothing is captured until a person presses Start (ADR-0051).
 - **Previews.** The level of a microphone and the preview of a camera before recording come from the browser streams the person starts with a button, are shown and are never stored; the desktop helper reports levels only while it records.

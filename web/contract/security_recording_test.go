@@ -18,6 +18,11 @@ var recordingPersonOnly = []step{
 		Args: json.RawMessage(`{"project_id":"prj_0000000001","source":{"kind":"display","id":"d1"},"fps":30}`),
 	},
 	{Call: "RecordingConfirm", Args: json.RawMessage(`{"recording_id":"rec_0000000001"}`)},
+	// sending a take to another project is the same decision (SDD-025 section 21.6, T-250)
+	{
+		Call: "RecordingConfirm",
+		Args: json.RawMessage(`{"recording_id":"rec_0000000001","project_id":"prj_0000000001"}`),
+	},
 	{Call: "RecordingDismiss", Args: json.RawMessage(`{"recording_id":"rec_0000000001"}`)},
 	// resuming restarts the capture of the screen (SDD-025 section 16.4)
 	{Call: "RecordingResume", Args: json.RawMessage(`{"recording_id":"rec_0000000001"}`)},

@@ -1956,8 +1956,12 @@ stuarty recording:list --project prj_7k2m9x4q1b
 Add a finished recording to the project (for a person in the app; the local token is refused)
 
 ```text
-stuarty recording:confirm <recording id>
+stuarty recording:confirm <recording id> [--project <id>]
 ```
+
+| Flag | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `--project` | string |  | send the take of a standalone session to this project |
 
 Global flags: `--json`, `--workspace`, `--actor`, `--key-file`.
 

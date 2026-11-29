@@ -173,15 +173,6 @@ var (
 		func(ctx context.Context, c *call, r service.RecordingRef) (*service.Recording, error) {
 			return c.svc.RecordingCancel(ctx, r)
 		})
-	recordingConfirmCmd = recordingByID(
-		"recording:confirm",
-		"add a finished recording to the project (for a person in the app; the local token is refused)",
-		"stuarty recording:confirm rec_0123456789",
-		true,
-		func(ctx context.Context, c *call, r service.RecordingRef) (*service.Recording, error) {
-			return c.svc.RecordingConfirm(ctx, r)
-		},
-	)
 	recordingDismissCmd = recordingByID(
 		"recording:dismiss",
 		"not now: keep a recording out of the project and out of sight of agents (for a person in the app)",
@@ -192,6 +183,34 @@ var (
 		},
 	)
 )
+
+var recordingConfirmCmd = &spec{
+	person:     true,
+	name:       "recording:confirm",
+	summary:    "add a finished recording to the project (for a person in the app; the local token is refused)",
+	usage:      []string{"stuarty recording:confirm <recording id> [--project <id>]"},
+	example:    "stuarty recording:confirm rec_0123456789",
+	positional: true,
+	write:      true,
+	flags: []flagDef{
+		// Not $STUARTY_PROJECT: a take never leaves its session because of a variable.
+		{Name: "project", Kind: kindString, Usage: "send the take of a standalone session to this project"},
+	},
+	run: func(ctx context.Context, c *call) (*output, error) {
+		id, err := oneArg(c, "recording:confirm", "recording id")
+		if err != nil {
+			return nil, err
+		}
+
+		res, err := c.svc.RecordingConfirm(
+			ctx, service.RecordingConfirmRequest{ID: id, ProjectID: c.args.str("project")})
+		if err != nil {
+			return nil, err
+		}
+
+		return &output{value: res, text: recordingLine(res)}, nil
+	},
+}
 
 var recordingListCmd = &spec{
 	name:    "recording:list",

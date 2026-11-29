@@ -49,7 +49,7 @@ func (r *recEnv) placedTake(t *testing.T) (project, id string) {
 
 	project, id = r.readyTake(t)
 
-	if _, err := r.svc.RecordingConfirm(personCtx(), service.RecordingRef{ID: id}); err != nil {
+	if _, err := r.svc.RecordingConfirm(personCtx(), service.RecordingConfirmRequest{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 
