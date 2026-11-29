@@ -90,10 +90,9 @@ func parseSoundOptions(action string, raw json.RawMessage) (soundOptions, error)
 		if te, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 			want := "text"
 
-			switch te.Type.Kind() {
-			case reflect.Bool:
+			if kind := te.Type.Kind(); kind == reflect.Bool {
 				want = "true or false"
-			case reflect.Int, reflect.Int64:
+			} else if kind != reflect.String {
 				want = "a whole number"
 			}
 
