@@ -48,6 +48,14 @@ func providerListText(r *service.ProviderListResult) string {
 		}
 
 		lines = append(lines, fmt.Sprintf("%s  %s  %s  %s", p.ID, p.Name, strings.Join(p.Capabilities, ","), conns))
+
+		for _, c := range p.ChatConnections {
+			lines = append(lines, "  chat: "+c.ID)
+		}
+
+		for _, c := range p.ChatRefused {
+			lines = append(lines, fmt.Sprintf("  no chat: %s (%s)", c.ID, c.Reason))
+		}
 	}
 
 	for i := range r.Prices {
@@ -124,20 +132,12 @@ func providerModelsText(r *service.ProviderModelsResult) string {
 		}
 
 		lines = append(lines, fmt.Sprintf("%s%s  %s", m.ID, name, price))
+		lines = append(lines, limitLines(m.Limits)...)
 	}
 
 	return strings.Join(lines, "\n")
 }
 
-var providerPriceCmd = &spec{
-	person:  true,
-	name:    "provider:price",
-		lines = append(lines, limitLines(m.Limits)...)
-	summary: "set or remove the price of a model (for a person in the app; the local token is refused)",
-	usage: []string{
-		"stuarty provider:price --provider <id> --model <id> --currency USD --price-in <micros> --price-out <micros>",
-	},
-	example: "stuarty provider:price --provider openai --model a-model --currency USD --price-in 2500000 --price-out 10000000",
 // limitLines says the limits a request with a model is checked against (SDD-016 section 5.6), one line for each kind
 // of file the model may make.
 func limitLines(l *provider.ModelLimits) []string {
@@ -189,6 +189,14 @@ func limitLines(l *provider.ModelLimits) []string {
 	return lines
 }
 
+var providerPriceCmd = &spec{
+	person:  true,
+	name:    "provider:price",
+	summary: "set or remove the price of a model (for a person in the app; the local token is refused)",
+	usage: []string{
+		"stuarty provider:price --provider <id> --model <id> --currency USD --price-in <micros> --price-out <micros>",
+	},
+	example: "stuarty provider:price --provider openai --model a-model --currency USD --price-in 2500000 --price-out 10000000",
 	write:   true,
 	flags: []flagDef{
 		{Name: "provider", Kind: kindString, Usage: "the provider id (required)"},

@@ -42,13 +42,18 @@ export function chatChoices(list: ProviderListResult): Choice[] {
 // ADR-0054). It lists the connections of the providers that can run a chat, reads the models of the one picked
 // and saves a profile that names the connection and the model: no program, no path. Sign in with ChatGPT is not
 // offered for a chat (D-164): the note says so, and the service refuses it as well.
+//
+// Reading the models asks the provider, so it is done when the person chooses a connection here or asks for them: a
+// connection that came picked from the Connections page is in the form and nothing is read for it.
 export default function ProviderChatSetup({
+	connection = null,
 	busy,
 	failure,
 	listProviders,
 	listModels,
 	onSave,
 }: {
+	connection?: string | null;
 	busy: boolean;
 	failure: Failure | null;
 	listProviders(): Promise<ProviderListResult>;
@@ -58,6 +63,10 @@ export default function ProviderChatSetup({
 	const t = useT();
 	const [choices, setChoices] = useState<Choice[] | null>(null);
 	const [connectionId, setConnectionId] = useState("");
+	// How many times the person asked for models; zero is a connection that came picked and was not read
+	const [attempt, setAttempt] = useState(0);
+	const [reading, setReading] = useState(false);
+	const [modelsFailed, setModelsFailed] = useState(false);
 	const [models, setModels] = useState<ModelView[]>([]);
 	const [model, setModel] = useState("");
 	const [name, setName] = useState("");
@@ -68,7 +77,11 @@ export default function ProviderChatSetup({
 		listProviders()
 			.then((list) => {
 				if (!alive) return;
-				setChoices(chatChoices(list));
+				const found = chatChoices(list);
+				setChoices(found);
+				if (found.some((c) => c.connectionId === connection)) {
+					setConnectionId(connection ?? "");
+				}
 			})
 			.catch(() => {
 				if (alive) setLoadFailed(true);
@@ -76,14 +89,19 @@ export default function ProviderChatSetup({
 		return () => {
 			alive = false;
 		};
-	}, [listProviders]);
+	}, [listProviders, connection]);
 
 	useEffect(() => {
-		if (connectionId === "") {
-			setModels([]);
+		// Nothing of another connection is shown or saved while the list of this one is read, or when it cannot be
+		setModels([]);
+		setModel("");
+		setModelsFailed(false);
+		if (connectionId === "" || attempt === 0) {
+			setReading(false);
 			return;
 		}
 		let alive = true;
+		setReading(true);
 		listModels(connectionId)
 			.then((r) => {
 				if (!alive) return;
@@ -92,12 +110,15 @@ export default function ProviderChatSetup({
 				setModel(usable[0]?.id ?? "");
 			})
 			.catch(() => {
-				if (alive) setModels([]);
+				if (alive) setModelsFailed(true);
+			})
+			.finally(() => {
+				if (alive) setReading(false);
 			});
 		return () => {
 			alive = false;
 		};
-	}, [connectionId, listModels]);
+	}, [connectionId, attempt, listModels]);
 
 	const submit = async (event: FormEvent): Promise<void> => {
 		event.preventDefault();
@@ -158,7 +179,10 @@ export default function ProviderChatSetup({
 							id="chat-provider-connection"
 							className={SELECT}
 							value={connectionId}
-							onChange={(event) => setConnectionId(event.target.value)}
+							onChange={(event) => {
+								setConnectionId(event.target.value);
+								setAttempt((n) => n + 1);
+							}}
 						>
 							<option value="">{t("ui.chat.provider_pick")}</option>
 							{choices.map((c) => (
@@ -185,6 +209,37 @@ export default function ProviderChatSetup({
 								</option>
 							))}
 						</select>
+						{reading && (
+							<p role="status" className="text-xs text-text-muted">
+								{t("ui.chat.provider_models_reading")}
+							</p>
+						)}
+						{modelsFailed && (
+							<Notice
+								tone="warning"
+								title={t("ui.chat.provider_models_failed")}
+							/>
+						)}
+						{connectionId !== "" && (attempt === 0 || modelsFailed) && (
+							<div className="flex flex-col items-start gap-1">
+								<p
+									id="chat-provider-read-note"
+									className="text-xs text-text-muted"
+								>
+									{t("ui.chat.provider_models_note")}
+								</p>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									aria-describedby="chat-provider-read-note"
+									onClick={() => setAttempt((n) => n + 1)}
+									data-testid="chat-provider-read-models"
+								>
+									{t("ui.chat.provider_models_read")}
+								</Button>
+							</div>
+						)}
 					</div>
 					<div className="flex flex-col gap-1">
 						<FieldLabel

@@ -28,6 +28,7 @@ export default function ProfileSetup({
 	profiles,
 	busy,
 	failure,
+	connection = null,
 	onSave,
 	onSaveProvider,
 	listProviders,
@@ -37,6 +38,8 @@ export default function ProfileSetup({
 	profiles: AgentProfileListResult;
 	busy: boolean;
 	failure: Failure | null;
+	// the connection the person picked on the Connections page
+	connection?: string | null;
 	onSave(name: string, command: string, args: string[]): Promise<boolean>;
 	onSaveProvider(
 		name: string,
@@ -105,6 +108,8 @@ export default function ProfileSetup({
 			)}
 			{profiles.can_write && (
 				<ProviderChatSetup
+					key={connection ?? ""}
+					connection={connection}
 					busy={busy}
 					failure={null}
 					listProviders={listProviders}

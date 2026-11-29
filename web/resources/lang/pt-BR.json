@@ -5244,6 +5244,7 @@
         "intro": "Converse com o Stuarty sobre um projeto por uma conexão que você já tem. Abrir o chat não inicia nada e não pede nada a um provedor: você define e aprova um orçamento antes de a primeira mensagem ser enviada.",
         "offered": "Conexões que podem rodar um chat",
         "none": "Nenhuma conexão pode rodar um chat ainda. Conecte a OpenAI ou a Anthropic com uma chave de API, ou o OpenRouter com a chave ou o login, abaixo.",
+        "none_network": "Um servidor compartilhado em rede não roda chat com um provedor conectado. Para usar um, abra o Stuarty na sua própria máquina.",
         "refused": "Não oferecidas para o chat",
         "open": "Abrir o chat"
       },
@@ -5730,6 +5731,10 @@
       "provider_way_key": "Ou usar uma chave de API da OpenAI, da Anthropic ou do OpenRouter",
       "provider_connection": "Conexão",
       "provider_pick": "Escolha uma conexão",
+      "provider_models_note": "Ler os modelos pede a lista ao provedor. Nenhuma mensagem é enviada e nada é cobrado.",
+      "provider_models_read": "Ler os modelos",
+      "provider_models_reading": "Lendo os modelos…",
+      "provider_models_failed": "Não foi possível ler os modelos desta conexão.",
       "provider_model": "Modelo",
       "provider_privacy_title": "Para onde vai a conversa",
       "provider_privacy": "As mensagens, e o que as ferramentas leem do projeto (nomes, notas, transcrições), são enviados ao provedor desta conexão. Uma publicação ou uma geração com custo continua esperando em Aprovações.",
@@ -7000,7 +7005,7 @@
       "standalone_badge": "Avulso"
     },
     "agent_failure": {
-      "connection_missing": "A conexão que este agente usa foi removida.",
+      "connection_missing": "Esta conexão foi removida, ou a credencial dela não pode ser lida. Conecte de novo.",
       "needs_sign_in": "Entre de novo nesta conta.",
       "provider_auth": "O provedor recusou a chave.",
       "rate_limited": "O provedor pediu para esperar.",

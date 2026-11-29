@@ -22,6 +22,12 @@ export interface ShellState {
 	chatOpen: boolean;
 	setChatOpen(open: boolean): void;
 	openChat(): void;
+	// the connection the person picked on the Connections page: the panel shows its setup with that connection in
+	// the form, even when an agent is already connected; null when the panel was opened in any other way
+	chatConnection: string | null;
+	// opens the panel on that setup; it starts no session and calls no provider
+	openChatFor(connectionId: string): void;
+	clearChatConnection(): void;
 	chatButton: RefObject<HTMLButtonElement | null>;
 }
 
@@ -82,8 +88,12 @@ function makeShellStore(
 		chat: initialChat,
 		inbox: initialInbox,
 		chatOpen: false,
-		setChatOpen: (open) => set({ chatOpen: open }),
+		chatConnection: null,
+		setChatOpen: (open) => set({ chatOpen: open, chatConnection: null }),
 		openChat: () => set({ chatOpen: true }),
+		openChatFor: (connectionId) =>
+			set({ chatOpen: true, chatConnection: connectionId }),
+		clearChatConnection: () => set({ chatConnection: null }),
 		chatButton,
 	}));
 }

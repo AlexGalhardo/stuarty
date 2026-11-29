@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -1035,5 +1036,114 @@ func TestProviderChat_ProviderListSaysWhyAConnectionIsNotOffered(t *testing.T) {
 	n := newProviderChat(t, true)
 	if got := n.refused(t); got[n.conn] != chat.ReasonLocalOnly || len(got) != 1 {
 		t.Errorf("a network server = %v, want local_only", got)
+	}
+}
+
+// Every reason the list gives is the one a profile over the same connection gets, whatever is in the vault and in
+// both modes, and a connection that a profile would be refused for its credential is never offered.
+func TestProviderChat_TheListAndTheRefusalGiveTheSameReason(t *testing.T) {
+	t.Parallel()
+
+	envelope := func(provider, access string, needs bool) []byte {
+		raw, err := json.Marshal(oauth.Envelope{
+			Format: oauth.EnvelopeFormat, Version: 1, Provider: provider, AccessToken: access, NeedsSignIn: needs,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return raw
+	}
+
+	expired, err := json.Marshal(oauth.Envelope{
+		Format: oauth.EnvelopeFormat, Version: 1, Provider: "openai", AccessToken: "tok-CANARY", ExpiresAtMs: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const gone = "gone"
+
+	cases := []struct {
+		name, kind, secret, want string
+	}{
+		{"a key", "openrouter", "", ""},
+		{"a sign-in that works", "openrouter", string(envelope("openrouter", "tok-CANARY", false)), ""},
+		{"a sign-in that was begun", "openrouter", string(envelope("openrouter", "", false)), chat.ReasonNeedsSignIn},
+		{
+			"a sign-in to do again", "openrouter", string(envelope("openrouter", "tok-CANARY", true)),
+			chat.ReasonNeedsSignIn,
+		},
+		{"a ChatGPT sign-in", "openai", string(envelope("openai", "tok-CANARY", false)), chat.ReasonSignInNotSupported},
+		{
+			"a ChatGPT sign-in to do again", "openai", string(envelope("openai", "tok-CANARY", true)),
+			chat.ReasonSignInNotSupported,
+		},
+		{"a ChatGPT sign-in that expired", "openai", string(expired), chat.ReasonSignInNotSupported},
+		{"a credential that is gone", "openrouter", gone, chat.ReasonConnectionMissing},
+	}
+
+	for _, network := range []bool{false, true} {
+		for _, c := range cases {
+			p := newProviderChatOf(t, network, c.kind)
+
+			switch c.secret {
+			case "":
+			case gone:
+				if err := os.Remove(filepath.Join(p.opts.Workspace, "vault.json")); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				if err := p.conns.UpdateSecret(context.Background(), p.conn, func([]byte) ([]byte, error) {
+					return []byte(c.secret), nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			want := c.want
+			if network {
+				want = chat.ReasonLocalOnly
+			}
+
+			if got := p.refused(t)[p.conn]; got != want {
+				t.Errorf("%s, network %v: the list says %q, want %q", c.name, network, got, want)
+			}
+
+			if offered := len(p.offered(t)) == 1; offered != (want == "") {
+				t.Errorf("%s, network %v: offered = %v", c.name, network, offered)
+			}
+
+			got := ""
+			if e, ok := errors.AsType[*service.Error](p.profile(t)); ok {
+				got, _ = e.Details["reason"].(string)
+			}
+
+			if got != want {
+				t.Errorf("%s, network %v: a profile is refused for %q, want %q", c.name, network, got, want)
+			}
+
+			if p.fake.calls() != 0 {
+				t.Errorf("%s: the provider was asked %d times", c.name, p.fake.calls())
+			}
+		}
+	}
+}
+
+// The lists of the connections a chat may and may not use belong to the workspace: a key limited to one project
+// reads neither, in both modes.
+func TestProviderChat_AProjectKeyDoesNotReadTheChatConnections(t *testing.T) {
+	t.Parallel()
+
+	for _, network := range []bool{false, true} {
+		p := newProviderChat(t, network)
+
+		limited := service.WithCaller(context.Background(), service.Caller{
+			Actor: "key:limited", Scopes: service.AllScopes, ProjectID: "prj_0123456789",
+		})
+
+		if res, err := p.svc.ProviderList(limited, service.ProviderListRequest{}); err == nil || res != nil {
+			t.Errorf("network %v: a key limited to one project read the connections: %+v", network, res)
+		}
 	}
 }

@@ -797,16 +797,19 @@ export function ProviderCard({
 
 // The card "Use in chat" (SDD-017 section 14, ADR-0054): the connections the service says a chat may run over, by the
 // label the person gave them, and the ones it refuses, each with the reason the service gives. The page decides
-// nothing: a ChatGPT sign-in or a server on a network is never in the first list. The button opens the chat panel
-// and its setup, which is where a budget is shown and approved; opening it starts no session and calls no provider.
+// nothing: a ChatGPT sign-in or a server on a network is never in the first list. The button of a connection opens
+// the setup of the chat panel with that connection in the form. It starts no session, approves no budget, saves
+// nothing and calls no provider: the person reads the models, saves the agent and sets a budget there. Only a person
+// may save an agent (SDD-017 section 3), so for any other session the buttons say so and do nothing.
 export function ChatCard({
 	providers,
 	onOpenChat,
 }: {
 	providers: ProviderView[];
-	onOpenChat?(): void;
+	onOpenChat?(connectionId: string): void;
 }): ReactNode {
 	const t = useT();
+	const { privileged, mode } = useSession();
 	const offered = chatChoices({ providers, prices: [] });
 	const refused = providers.flatMap((p) =>
 		(p.chat_refused ?? []).map((c) => ({
@@ -837,21 +840,55 @@ export function ChatCard({
 				</p>
 			</div>
 			{offered.length === 0 ? (
+				// On a server on a network no connection helps, so nothing to connect is suggested there.
 				<p className="text-sm" data-testid="connections-chat-none">
-					{t("ui.providers.chat.none")}
+					{t(
+						mode === "network"
+							? "ui.providers.chat.none_network"
+							: "ui.providers.chat.none",
+					)}
 				</p>
 			) : (
-				<ul
-					className="flex flex-col gap-1 text-sm"
-					aria-label={t("ui.providers.chat.offered")}
-					data-testid="connections-chat-offered"
-				>
-					{offered.map((c) => (
-						<li key={c.connectionId} data-connection={c.connectionId}>
-							<UntrustedText>{c.text}</UntrustedText>
-						</li>
-					))}
-				</ul>
+				<>
+					<ul
+						className="flex flex-col gap-2 text-sm"
+						aria-label={t("ui.providers.chat.offered")}
+						data-testid="connections-chat-offered"
+					>
+						{offered.map((c) => (
+							<li
+								key={c.connectionId}
+								data-connection={c.connectionId}
+								className="flex flex-wrap items-center justify-between gap-2"
+							>
+								<span
+									id={`chat-connection-${c.connectionId}`}
+									className="min-w-0 break-words"
+								>
+									<UntrustedText>{c.text}</UntrustedText>
+								</span>
+								{onOpenChat !== undefined && (
+									<Button
+										id={`chat-open-${c.connectionId}`}
+										type="button"
+										disabled={!privileged}
+										aria-labelledby={`chat-open-${c.connectionId} chat-connection-${c.connectionId}`}
+										aria-describedby={
+											privileged ? undefined : "chat-open-person-only"
+										}
+										onClick={() => onOpenChat(c.connectionId)}
+										data-testid="connections-open-chat"
+									>
+										{t("ui.providers.chat.open")}
+									</Button>
+								)}
+							</li>
+						))}
+					</ul>
+					{onOpenChat !== undefined && (
+						<PersonOnlyNote id="chat-open-person-only" />
+					)}
+				</>
 			)}
 			{refused.length > 0 && (
 				<div
@@ -872,17 +909,6 @@ export function ChatCard({
 					</ul>
 				</div>
 			)}
-			{onOpenChat !== undefined && offered.length > 0 && (
-				<div>
-					<Button
-						type="button"
-						onClick={onOpenChat}
-						data-testid="connections-open-chat"
-					>
-						{t("ui.providers.chat.open")}
-					</Button>
-				</div>
-			)}
 		</section>
 	);
 }
@@ -901,7 +927,7 @@ export default function ProviderCards({
 	signIns?: ProviderSignIn[];
 	cost: CostSummary | null;
 	onChanged(): void;
-	onOpenChat?(): void;
+	onOpenChat?(connectionId: string): void;
 }): ReactNode {
 	const t = useT();
 	const [filter, setFilter] = useState<"all" | (typeof CAPABILITIES)[number]>(

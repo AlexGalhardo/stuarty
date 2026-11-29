@@ -575,6 +575,9 @@ const chatMessages = {
 	"ui.providers.chat.intro": "Opening the chat starts nothing.",
 	"ui.providers.chat.offered": "Connections that can run a chat",
 	"ui.providers.chat.none": "No connection can run a chat yet.",
+	"ui.providers.chat.none_network":
+		"A server on a network runs no provider chat.",
+	"ui.session.person_only.local": "Only a person in the app can do this.",
 	"ui.providers.chat.refused": "Not offered for a chat",
 	"ui.providers.chat.open": "Open the chat",
 	"ui.agent_failure.sign_in_not_supported":
@@ -583,10 +586,19 @@ const chatMessages = {
 		"A chat on a connected provider is offered only when Stuarty runs on your own machine.",
 };
 
-function chatCard(providers: ProviderView[], open?: () => void): string {
+function chatCard(
+	providers: ProviderView[],
+	open?: (connectionId: string) => void,
+	session: { privileged: boolean; mode: "local" | "network" } = {
+		privileged: true,
+		mode: "local",
+	},
+): string {
 	return renderToString(
 		<I18nProvider messages={chatMessages} locale="en" locales={["en"]}>
-			<ChatCard providers={providers} onOpenChat={open} />
+			<SessionProvider session={session}>
+				<ChatCard providers={providers} onOpenChat={open} />
+			</SessionProvider>
 		</I18nProvider>,
 	);
 }
@@ -643,6 +655,48 @@ describe("the card that uses a connection in chat", () => {
 		]);
 		expect(html).toContain("only when Stuarty runs on your own machine");
 		expect(html).not.toContain("connections-open-chat");
+	});
+
+	test("each connection has its own button, named by the connection it opens", () => {
+		const html = chatCard(
+			[
+				{
+					...provider,
+					chat_connections: [
+						{ id: "con_1", label: "Work key" },
+						{ id: "con_2", label: "Home key" },
+					],
+				},
+			],
+			() => undefined,
+		);
+		expect(html.match(/data-testid="connections-open-chat"/g)).toHaveLength(2);
+		for (const id of ["con_1", "con_2"]) {
+			expect(html).toContain(
+				`aria-labelledby="chat-open-${id} chat-connection-${id}"`,
+			);
+		}
+		expect(html).not.toContain("disabled=");
+	});
+
+	test("a session that is not a person's sees the buttons off, with the reason", () => {
+		const html = chatCard(
+			[{ ...provider, chat_connections: [{ id: "con_1", label: "Key" }] }],
+			() => undefined,
+			{ privileged: false, mode: "local" },
+		);
+		expect(html).toContain("disabled=");
+		expect(html).toContain('aria-describedby="chat-open-person-only"');
+		expect(html).toContain('id="chat-open-person-only"');
+	});
+
+	test("a server on a network with no connection suggests nothing to connect", () => {
+		const html = chatCard([provider], () => undefined, {
+			privileged: true,
+			mode: "network",
+		});
+		expect(html).toContain("A server on a network runs no provider chat.");
+		expect(html).not.toContain("No connection can run a chat yet.");
 	});
 
 	test("the label of a connection is text, never markup", () => {
