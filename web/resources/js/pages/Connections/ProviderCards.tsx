@@ -872,11 +872,10 @@ export function ChatCard({
 					</ul>
 				</div>
 			)}
-			{onOpenChat !== undefined && (
+			{onOpenChat !== undefined && offered.length > 0 && (
 				<div>
 					<Button
 						type="button"
-						variant={offered.length > 0 ? "default" : "outline"}
 						onClick={onOpenChat}
 						data-testid="connections-open-chat"
 					>

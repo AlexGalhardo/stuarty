@@ -321,6 +321,65 @@ test.describe("provider sign-in @chromium-only", () => {
 		}
 	});
 
+	test("a ChatGPT sign-in is not offered for a chat, and the card of the chat says why (D-164)", async ({
+		page,
+		request,
+	}) => {
+		const fake = await fakeProvider();
+		try {
+			await signInAsPerson(page);
+			await page.goto("/connections");
+			await page
+				.locator('[data-provider="openai"]')
+				.getByRole("button", { name: "Sign in with ChatGPT" })
+				.click();
+			await expect(page.locator("[data-signed-in]")).toContainText(
+				"creator@example.test",
+			);
+			await page.getByRole("link", { name: "Back to the connections" }).click();
+
+			const card = page.getByTestId("connections-chat");
+			const refused = card.getByTestId("connections-chat-refused");
+			await expect(refused).toContainText("ChatGPT");
+			await expect(refused).toContainText(
+				"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+			);
+			await expect(card.getByTestId("connections-chat-offered")).toHaveCount(0);
+
+			// The service says the same, and refuses a profile over the sign-in as well as a session.
+			const api = await caller(request);
+			const list = (await api("GET", "/providers")) as {
+				providers: {
+					id: string;
+					chat_connections: { id: string }[];
+					chat_refused: { id: string; label: string; reason: string }[];
+				}[];
+			};
+			const openai = list.providers.find((p) => p.id === "openai");
+			expect(openai?.chat_connections).toEqual([]);
+			const [signIn] = (openai?.chat_refused ?? []).filter(
+				(c) => c.label === "ChatGPT",
+			);
+			expect(signIn?.reason).toBe("sign_in_not_supported");
+			const profile = await page.request.put(
+				"/api/v1/agents/profiles/e2e-chatgpt",
+				{
+					data: { connection_id: signIn?.id, model: "e2e-plan-model" },
+					headers: {
+						"Content-Type": "application/json",
+						"Sec-Fetch-Site": "same-origin",
+					},
+				},
+			);
+			expect(profile.ok()).toBe(false);
+			expect(await profile.text()).toContain("sign_in_not_supported");
+			await expect(page.locator("body")).not.toContainText(ACCESS_TOKEN);
+		} finally {
+			await removeConnections(page, request, "openai", "ChatGPT");
+			await fake.close();
+		}
+	});
+
 	test("sign in with OpenRouter makes a key that is only in the vault", async ({
 		page,
 		request,
