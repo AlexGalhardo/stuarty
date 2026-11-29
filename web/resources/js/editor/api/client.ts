@@ -102,6 +102,7 @@ import type {
 	PublishValidateResult,
 	Recording,
 	RecordingListResult,
+	RecordingMarkKind,
 	RecordingProposalDecideResult,
 	RecordingSourcesResult,
 	RecordingStartRequest,
@@ -453,6 +454,12 @@ export interface ApiClient {
 	confirmRecording(id: string): Promise<Recording>;
 	dismissRecording(id: string): Promise<Recording>;
 	placeRecording(id: string): Promise<EditResult>;
+	// A mark on a take that runs or is ready (SDD-025 section 19.2): the position is the clock the person read.
+	markRecording(
+		id: string,
+		kind: RecordingMarkKind,
+		atMs: number,
+	): Promise<Recording>;
 	// One yes or no for every range of a proposal; the accepted ones are one undoable batch (SDD-025 section 19.5).
 	decideRecordingProposal(
 		id: string,
@@ -1231,6 +1238,13 @@ export function createClient(
 				`/recordings/${encodeURIComponent(id)}/finish`,
 				EDIT_TIMEOUT_MS,
 				request,
+			),
+		markRecording: (id, kind, atMs) =>
+			call(
+				"POST",
+				`/recordings/${encodeURIComponent(id)}/marks`,
+				EDIT_TIMEOUT_MS,
+				{ kind, at_ms: atMs },
 			),
 		decideRecordingProposal: (id, proposalId, accept) =>
 			call(

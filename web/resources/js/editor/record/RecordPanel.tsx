@@ -40,14 +40,32 @@ export default function RecordPanel({
 	flow,
 	onClose,
 	studio = false,
+	studioLive,
+	setupExtras,
+	reviewExtra,
 }: {
 	flow: RecordFlow;
 	onClose: () => void;
 	studio?: boolean;
+	// The page of the studio draws the clock, the levels, the marks and the limits of a recording that runs; the
+	// controls and the notices below stay this panel's.
+	studioLive?: ReactNode;
+	// What the studio adds to the setup, above the Start button (a check of the microphone and of the camera).
+	setupExtras?: (kind: "native" | "browser") => ReactNode;
+	// What the studio adds to the review of a take: where it goes and what it holds (frame 24d).
+	reviewExtra?: ReactNode;
 }): ReactNode {
 	return (
 		<div className="flex flex-col gap-3" data-record-step={flow.view.step}>
-			<Step view={flow.view} flow={flow} onClose={onClose} studio={studio} />
+			<Step
+				view={flow.view}
+				flow={flow}
+				onClose={onClose}
+				studio={studio}
+				studioLive={studioLive}
+				setupExtras={setupExtras}
+				reviewExtra={reviewExtra}
+			/>
 			<FailureNote failure={flow.failure as Failure | null} />
 		</div>
 	);
@@ -58,11 +76,17 @@ function Step({
 	flow,
 	onClose,
 	studio,
+	studioLive,
+	setupExtras,
+	reviewExtra,
 }: {
 	view: RecordView;
 	flow: RecordFlow;
 	onClose: () => void;
 	studio: boolean;
+	studioLive: ReactNode;
+	setupExtras: ((kind: "native" | "browser") => ReactNode) | undefined;
+	reviewExtra: ReactNode;
 }): ReactNode {
 	const t = useT();
 	const locale = useLocale();
@@ -99,6 +123,7 @@ function Step({
 					)}
 					<Picker
 						sources={view.sources}
+						extras={setupExtras?.("native")}
 						busy={flow.busy}
 						onStart={(kind, id, name, fps, extras) =>
 							void flow.start(kind, id, name, fps, extras)
@@ -116,6 +141,7 @@ function Step({
 					)}
 					<BrowserPicker
 						capability={view.capability}
+						extras={setupExtras?.("browser")}
 						busy={flow.busy}
 						onStart={(choice) => void flow.startBrowser(choice)}
 						onClose={onClose}
@@ -127,6 +153,7 @@ function Step({
 				<BrowserLive
 					state={view.state}
 					busy={flow.busy}
+					header={studioLive}
 					onStop={() => void flow.stopBrowser()}
 					onPause={studio ? flow.toggleBrowserPause : undefined}
 					onCancel={studio ? flow.cancelBrowser : undefined}
@@ -167,26 +194,30 @@ function Step({
 		case "recording":
 			return (
 				<>
-					<p
-						className="flex items-center gap-2 text-sm font-medium"
-						role="status"
-					>
-						<span
-							aria-hidden="true"
-							className="size-2.5 rounded-full bg-destructive"
-						/>
-						{view.recording.state === "finishing"
-							? t("ui.editor.record.finishing")
-							: view.recording.state === "paused"
-								? t("ui.editor.record.paused")
-								: t("ui.editor.record.recording")}
-						<span data-record-clock="" className="tabular-nums">
-							{t("ui.editor.record.elapsed", {
-								time: formatClock(view.recording.duration_ms),
-							})}
-						</span>
-					</p>
-					<Meters recording={view.recording} />
+					{studioLive ?? (
+						<>
+							<p
+								className="flex items-center gap-2 text-sm font-medium"
+								role="status"
+							>
+								<span
+									aria-hidden="true"
+									className="size-2.5 rounded-full bg-destructive"
+								/>
+								{view.recording.state === "finishing"
+									? t("ui.editor.record.finishing")
+									: view.recording.state === "paused"
+										? t("ui.editor.record.paused")
+										: t("ui.editor.record.recording")}
+								<span data-record-clock="" className="tabular-nums">
+									{t("ui.editor.record.elapsed", {
+										time: formatClock(view.recording.duration_ms),
+									})}
+								</span>
+							</p>
+							<Meters recording={view.recording} />
+						</>
+					)}
 					<div className="flex flex-wrap gap-2">
 						{view.recording.state === "paused" ? (
 							<Button
@@ -240,6 +271,7 @@ function Step({
 					<h3 className="text-sm font-medium">
 						{t("ui.editor.record.review_title")}
 					</h3>
+					{reviewExtra}
 					<p className="text-sm tabular-nums">
 						{t("ui.editor.record.review_length", {
 							time: formatClock(view.recording.duration_ms),
@@ -665,11 +697,13 @@ interface Choice {
 // person starts, and, when it cannot record here, why, with Start disabled.
 function BrowserPicker({
 	capability,
+	extras,
 	busy,
 	onStart,
 	onClose,
 }: {
 	capability: Capability;
+	extras?: ReactNode;
 	busy: boolean;
 	onStart: (choice: CaptureChoice) => void;
 	onClose: () => void;
@@ -773,6 +807,7 @@ function BrowserPicker({
 					</p>
 				)}
 			</fieldset>
+			{extras}
 			<Button type="submit" disabled={busy} data-record-start="">
 				{busy ? t("ui.editor.record.starting") : t("ui.editor.record.start")}
 			</Button>
@@ -785,12 +820,15 @@ function BrowserPicker({
 function BrowserLive({
 	state,
 	busy,
+	header,
 	onStop,
 	onPause,
 	onCancel,
 }: {
 	state: RecorderState;
 	busy: boolean;
+	// the studio draws the clock and the status itself (frame 24c) and passes them here
+	header?: ReactNode;
 	onStop: () => void;
 	onPause?: () => void;
 	onCancel?: () => Promise<void>;
@@ -817,26 +855,28 @@ function BrowserLive({
 	const paused = state.phase === "paused";
 	return (
 		<>
-			<p
-				className="flex items-center gap-2 text-sm font-medium"
-				role="status"
-				data-record-browser-live={state.phase}
-			>
-				<span
-					aria-hidden="true"
-					className="size-2.5 rounded-full bg-destructive"
-				/>
-				{recording
-					? t("ui.editor.record.recording")
-					: paused
-						? t("ui.editor.record.paused")
-						: t("ui.editor.record.finishing")}
-				<span data-record-clock="" className="tabular-nums">
-					{t("ui.editor.record.elapsed", {
-						time: formatClock(state.elapsedMs),
-					})}
-				</span>
-			</p>
+			{header ?? (
+				<p
+					className="flex items-center gap-2 text-sm font-medium"
+					role="status"
+					data-record-browser-live={state.phase}
+				>
+					<span
+						aria-hidden="true"
+						className="size-2.5 rounded-full bg-destructive"
+					/>
+					{recording
+						? t("ui.editor.record.recording")
+						: paused
+							? t("ui.editor.record.paused")
+							: t("ui.editor.record.finishing")}
+					<span data-record-clock="" className="tabular-nums">
+						{t("ui.editor.record.elapsed", {
+							time: formatClock(state.elapsedMs),
+						})}
+					</span>
+				</p>
+			)}
 			<p
 				className="text-xs text-muted-foreground"
 				data-record-browser-shared=""
@@ -946,10 +986,12 @@ function Meters({ recording }: { recording: Recording }): ReactNode {
 
 function Picker({
 	sources,
+	extras: addition,
 	busy,
 	onStart,
 }: {
 	sources: RecordingSourcesResult;
+	extras?: ReactNode;
 	busy: boolean;
 	onStart: (
 		kind: "display" | "window",
@@ -1124,6 +1166,7 @@ function Picker({
 					{t("ui.editor.record.events_note")}
 				</p>
 			</fieldset>
+			{addition}
 			<Button
 				type="submit"
 				disabled={busy || chosen === undefined}

@@ -57,6 +57,8 @@ export interface RecordFlow {
 	remove(id?: string): Promise<void>;
 	openTake?(id: string): Promise<void>;
 	toggleBrowserPause?(): void;
+	// the microphone of the recording this tab makes, for a level meter (display only)
+	browserMicrophone?(): MediaStream | null;
 	cancelBrowser?(): Promise<void>;
 	place(): Promise<void>;
 	// back to the picker, to record again
@@ -317,6 +319,7 @@ export function useRecordFlow(
 			}
 		},
 		toggleBrowserPause: () => browser.current?.togglePause(),
+		browserMicrophone: () => browser.current?.microphone() ?? null,
 		cancelBrowser: async () => {
 			const own = browser.current;
 			if (own === null) return;

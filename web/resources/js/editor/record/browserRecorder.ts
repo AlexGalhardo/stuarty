@@ -75,6 +75,8 @@ export interface BrowserRecording {
 	togglePause(): void;
 	cancel(): Promise<void>;
 	state(): RecorderState;
+	// The microphone stream the browser gave, for a level meter that is drawn and never stored; null when none.
+	microphone(): MediaStream | null;
 }
 
 // A stream the browser gave: its tracks are stopped when the recording ends, which turns off the indicators of
@@ -294,6 +296,7 @@ export async function startBrowserRecording(
 		return {
 			recordingId: begun.recording_id,
 			state: () => current,
+			microphone: () => micStream,
 			togglePause: () => {
 				if (phase === "recording") {
 					pausedAt = performance.now();

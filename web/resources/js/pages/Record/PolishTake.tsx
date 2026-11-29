@@ -31,6 +31,27 @@ export interface TakeStyle {
 
 const COLORS = ["#111827", "#233459", "#F1F5F9"];
 
+// A drawing of where the screen and the camera go in each layout, only to tell the tiles apart.
+function LayoutGlyph({ layout }: { layout: Layout }): ReactNode {
+	return (
+		<svg
+			viewBox="0 0 48 30"
+			className="h-8 w-12 text-text-muted"
+			aria-hidden="true"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+		>
+			<rect x="1" y="1" width="46" height="28" rx="2" />
+			{layout === "pip" && <circle cx="38" cy="21" r="5" fill="currentColor" />}
+			{layout === "split" && <line x1="24" y1="1" x2="24" y2="29" />}
+			{layout === "camera_focus" && (
+				<rect x="12" y="6" width="24" height="18" rx="2" fill="currentColor" />
+			)}
+		</svg>
+	);
+}
+
 export function StyleControls({
 	value,
 	onChange,
@@ -43,25 +64,36 @@ export function StyleControls({
 	return (
 		<fieldset className="grid gap-3">
 			<legend className="mb-3 font-semibold">{t("ui.record.style")}</legend>
-			<label className="grid gap-1 text-sm">
-				{t("ui.record.layout")}
-				<select
-					className={field}
-					value={value.layout}
-					onChange={(event) => {
-						const next = LAYOUTS.find(
-							(layout) => layout === event.target.value,
-						);
-						if (next !== undefined) onChange({ ...value, layout: next });
-					}}
-				>
+			<div
+				role="radiogroup"
+				aria-label={t("ui.record.layout")}
+				className="grid gap-1 text-sm"
+			>
+				<span aria-hidden="true">{t("ui.record.layout")}</span>
+				<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
 					{LAYOUTS.map((layout) => (
-						<option key={layout} value={layout}>
+						<label
+							key={layout}
+							className={`flex cursor-pointer flex-col items-center gap-1 rounded-md border p-2 text-center text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+								value.layout === layout
+									? "border-accent bg-accent-soft"
+									: "border-border"
+							}`}
+						>
+							<input
+								type="radio"
+								name="record-layout"
+								value={layout}
+								className="sr-only"
+								checked={value.layout === layout}
+								onChange={() => onChange({ ...value, layout })}
+							/>
+							<LayoutGlyph layout={layout} />
 							{t(`ui.record.layouts.${layout}`)}
-						</option>
+						</label>
 					))}
-				</select>
-			</label>
+				</div>
+			</div>
 			{(value.layout === "pip" || value.layout === "camera_focus") && (
 				<label className="grid gap-1 text-sm">
 					{t("ui.record.camera_position")}
