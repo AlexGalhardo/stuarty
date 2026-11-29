@@ -371,7 +371,7 @@ The core's codes are in SDD-002 §A.8. The service adds:
 | `E_NOT_FOUND` | also used by the service for unknown projects, jobs, templates | no |
 | `E_METHOD_NOT_ALLOWED` | HTTP only: the route does not answer that method; `OPTIONS` is always refused (no CORS, SDD-007 §3.6) | no |
 | `E_CONNECTION_NOT_FOUND` | the connection does not exist or was removed (SDD-014 §7) | no |
-| `E_CONNECTION_DESTINATION` | a request through a connection is for a host or a scheme it does not allow (SDD-014 §6) | no |
+| `E_CONNECTION_DESTINATION` | a request through a connection is for a host or a scheme it does not allow (SDD-014 §6); a generated file on a host the connection does not list has `details.reason` `media_host` and `details.host` (SDD-016 §2.5) | no |
 | `E_VAULT_LOCKED` | the vault cannot be opened: master key missing, wrong or not storable; `details.reason` (SDD-014 §4) | no |
 | `E_LOCKED` | the studio is locked: an account exists and nobody is signed in, so the data key is not in memory and nothing of the user's content can be read or written; `details.reason` is `locked`; the message says "unlock Stuarty with your password" (ADR-0052, SDD-007 §3.9) | no |
 | `E_PRIVILEGED_SESSION` | the operation is for a person in a privileged browser session; the caller is the local token, a key or an agent surface (SDD-015 §4) | no |
