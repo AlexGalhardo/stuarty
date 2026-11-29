@@ -43,6 +43,11 @@ func run(m *testing.M) int {
 		return 1
 	}
 
+	if err := endChildrenWithTheTests(); err != nil {
+		fmt.Fprintln(os.Stderr, "agenthost tests:", err)
+		return 1
+	}
+
 	return m.Run()
 }
 

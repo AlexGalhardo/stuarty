@@ -35,8 +35,8 @@ type jobKiller struct {
 	job windows.Handle
 }
 
-// The steps of attach, as variables so that a test can make each one fail. Nothing but a test
-// assigns them.
+// The steps of attach, as variables so that a test can look between them or make one fail. Nothing but
+// a test that does not run in parallel assigns them.
 var (
 	createJob = func() (windows.Handle, error) { return windows.CreateJobObject(nil, nil) }
 	limitJob  = setKillOnClose
@@ -45,8 +45,8 @@ var (
 )
 
 // attach puts the suspended child in a job object that kills its members when the handle closes, and
-// lets it run. After an error the child has run nothing and is still suspended, and the caller kills
-// it.
+// lets it run. After an error the child may be suspended, running (another program resumed it) or ended
+// already, so the caller kills it and waits for it.
 func attach(cmd *exec.Cmd) (treeKiller, error) {
 	job, err := createJob()
 	if err != nil {
