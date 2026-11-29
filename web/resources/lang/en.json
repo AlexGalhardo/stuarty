@@ -4795,7 +4795,8 @@
       "secret_set": "Credential stored",
       "secret_missing": "No credential: connect it again",
       "test_ok": "The destination answered {status}.",
-      "test_failed": "The destination did not answer well (status {status})."
+      "test_failed": "The destination did not answer well (status {status}).",
+      "test_not_checked": "The key is saved and was not checked: this provider has no check that costs nothing. The first generation checks it."
     },
     "webhooks": {
       "title": "Webhooks",
@@ -5058,12 +5059,14 @@
       "status_connected": "Connected",
       "status_none": "Not connected",
       "connect_title": "Connect {provider} with an API key",
+      "connect_action": "Connect with an API key",
+      "connect_intro": "Copy the key from the provider and paste it here. Nothing is generated or charged now.",
       "connect_name": "Name for this connection",
       "connect_address": "Base address of the API",
       "connect_key": "API key",
       "connect_hint": "Stored encrypted on this machine. It is never shown again and no agent can read it.",
       "connect_hosts": "Hosts of the generated files",
-      "connect_hosts_help": "Stuarty fetches a generated file only from a host listed here, without your key. Add the host a result names when the provider documents none.",
+      "connect_hosts_help": "Stuarty fetches a generated file only from a host listed here, without your key. When a generation stops at another host, the error names it: check that it belongs to the provider, connect again with it here, and remove the old connection.",
       "connect_hosts_ph": "files.example.com, cdn.example.com",
       "key_hint": {
         "higgsfield": "Paste the key id and the key secret joined by a colon, as id:secret. Stored encrypted on this machine; no agent can read it."
@@ -6385,6 +6388,9 @@
           "unsupported_size": "The selected video encoder does not support this project's resolution or frame rate.",
           "webp_unavailable": "WebP export is unavailable because FFmpeg lacks the libwebp encoder."
         },
+        "E_CONNECTION_DESTINATION": {
+          "media_host": "The generated file is at {host}, a host the connection does not list."
+        },
         "E_NO_ENCODER": {
           "codec_unavailable": "No supported encoder for the requested codec works on this machine."
         },
@@ -6499,6 +6505,9 @@
           "size_limit": "Export a shorter project or raise STUARTY_MAX_EXPORT_BYTES.",
           "unsupported_size": "Try another resolution, frame rate, or codec, or run \"stuarty doctor\".",
           "webp_unavailable": "Export as PNG or JPEG, or install an FFmpeg build with libwebp."
+        },
+        "E_CONNECTION_DESTINATION": {
+          "media_host": "Check that the host belongs to the provider. Then connect the provider again on the Connections page with that host in Hosts of the generated files, and remove the old connection."
         },
         "E_AGENT_UNAVAILABLE": {
           "sign_in_required": "Open the agent and sign in, then try connecting again.",

@@ -97,6 +97,7 @@ function buildParams(
 		"id",
 		"scope",
 		"currency",
+		"host",
 	] as const;
 	for (const name of fields) {
 		const val = str(details[name]);

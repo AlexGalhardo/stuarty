@@ -162,11 +162,16 @@ test.describe("Native media providers", () => {
 			await expect(openai).toBeVisible();
 
 			// Connect with the pair the card asks for: the key never shows again.
-			await expect(higgsfield).toContainText("id:secret");
-			await higgsfield.getByLabel("Name for this connection").fill(label);
-			await higgsfield.getByLabel("Base address of the API").fill(fake.url);
-			await higgsfield.getByLabel("API key").fill(`${KEY_ID}:${KEY_SECRET}`);
-			await higgsfield.getByRole("button", { name: "Save the key" }).click();
+			await higgsfield
+				.getByRole("button", { name: "Connect with an API key Higgsfield" })
+				.click();
+			const form = page.getByRole("dialog");
+			await expect(form).toContainText("id:secret");
+			await form.getByLabel("Name for this connection").fill(label);
+			await form.getByLabel("Base address of the API").fill(fake.url);
+			await form.getByLabel("API key").fill(`${KEY_ID}:${KEY_SECRET}`);
+			await form.getByRole("button", { name: "Save the key" }).click();
+			await expect(form).toHaveCount(0);
 			const connection = higgsfield
 				.locator("[data-provider-connection]")
 				.filter({ hasText: label });
@@ -179,6 +184,12 @@ test.describe("Native media providers", () => {
 				}
 			).connections.find((c) => c.label === label)?.id;
 			if (!connectionId) throw new Error("The connection was not made");
+
+			// Higgsfield has no check that costs nothing: the page does not say that it answered.
+			await connection.getByRole("button", { name: "Check the key" }).click();
+			await expect(connection.locator("[data-provider-status]")).toContainText(
+				"was not checked",
+			);
 
 			// The price of a video model is per second; the product ships none.
 			await connection.getByRole("button", { name: "Show the models" }).click();
@@ -246,9 +257,78 @@ test.describe("Native media providers", () => {
 			const asset = media.assets.find((a) => a.kind === "video");
 			if (!asset) throw new Error("The project did not receive the video");
 			expect(asset.state).toBe("ready");
+			const library = (await api("GET", "/assets?origin=generated")) as {
+				assets: { name: string; hash: string }[];
+			};
+			const stored = library.assets.find((a) => a.name === asset.name);
+			if (!stored) throw new Error("The library did not receive the video");
+			expect(
+				await api("GET", `/assets/${encodeURIComponent(stored.hash)}`),
+			).toMatchObject({
+				origin: {
+					kind: "generated",
+					provider: "higgsfield",
+					model: VIDEO_MODEL,
+					prompt: "A paper boat crossing a puddle at dawn",
+					cost_micros: 350_000,
+				},
+			});
 		} finally {
 			await fake.close();
 			if (connectionId) await api("DELETE", `/connections/${connectionId}`);
 		}
 	});
+
+	for (const theme of ["light", "dark"] as const) {
+		test(`on a phone, in Portuguese and the ${theme} theme, the keyboard filters and connects`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width: 375, height: 740 });
+			await page.addInitScript((value) => {
+				localStorage.setItem("vv.lang", "pt-BR");
+				localStorage.setItem("theme", value);
+			}, theme);
+			await page.goto("/connections");
+			await expect(page.locator("html.dark")).toHaveCount(
+				theme === "dark" ? 1 : 0,
+			);
+
+			await page.locator('[data-provider-filter="voice"]').focus();
+			await page.keyboard.press("Enter");
+			await expect(page.locator('[data-provider="elevenlabs"]')).toBeVisible();
+			await expect(page.locator('[data-provider="fal"]')).toHaveCount(0);
+			await page.locator('[data-provider-filter="image"]').focus();
+			await page.keyboard.press("Space");
+
+			const open = page.locator('[data-provider-connect="fal"]');
+			await open.focus();
+			await page.keyboard.press("Enter");
+			const form = page.getByRole("dialog", {
+				name: "Conectar fal.ai com uma chave de API",
+			});
+			const key = form.getByLabel("Chave de API");
+			await expect(
+				form.getByLabel("Endereços dos arquivos gerados"),
+			).toHaveValue("v3.fal.media, fal.media");
+			await expect(
+				form.getByRole("button", { name: "Guardar a chave" }),
+			).toBeDisabled();
+			await key.fill("typed-and-not-saved");
+			await expect(
+				form.getByRole("button", { name: "Guardar a chave" }),
+			).toBeEnabled();
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth <= window.innerWidth,
+				),
+			).toBe(true);
+
+			// Escape closes the dialog, the focus goes back to its button, and the key that was typed is gone.
+			await page.keyboard.press("Escape");
+			await expect(form).toHaveCount(0);
+			await expect(open).toBeFocused();
+			await page.keyboard.press("Enter");
+			await expect(key).toHaveValue("");
+		});
+	}
 });

@@ -733,6 +733,7 @@ export function GenerateDialog({
 									code: job.error.code,
 									message: job.error.message,
 									hint: job.error.hint,
+									details: job.error.details,
 								}}
 							/>
 						)}

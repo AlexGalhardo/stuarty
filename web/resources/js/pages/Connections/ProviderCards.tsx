@@ -6,6 +6,13 @@ import { SectionTitle } from "@/components/SectionTitle";
 import { StatusBadge } from "@/components/StatusBadge";
 import UntrustedText from "@/components/UntrustedText";
 import { Button } from "@/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 import { useLocale, useT } from "@/lib/i18n";
@@ -25,6 +32,7 @@ import type {
 	ProviderSignIn,
 	ProviderView,
 } from "../../editor/api/types";
+import { testResultText } from "./testResult";
 
 const LABEL_MAX = 60;
 
@@ -343,11 +351,7 @@ function ProviderConnection({
 		setFailure(null);
 		try {
 			const result = await api().testConnection(connection.id);
-			setStatus(
-				result.ok
-					? t("ui.connections.test_ok", { status: String(result.status) })
-					: t("ui.connections.test_failed", { status: String(result.status) }),
-			);
+			setStatus(testResultText(t, result));
 			onChanged();
 		} catch (error) {
 			setFailure(failureOf(error));
@@ -496,8 +500,156 @@ function ProviderConnection({
 	);
 }
 
-// One card for one provider: where to find the key, the form that connects it, and the connections
-// that exist. The key goes to the server in the form and is never shown again.
+// The form that connects a provider. The key goes to the server in the form and is never shown again.
+export function ConnectForm({
+	provider,
+	onConnected,
+}: {
+	provider: ProviderView;
+	onConnected(): void;
+}): ReactNode {
+	const t = useT();
+	const [label, setLabel] = useState(provider.name);
+	const [endpoint, setEndpoint] = useState(provider.default_endpoint);
+	// The hosts the documentation of the provider names for the files it makes; the person may add the one a
+	// result names when the documentation names none (SDD-016 section 2.5).
+	const [hosts, setHosts] = useState((provider.media_hosts ?? []).join(", "));
+	const [secret, setSecret] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [failure, setFailure] = useState<Failure | null>(null);
+
+	async function connect(event: FormEvent<HTMLFormElement>): Promise<void> {
+		event.preventDefault();
+		setBusy(true);
+		setFailure(null);
+		try {
+			await api().createConnection({
+				kind: provider.id,
+				label: label.trim(),
+				endpoint: endpoint.trim(),
+				...(makesMedia(provider) ? { hosts: splitHosts(hosts) } : {}),
+				accepts: ["text"],
+				secret,
+			});
+			onConnected();
+		} catch (error) {
+			setFailure(failureOf(error));
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<form
+			onSubmit={(event) => void connect(event)}
+			className="flex flex-col gap-3"
+		>
+			<div className="flex flex-col gap-1">
+				<FieldLabel
+					htmlFor={`provider-label-${provider.id}`}
+					label={t("ui.providers.connect_name")}
+					help={t("ui.help.g4.prov_label_help")}
+				/>
+				<Input
+					id={`provider-label-${provider.id}`}
+					required
+					maxLength={LABEL_MAX}
+					autoComplete="off"
+					placeholder={t("ui.help.g4.prov_label_ph")}
+					value={label}
+					onChange={(event) => setLabel(event.target.value)}
+				/>
+			</div>
+			<div className="flex flex-col gap-1">
+				<FieldLabel
+					htmlFor={`provider-endpoint-${provider.id}`}
+					label={t("ui.providers.connect_address")}
+					help={t("ui.help.g4.prov_endpoint_help")}
+				/>
+				<Input
+					id={`provider-endpoint-${provider.id}`}
+					required
+					type="url"
+					autoComplete="off"
+					placeholder={t("ui.help.g4.prov_endpoint_ph")}
+					value={endpoint}
+					onChange={(event) => setEndpoint(event.target.value)}
+				/>
+			</div>
+			{makesMedia(provider) && (
+				<div className="flex flex-col gap-1">
+					<FieldLabel
+						htmlFor={`provider-hosts-${provider.id}`}
+						label={t("ui.providers.connect_hosts")}
+						help={t("ui.providers.connect_hosts_help")}
+					/>
+					<Input
+						id={`provider-hosts-${provider.id}`}
+						autoComplete="off"
+						placeholder={t("ui.providers.connect_hosts_ph")}
+						value={hosts}
+						onChange={(event) => setHosts(event.target.value)}
+					/>
+				</div>
+			)}
+			<div className="flex flex-col gap-1">
+				<FieldLabel
+					htmlFor={`provider-key-${provider.id}`}
+					label={t("ui.providers.connect_key")}
+					help={t("ui.help.g4.prov_key_help")}
+				/>
+				<Input
+					id={`provider-key-${provider.id}`}
+					required
+					type="password"
+					autoComplete="off"
+					placeholder={t("ui.help.g4.prov_key_ph")}
+					value={secret}
+					onChange={(event) => setSecret(event.target.value)}
+				/>
+				<p className="text-xs text-text-muted">
+					{KEY_HINTS.includes(provider.id)
+						? t(`ui.providers.key_hint.${provider.id}`)
+						: t("ui.providers.connect_hint")}
+				</p>
+			</div>
+			<FailureNote failure={failure} />
+			<div>
+				<Button
+					type="submit"
+					disabled={
+						busy ||
+						label.trim() === "" ||
+						endpoint.trim() === "" ||
+						secret === ""
+					}
+				>
+					{t("ui.providers.connect_submit")}
+					<span className="sr-only"> {provider.name}</span>
+				</Button>
+			</div>
+		</form>
+	);
+}
+
+// Where the person finds the key of a provider, in a new tab.
+function DocsLink({ provider }: { provider: ProviderView }): ReactNode {
+	const t = useT();
+	return (
+		<a
+			href={provider.docs_url}
+			target="_blank"
+			rel="noreferrer noopener"
+			className="text-xs underline underline-offset-4"
+		>
+			{t("ui.providers.docs")}
+			<span className="sr-only"> {provider.name}</span>
+		</a>
+	);
+}
+
+// One card for one provider: where to find the key, the button that opens the form that connects it, and the
+// connections that exist.
 export function ProviderCard({
 	provider,
 	connections,
@@ -527,37 +679,8 @@ export function ProviderCard({
 			setSignInFailure(failureOf(error));
 		}
 	}
-	const [label, setLabel] = useState(provider.name);
-	const [endpoint, setEndpoint] = useState(provider.default_endpoint);
-	// The hosts the documentation of the provider names for the files it makes; the person may add the one a
-	// result names when the documentation names none (SDD-016 section 2.5).
-	const [hosts, setHosts] = useState((provider.media_hosts ?? []).join(", "));
-	const [secret, setSecret] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [failure, setFailure] = useState<Failure | null>(null);
+	const [connecting, setConnecting] = useState(false);
 	const mine = connections.filter((c) => provider.connections.includes(c.id));
-
-	async function connect(event: FormEvent<HTMLFormElement>): Promise<void> {
-		event.preventDefault();
-		setBusy(true);
-		setFailure(null);
-		try {
-			await api().createConnection({
-				kind: provider.id,
-				label: label.trim(),
-				endpoint: endpoint.trim(),
-				...(makesMedia(provider) ? { hosts: splitHosts(hosts) } : {}),
-				accepts: ["text"],
-				secret,
-			});
-			setSecret("");
-			onChanged();
-		} catch (error) {
-			setFailure(failureOf(error));
-		} finally {
-			setBusy(false);
-		}
-	}
 
 	return (
 		<li
@@ -590,14 +713,7 @@ export function ProviderCard({
 							: t("ui.providers.status_none")}
 					</StatusBadge>
 				</div>
-				<a
-					href={provider.docs_url}
-					target="_blank"
-					rel="noreferrer noopener"
-					className="text-xs underline underline-offset-4"
-				>
-					{t("ui.providers.docs")}
-				</a>
+				<DocsLink provider={provider} />
 			</div>
 			{mine.length === 0 ? (
 				<p className="px-4 text-sm text-text-muted">{t("ui.providers.none")}</p>
@@ -641,101 +757,39 @@ export function ProviderCard({
 					<PersonOnlyNote id={`signin-person-only-${provider.id}`} />
 				</div>
 			)}
-			{/* The form opens on its own while the provider has no connection; with one, it waits behind its title. */}
-			<details className="border-t" open={mine.length === 0}>
-				<summary className="cursor-pointer p-4 text-sm font-medium">
-					{t("ui.providers.connect_title", { provider: provider.name })}
-				</summary>
-				<form
-					onSubmit={(event) => void connect(event)}
-					className="flex flex-col gap-3 px-4 pb-4"
+			<div className="p-4">
+				<Button
+					type="button"
+					variant={mine.length === 0 ? "default" : "outline"}
+					aria-haspopup="dialog"
+					data-provider-connect={provider.id}
+					onClick={() => setConnecting(true)}
 				>
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor={`provider-label-${provider.id}`}
-							label={t("ui.providers.connect_name")}
-							help={t("ui.help.g4.prov_label_help")}
-						/>
-						<Input
-							id={`provider-label-${provider.id}`}
-							required
-							maxLength={LABEL_MAX}
-							autoComplete="off"
-							placeholder={t("ui.help.g4.prov_label_ph")}
-							value={label}
-							onChange={(event) => setLabel(event.target.value)}
-						/>
-					</div>
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor={`provider-endpoint-${provider.id}`}
-							label={t("ui.providers.connect_address")}
-							help={t("ui.help.g4.prov_endpoint_help")}
-						/>
-						<Input
-							id={`provider-endpoint-${provider.id}`}
-							required
-							type="url"
-							autoComplete="off"
-							placeholder={t("ui.help.g4.prov_endpoint_ph")}
-							value={endpoint}
-							onChange={(event) => setEndpoint(event.target.value)}
-						/>
-					</div>
-					{makesMedia(provider) && (
-						<div className="flex flex-col gap-1">
-							<FieldLabel
-								htmlFor={`provider-hosts-${provider.id}`}
-								label={t("ui.providers.connect_hosts")}
-								help={t("ui.providers.connect_hosts_help")}
-							/>
-							<Input
-								id={`provider-hosts-${provider.id}`}
-								autoComplete="off"
-								placeholder={t("ui.providers.connect_hosts_ph")}
-								value={hosts}
-								onChange={(event) => setHosts(event.target.value)}
-							/>
-						</div>
-					)}
-					<div className="flex flex-col gap-1">
-						<FieldLabel
-							htmlFor={`provider-key-${provider.id}`}
-							label={t("ui.providers.connect_key")}
-							help={t("ui.help.g4.prov_key_help")}
-						/>
-						<Input
-							id={`provider-key-${provider.id}`}
-							required
-							type="password"
-							autoComplete="off"
-							placeholder={t("ui.help.g4.prov_key_ph")}
-							value={secret}
-							onChange={(event) => setSecret(event.target.value)}
-						/>
-						<p className="text-xs text-text-muted">
-							{KEY_HINTS.includes(provider.id)
-								? t(`ui.providers.key_hint.${provider.id}`)
-								: t("ui.providers.connect_hint")}
-						</p>
-					</div>
-					<FailureNote failure={failure} />
-					<div>
-						<Button
-							type="submit"
-							disabled={
-								busy ||
-								label.trim() === "" ||
-								endpoint.trim() === "" ||
-								secret === ""
-							}
-						>
-							{t("ui.providers.connect_submit")}
-							<span className="sr-only"> {provider.name}</span>
-						</Button>
-					</div>
-				</form>
-			</details>
+					{t("ui.providers.connect_action")}
+					<span className="sr-only"> {provider.name}</span>
+				</Button>
+			</div>
+			{/* The form lives only while its dialog is open, so a key that was typed and not saved is not kept. */}
+			<Dialog open={connecting} onOpenChange={setConnecting}>
+				<DialogContent className="max-h-[calc(100vh-48px)] overflow-auto sm:max-w-lg">
+					<DialogHeader>
+						<DialogTitle className="pr-8 leading-snug">
+							{t("ui.providers.connect_title", { provider: provider.name })}
+						</DialogTitle>
+						<DialogDescription>
+							{t("ui.providers.connect_intro")}
+						</DialogDescription>
+						<DocsLink provider={provider} />
+					</DialogHeader>
+					<ConnectForm
+						provider={provider}
+						onConnected={() => {
+							setConnecting(false);
+							onChanged();
+						}}
+					/>
+				</DialogContent>
+			</Dialog>
 		</li>
 	);
 }
@@ -788,7 +842,7 @@ export default function ProviderCards({
 					</Button>
 				))}
 			</fieldset>
-			<ul className="grid items-start gap-4 lg:grid-cols-2">
+			<ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
 				{shown.map((provider) => (
 					<ProviderCard
 						key={provider.id}
