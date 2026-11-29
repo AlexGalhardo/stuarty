@@ -17,7 +17,7 @@ The search order is fixed: `STUARTY_FFMPEG` and `STUARTY_FFPROBE` first, then th
 
 ## Quick start
 
-1. Run `stuarty doctor --full`. The `ffmpeg.binary` check shows the path and version it found, or the error.
+1. Run `stuarty doctor --full`. The `ffmpeg.binary` check shows the path and version it found, or the error. When an FFmpeg was tried and passed over, the check ends with where it was and why, for example `; skipped: bundled (timeout)`: `missing` (a file does not exist), `not_usable` (it does not work, or ffmpeg and ffprobe are different versions) or `timeout` (it did not answer in 15 seconds). Discovery runs when the program starts, so restart it after a fix.
 2. If none is found, install FFmpeg 9 (on Windows, a copy next to `stuarty.exe` is found first; the installers published so far do not place one) and make sure `ffmpeg` and `ffprobe` are on the `PATH`, or set both variables to **absolute paths of files**.
 3. Run `stuarty doctor --full` again: the version, the licence class and the H.264 encoder should show.
 

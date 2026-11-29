@@ -122,6 +122,27 @@ func TestOpenValidatesTheRendererWhenFFmpegIsAvailable(t *testing.T) {
 	}
 }
 
+// A start that was cancelled, or whose deadline passed, while it looked for FFmpeg knows nothing about
+// FFmpeg. Kept as FFmpegMissing, that error would answer every later import and export as cancelled (VV-453).
+func TestMediaDoesNotKeepTheErrorOfAStoppedStart(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	late, cancelLate := context.WithTimeout(context.Background(), -1)
+	defer cancelLate()
+
+	for want, ctx := range map[error]context.Context{
+		context.Canceled: cancelled, context.DeadlineExceeded: late,
+	} {
+		o := &Owner{Dir: workspace.Dir(t.TempDir())}
+
+		m, _, err := o.media(ctx, Config{Getenv: envOf(nil), Log: slog.New(slog.DiscardHandler)})
+		if !errors.Is(err, want) || m.FFmpegMissing != nil {
+			t.Errorf("media = %v, FFmpegMissing %v; want the start to end with %v", err, m.FFmpegMissing, want)
+		}
+	}
+}
+
 // panicTrap records a recovered job panic. The service logs "job panicked" and
 // stores E_INTERNAL; the test must see neither.
 type panicTrap struct {

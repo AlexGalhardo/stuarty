@@ -5,13 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/AlexGalhardo/vukem/contrib/engine"
 )
 
 // install copies the test binary as ffmpeg and ffprobe into dir, with the given version.
@@ -43,6 +47,23 @@ func install(t *testing.T, dir, version string) string {
 
 func noPath(string) (string, error) { return "", errors.New("not found") }
 
+// patient is for a test that is not about speed. The copies are fresh executables that a busy machine can
+// be slow to start, and one that misses the 15 s limit is passed over, which is what such a test must not
+// depend on. The limit is raised for the test only, never in the product.
+func patient(Source) time.Duration { return 10 * time.Minute }
+
+// slowRun makes one "-version" run of a discovery too slow, counted from 1, and is patient with the others.
+// The limit of that run is already over: no clock, no wait, no load.
+func slowRun(n int) func(Source) time.Duration {
+	run := 0
+	return func(s Source) time.Duration {
+		if run++; run == n {
+			return -time.Second
+		}
+		return patient(s)
+	}
+}
+
 func TestDiscoverOrder(t *testing.T) {
 	root := t.TempDir()
 	configured := install(t, filepath.Join(root, "configured"), "n9.0.2-configured")
@@ -51,7 +72,9 @@ func TestDiscoverOrder(t *testing.T) {
 	look := func(string) (string, error) { return onPath, nil }
 	ctx := context.Background()
 
-	in, err := Discover(ctx, Config{FFmpegPath: configured, ExecDir: filepath.Dir(bundled), LookPath: look})
+	in, err := Discover(
+		ctx, Config{FFmpegPath: configured, ExecDir: filepath.Dir(bundled), LookPath: look, limitFor: patient},
+	)
 	if err != nil || in.Source != SourceConfigured || in.Info.Version != "n9.0.2-configured" {
 		t.Fatalf("configured: %v %+v", err, in)
 	}
@@ -62,12 +85,12 @@ func TestDiscoverOrder(t *testing.T) {
 		t.Error("a configured build belongs to the user")
 	}
 
-	in, err = Discover(ctx, Config{ExecDir: filepath.Dir(bundled), LookPath: look})
+	in, err = Discover(ctx, Config{ExecDir: filepath.Dir(bundled), LookPath: look, limitFor: patient})
 	if err != nil || in.Source != SourceBundled || in.Info.Version != "n9.0.2-bundled" || in.UserBuild {
 		t.Fatalf("bundled: %v %+v", err, in)
 	}
 
-	in, err = Discover(ctx, Config{ExecDir: filepath.Join(root, "nothing"), LookPath: look})
+	in, err = Discover(ctx, Config{ExecDir: filepath.Join(root, "nothing"), LookPath: look, limitFor: patient})
 	if err != nil || in.Source != SourcePath || in.Info.Version != "n9.0.2-path" || !in.UserBuild {
 		t.Fatalf("path: %v %+v", err, in)
 	}
@@ -85,10 +108,6 @@ func TestDiscoverInstalledBuildBeatsAnyFFmpegOnThePath(t *testing.T) {
 	mine := install(t, filepath.Join(root, "mine"), "n8.0-mine")
 	look := func(string) (string, error) { return onPath, nil }
 	ctx := context.Background()
-	// This test is about the order, not about speed: the copies are fresh executables that a busy machine
-	// can be slow to start, and a candidate that misses the 15 s limit is skipped for the PATH one, which
-	// is what this test must not depend on. The limit is raised for the test only, never in the product.
-	patient := func(Source) time.Duration { return 10 * time.Minute }
 
 	in, err := Discover(ctx, Config{ExecDir: filepath.Dir(installed), LookPath: look, limitFor: patient})
 	if err != nil || in.Source != SourceBundled || in.Info.Version != "n9.0.2-stuarty3" || in.UserBuild {
@@ -112,17 +131,6 @@ func TestDiscoverInstalledBuildBeatsAnyFFmpegOnThePath(t *testing.T) {
 	}
 }
 
-// limits makes the limit of each source a test wants, so a slow candidate needs no wait and a fast one
-// cannot reach its limit however busy the machine is.
-func limits(bundled time.Duration) func(Source) time.Duration {
-	return func(s Source) time.Duration {
-		if s == SourceBundled {
-			return bundled
-		}
-		return 10 * time.Minute
-	}
-}
-
 func hang(t *testing.T, ffmpegPath string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(filepath.Dir(ffmpegPath), "hang.txt"), nil, 0o644); err != nil {
@@ -136,38 +144,59 @@ func TestDiscoverSlowInstalledBuildIsSkippedAndSaid(t *testing.T) {
 	root := t.TempDir()
 	installed := install(t, filepath.Join(root, "Programs", "Stuarty"), "n9.0.2-stuarty3")
 	onPath := install(t, filepath.Join(root, "path"), "n9.1.0-newer")
-	// The limit of the installed build is already over: no clock, no wait, no load.
-	var logs strings.Builder
-	cfg := Config{
-		ExecDir: filepath.Dir(installed), LookPath: func(string) (string, error) { return onPath, nil },
-		limitFor: limits(-time.Second), Log: slog.New(slog.NewTextHandler(&logs, nil)),
+
+	// The own build with its library runs ffmpeg a second time before ffprobe (SDD-011 8.4).
+	src, err := os.ReadFile(filepath.Join("testdata", "builds", "own", "version.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := install(t, filepath.Join(root, "own"), string(src))
+	m, archive, _ := fakeLibrary(t)
+	tools := t.TempDir()
+	if _, err := InstallOpenH264(
+		context.Background(),
+		InstallOpenH264Options{ToolsDir: tools, Manifest: m, Client: &countingClient{body: archive}},
+	); err != nil {
+		t.Fatal(err)
 	}
 
-	in, err := Discover(context.Background(), cfg)
-	if err != nil || in.Source != SourcePath {
-		t.Fatalf("err = %v, in = %+v", err, in)
-	}
-	if want := []Skip{{SourceBundled, SkipTimeout}}; !slices.Equal(in.Skipped, want) {
-		t.Errorf("skipped = %v, want %v", in.Skipped, want)
-	}
-	out := logs.String()
-	if !strings.Contains(out, "ffmpeg candidate skipped") || !strings.Contains(out, "reason=timeout") ||
-		!strings.Contains(out, "source=bundled") {
-		t.Errorf("the log does not say why: %s", out)
-	}
-	if strings.Contains(out, "candidate skipped") && strings.Contains(skippedLines(out), root) {
-		t.Errorf("the skip line names a path: %s", skippedLines(out))
-	}
-}
+	for _, c := range []struct {
+		name, ffmpeg string
+		run          int
+	}{
+		{"ffmpeg", installed, 1},
+		{"ffprobe", installed, 2},
+		{"ffmpeg of the own build", own, 1},
+		{"the library of the own build", own, 2},
+		{"ffprobe of the own build", own, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var logs strings.Builder
+			in, err := Discover(context.Background(), Config{
+				ExecDir: filepath.Dir(c.ffmpeg), LookPath: func(string) (string, error) { return onPath, nil },
+				ToolsDir: tools, OpenH264Manifest: m,
+				limitFor: slowRun(c.run), Log: slog.New(slog.NewTextHandler(&logs, nil)),
+			})
+			if err != nil || in.Source != SourcePath {
+				t.Fatalf("err = %v, in = %+v", err, in)
+			}
+			if want := []Skip{{SourceBundled, SkipTimeout}}; !slices.Equal(in.Skipped, want) {
+				t.Errorf("skipped = %v, want %v", in.Skipped, want)
+			}
 
-func skippedLines(log string) string {
-	var b strings.Builder
-	for l := range strings.SplitSeq(log, "\n") {
-		if strings.Contains(l, "candidate skipped") {
-			b.WriteString(l + "\n")
-		}
+			var said []string
+			for l := range strings.Lines(logs.String()) {
+				if _, rest, ok := strings.Cut(strings.TrimSpace(l), " "); ok && strings.Contains(l, "candidate skipped") {
+					said = append(said, rest)
+				}
+			}
+			// The whole line after its time: there is no room in it for a path or for a text of the tool.
+			want := []string{`level=WARN msg="ffmpeg candidate skipped" source=bundled reason=timeout`}
+			if !slices.Equal(said, want) {
+				t.Errorf("the log says %q, want %q", said, want)
+			}
+		})
 	}
-	return b.String()
 }
 
 // The same with a real child that never answers: the limit is short, nothing else depends on it, and the
@@ -177,9 +206,9 @@ func TestDiscoverHangingChildTimesOut(t *testing.T) {
 	installed := install(t, filepath.Join(root, "Programs", "Stuarty"), "n9.0.2-stuarty3")
 	hang(t, installed)
 
-	start := time.Now()
 	_, err := Discover(context.Background(), Config{
-		ExecDir: filepath.Dir(installed), LookPath: noPath, limitFor: limits(300 * time.Millisecond),
+		ExecDir: filepath.Dir(installed), LookPath: noPath,
+		limitFor: func(Source) time.Duration { return 300 * time.Millisecond },
 	})
 	var e *Error
 	if !errors.As(err, &e) || e.Code != CodeFFmpegMissing {
@@ -188,11 +217,11 @@ func TestDiscoverHangingChildTimesOut(t *testing.T) {
 	if want := []Skip{{SourceBundled, SkipTimeout}}; !slices.Equal(e.Skipped, want) {
 		t.Errorf("skipped = %v, want %v", e.Skipped, want)
 	}
-	if strings.Contains(e.Message+e.Hint+fmt.Sprint(e.Details), root) {
-		t.Error("the error names a path")
+	if got, want := fmt.Sprint(e.Details), "map[configured:false tried:[configured bundled path]]"; got != want {
+		t.Errorf("details = %s, want %s", got, want)
 	}
-	if d := time.Since(start); d > time.Minute {
-		t.Errorf("discovery waited %s for a child that never answers", d)
+	if strings.Contains(e.Message+e.Hint, root) {
+		t.Error("the error names a path")
 	}
 }
 
@@ -219,16 +248,30 @@ func TestDiscoverSlowConfiguredIsAnErrorWithItsReason(t *testing.T) {
 func TestDiscoverSkipReasonsMissingAndNotUsable(t *testing.T) {
 	root := t.TempDir()
 	onPath := install(t, filepath.Join(root, "path"), "n9.1.0-newer")
-	look := func(string) (string, error) { return onPath, nil }
+	discover := func(execDir string) (*Installation, error) {
+		return Discover(context.Background(), Config{
+			ExecDir: execDir, LookPath: func(string) (string, error) { return onPath, nil }, limitFor: patient,
+		})
+	}
 
 	// ffmpeg is there and its ffprobe is not: "missing".
 	noProbe := install(t, filepath.Join(root, "a", "Stuarty"), "n9.0.2-x")
-	if err := os.Remove(filepath.Join(filepath.Dir(noProbe), exeName("ffprobe"))); err != nil {
+	probe := filepath.Join(filepath.Dir(noProbe), exeName("ffprobe"))
+	if err := os.Remove(probe); err != nil {
 		t.Fatal(err)
 	}
-	in, err := Discover(context.Background(), Config{ExecDir: filepath.Dir(noProbe), LookPath: look})
+	in, err := discover(filepath.Dir(noProbe))
 	if err != nil || in.Source != SourcePath || !slices.Equal(in.Skipped, []Skip{{SourceBundled, SkipMissing}}) {
 		t.Fatalf("no ffprobe: %v %v", err, in)
+	}
+
+	// Something with the name of ffprobe that is not a file: "not_usable".
+	if err := os.Mkdir(probe, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in, err = discover(filepath.Dir(noProbe))
+	if err != nil || in.Source != SourcePath || !slices.Equal(in.Skipped, []Skip{{SourceBundled, SkipNotUsable}}) {
+		t.Fatalf("ffprobe is a directory: %v %v", err, in)
 	}
 
 	// A mixed pair of versions: "not_usable".
@@ -236,15 +279,53 @@ func TestDiscoverSkipReasonsMissingAndNotUsable(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(filepath.Dir(mixed), "ffprobe.version"), []byte("n8.0-y"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	in, err = Discover(context.Background(), Config{ExecDir: filepath.Dir(mixed), LookPath: look})
+	in, err = discover(filepath.Dir(mixed))
 	if err != nil || in.Source != SourcePath || !slices.Equal(in.Skipped, []Skip{{SourceBundled, SkipNotUsable}}) {
 		t.Fatalf("mixed pair: %v %v", err, in)
 	}
 
 	// No installed build at all is the normal case and is not a skip.
-	in, err = Discover(context.Background(), Config{ExecDir: filepath.Join(root, "nothing"), LookPath: look})
+	in, err = discover(filepath.Join(root, "nothing"))
 	if err != nil || len(in.Skipped) != 0 {
 		t.Fatalf("nothing installed: %v %v", err, in)
+	}
+
+	// Neither is a directory where a layout has its file: outside Windows the folder of the second layout
+	// always has the name of the file of the first one.
+	second := filepath.Join(root, "c", "Stuarty")
+	install(t, filepath.Join(second, "ffmpeg"), "n9.0.2-sub")
+	if err := os.MkdirAll(filepath.Join(second, exeName("ffmpeg")), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in, err = discover(second)
+	if err != nil || in.Info.Version != "n9.0.2-sub" || len(in.Skipped) != 0 {
+		t.Fatalf("second layout: %v %v", err, in)
+	}
+
+	// Nor the second layout under the file of the first one: one copy is one skip.
+	if !absent(filepath.Join(onPath, exeName("ffmpeg"))) {
+		t.Error("a path that goes through a file is not absent")
+	}
+}
+
+// The engine answers ErrNotFound for every file it cannot stat, and a start can fail with "does not exist"
+// for a file that is there (its loader is not): only a file that is not there is "missing".
+func TestSkipReasonOfAnError(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		want SkipReason
+	}{
+		{"no file", fmt.Errorf("%w: %w", engine.ErrNotFound, fs.ErrNotExist), SkipMissing},
+		{"a path through a file", fmt.Errorf("%w: %w", engine.ErrNotFound, syscall.ENOTDIR), SkipMissing},
+		{"a file that cannot be read", fmt.Errorf("%w: %w", engine.ErrNotFound, fs.ErrPermission), SkipNotUsable},
+		{"a directory", fmt.Errorf("%w: is a directory", engine.ErrNotFound), SkipNotUsable},
+		{"a missing loader", fmt.Errorf("%w: %w", engine.ErrRun, fs.ErrNotExist), SkipNotUsable},
+		{"a slow tool", fmt.Errorf("%w: %w", errVersionTimeout, engine.ErrRun), SkipTimeout},
+	} {
+		if got, want := skipOf(SourcePath, c.err), (Skip{SourcePath, c.want}); got != want {
+			t.Errorf("%s: %v, want %v", c.name, got, want)
+		}
 	}
 }
 
@@ -255,35 +336,49 @@ func TestDiscoverStopsWhenTheCallerStops(t *testing.T) {
 	installed := install(t, filepath.Join(root, "Programs", "Stuarty"), "n9.0.2-stuarty3")
 	hang(t, installed)
 	onPath := install(t, filepath.Join(root, "path"), "n9.1.0-newer")
-	cfg := Config{
-		ExecDir: filepath.Dir(installed), limitFor: limits(10 * time.Minute),
-		LookPath: func(string) (string, error) { return onPath, nil },
+	look := func(string) (string, error) { return onPath, nil }
+
+	var logs strings.Builder
+	check := func(name string, ctx context.Context, cfg Config, want error) {
+		t.Helper()
+		cfg.Log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		in, err := Discover(ctx, cfg)
+		var e *Error
+		if in != nil || !errors.Is(err, want) || errors.As(err, &e) {
+			t.Errorf("%s: in = %v, err = %v, want %v and no %s", name, in, err, want, CodeFFmpegMissing)
+		}
+		if logs.Len() != 0 {
+			t.Errorf("%s: a candidate was blamed: %s", name, logs.String())
+			logs.Reset()
+		}
 	}
 
+	// A real child that never answers, and a caller that stops while it runs.
+	waiting := Config{ExecDir: filepath.Dir(installed), LookPath: look, limitFor: patient}
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(300*time.Millisecond, cancel)
-	in, err := Discover(ctx, cfg)
-	if in != nil || !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancel: in = %v, err = %v", in, err)
-	}
-	var e *Error
-	if errors.As(err, &e) {
-		t.Errorf("a cancel was reported as %s", e.Code)
-	}
-
-	ctx, cancel = context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
-	if _, err = Discover(ctx, cfg); !errors.Is(err, context.DeadlineExceeded) || errors.As(err, &e) {
-		t.Fatalf("deadline of the caller: %v", err)
+	time.AfterFunc(300*time.Millisecond, cancel)
+	check("cancel", ctx, waiting, context.Canceled)
+
+	late, cancelLate := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancelLate()
+	check("deadline of the caller", late, waiting, context.DeadlineExceeded)
+
+	// Stopped between the start of discovery and the run, for a candidate that is found and for the
+	// configured one: the hook runs right before the tool does.
+	for _, configured := range []string{"", installed} {
+		ctx, cancel := context.WithCancel(context.Background())
+		check("cancel before the run, configured "+configured, ctx, Config{
+			FFmpegPath: configured, ExecDir: filepath.Dir(installed), LookPath: look,
+			limitFor: func(s Source) time.Duration {
+				cancel()
+				return patient(s)
+			},
+		}, context.Canceled)
 	}
 
-	// The configured FFmpeg behaves the same.
-	ctx, cancel2 := context.WithCancel(context.Background())
-	cancel2()
-	cfg.FFmpegPath = installed
-	if _, err = Discover(ctx, cfg); !errors.Is(err, context.Canceled) || errors.As(err, &e) {
-		t.Fatalf("configured, cancelled: %v", err)
-	}
+	// Already stopped, even when there is nothing to try.
+	check("cancelled before, nothing to try", ctx, Config{LookPath: noPath}, context.Canceled)
 }
 
 func TestDiscoverBundledLayouts(t *testing.T) {

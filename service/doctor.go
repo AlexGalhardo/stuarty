@@ -449,8 +449,13 @@ func openH264Check(
 func (s *svc) ffmpegCoreChecks(ctx context.Context, privileged bool) (checks []DoctorCheck, chosen string) {
 	r := s.media.Runner
 	if r == nil || r.In == nil {
+		detail := "E_FFMPEG_MISSING: no usable FFmpeg was found"
+		if fe, ok := errors.AsType[*ffmpeg.Error](s.media.FFmpegMissing); ok {
+			detail += skippedDetail(fe.Skipped)
+		}
+
 		return []DoctorCheck{{
-			Name: "ffmpeg.binary", OK: false, Detail: "E_FFMPEG_MISSING: no usable FFmpeg was found",
+			Name: "ffmpeg.binary", OK: false, Detail: detail,
 			Hint: "install FFmpeg 9 or set STUARTY_FFMPEG to its absolute path; import and export need it",
 		}}, ""
 	}
