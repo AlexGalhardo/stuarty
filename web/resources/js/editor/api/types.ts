@@ -1587,6 +1587,8 @@ export interface ModelView {
 	price_source: PriceSource;
 	// A hint of the adapter, never a rule: it orders what a picker shows.
 	capability?: "text" | "image" | "voice" | "video";
+	// The catalogue says it takes no tools, so the service refuses it for a chat.
+	no_tools?: boolean;
 }
 
 export interface ProviderModelsResult {

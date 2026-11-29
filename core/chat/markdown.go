@@ -99,8 +99,51 @@ func renderEvent(b *strings.Builder, e *Event) {
 		}
 	default:
 		head("Notice")
-		b.WriteString(fence(e.Text))
+
+		// A notice of a provider session is a key the panel translates; a file has no panel.
+		text := e.Text
+		if s, ok := noticeSentences[text]; ok && e.Kind == KindNotice {
+			text = s
+		}
+
+		b.WriteString(fence(text))
 	}
+}
+
+// noticeSentences are the notices of a provider session in English, for the export. A test keeps them equal to the
+// sentences of the panel.
+var noticeSentences = map[string]string{
+	NoticeEditsAuto: "Edits now run without asking in this chat.",
+	NoticeEditsAsk:  "Edits ask again in this chat.",
+
+	ReasonMessageKey(ReasonConnectionMissing):   "The connection this agent uses was removed.",
+	ReasonMessageKey(ReasonNeedsSignIn):         "Sign in to this account again.",
+	ReasonMessageKey(ReasonProviderAuth):        "The provider refused the key.",
+	ReasonMessageKey(ReasonRateLimited):         "The provider asked to wait.",
+	ReasonMessageKey(ReasonPlanLimit):           "Your plan has no usage left for now.",
+	ReasonMessageKey(ReasonProviderUnavailable): "The provider did not answer.",
+	ReasonMessageKey(ReasonProviderRefused): "The provider refused the request. Check the model and the credit of your " +
+		"account.",
+	ReasonMessageKey(ReasonModelNoTools):       "This model cannot use Stuarty's tools.",
+	ReasonMessageKey(ReasonModelUnreadable):    "The model answered in a way Stuarty could not read.",
+	ReasonMessageKey(ReasonPriceUnknown):       "No price is known for this model.",
+	ReasonMessageKey(ReasonBudgetPending):      "Waiting for you to approve this chat in Approvals.",
+	ReasonMessageKey(ReasonBudgetExhausted):    "This chat used its approved budget.",
+	ReasonMessageKey(ReasonBudgetRejected):     "The budget of this chat was not approved.",
+	ReasonMessageKey(ReasonCostCeiling):        "A spending ceiling stopped this chat.",
+	ReasonMessageKey(ReasonStepLimit):          "The agent used all its steps for this message. Send \"continue\".",
+	ReasonMessageKey(ReasonTimeLimit):          "This message took longer than 15 minutes.",
+	ReasonMessageKey(ReasonContextFull):        "This conversation is too long for the model.",
+	ReasonMessageKey(ReasonAnswerCut):          "The answer reached its largest size and was cut. Send \"continue\".",
+	ReasonMessageKey(ReasonLocalOnly):          "A chat on a connected provider is offered only when Stuarty runs on your own machine.",
+	ReasonMessageKey(ReasonSignInNotSupported): "Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+	ReasonMessageKey(ReasonCancelled):          "The message was cancelled.",
+	ReasonMessageKey(ReasonLocked):             "Sign in to continue.",
+
+	ReasonMessageKey(ReasonAgentNotFound):       "The agent is not installed or was moved.",
+	ReasonMessageKey(ReasonAgentSignInRequired): "Sign in inside the agent first.",
+	ReasonMessageKey(ReasonAgentProtocol):       "This agent does not speak a version Stuarty can use.",
+	ReasonMessageKey(ReasonAgentNoHTTPMCP):      "This agent cannot reach Stuarty's tools.",
 }
 
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }

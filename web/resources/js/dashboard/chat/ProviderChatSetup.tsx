@@ -1,3 +1,4 @@
+import { Link } from "@inertiajs/react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import { type Failure, FailureNote } from "@/components/Failure";
@@ -80,8 +81,9 @@ export default function ProviderChatSetup({
 		listModels(connectionId)
 			.then((r) => {
 				if (!alive) return;
-				setModels(r.models);
-				setModel(r.models[0]?.id ?? "");
+				const usable = r.models.filter((m) => m.no_tools !== true);
+				setModels(usable);
+				setModel(usable[0]?.id ?? "");
 			})
 			.catch(() => {
 				if (alive) setModels([]);
@@ -108,6 +110,21 @@ export default function ProviderChatSetup({
 				{t("ui.chat.provider_title")}
 			</h3>
 			<p className="text-xs text-text-muted">{t("ui.chat.provider_text")}</p>
+			<ol
+				className="flex list-decimal flex-col gap-1 pl-5 text-sm"
+				data-testid="chat-provider-ways"
+			>
+				<li>
+					<Link href="/connections" className="underline">
+						{t("ui.chat.provider_way_sign_in")}
+					</Link>
+				</li>
+				<li>
+					<Link href="/connections" className="underline">
+						{t("ui.chat.provider_way_key")}
+					</Link>
+				</li>
+			</ol>
 			<FailureNote failure={failure} />
 			{loadFailed && (
 				<Notice tone="warning" title={t("ui.chat.provider_load_failed")} />

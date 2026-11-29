@@ -38,7 +38,8 @@ export interface ChatPanelState {
 	// asks for the list of agent profiles, which is slow to build: read when the panel opens, not on every page
 	needProfiles(): void;
 	start(profile: string, budgetMicros?: number): Promise<void>;
-	send(text: string): Promise<void>;
+	// editsWithoutAsking is the switch of a provider session (SDD-017 section 14.4)
+	send(text: string, editsWithoutAsking?: boolean): Promise<void>;
 	cancel(end: boolean): Promise<void>;
 	answer(
 		requestId: string,
@@ -220,6 +221,13 @@ export function useChat(
 					if (frame.kind === "state" && frame.state?.state === "ended") {
 						closeStream();
 						void refreshSession(s.project_id);
+					} else if (
+						// a turn ended: what is left of the budget changed
+						frame.kind === "state" &&
+						frame.state?.state === "idle" &&
+						s.budget_request_id !== undefined
+					) {
+						void refreshSession(s.project_id);
 					}
 				},
 				onError: () => setLive(false),
@@ -358,9 +366,11 @@ export function useChat(
 	);
 
 	const send = useCallback(
-		async (text: string): Promise<void> => {
+		async (text: string, editsWithoutAsking?: boolean): Promise<void> => {
 			if (session === null) return;
-			const s = await guard(() => api().sendChatMessage(session.id, text));
+			const s = await guard(() =>
+				api().sendChatMessage(session.id, text, editsWithoutAsking),
+			);
 			if (s !== undefined) setSession(s);
 		},
 		[api, guard, session],

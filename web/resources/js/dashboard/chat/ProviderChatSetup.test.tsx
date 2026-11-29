@@ -32,6 +32,14 @@ describe("the provider chat setup", () => {
 		expect(html).not.toContain("chat-profile-command");
 	});
 
+	test("shows the sign-in first and the API key second, on the Connections page", () => {
+		const html = draw();
+		const signIn = html.indexOf("Sign in with OpenRouter");
+		expect(signIn).toBeGreaterThan(-1);
+		expect(html.indexOf("Or use an API key")).toBeGreaterThan(signIn);
+		expect(html.match(/href="\/connections"/g)).toHaveLength(2);
+	});
+
 	test("offers only the connections the service says a chat may use", () => {
 		const provider = {
 			id: "openai",

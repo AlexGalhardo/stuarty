@@ -161,9 +161,24 @@ func TestEveryReasonAndEndHasASentenceInBothLanguages(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		for _, r := range Reasons() {
+		edits := []string{
+			strings.TrimPrefix(NoticeEditsAuto, ReasonMessageKey("")), strings.TrimPrefix(NoticeEditsAsk, ReasonMessageKey("")),
+		}
+
+		for _, r := range append(Reasons(), edits...) {
 			if lang.UI.Failure[r] == "" {
 				t.Errorf("%s has no ui.agent_failure.%s", file, r)
+			}
+
+			if key := ReasonMessageKey(r); file == "en.json" {
+				if noticeSentences[key] != lang.UI.Failure[r] {
+					t.Errorf("the export says %q for %s, the panel %q", noticeSentences[key], r, lang.UI.Failure[r])
+				}
+
+				md := RenderMarkdown(Transcript{Events: []Event{{Kind: KindNotice, Text: key}}})
+				if strings.Contains(md, key) || !strings.Contains(md, noticeSentences[key]) {
+					t.Errorf("the export shows the key %s", key)
+				}
 			}
 		}
 

@@ -205,13 +205,23 @@ func (h *Host) SetEditsWithoutAsking(id string, on bool) error {
 		return ErrNotProvider
 	}
 
+	// It comes with a message: when the message cannot be sent, the turn that runs is not changed by it.
+	if _, err := chat.Next(s.state, chat.InputSend); err != nil {
+		s.mu.Unlock()
+
+		return err
+	}
+
+	changed := s.prov.autoEdits != on
 	s.prov.autoEdits = on
 	s.mu.Unlock()
 
-	if on {
-		s.rec.Notice("Edits run without asking for this session: a person turned it on.")
-	} else {
-		s.rec.Notice("Edits ask again for this session.")
+	switch {
+	case !changed:
+	case on:
+		s.rec.Notice(chat.NoticeEditsAuto)
+	default:
+		s.rec.Notice(chat.NoticeEditsAsk)
 	}
 
 	return nil

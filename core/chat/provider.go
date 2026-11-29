@@ -127,6 +127,12 @@ const (
 	ReasonAgentNoHTTPMCP      = "no_http_mcp"
 )
 
+// The notices of the switch that runs edits without asking, as keys of the language files.
+const (
+	NoticeEditsAuto = "ui.agent_failure.edits_auto"
+	NoticeEditsAsk  = "ui.agent_failure.edits_ask"
+)
+
 var reasonKeys = []string{
 	ReasonConnectionMissing, ReasonNeedsSignIn, ReasonProviderAuth, ReasonRateLimited, ReasonPlanLimit,
 	ReasonProviderUnavailable, ReasonModelNoTools, ReasonModelUnreadable, ReasonPriceUnknown, ReasonBudgetPending,

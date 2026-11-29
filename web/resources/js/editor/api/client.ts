@@ -493,7 +493,12 @@ export interface ApiClient {
 		profile: string,
 		budgetMicros?: number,
 	): Promise<ChatSession>;
-	sendChatMessage(sessionId: string, text: string): Promise<ChatSession>;
+	// editsWithoutAsking is the switch of a provider session; left out, it stays as it is.
+	sendChatMessage(
+		sessionId: string,
+		text: string,
+		editsWithoutAsking?: boolean,
+	): Promise<ChatSession>;
 	cancelChat(sessionId: string, end: boolean): Promise<ChatSession>;
 	answerChatPermission(
 		sessionId: string,
@@ -1119,12 +1124,14 @@ export function createClient(
 					? { profile, budget_micros: budgetMicros }
 					: { profile },
 			),
-		sendChatMessage: (sessionId, text) =>
+		sendChatMessage: (sessionId, text, editsWithoutAsking) =>
 			call(
 				"POST",
 				`/chat/sessions/${encodeURIComponent(sessionId)}/messages`,
 				EDIT_TIMEOUT_MS,
-				{ text },
+				editsWithoutAsking === undefined
+					? { text }
+					: { text, edits_without_asking: editsWithoutAsking },
 			),
 		cancelChat: (sessionId, end) =>
 			call(

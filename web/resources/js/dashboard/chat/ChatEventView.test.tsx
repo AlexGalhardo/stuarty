@@ -247,7 +247,7 @@ describe("a notice of a provider session", () => {
 			at,
 			text: "ui.agent_failure.step_limit",
 		});
-		expect(html).toContain("The agent used its 25 steps for this message.");
+		expect(html).toContain("The agent used all its steps for this message.");
 		expect(html).not.toContain("ui.agent_failure");
 	});
 

@@ -49,7 +49,7 @@ function Who({
 // HTML, no Markdown, no link made from it. A URL in it is text, in full (SDD-017 section 8).
 // A notice the product wrote for a provider session is a message key, never text of the model (SDD-017 section
 // 14.5): only an exact key is translated, anything else is shown as the untrusted text it is.
-const FAILURE_KEY = /^ui.agent_failure.[a-z_]+$/;
+const FAILURE_KEY = /^ui\.agent_failure\.[a-z_]+$/;
 
 export default function ChatEventView({
 	event,
