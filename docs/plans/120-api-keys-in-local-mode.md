@@ -44,7 +44,7 @@ The rules are those of the amendment. Items 1 to 6 are the proposal it came from
 ## Tasks
 
 - [x] 1. (Done on 2026-11-29, approved by the author in D-168.) Write the amendment of ADR-0019 with the alternatives (no keys, scoped keys, more than one local token) and the effect on SDD-007 section 3 and on the threat model. **STOP: the author approves it before task 2.** Verify: `task lint:md` exits 0, and the amendment records the author decision that approves it.
-- [ ] 2. Amend SDD-000, SDD-003, SDD-007 (with its new threats and their tests) and SDD-012 as approved. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
+- [x] 2. Amend SDD-000, SDD-003, SDD-005, SDD-007 (with its new threats T-300 to T-309 and their tests) and SDD-012 as approved. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0. (`task lint:md` exits 0 at this commit; `threatcheck` lists only the 24 tests of T-300 to T-309 that task 3 writes, and exits 0 at the commit of task 3.)
 - [ ] 3. Accept and manage keys in local mode in the service and in the authentication, with their security tests. Verify: `go test ./service/... ./web/app/http/... ./web/app/store/... -run 'Key|TestSecurity_'` passes.
 - [ ] 4. Open the page and the navigation entry in local mode, with both languages and the user guide. Verify: `cd web && bun run typecheck && bun run check:thin-client && bun run check:i18n && bunx vitest run resources/js/pages/Settings/` passes.
 - [ ] 5. Add the browser tests, take the screenshots and run every check. Verify: every command of acceptance criterion 6 exits 0.

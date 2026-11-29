@@ -1,6 +1,7 @@
 # SDD-005: Data model and persistence
 
 - Amended (2026-11-18) for Stuarty: a project becomes the container of a production and what this document calls a project becomes a timeline inside it (ADR-0039); third-party credentials live in a vault outside these tables (ADR-0033); jobs gain a scheduled start and an approval state (ADR-0046). The epics that build each change rewrite the sections they touch; until then this document describes the model as built.
+- Amended (2026-11-29, D-168, epic 120): section 5.10, the owner `installation` of the keys of local mode (no migration) and the backup that holds no key.
 - Status: Accepted (2026-11-14). Drafted by senior-c, reviewed and corrected by the architect; reconciled with SDD-000, SDD-006 and SDD-007.
 - Depends on: ADR-0001, ADR-0006, ADR-0008, ADR-0009, ADR-0010, ADR-0017, ADR-0018, ADR-0019, ADR-0020, ADR-0022, ADR-0026, SDD-000, SDD-001, SDD-002, SDD-006
 - Implements: RF-001, RF-005, RF-006, RF-013, RF-105, RF-107, RF-111, RF-115, RF-119, RF-131, RF-132, RF-134, RF-201, RF-208, NFR-001, NFR-012, NFR-013, NFR-024, NFR-025
@@ -587,7 +588,7 @@ The set of migrations of release 0.5.0, in order:
 | `20261114100500_create_templates_table` | `templates` |
 | `20261114100600_create_document_backups_table` | `document_backups` |
 | `20261114100700_create_audit_table` | `audit` |
-| `20261114100800_create_api_keys_table` (with network mode) | `api_keys` |
+| `20261114100800_create_api_keys_table` (with network mode; local mode uses it too since epic 120, with no migration, section 5.10) | `api_keys` |
 
 **As built (P1-SRV-001/002).** The migration files hold the `CREATE TABLE` and `CREATE INDEX` statements of this section through `s.Raw`, word for word, instead of the schema builder: the builder has no way to say `REAL`, a partial index or a trigger, and the effective SQL below is the contract. `templates` is in the set (the interfaces need it); `api_keys` waits for network mode. The code is in `web/database/migrations/` and the store in `web/app/store/`. The example that follows is the builder form of the first two, kept as a reference for tables the builder can express (vukem `schema.Table` methods exist for every call shown; `Primary` with one column and with several is supported in `Create`):
 
@@ -1045,9 +1046,9 @@ type AuditRepo interface {
 
 `HistoryList` merges nothing from this table: it stays the list of revisions. `doctor --bundle` includes the last 500 audit rows.
 
-### 5.10 `api_keys` and project ownership (network mode)
+### 5.10 `api_keys` and project ownership
 
-SDD-007 §4 needs two things from persistence. Both are unused in local mode.
+SDD-007 §4 needs two things from persistence. `projects.owner_user_id` is unused in local mode; `api_keys` is used in both modes since epic 120 (SDD-007 §3.11).
 
 - `projects.owner_user_id` (section 5.2): the vukem user who created the project. `ProjectList` filters by it and every operation on a project compares it with the caller (SDD-007 §5.2).
 - `api_keys`, which maps the product's key identifier to vukem's token:
@@ -1065,6 +1066,8 @@ CREATE TABLE api_keys (
 CREATE UNIQUE INDEX api_keys_token_id_unique ON api_keys (token_id);
 CREATE INDEX api_keys_user_id_index ON api_keys (user_id);
 ```
+
+**The owner in local mode (epic 120, no migration).** `user_id` of a key made in local mode is the fixed text `installation` (`service.InstallationKeyOwner`), both in `api_keys` and in vukem's `access_tokens`. A user id is `usr_` and ten generated characters, so the two kinds of owner are disjoint, and each mode reads only its own: local mode finds a key only when both rows name `installation`, network mode only through a live user and never an `installation` row, and its administrator's "revoke a key of any owner" leaves those rows out. The tables and the foreign key to `projects` (`ON DELETE CASCADE`: a project deleted for good takes its keys' rows, so those keys are refused) are those above and are not changed; they hold no installation key before epic 120, so no data is migrated. The database snapshot of `workspace:backup` leaves out the rows of the installation's keys and of their tokens (a backup holds no key, SDD-007 §3.11 item 14), and compacts the copy so the deleted rows do not stay in its free pages.
 
 Scopes, expiry, last use and revocation live in vukem's token row (SDD-007 §4.2); this table adds only what vukem's token cannot hold. `Repos` gains `Keys() KeyRepo` with `Create`, `Get`, `GetByTokenID`, `ListByUser`. vukem's own user, session and token tables are created by vukem's migrations and are not described here.
 
