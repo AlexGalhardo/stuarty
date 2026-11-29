@@ -23,8 +23,8 @@ type ProviderView struct {
 	// shared on a network, and never one made by Sign in with ChatGPT.
 	ChatConnections []ChatConnection `json:"chat_connections"`
 	// ChatRefused are those of Connections that the provider could run a chat over, if they were not refused: each
-	// with the reason (`local_only` or `sign_in_not_supported`, the reasons of SDD-017 section 14.5) a profile or a
-	// session over it gets, so the Connections page says why a connection is not offered.
+	// with the reason (`local_only`, `sign_in_not_supported`, `needs_sign_in` or `connection_missing`, of SDD-017
+	// section 14.5) a profile or a session over it gets, so the Connections page says why it is not offered.
 	ChatRefused []ChatRefusal `json:"chat_refused"`
 }
 

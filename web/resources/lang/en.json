@@ -5244,6 +5244,7 @@
         "intro": "Chat with Stuarty about a project over a connection you already have. Opening the chat starts nothing and asks nothing of a provider: you set and approve a budget before the first message is sent.",
         "offered": "Connections that can run a chat",
         "none": "No connection can run a chat yet. Connect OpenAI or Anthropic with an API key, or OpenRouter with its key or its sign-in, below.",
+        "none_network": "A server shared on a network runs no chat on a connected provider. Open Stuarty on your own machine to use one.",
         "refused": "Not offered for a chat",
         "open": "Open the chat"
       },
@@ -5730,6 +5731,10 @@
       "provider_way_key": "Or use an API key of OpenAI, Anthropic or OpenRouter",
       "provider_connection": "Connection",
       "provider_pick": "Choose a connection",
+      "provider_models_note": "Reading the models asks the provider for its list. It sends no message and costs nothing.",
+      "provider_models_read": "Read the models",
+      "provider_models_reading": "Reading the models…",
+      "provider_models_failed": "The models of this connection could not be read.",
       "provider_model": "Model",
       "provider_privacy_title": "Where the conversation goes",
       "provider_privacy": "The messages, and what the tools read of the project (names, notes, transcripts), are sent to the provider of this connection. A publication or a costly generation still waits in Approvals.",
@@ -7000,7 +7005,7 @@
       "standalone_badge": "Standalone"
     },
     "agent_failure": {
-      "connection_missing": "The connection this agent uses was removed.",
+      "connection_missing": "This connection was removed, or its credential cannot be read. Connect it again.",
       "needs_sign_in": "Sign in to this account again.",
       "provider_auth": "The provider refused the key.",
       "rate_limited": "The provider asked to wait.",

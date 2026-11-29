@@ -26,9 +26,17 @@ export default function ChatDock(): ReactNode {
 		chat,
 		chatOpen: open,
 		setChatOpen: setOpen,
+		chatConnection,
+		clearChatConnection,
 		chatButton: toggle,
 	} = useShell();
-	const [managing, setManaging] = useState(false);
+	const [asked, setAsked] = useState(false);
+	// The setup is open because the person asked for it here, or picked a connection on the Connections page.
+	const managing = asked || chatConnection !== null;
+	const setManaging = (on: boolean): void => {
+		setAsked(on);
+		if (!on) clearChatConnection();
+	};
 	const composer = useRef<HTMLTextAreaElement | null>(null);
 	const heading = useRef<HTMLHeadingElement | null>(null);
 	const closed = useRef(false);
@@ -41,6 +49,10 @@ export default function ChatDock(): ReactNode {
 	useEffect(() => {
 		if (open) heading.current?.focus();
 	}, [open]);
+	// A connection picked with the panel already open moves the focus to it as well
+	useEffect(() => {
+		if (chatConnection !== null) heading.current?.focus();
+	}, [chatConnection]);
 	const { needProfiles } = chat;
 	useEffect(() => {
 		if (open) needProfiles();
@@ -92,7 +104,7 @@ export default function ChatDock(): ReactNode {
 							variant="ghost"
 							aria-pressed={managing}
 							aria-label={t("ui.chat.manage")}
-							onClick={() => setManaging((was) => !was)}
+							onClick={() => setManaging(!managing)}
 							data-testid="chat-manage"
 						>
 							<Settings2 aria-hidden="true" />
@@ -124,7 +136,17 @@ export default function ChatDock(): ReactNode {
 						busy={chat.busy}
 						failure={chat.failure}
 						onSave={chat.saveProfile}
-						onSaveProvider={chat.saveProviderProfile}
+						connection={chatConnection}
+						onSaveProvider={async (name, connectionId, model) => {
+							const saved = await chat.saveProviderProfile(
+								name,
+								connectionId,
+								model,
+							);
+							// Set up from the Connections page, the next step is the conversation
+							if (saved && chatConnection !== null) setManaging(false);
+							return saved;
+						}}
 						listProviders={chat.listProviders}
 						listModels={chat.listModels}
 						onRemove={(name) => void chat.removeProfile(name)}

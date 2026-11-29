@@ -344,7 +344,10 @@ test.describe("provider sign-in @chromium-only", () => {
 			await expect(refused).toContainText(
 				"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
 			);
-			await expect(card.getByTestId("connections-chat-offered")).toHaveCount(0);
+			// The specs share a workspace, so another connection may be offered: this one is not.
+			await expect(
+				card.getByRole("button", { name: /ChatGPT · OpenAI/ }),
+			).toHaveCount(0);
 
 			// The service says the same, and refuses a profile over the sign-in as well as a session.
 			const api = await caller(request);
@@ -356,11 +359,13 @@ test.describe("provider sign-in @chromium-only", () => {
 				}[];
 			};
 			const openai = list.providers.find((p) => p.id === "openai");
-			expect(openai?.chat_connections).toEqual([]);
 			const [signIn] = (openai?.chat_refused ?? []).filter(
 				(c) => c.label === "ChatGPT",
 			);
 			expect(signIn?.reason).toBe("sign_in_not_supported");
+			expect(openai?.chat_connections.map((c) => c.id)).not.toContain(
+				signIn?.id,
+			);
 			const profile = await page.request.put(
 				"/api/v1/agents/profiles/e2e-chatgpt",
 				{

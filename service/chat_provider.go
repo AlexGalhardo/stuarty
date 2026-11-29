@@ -61,6 +61,12 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 			"this provider cannot run a chat with Stuarty's tools.", "choose OpenAI, OpenRouter or Claude")
 	}
 
+	// What is stored decides first, as in the list of the Connections page, so both give the same reason and a
+	// sign-in that is refused anyway is not renewed.
+	if reason := s.storedChatRefusal(ctx, conn.Kind, connectionID); reason != "" {
+		return "", conn, credentialRefused(reason)
+	}
+
 	signedIn := false
 
 	if err := s.conns.With(ctx, connectionID, func(c connections.Credential) error {
@@ -69,18 +75,15 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 		return nil
 	}); err != nil {
 		if errors.Is(err, connections.ErrNeedsSignIn) {
-			return "", conn, providerSessionRefused(chat.ReasonNeedsSignIn,
-				"the sign-in of this connection must be done again.", "sign in again on the Connections page")
+			return "", conn, credentialRefused(chat.ReasonNeedsSignIn)
 		}
 
-		return "", conn, providerSessionRefused(chat.ReasonConnectionMissing,
-			"the credential of this connection cannot be read.", "connect it again on the Connections page")
+		return "", conn, credentialRefused(chat.ReasonConnectionMissing)
 	}
 
+	// The sign-in may have changed between the two reads.
 	if refusesChat(conn.Kind, signedIn) {
-		return "", conn, providerSessionRefused(chat.ReasonSignInNotSupported,
-			"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
-			"connect OpenAI with an API key, or use OpenRouter")
+		return "", conn, credentialRefused(chat.ReasonSignInNotSupported)
 	}
 
 	kind := string(chat.ModeAPIKey)
@@ -98,11 +101,53 @@ func (s *svc) providerMode(ctx context.Context, connectionID string) (chat.Mode,
 // 12.1), so the service refuses it, and the screen does not offer it.
 func refusesChat(kind string, signedIn bool) bool { return signedIn && kind == "openai" }
 
+// credentialRefused is the refusal of a connection for its credential, by its reason.
+func credentialRefused(reason string) error {
+	switch reason {
+	case chat.ReasonNeedsSignIn:
+		return providerSessionRefused(reason,
+			"the sign-in of this connection must be done again.", "sign in again on the Connections page")
+	case chat.ReasonSignInNotSupported:
+		return providerSessionRefused(reason,
+			"Sign in with ChatGPT cannot run a chat with Stuarty's tools.",
+			"connect OpenAI with an API key, or use OpenRouter")
+	}
+
+	return providerSessionRefused(chat.ReasonConnectionMissing,
+		"the credential of this connection cannot be read.", "connect it again on the Connections page")
+}
+
+// storedChatRefusal is the reason the stored credential of a connection cannot run a chat, or empty. It reads the
+// vault as it is, so it renews nothing and opens no connection.
+func (s *svc) storedChatRefusal(ctx context.Context, kind, connectionID string) string {
+	var (
+		env      oauth.Envelope
+		signedIn bool
+	)
+
+	err := s.conns.WithStored(ctx, connectionID, chatStepTimeout, func(c connections.Credential) error {
+		env, signedIn = oauth.ParseEnvelope(c.Secret)
+
+		return nil
+	})
+
+	switch {
+	case err != nil:
+		return chat.ReasonConnectionMissing
+	case refusesChat(kind, signedIn):
+		return chat.ReasonSignInNotSupported
+	case signedIn && !env.Ready():
+		return chat.ReasonNeedsSignIn
+	}
+
+	return ""
+}
+
 // chatOffer says whether a screen may offer a connection for a chat and, when it may not and the provider could run
 // one, the reason the service itself gives when a profile or a session is refused (`local_only`,
-// `sign_in_not_supported`). It reads how the credential was made from the vault as it is stored, so it renews nothing
-// and opens no connection; providerMode decides again when a profile is written and when a session starts. A
-// provider that runs no chat, and a credential that cannot be read, are neither offered nor given a reason.
+// `sign_in_not_supported`, `needs_sign_in`, `connection_missing`). It renews nothing and opens no connection;
+// providerMode decides again when a profile is written and when a session starts. A connection of a provider that
+// runs no chat is neither offered nor given a reason.
 func (s *svc) chatOffer(ctx context.Context, kind, connectionID string) (bool, string) {
 	if _, ok := s.providers.Chat(kind); !ok {
 		return false, ""
@@ -112,21 +157,9 @@ func (s *svc) chatOffer(ctx context.Context, kind, connectionID string) (bool, s
 		return false, chat.ReasonLocalOnly
 	}
 
-	signedIn := false
-	err := s.conns.WithStored(ctx, connectionID, chatStepTimeout, func(c connections.Credential) error {
-		_, signedIn = oauth.ParseEnvelope(c.Secret)
+	reason := s.storedChatRefusal(ctx, kind, connectionID)
 
-		return nil
-	})
-
-	switch {
-	case err != nil:
-		return false, ""
-	case refusesChat(kind, signedIn):
-		return false, chat.ReasonSignInNotSupported
-	}
-
-	return true, ""
+	return reason == "", reason
 }
 
 // modelTakesTools refuses a model whose catalogue, as it is in memory, says that it takes no tools.

@@ -285,23 +285,40 @@ async function removeConnection(page: Page, id: string): Promise<void> {
 	});
 }
 
-// What a browser sent and received after the key was typed: no key may be among it.
-function watch(page: Page): { traffic: string[] } {
-	const traffic: string[] = [];
+interface Traffic {
+	sent: string[];
+	// What came back, read to its end: the bodies of the API answers that are not an event stream.
+	received(): Promise<string[]>;
+}
+
+// Everything the browser sent and received from now on. A body is read apart from the event that announces it, so
+// the answers are waited for before any of them is looked at. An event stream has no end to wait for: what it
+// carries is read from the transcript instead.
+function watch(page: Page): Traffic {
+	const sent: string[] = [];
+	const bodies: Promise<string>[] = [];
 	page.on("request", (request) => {
-		traffic.push(
-			`${request.method()} ${request.url()} ${request.postData() ?? ""}`,
+		sent.push(
+			`${request.method()} ${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ""}`,
 		);
 	});
 	page.on("response", (response) => {
-		if (response.url().includes("/api/")) {
-			void response
-				.text()
-				.then((text) => traffic.push(`${response.url()} ${text}`))
-				.catch(() => undefined);
+		const type = response.headers()["content-type"] ?? "";
+		if (
+			response.url().includes("/api/") &&
+			!type.startsWith("text/event-stream")
+		) {
+			const name = `${response.request().method()} ${response.url()}`;
+			bodies.push(
+				response.text().then(
+					(text) => `${name} ${text}`,
+					// A body the browser dropped when it left the page was never shown.
+					() => name,
+				),
+			);
 		}
 	});
-	return { traffic };
+	return { sent, received: () => Promise.all(bodies) };
 }
 
 // The connection form of the card of OpenRouter, as a person fills it: the key is typed once and never shown again.
@@ -323,14 +340,19 @@ async function connectOpenRouter(
 	await expect(card).toContainText(label);
 }
 
-// The card "Use in chat" of the Connections page opens the panel: from there on the setup is the one of the panel.
+// The button of one connection in the card "Use in chat", found by the name a screen reader says: the specs share a
+// workspace, so another connection may be in the card.
+function openButton(page: Page, label: string) {
+	return page
+		.getByTestId("connections-chat")
+		.getByRole("button", { name: `Open the chat ${label} · OpenRouter` });
+}
+
+// The card "Use in chat" of the Connections page opens the setup of the panel with the connection in the form. It
+// reads nothing from the provider: the person asks for the models.
 async function openFromCard(page: Page, label: string): Promise<void> {
 	await page.goto("/connections");
-	const card = page.getByTestId("connections-chat");
-	await expect(card.getByTestId("connections-chat-offered")).toContainText(
-		label,
-	);
-	await card.getByTestId("connections-open-chat").click();
+	await openButton(page, label).click();
 	await expect(page.getByTestId("chat-panel")).toBeVisible();
 }
 
@@ -341,9 +363,10 @@ async function saveProviderProfile(
 ): Promise<void> {
 	const setup = page.getByTestId("chat-provider-setup");
 	await expect(setup).toBeVisible();
-	await setup
-		.getByLabel("Connection")
-		.selectOption({ label: `${label} · OpenRouter` });
+	await expect(
+		setup.getByLabel("Connection").locator("option:checked"),
+	).toHaveText(`${label} · OpenRouter`);
+	await setup.getByRole("button", { name: "Read the models" }).click();
 	// A model that takes no tools is not offered for a chat.
 	await expect(setup.getByLabel("Model").locator("option")).toHaveText([MODEL]);
 	await setup.getByLabel("Name", { exact: true }).fill(name);
@@ -433,7 +456,15 @@ test.describe("provider chat @chromium-only", () => {
 		request: APIRequestContext,
 		label: string,
 	): Promise<void> {
-		const api = await caller(request);
+		await connectedByKeyOnly(await caller(request), label);
+		await signInAsPerson(page);
+		await clearProfiles(page);
+	}
+
+	async function connectedByKeyOnly(
+		api: Awaited<ReturnType<typeof caller>>,
+		label: string,
+	): Promise<void> {
 		const made = (await api("POST", "/connections", {
 			kind: "openrouter",
 			label,
@@ -442,8 +473,6 @@ test.describe("provider chat @chromium-only", () => {
 			secret: SECRET,
 		})) as { id: string };
 		connections.push(String(made.id));
-		await signInAsPerson(page);
-		await clearProfiles(page);
 	}
 
 	test("a creator opens the chat from the Connections card, sets it up with a budget, and a read call runs", async ({
@@ -463,11 +492,8 @@ test.describe("provider chat @chromium-only", () => {
 		).connections.map((c) => c.id);
 		const traffic = watch(page);
 
-		// With no connection, the card says what to connect and has no button to open a chat over nothing.
-		const card = page.getByTestId("connections-chat");
-		await expect(card).toBeVisible();
-		await expect(card.getByTestId("connections-chat-none")).toBeVisible();
-		await expect(card.getByTestId("connections-open-chat")).toHaveCount(0);
+		await expect(page.getByTestId("connections-chat")).toBeVisible();
+		await expect(openButton(page, label)).toHaveCount(0);
 
 		await connectOpenRouter(page, label, fake);
 		const made = (
@@ -479,24 +505,37 @@ test.describe("provider chat @chromium-only", () => {
 		);
 		if (made === undefined) throw new Error("The connection was not made");
 		connections.push(made.id);
-		const sentAtCreate = traffic.traffic.length;
 
-		// The card lists the connection by the label the person gave it, and opening the chat from it calls no
-		// provider and starts no session.
-		await expect(card.getByTestId("connections-chat-offered")).toContainText(
-			label,
-		);
-		const sessionsBefore = traffic.traffic.filter((t) =>
-			/POST .*\/chat\/sessions/.test(t),
-		).length;
-		await card.getByTestId("connections-open-chat").click();
+		// The card names the connection by the label the person gave it. Opening the chat from it puts the connection
+		// in the form, and asks nothing of the provider (not even its models), saves nothing, starts no session and
+		// asks for no approval.
+		const sentBefore = traffic.sent.length;
+		await openButton(page, label).click();
 		const panel = page.getByTestId("chat-panel");
 		await expect(panel).toBeVisible();
+		await expect(
+			panel.getByLabel("Connection").locator("option:checked"),
+		).toHaveText(`${label} · OpenRouter`);
+		await expect(panel.getByLabel("Model")).toBeDisabled();
+
+		// The models are read once, when the person asks, and the agent is saved by one request: a read, a session or a
+		// save made when the panel opened would be one more request here, whenever it was answered.
 		await saveProviderProfile(page, label, "e2e-router");
-		expect(fake.requests.length).toBe(0);
+		const since = traffic.sent.slice(sentBefore);
 		expect(
-			traffic.traffic.filter((t) => /POST .*\/chat\/sessions/.test(t)).length,
-		).toBe(sessionsBefore);
+			since.filter(
+				(t) =>
+					t.startsWith("GET ") && t.includes(`/connections/${made.id}/models`),
+			),
+		).toHaveLength(1);
+		const changes = since.filter((t) => !t.startsWith("GET "));
+		expect(changes).toHaveLength(1);
+		expect(changes[0]).toMatch(/^PUT \S+\/api\/v1\/agents\/profiles\//);
+		expect(fake.requests).toHaveLength(0);
+		const pending = JSON.stringify(
+			await api("GET", "/approvals?state=pending"),
+		);
+		expect(pending).not.toContain(made.id);
 
 		// The budget is shown and approved before the first message.
 		await startAndApprove(page, project, "e2e-router", "1", fake);
@@ -522,15 +561,30 @@ test.describe("provider chat @chromium-only", () => {
 		}
 		expect(await projectState(api, project)).toBe("active");
 
-		// No key is in the page, and none went out in or came back from a request of the browser after the
-		// one that saved it.
+		// No key is in the page. The browser sent it once, in the request that saved it, and no answer holds it, the
+		// answer of that request included.
 		await expect(page.locator("body")).not.toContainText(SECRET);
 		expect(await page.content()).not.toContain(SECRET);
+		const received = await traffic.received();
+		const create = /^POST \S+\/api\/v1\/connections /;
+		expect(received.some((line) => create.test(line))).toBe(true);
+		expect(received.filter((line) => line.includes(SECRET))).toEqual([]);
+		const withKey = traffic.sent.filter((line) => line.includes(SECRET));
+		expect(withKey).toHaveLength(1);
+		expect(withKey[0]).toMatch(create);
+		// What the stream of the session carried, as the service keeps it.
+		const listedSessions = (await (
+			await page.request.get(`/api/v1/projects/${project}/chat/sessions`)
+		).json()) as { sessions: { id: string }[] };
+		const transcript = await page.request.get(
+			`/api/v1/chat/sessions/${listedSessions.sessions[0]?.id}/transcript`,
+		);
+		expect(transcript.ok()).toBe(true);
+		const spoken = await transcript.text();
+		expect(spoken).toContain("Finished the read step.");
+		expect(spoken).not.toContain(SECRET);
 		await page.reload();
 		await expect(page.locator("body")).not.toContainText(SECRET);
-		for (const line of traffic.traffic.slice(sentAtCreate)) {
-			expect(line).not.toContain(SECRET);
-		}
 		const list = JSON.stringify(await api("GET", "/connections"));
 		const listed = JSON.stringify(await api("GET", "/providers"));
 		expect(list).not.toContain(SECRET);
@@ -592,15 +646,41 @@ test.describe("provider chat @chromium-only", () => {
 		await openFromCard(page, label);
 		await saveProviderProfile(page, label, "e2e-router");
 		const panel = page.getByTestId("chat-panel");
-		await startAndApprove(page, project, "e2e-router", "0.001", fake);
+		// The largest answer alone may cost $0.12, so five cents cannot pay for a step: the amount is large enough to be
+		// shown, and stays whole because nothing was reserved or spent.
+		await startAndApprove(page, project, "e2e-router", "0.05", fake);
 		await say(page, "Hello");
 		await expect(panel.getByTestId("chat-notice").last()).toContainText(
 			"This chat used its approved budget.",
 		);
 		expect(fake.requests).toHaveLength(0);
 		await expect(panel.getByTestId("chat-provider-session")).toContainText(
-			"Budget left: $0.00",
+			"Budget left: $0.05",
 		);
+	});
+
+	test("with an agent already connected, the card still opens the setup of the connection that was picked", async ({
+		page,
+		request,
+	}) => {
+		const api = await caller(request);
+		const tag = unique();
+		const label = `Router ${tag}`;
+		const second = `Second ${tag}`;
+		const project = await makeProject(api, `Chat pick ${tag}`);
+		projects.push(project);
+		await connectedByKey(page, request, label);
+		await openFromCard(page, label);
+		await saveProviderProfile(page, label, "e2e-router");
+
+		await connectedByKeyOnly(api, second);
+		await openFromCard(page, second);
+		await expect(page.getByTestId("chat-profiles")).toContainText("e2e-router");
+		await saveProviderProfile(page, second, "e2e-second");
+		// Once it is saved the conversation is shown, with both agents to pick from.
+		await expect(
+			page.getByTestId("chat-panel").getByLabel("Agent", { exact: true }),
+		).toContainText("e2e-second");
 	});
 
 	test("a turn that is cancelled ends with a plain sentence, and a refused key says so", async ({
@@ -640,7 +720,7 @@ test.describe("provider chat @chromium-only", () => {
 		).toHaveCount(0);
 	});
 
-	test("a ChatGPT sign-in and a server on a network are not offered for a chat, and the card says why", async ({
+	test("a server on a network offers no chat and refuses a profile for the reason the card shows", async ({
 		page,
 		playwright,
 	}) => {
@@ -688,7 +768,20 @@ test.describe("provider chat @chromium-only", () => {
 			);
 			await expect(card.getByTestId("connections-chat-offered")).toHaveCount(0);
 			await expect(page.getByTestId("connections-open-chat")).toHaveCount(0);
+			// Nothing to connect is suggested where no connection can run a chat.
+			await expect(card.getByTestId("connections-chat-none")).toContainText(
+				"A server shared on a network runs no chat",
+			);
 			await expect(page.locator("body")).not.toContainText(SECRET);
+
+			const profile = await context.put("/api/v1/agents/profiles/e2e-network", {
+				data: { connection_id: connection, model: MODEL },
+				headers: { Origin: NETWORK_URL, "Content-Type": "application/json" },
+			});
+			expect(profile.ok()).toBe(false);
+			expect(await profile.text()).toContain('"reason":"local_only"');
+			expect(fake.modelReads).toBe(0);
+			expect(fake.requests).toHaveLength(0);
 		} finally {
 			if (connection !== "") {
 				await context.delete(`/api/v1/connections/${connection}`, {
@@ -737,13 +830,18 @@ test.describe("provider chat @chromium-only", () => {
 				expect(axe.violations).toEqual([]);
 
 				// The keyboard reaches the button and opens the panel; the panel takes the focus and Escape closes it.
-				const open = card.getByTestId("connections-open-chat");
+				const open = card.getByRole("button", {
+					name: `${lang === "en" ? "Open the chat" : "Abrir o chat"} ${label} · OpenRouter`,
+				});
 				await open.focus();
 				await page.keyboard.press("Enter");
 				const panel = page.getByTestId("chat-panel");
 				await expect(panel).toBeVisible();
 				await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
 				await expect(panel.getByTestId("chat-provider-setup")).toBeVisible();
+				await expect(
+					panel.getByTestId("chat-provider-read-models"),
+				).toBeVisible();
 				expect(await horizontalOverflow(page)).toBeFalsy();
 				axe = await new AxeBuilder({ page })
 					.include("#chat-panel")
