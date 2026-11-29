@@ -3,10 +3,10 @@ package ffmpeg
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 )
 
 // fakeTool lets a copy of the test binary named ffmpeg or ffprobe answer -version, so
@@ -26,9 +26,11 @@ func fakeTool() bool {
 	}
 	if slices.Contains(os.Args[1:], "-version") {
 		// A file named hang.txt next to the copy makes it a tool that never answers: discovery has to
-		// stop waiting and kill it (the sleep is far longer than any test).
+		// stop waiting and kill it. It waits for a signal that nobody sends: discovery ends it by killing it.
 		if _, err := os.Stat(filepath.Join(filepath.Dir(os.Args[0]), "hang.txt")); err == nil {
-			time.Sleep(10 * time.Minute)
+			quit := make(chan os.Signal, 1)
+			signal.Notify(quit, os.Interrupt)
+			<-quit
 			return true
 		}
 		// A full version output (testdata/builds) is printed as it is, with the library directory the
