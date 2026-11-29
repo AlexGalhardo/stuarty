@@ -679,6 +679,8 @@ func (o *Owner) Work(ctx context.Context) error {
 					return
 				case <-tick.C:
 					o.Account.Tick()
+					// What the function of the sign-in did not hand to the queue.
+					service.WakeWaitingJobs(o.Service)
 				}
 			}
 		}()
@@ -709,27 +711,52 @@ func (o *Owner) Work(ctx context.Context) error {
 		defer func() { <-done }()
 	}
 
-	err := o.Queue.Work(ctx, o.workOptions())
-	if errors.Is(err, context.Canceled) {
-		return nil
-	}
-
-	return err
+	return work(ctx, o.Queue, o.workOptions())
 }
 
-// workOptions are the workers of the queue (SDD-005 section 14.1): the three queues of the jobs that run a program
-// are capped, the queue of the jobs that wait at a provider is capped too, and the server has the workers of the
-// short jobs besides, so a wait of 30 minutes never holds a worker that a short job needs (section 14.9).
-func (o *Owner) workOptions() queue.WorkOptions {
-	return queue.WorkOptions{
-		Queues:      jobs.Queues,
-		Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2 + jobs.MaxGenerations,
-		Limits: map[string]int{
-			jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports,
-			jobs.QueueGenerate: jobs.MaxGenerations,
+// work runs a set of workers for each of the options until ctx ends. When one set ends with an error, the others are
+// stopped too.
+func work(ctx context.Context, q *queue.Queue, sets []queue.WorkOptions) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
+	ended := make(chan error, len(sets))
+
+	for i := range sets {
+		go func() { ended <- q.Work(ctx, sets[i]) }()
+	}
+
+	var errs []error
+
+	for range sets {
+		if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+			errs = append(errs, err)
+
+			stop()
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// workOptions are the workers of the queues (SDD-005 section 14.1), in two sets that share nothing: the jobs that wait
+// at a provider for up to 30 minutes have workers of their own, so neither set can keep the other from running, however
+// many jobs wait (section 14.9). The polls of the first set are frequent because a person waits for a short job.
+func (o *Owner) workOptions() []queue.WorkOptions {
+	return []queue.WorkOptions{
+		{
+			Queues:      []string{jobs.QueueIngest, jobs.QueueExport, jobs.QueueDefault},
+			Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2,
+			Limits:      map[string]int{jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports},
+			Sleep:       100 * time.Millisecond,
+			StopTimeout: ShutdownTimeout,
 		},
-		Sleep:       100 * time.Millisecond,
-		StopTimeout: ShutdownTimeout,
+		{
+			Queues:      []string{jobs.QueueGenerate},
+			Concurrency: jobs.MaxGenerations,
+			Sleep:       time.Second,
+			StopTimeout: ShutdownTimeout,
+		},
 	}
 }
 
