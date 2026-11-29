@@ -195,6 +195,12 @@ func (h *apiHandler) authenticate(next http.Handler) http.Handler {
 			valid, privileged = h.Sessions.Lookup(ck.Value)
 		}
 
+		if h.repeatedKey(r) {
+			h.unauthorized(w, r, badBearer())
+
+			return
+		}
+
 		if header := r.Header.Get("Authorization"); header != "" {
 			bearer, ok := h.bearerCaller(w, r, header)
 			if !ok {
@@ -368,7 +374,7 @@ func (h *apiHandler) bearerCaller(w http.ResponseWriter, r *http.Request, header
 			return h.keyBearer(w, r, token)
 		}
 
-		h.unauthorized(w, r, &service.Error{Code: service.CodeUnauthorized, Message: "the token is not valid."})
+		h.unauthorized(w, r, badBearer())
 
 		return service.Caller{}, false
 	}
@@ -383,47 +389,74 @@ func (h *apiHandler) bearerCaller(w http.ResponseWriter, r *http.Request, header
 	return service.Caller{Actor: actor, Scopes: service.AllScopes}, true
 }
 
+// badBearer is the one answer to a bearer credential that is refused, whatever the reason.
+func badBearer() *service.Error {
+	return &service.Error{Code: service.CodeUnauthorized, Message: "the token is not valid."}
+}
+
 // isKey says whether a bearer credential has the form of an API key of the installation, which this server can check.
 func (h *apiHandler) isKey(token string) bool {
 	return h.LocalKeys != nil && strings.HasPrefix(token, auth.KeyPrefix)
 }
 
+// repeatedKey says whether a request has several Authorization headers and one of them is a key. Only the first
+// would be read, so a key could stand behind another credential, or behind an empty header that gives way to
+// the cookie (SDD-007 section 3.11 item 7).
+func (h *apiHandler) repeatedKey(r *http.Request) bool {
+	values := r.Header.Values("Authorization")
+
+	return len(values) > 1 && slices.ContainsFunc(values, func(v string) bool {
+		token, ok := auth.Bearer(v)
+
+		return ok && h.isKey(token)
+	})
+}
+
 // keyBearer is the caller of an API key of local mode (SDD-007 section 3.11 item 7). A wrong, expired, revoked or
 // other-mode key is the same 401 as a wrong token, with the same body whatever the reason, and no fall back to the
-// cookie. A live key reaches the API and MCP only: it is refused on a page, a static file or an account route.
+// cookie. A live key reaches the API and MCP only: a page, a static file or an account route refuses it, after
+// the lock where the lock comes first for the local token too.
 func (h *apiHandler) keyBearer(w http.ResponseWriter, r *http.Request, token string) (service.Caller, bool) {
 	caller, err := h.LocalKeys.Caller(r.Context(), token)
 
 	switch {
 	case errors.Is(err, auth.ErrBadKey):
-		h.unauthorized(w, r, &service.Error{Code: service.CodeUnauthorized, Message: "the token is not valid."})
+		h.unauthorized(w, r, badBearer())
 
 		return service.Caller{}, false
 	case err != nil:
 		web.Fail(w, r, &service.Error{Code: command.CodeInternal, Message: "the key could not be checked."})
 
 		return service.Caller{}, false
-	case !keyRoute(r):
+	case keyRoute(r, &caller):
+		return caller, true
+	case h.Account != nil && h.Account.Check() != nil && !strings.HasPrefix(r.URL.Path, BasePathAuth+"/account"):
+		web.Fail(w, r, accountError(account.ErrLocked))
+	default:
 		web.Fail(w, r, &service.Error{
 			Code: service.CodeForbidden, Message: "a key reaches the API and the MCP endpoint only.",
 			Hint: "use the local token or the app for this route",
 		})
-
-		return service.Caller{}, false
 	}
 
-	return caller, true
+	return service.Caller{}, false
 }
 
-// keyRoute says whether a request is one a key of local mode may make: the HTTP API, the MCP endpoint and the
-// OpenAPI document. The path is cleaned the way the router does, so a dot segment reaches no other route.
-func keyRoute(r *http.Request) bool {
-	p := r.URL.Path
+// keyRoute says whether a request is one this key of local mode may make: the HTTP API, the MCP endpoint and,
+// with the scope of its row, the OpenAPI document (the first two check their scope themselves). The path is the
+// escaped one that the router matches, so an encoded slash or dot is part of a name and never of the prefix,
+// and a dot segment reaches no other route.
+func keyRoute(r *http.Request, c *service.Caller) bool {
+	p := r.URL.EscapedPath()
 	if p != path.Clean(p) {
 		return false
 	}
 
-	return strings.HasPrefix(p, BasePath+"/") || p == "/mcp" || p == "/openapi.json"
+	if p == endpointOf("openapi.get").Path {
+		return slices.Contains(c.Scopes, service.ScopeRead)
+	}
+
+	return strings.HasPrefix(p, BasePath+"/") || p == endpointOf("mcp.post").Path
 }
 
 // agentGrant is the grant of a bearer credential that is a live session token.
@@ -604,7 +637,7 @@ func (h *apiHandler) revalidateLocalCaller(r *http.Request) (service.Caller, boo
 		if ok && !auth.TokenMatches(h.Token, token) && h.isKey(token) {
 			caller, err := h.LocalKeys.Caller(r.Context(), token)
 
-			return caller, err == nil && keyRoute(r)
+			return caller, err == nil && keyRoute(r, &caller)
 		}
 
 		if !ok || !auth.TokenMatches(h.Token, token) {

@@ -1300,15 +1300,15 @@ var Endpoints = []Endpoint{
 	},
 	{
 		ID: "keys.create", Method: http.MethodPost, Path: "/keys", Scope: service.ScopeRead, Service: "KeyCreate",
-		Status: 201, Summary: "Create an API key (a logged-in session only; network mode)",
+		Status: 201, Summary: "Create an API key (only a person in a browser session)",
 	},
 	{
 		ID: "keys.list", Method: http.MethodGet, Path: "/keys", Scope: service.ScopeRead, Service: "KeyList",
-		Status: 200, Summary: "List your API keys (a logged-in session only; network mode)",
+		Status: 200, Summary: "List your API keys (only a person in a browser session)",
 	},
 	{
 		ID: "keys.revoke", Method: http.MethodDelete, Path: "/keys/{key_id}", Scope: service.ScopeRead,
-		Service: "KeyRevoke", Status: 200, Summary: "Revoke an API key (a logged-in session only; network mode)",
+		Service: "KeyRevoke", Status: 200, Summary: "Revoke an API key (only a person in a browser session)",
 	},
 	{
 		ID: "users.list", Method: http.MethodGet, Path: "/users", Scope: service.ScopeAdmin, Status: 200,

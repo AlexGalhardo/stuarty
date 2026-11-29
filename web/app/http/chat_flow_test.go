@@ -99,6 +99,14 @@ type chatHarness struct {
 func newChatHarness(t *testing.T, with ...func(*service.Options)) *chatHarness {
 	t.Helper()
 
+	return newChatHarnessEvents(t, events.Options{}, with...)
+}
+
+// newChatHarnessEvents is newChatHarness with the options of the event streams. The keys of local mode are wired
+// as the owner wires them; a test that makes none is not changed by them.
+func newChatHarnessEvents(t *testing.T, eo events.Options, with ...func(*service.Options)) *chatHarness {
+	t.Helper()
+
 	dir, err := workspace.Resolve(func(string) string { return filepath.Join(testfs.TempDir(t), "ws") })
 	if err != nil {
 		t.Fatal(err)
@@ -115,12 +123,15 @@ func newChatHarness(t *testing.T, with ...func(*service.Options)) *chatHarness {
 
 	t.Cleanup(func() { _ = st.Close() })
 
-	hub := events.New(st, events.Options{})
+	hub := events.New(st, eo)
 	t.Cleanup(hub.Close)
+
+	skew := &skewClock{}
+	localKeys := auth.NewLocalKeys(st.DB(), skew.now, nil)
 
 	c := &chatHarness{tokens: agenthost.NewTokens(nil)}
 	h := &harness{
-		t: t, events: hub, dir: dir, store: st,
+		t: t, events: hub, dir: dir, store: st, skew: skew, keys: localKeys.Store(),
 		clock: &clock{t: time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)},
 	}
 	c.harness = h
@@ -160,7 +171,7 @@ func newChatHarness(t *testing.T, with ...func(*service.Options)) *chatHarness {
 	deps := &httpapi.Deps{
 		MCP: mcpHandler, Events: hub, Service: svc, Registry: command.Default(), Workspace: dir, Token: canary,
 		Sessions: auth.NewSessions(h.clock.now), Launch: auth.NewLaunch(h.clock.now), LauncherSecret: launcherSecret,
-		Now: h.clock.now, AgentTokens: c.tokens, Chat: c.host,
+		Now: h.clock.now, AgentTokens: c.tokens, Chat: c.host, LocalKeys: localKeys,
 	}
 
 	h.app = vukemtest.New(t, func(opts ...vukem.Option) (*vukem.App, error) {
