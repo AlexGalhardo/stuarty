@@ -24,6 +24,9 @@ type Error struct {
 	Hint    string
 	Details map[string]any
 	Err     error
+	// Skipped is, for E_FFMPEG_MISSING, the candidates passed over and why. It is not part of Details:
+	// no surface carries it today, the log and doctor do (SDD-011 8.1).
+	Skipped []Skip
 }
 
 func (e *Error) Error() string {

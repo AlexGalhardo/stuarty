@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // fakeTool lets a copy of the test binary named ffmpeg or ffprobe answer -version, so
@@ -24,6 +25,12 @@ func fakeTool() bool {
 		}
 	}
 	if slices.Contains(os.Args[1:], "-version") {
+		// A file named hang.txt next to the copy makes it a tool that never answers: discovery has to
+		// stop waiting and kill it (the sleep is far longer than any test).
+		if _, err := os.Stat(filepath.Join(filepath.Dir(os.Args[0]), "hang.txt")); err == nil {
+			time.Sleep(10 * time.Minute)
+			return true
+		}
 		// A full version output (testdata/builds) is printed as it is, with the library directory the
 		// runner passed, so a test can see the environment of the tool.
 		if strings.HasPrefix(version, "ffmpeg version ") {
