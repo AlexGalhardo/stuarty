@@ -62,6 +62,8 @@ func TestTheGenerationsHaveWorkersOfTheirOwn(t *testing.T) {
 type held struct {
 	service.JobRunner
 	release chan struct{}
+	// changed holds a value when a job began since it was last read.
+	changed chan struct{}
 
 	mu    sync.Mutex
 	began map[string]bool
@@ -71,6 +73,11 @@ func (h *held) RunJob(ctx context.Context, id string) error {
 	h.mu.Lock()
 	h.began[id] = true
 	h.mu.Unlock()
+
+	select {
+	case h.changed <- struct{}{}:
+	default:
+	}
 
 	select {
 	case <-h.release:
@@ -120,7 +127,7 @@ func TestTheWorkersOfOneQueueNeverStarveTheOther(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			h := &held{release: make(chan struct{}), began: map[string]bool{}}
+			h := &held{release: make(chan struct{}), changed: make(chan struct{}, 1), began: map[string]bool{}}
 
 			q, err := jobs.NewQueue(driver, h)
 			if err != nil {
@@ -139,8 +146,12 @@ func TestTheWorkersOfOneQueueNeverStarveTheOther(t *testing.T) {
 			until := func(what string, cond func() bool) {
 				t.Helper()
 
-				for deadline := time.Now().Add(30 * time.Second); !cond(); time.Sleep(5 * time.Millisecond) {
-					if time.Now().After(deadline) {
+				limit := time.After(30 * time.Second)
+
+				for !cond() {
+					select {
+					case <-h.changed:
+					case <-limit:
 						t.Fatalf("%s never happened: %d and %d jobs began",
 							what, h.running("first"), h.running("second"))
 					}
