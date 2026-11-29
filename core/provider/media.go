@@ -53,6 +53,8 @@ type ImageRequest struct {
 type ImageLimits struct {
 	Sizes    []string
 	MaxCount int
+	// MaxPrompt is the longest prompt in characters when it is below MaxImagePrompt.
+	MaxPrompt int
 }
 
 // VoiceRequest is one request for speech (SDD-016 section 5.2).
@@ -93,7 +95,7 @@ func ValidateImage(r ImageRequest, l ImageLimits) *FieldError {
 		return bad("model", "must be 1 to %d characters of letters, digits and . _ : / @ + -", MaxModelID)
 	}
 
-	if f := checkText("prompt", r.Prompt, 1, MaxImagePrompt); f != nil {
+	if f := checkText("prompt", r.Prompt, 1, l.Bounds().PromptChars); f != nil {
 		return f
 	}
 

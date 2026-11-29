@@ -204,6 +204,11 @@ test.describe("Generate a video clip", () => {
 			await dialog.getByLabel("Project").selectOption({ label: projectName });
 			await dialog.getByLabel("Connection").selectOption(connectionId);
 			await expect(dialog.getByLabel("Model")).toHaveValue(modelId);
+			// The length and the aspect ratios the documentation of the model gives, from the service.
+			const limits = dialog.getByTestId("generate-limits");
+			await expect(limits).toContainText("Length: 3 to 15 seconds.");
+			await expect(limits).toContainText("Aspect ratios: 16:9, 9:16.");
+			await expect(limits).toContainText("Can start from an image");
 			await dialog
 				.getByLabel("What the clip shows")
 				.fill("A paper boat crossing a puddle at dawn");

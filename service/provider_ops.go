@@ -31,7 +31,7 @@ type ProviderView struct {
 // ChatRefusal is a connection a provider chat may not use, with the reason in plain terms of core/chat.
 type ChatRefusal struct {
 	ID     string `json:"id"`
-	Label  string `json:"label" untrusted:"true"`
+	Label  string `json:"label"  untrusted:"true"`
 	Reason string `json:"reason"`
 }
 
@@ -67,6 +67,37 @@ type ModelView struct {
 	Capability string `json:"capability,omitempty"`
 	// NoTools is true when the catalogue says the model takes no tools: a provider chat refuses it.
 	NoTools bool `json:"no_tools,omitempty"`
+	// Limits are the limits the provider documents for the model, laid over those of the product, for each kind of
+	// file the model may make (SDD-016 section 5.6). Absent for a model that makes none, such as a text model.
+	Limits *provider.ModelLimits `json:"limits,omitempty"`
+}
+
+// modelLimits reads, with no network, the limits of a model for each kind of file its provider makes. A model whose
+// hint names a kind gets that kind; one with no hint gets every kind the provider makes, since the hint is not a rule
+// (SDD-016 section 2.2); one hinted as another kind gets none.
+func (s *svc) modelLimits(kind, model, hint string) *provider.ModelLimits {
+	var out provider.ModelLimits
+
+	if g, ok := s.providers.Image(kind); ok && (hint == "" || hint == provider.CapabilityImage) {
+		b := g.ImageLimits(model).Bounds()
+		out.Image = &b
+	}
+
+	if g, ok := s.providers.Video(kind); ok && (hint == "" || hint == provider.CapabilityVideo) {
+		b := g.VideoLimits(model).Bounds()
+		out.Video = &b
+	}
+
+	if g, ok := s.providers.Voice(kind); ok && (hint == "" || hint == provider.CapabilityVoice) {
+		b := g.VoiceLimits(model).Bounds()
+		out.Voice = &b
+	}
+
+	if out.Image == nil && out.Video == nil && out.Voice == nil {
+		return nil
+	}
+
+	return &out
 }
 
 // ProviderModelsResult is the catalogue of a connection, read from its provider.
@@ -201,7 +232,7 @@ func (s *svc) ProviderModels(ctx context.Context, req ProviderModelsRequest) (*P
 		price, source := provider.ResolvePrice(user, m.Price)
 		v := ModelView{
 			ID: m.ID, Name: m.Name, ContextTokens: m.ContextTokens, OutputTokens: m.OutputTokens, PriceSource: source,
-			Capability: m.Capability, NoTools: m.NoTools,
+			Capability: m.Capability, NoTools: m.NoTools, Limits: s.modelLimits(cat.Provider.ID, m.ID, m.Capability),
 		}
 
 		if source != provider.SourceNone {

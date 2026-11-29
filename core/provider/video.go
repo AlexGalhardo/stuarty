@@ -52,6 +52,8 @@ type VideoLimits struct {
 	Aspects    []string
 	// NoFirstFrame is set when the model documents that it takes no image.
 	NoFirstFrame bool
+	// MaxPrompt is the longest prompt in characters when it is below MaxVideoPrompt.
+	MaxPrompt int
 }
 
 // NormalizeVideo trims the model, the aspect and the first frame and applies the defaults of length and aspect.
@@ -78,7 +80,7 @@ func ValidateVideo(r VideoRequest, l VideoLimits) *FieldError {
 		return bad("model", "must be 1 to %d characters of letters, digits and . _ : / @ + -", MaxModelID)
 	}
 
-	if f := checkText("prompt", r.Prompt, 1, MaxVideoPrompt); f != nil {
+	if f := checkText("prompt", r.Prompt, 1, l.Bounds().PromptChars); f != nil {
 		return f
 	}
 

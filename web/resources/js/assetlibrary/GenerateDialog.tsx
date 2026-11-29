@@ -172,6 +172,83 @@ export function orderedModels(models: ModelView[], kind: Kind): ModelView[] {
 	return [...hinted, ...rest];
 }
 
+// What the service says the chosen model can be asked for (SDD-016 section 5.6), before anything is generated.
+// Every number and list is the service's, from the limits the provider documents laid over the product's; the dialog
+// only words them, and says so when the provider documents none.
+export function ModelLimitsNote({
+	model,
+	kind,
+}: {
+	model: ModelView | undefined;
+	kind: Kind;
+}): ReactNode {
+	const t = useT();
+	if (model === undefined) return null;
+	const lines: string[] = [];
+	const limits = model.limits;
+	if (kind === "image" && limits?.image !== undefined) {
+		const i = limits.image;
+		lines.push(
+			t("ui.generate.limits.prompt", { chars: String(i.prompt_chars) }),
+		);
+		lines.push(
+			i.sizes !== undefined && i.sizes.length > 0
+				? t("ui.generate.limits.sizes", { sizes: i.sizes.join(", ") })
+				: t("ui.generate.limits.sizes_any", {
+						min: String(i.min_side),
+						max: String(i.max_side),
+					}),
+		);
+		lines.push(t("ui.generate.limits.count", { count: String(i.max_count) }));
+	}
+	if (kind === "video" && limits?.video !== undefined) {
+		const v = limits.video;
+		lines.push(
+			t("ui.generate.limits.prompt", { chars: String(v.prompt_chars) }),
+		);
+		lines.push(
+			t("ui.generate.limits.seconds", {
+				min: String(v.min_seconds),
+				max: String(v.max_seconds),
+			}),
+		);
+		lines.push(
+			t("ui.generate.limits.aspects", { aspects: v.aspects.join(", ") }),
+		);
+		lines.push(
+			t(
+				v.first_frame
+					? "ui.generate.limits.frame"
+					: "ui.generate.limits.no_frame",
+			),
+		);
+	}
+	if (kind === "voice" && limits?.voice !== undefined) {
+		const s = limits.voice;
+		lines.push(t("ui.generate.limits.text", { chars: String(s.text_chars) }));
+		lines.push(
+			t("ui.generate.limits.formats", { formats: s.formats.join(", ") }),
+		);
+	}
+	return (
+		<div
+			className="flex flex-col gap-1 text-xs text-muted-foreground"
+			data-testid="generate-limits"
+		>
+			<p className="font-medium">{t("ui.generate.limits.title")}</p>
+			{lines.length === 0 ? (
+				<p>{t("ui.generate.limits.none")}</p>
+			) : (
+				<ul className="list-disc ps-4">
+					{lines.map((line) => (
+						<li key={line}>{line}</li>
+					))}
+				</ul>
+			)}
+		</div>
+	);
+}
+
 export function GenerateDialog({
 	kind,
 	open,
@@ -495,6 +572,10 @@ export function GenerateDialog({
 								))}
 							</select>
 						</div>
+						<ModelLimitsNote
+							model={models.find((m) => m.id === model)}
+							kind={kind}
+						/>
 						{kind === "voice" && (
 							<div className="flex flex-col gap-1">
 								<Label htmlFor="generate-voice">{t("ui.generate.voice")}</Label>
