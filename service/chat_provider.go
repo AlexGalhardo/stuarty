@@ -142,8 +142,7 @@ func (s *svc) providerProfile(ctx context.Context, c Caller, req AgentProfileSet
 	}
 
 	if err := chat.CheckProviderProfile(req.Name, req.ConnectionID, req.Model); err != nil {
-		return nil, newError(command.CodeValidation, "%s.", err.Error()).withPath("connection_id").
-			withDetail("reason", "profile_name")
+		return nil, profileValidation(err)
 	}
 
 	mode, conn, err := s.providerMode(ctx, req.ConnectionID)

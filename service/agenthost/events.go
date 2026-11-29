@@ -221,6 +221,15 @@ func (r *recorder) next(ev *chat.Event) bool {
 	return true
 }
 
+// Full reports whether an event was dropped since the transcript holds no more, which ends the session as a flood
+// (SDD-017 section 4).
+func (r *recorder) Full() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.full
+}
+
 func (r *recorder) persist(ev *chat.Event) {
 	if err := r.store.EventUpsert(context.Background(), r.sid, clone(*ev)); err != nil {
 		r.log.Warn("a chat event was not stored", "session", r.sid, "error", err)

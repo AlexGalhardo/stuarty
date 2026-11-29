@@ -1,7 +1,6 @@
 package agenthost
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -102,7 +101,7 @@ func (c *mcpClient) call(ctx context.Context, method string, params any) (json.R
 	payload := raw
 
 	if strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-		payload = firstSSEData(raw)
+		payload = sseAnswer(raw, id)
 	}
 
 	var ans rpcResponse
@@ -121,17 +120,36 @@ func (c *mcpClient) call(ctx context.Context, method string, params any) (json.R
 	return ans.Result, nil
 }
 
-// firstSSEData returns the data of the first event of an event stream that holds a message.
-func firstSSEData(raw []byte) []byte {
-	sc := bufio.NewScanner(bytes.NewReader(raw))
-	sc.Buffer(make([]byte, 0, 64<<10), maxMCPAnswer)
+// sseAnswer returns the message of an event stream that answers the request id. A server may send notifications
+// (a progress, a log line) before it, and may write one message over several data lines; a message with a method is
+// never an answer. It is nil when the stream has none.
+func sseAnswer(raw []byte, id int64) []byte {
+	var data []byte
 
-	for sc.Scan() {
-		if data, ok := strings.CutPrefix(sc.Text(), "data:"); ok {
-			if d := strings.TrimSpace(data); d != "" {
-				return []byte(d)
-			}
+	// The blank line at the end closes a last event that the server did not close.
+	for line := range bytes.Lines(append(bytes.Clone(raw), "\n\n"...)) {
+		line = bytes.TrimRight(line, "\r\n")
+
+		if text, ok := bytes.CutPrefix(line, []byte("data:")); ok {
+			data = append(append(data, bytes.TrimPrefix(text, []byte(" "))...), '\n')
+
+			continue
 		}
+
+		if len(line) > 0 {
+			continue
+		}
+
+		var msg struct {
+			ID     *int64 `json:"id"`
+			Method string `json:"method"`
+		}
+
+		if json.Unmarshal(data, &msg) == nil && msg.ID != nil && *msg.ID == id && msg.Method == "" {
+			return data
+		}
+
+		data = nil
 	}
 
 	return nil

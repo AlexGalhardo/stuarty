@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"errors"
 	"slices"
 	"time"
 )
@@ -254,21 +255,23 @@ func CallTables() (reads, changes map[string][]string) {
 // MaxModelLength is the longest model id of a provider profile.
 const MaxModelLength = 128
 
-// ErrProviderProfile is a provider profile that breaks the rules of SDD-017 section 14.1.
-var ErrProviderProfile = providerProfileError(
-	"a provider profile names a connection and a model, and has no command and no arguments",
+// The refusals of a provider profile besides ErrProfileName (SDD-017 section 14.1), one for each member.
+var (
+	ErrProviderConnection = errors.New("a provider profile names a connection, by its id")
+	ErrProviderModel      = errors.New("a provider profile names a model, in at most 128 printable characters")
 )
 
-type providerProfileError string
-
-func (e providerProfileError) Error() string { return string(e) }
-
 // CheckProviderProfile applies the syntactic rules to a provider profile as a person typed it: a valid name, a
-// connection id and a model of printable text. That the connection exists and offers a chat is the service's.
+// connection id and a model of printable text. The error says which member is wrong. That the connection exists
+// and offers a chat is the service's.
 func CheckProviderProfile(name, connectionID, model string) error {
-	if !ValidProfileName(name) || connectionID == "" || len(connectionID) > 64 || hasControl(connectionID) ||
-		model == "" || len(model) > MaxModelLength || hasControl(model) {
-		return ErrProviderProfile
+	switch {
+	case !ValidProfileName(name):
+		return ErrProfileName
+	case connectionID == "" || len(connectionID) > 64 || hasControl(connectionID):
+		return ErrProviderConnection
+	case model == "" || len(model) > MaxModelLength || hasControl(model):
+		return ErrProviderModel
 	}
 
 	return nil

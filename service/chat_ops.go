@@ -256,6 +256,10 @@ func profileValidation(err error) *Error {
 		reason, path = "command", "command"
 	case errors.Is(err, chat.ErrArgs):
 		reason, path = "args", "args"
+	case errors.Is(err, chat.ErrProviderConnection):
+		reason, path = "connection_id", "connection_id"
+	case errors.Is(err, chat.ErrProviderModel):
+		reason, path = "model", "model"
 	}
 
 	return newError(command.CodeValidation, "%s", err.Error()).withPath(path).withDetail("reason", reason)
