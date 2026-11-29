@@ -439,6 +439,13 @@ The types named in the tables of the operations. The arguments of each editing c
 | `unit` | `string` | no |  |
 | `words` | `integer` | no |  |
 
+### CaptureState
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `available` | `boolean` | no |  |
+| `reason` | `string` | no |  |
+
 ### captureStatusOut
 
 | Name | Type | Required | Description |
@@ -3041,6 +3048,7 @@ The types named in the tables of the operations. The arguments of each editing c
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| `capture` | [`CaptureState`](/docs/api/schemas#capturestate) | no |  |
 | `recordings` | array of [`Recording`](/docs/api/schemas#recording) | no |  |
 
 ### RecordingMark
