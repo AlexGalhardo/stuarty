@@ -113,6 +113,13 @@ func newProviderChat(t *testing.T, network bool) *providerChat {
 func newProviderChatOf(t *testing.T, network bool, kind string) *providerChat {
 	t.Helper()
 
+	return newProviderChatWith(t, network, kind, func(*service.Options) {})
+}
+
+// newProviderChatWith is newProviderChatOf with a last change to the options of the service.
+func newProviderChatWith(t *testing.T, network bool, kind string, with func(*service.Options)) *providerChat {
+	t.Helper()
+
 	p := &providerChat{fake: &fakeChat{kind: kind}}
 
 	p.chatHarness = newChatHarness(t, func(o *service.Options) {
@@ -137,6 +144,8 @@ func newProviderChatOf(t *testing.T, network bool, kind string) *providerChat {
 		if network {
 			o.Doctor.Mode = service.ModeNetwork
 		}
+
+		with(o)
 
 		p.opts = *o
 	})

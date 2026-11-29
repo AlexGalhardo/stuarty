@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -424,6 +425,173 @@ func TestSecurity_T202_TwoReservationsCannotOverspendOneBudget(t *testing.T) {
 
 	if ok2 != 3 {
 		t.Fatalf("%d reservations of 30000 fit a budget of 100000, want 3", ok2)
+	}
+}
+
+// lockedBuffer is a log that the goroutines of a test write and the test reads.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.buf.String()
+}
+
+// A key is found however the provider writes it: the check does not depend on a decoder that may stop, refuse a
+// value or keep one of two members where what uses the answer does not (SDD-016 section 13.3). Each case is a read,
+// which would run with no confirmation.
+func TestSecurity_T203_AKeyWrittenAsEscapesIsFoundHoweverTheAnswerIsDecoded(t *testing.T) {
+	t.Parallel()
+
+	const key = "sk-fake-CANARY-1234567890"
+
+	hidden := escaped(key)
+	calls := func(args string) providers.ChatStepResult {
+		return providers.ChatStepResult{ToolCalls: []providers.ChatToolCall{call("e1", "library", args)}}
+	}
+	raw := func(text string) providers.ChatStepResult {
+		return providers.ChatStepResult{Text: "fine", Raw: json.RawMessage(text)}
+	}
+
+	for name, leak := range map[string]providers.ChatStepResult{
+		"a: arguments, an earlier duplicate is 1e400": calls(
+			`{"action":"search","query":1e400,"query":"` + hidden + `"}`),
+		"b: arguments, another member is 1e400": calls(`{"action":"search","n":1e400,"query":"` + hidden + `"}`),
+		"c: raw turn with 1e400":                raw(`[1e400,"` + hidden + `"]`),
+		"d: raw turn, the first of two members": raw(`[{"text":"` + hidden + `","text":"fine"}]`),
+		"e: arguments, a member name":           calls(`{"action":"search","` + hidden + `":"x"}`),
+		"e: raw turn, a member name":            raw(`[{"` + hidden + `":1}]`),
+		"f: arguments refused for a member":     calls(`{"action":"search","Query":"` + hidden + `"}`),
+		"f: arguments refused, with 1e400":      calls(`{"Action":1e400,"query":"` + hidden + `"}`),
+		"f: arguments that are not JSON":        calls(`{"action":"search","query":"` + hidden),
+		"f: arguments with trailing data":       calls(`{"action":"search"} "` + hidden + `"`),
+		"arguments, the first of two members":   calls(`{"action":"search","query":"` + hidden + `","query":"x"}`),
+		"raw turn, JSON in a string": raw(
+			`["{\"query\":\"` + strings.ReplaceAll(hidden, `\`, `\\`) + `\"}"]`),
+		"text, a joiner between the characters": {Text: strings.Join(strings.Split(key, ""), "‍")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			log := &lockedBuffer{}
+			p := newProviderChatWith(t, false, fakeKind, func(o *service.Options) {
+				o.Log = slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			})
+			p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+				if n > 1 {
+					return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+				}
+
+				res := leak
+				res.Usage, res.Finish = usage(), providers.ChatFinishStop
+
+				return res, nil
+			}
+
+			project := p.createProject(t, "e")
+			s := p.started(t, project, 100_000, 0)
+			p.send(t, s.ID)
+			waitFor(t, 20*time.Second, func() bool { return p.fake.calls() >= 1 })
+			p.waitState(t, s.ID, chat.StateIdle)
+
+			if notes := p.notices(t, s.ID); p.fake.calls() != 1 || !hasNotice(notes, chat.ReasonProviderUnavailable) {
+				t.Fatalf("the echo ends the turn: %d requests, notices %v", p.fake.calls(), notes)
+			}
+
+			if used, err := p.store.Approvals().Committed(context.Background(), s.BudgetRequestID); err != nil || used != 140 {
+				t.Fatalf("the step was billed and is settled: used %d, %v", used, err)
+			}
+
+			p.send(t, s.ID)
+			waitTurn(t, p, s.ID)
+
+			var all strings.Builder
+
+			for _, ev := range p.transcript(t, s.ID) {
+				if ev.Kind == chat.KindToolCall {
+					t.Errorf("no call of the answer may run: %+v", ev.Tool)
+				}
+
+				line, err := json.Marshal(ev)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				all.Write(line)
+			}
+
+			md, err := p.svc.ChatTranscriptGet(
+				person(), service.ChatTranscriptRequest{SessionID: s.ID, Format: "markdown"},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			head, err := p.svc.ProjectGet(person(), service.ProjectGetRequest{ProjectID: project})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			all.WriteString(md.Markdown + log.String() + fmt.Sprintf("%+v", *head))
+
+			// The whole of the next request, with the arguments and the raw turns as they would be sent.
+			for _, m := range p.fake.seen[1].History {
+				all.WriteString(m.Text)
+				all.Write(m.Raw)
+
+				for _, c := range m.ToolCalls {
+					all.WriteString(c.ID + c.Name + string(c.Arguments))
+				}
+			}
+
+			text := strings.ReplaceAll(strings.ReplaceAll(all.String(), "‍", ""), `\\`, `\`)
+			if strings.Contains(text, key) || strings.Contains(text, hidden) {
+				t.Error("the key reached an event, the export, the project, the log or the next request")
+			}
+		})
+	}
+}
+
+// A number that a float cannot hold is not an echo: the answer is kept, the call reaches the server, and the turn
+// goes on.
+func TestProviderChat_ALargeNumberWithNoKeyIsNotAnEcho(t *testing.T) {
+	t.Parallel()
+
+	p := newProviderChat(t, false)
+	p.fake.script = func(n int, _ providers.ChatStepRequest) (providers.ChatStepResult, error) {
+		if n > 1 {
+			return providers.ChatStepResult{Text: "done", Finish: providers.ChatFinishStop, Usage: usage()}, nil
+		}
+
+		return providers.ChatStepResult{
+			Finish: providers.ChatFinishToolCalls, Usage: usage(), Raw: json.RawMessage(`[1e400,"\\\\server\\share"]`),
+			ToolCalls: []providers.ChatToolCall{call("n1", "project_list", `{"limit":1e400}`)},
+		}, nil
+	}
+
+	s := p.started(t, p.createProject(t, "n"), 100_000, 0)
+	p.send(t, s.ID)
+	waitTurn(t, p, s.ID)
+
+	history := p.fake.seen[1].History
+	if last := history[len(history)-1]; last.Role != providers.RoleTool || last.ToolCallID != "n1" ||
+		strings.Contains(last.Text, "must be a JSON object") {
+		t.Errorf("the call reaches the server, which answers it: %+v", last)
+	}
+
+	if notes := p.notices(t, s.ID); hasNotice(notes, chat.ReasonProviderUnavailable) {
+		t.Errorf("a number is not an echo: %v", notes)
 	}
 }
 
