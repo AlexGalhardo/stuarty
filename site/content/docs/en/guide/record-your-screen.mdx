@@ -24,6 +24,18 @@ It is a basic recording: the picture, your voice and, if the browser offers it, 
 
 Agents with access to the project can read a recording only after you add it. An agent cannot start, upload or add a recording: it needs you, in the app. From a terminal, `stuarty recording:list --project prj_7k2m9x4q1b` lists the takes you may see, and `stuarty recording:place rec_0123456789` places one you added on the timeline in one undoable step.
 
+## Record without a project
+
+**Record** in the sidebar, or **Record screen** on Home, opens a page for recording that needs no project. It uses the desktop capture where there is one and the browser everywhere else, and says which.
+
+1. Choose what to record, the sound, the camera, the layout and the background. **Save the take in** is a standalone session unless you pick a project. In a browser, **Test microphone** and **Preview camera** ask for the device only when you press them, and save nothing.
+2. Press **Start recording**. A countdown of 3 seconds runs first, and **Cancel** stops it before anything is recorded.
+3. While you record, the page shows the sound levels, the free disk space and the limits. **Mark take** and **Mark mistake** note a moment, and **Discard take** throws the take away.
+4. Press **Stop recording**, and confirm where the take goes. It goes on the timeline by itself.
+5. Finish it: the layout, the background, the zoom, the cursor and the clicks (the last three need a take from the desktop application), and a new end. Then open it in the video editor or export it.
+
+A take in a standalone session can go to a project. **Attach to project** sends the take, its marks and its clicks to a project you have; the edits you made in the session stay there. If the project has only texts, it gets its first timeline. **Save as Project** turns the whole session, with its edits, into a new project. Only you can do this: an agent cannot add a take or send it to another project.
+
 ## What a browser can do
 
 - **A secure page.** A browser lets a page record the screen only on `https://` or on `localhost`. On plain `http://` at any other address the dialog turns recording off and says why. Put Caddy in front of Stuarty (see [Caddy](/docs/self-hosting/caddy)) or open it on `localhost`.

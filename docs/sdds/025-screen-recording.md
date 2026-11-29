@@ -527,14 +527,30 @@ Surfaces:
 
 `GET /record` renders `pages/Record/Index.tsx` inside `DashboardLayout` and is linked from the `Create` group of the sidebar (`Record` / `Gravar tela`) and from a quick-action button on Home. The page reuses `useRecordFlow`, `RecordPanel`, and the existing recording APIs and teleprompter preferences without duplicating state rules:
 
-1. **Setup stage**: shows whether native desktop capture or browser WebRTC capture (`getDisplayMedia`) is active (with an explicit notice on non-HTTPS remote origins), lets the creator pick screen/window/tab, microphone, system audio, camera, FPS, and optional project destination (defaulting to a standalone session), and opens the teleprompter or preset layout/background options.
-2. **Active recording stage**: live timer, pause/resume/stop/cancel controls, audio level meters, and `useUnsavedGuard` protection against accidental navigation while capturing.
-3. **Post-take review & polish stage**: confirms and places the take, offers one-click polish actions (layout, background, auto-zoom/cursor polish via existing core commands), and provides direct links to open the take in `/editor/{project_id}` (full document navigation), export, or promote to a project.
-4. **Recent recordings**: workspace-wide list from `GET /api/v1/recordings` with status, duration, source kind, direct link to `/editor/{project_id}`, and delete action.
+1. **Setup stage**: shows whether native desktop capture or browser WebRTC capture (`getDisplayMedia`) is active (with an explicit notice on non-HTTPS remote origins), lets the creator pick screen/window/tab, microphone, system audio, camera, FPS, and optional project destination (defaulting to a standalone session), and opens the teleprompter or preset layout/background options. In a browser the kind of surface is `displaySurface`, a hint for the picker of the browser, where the person chooses; the devices are listed once the browser names them.
+2. **Countdown**: 3 seconds between Start and the capture, which the person can cancel. Nothing is captured while it runs. In a browser it runs after the browser gave the streams, because the permission needs the click, and before the upload begins; Cancel, Stop sharing or leaving the page releases every stream and leaves nothing on the server.
+3. **Active recording stage**: live timer, pause/resume/stop/cancel controls, audio level meters, a band that stays at the top, the teleprompter, and `useUnsavedGuard` protection against accidental navigation while capturing.
+4. **Post-take review & polish stage**: the person confirms the take (ADR-0051 item 7). It then goes on the timeline by itself, once, and gets the layout and the background of the setup when the take can have them. The stage offers one-click polish actions (layout, background, auto-zoom, smooth cursor and click highlights, with existing core commands), and opens the take in `/editor/{timeline_id}` (full document navigation), exports it, attaches it to a project (section 21.6) or promotes the session to one.
+5. **Recent recordings**: workspace-wide list from `GET /api/v1/recordings` with status, duration, source kind and project, a direct link to `/editor/{timeline_id}`, and delete for a take that was not added (section 3). Discarded takes are not listed. Deleting one leaves the take on screen.
+
+Every stream the page opens is closed on every way out: a second click, another device, the start, the end or the cancel of a recording, leaving the page, and an answer of the browser that arrives after any of them.
 
 ### 21.4 Limits and free space of a running recording
 
-While a recording is `recording` or `paused`, the `Recording` carries `limits`: `max_seconds` (`STUARTY_MAX_RECORDING_SECONDS`, 14,400 by default), `max_bytes` (`STUARTY_MAX_IMPORT_BYTES`), `min_free_bytes` (`STUARTY_MIN_FREE_BYTES`) and, when the disk of the workspace can be read, `free_bytes`. It is absent once the recording ended. It is the same value on HTTP, the CLI (`recording:show`, `recording:list`) and MCP (`job_get` with `recordings`); it adds no operation and no name to SDD-000. The studio page draws the free space and the longest recording from it and computes no limit.
+While a recording is `recording` or `paused`, the `Recording` carries `limits`: `max_seconds` (`STUARTY_MAX_RECORDING_SECONDS`, 14,400 by default), `max_bytes` (`STUARTY_MAX_IMPORT_BYTES`), `min_free_bytes` (`STUARTY_MIN_FREE_BYTES`) and, when the disk of the workspace can be read, `free_bytes`. It is absent once the recording ended. It is the same value on HTTP, the CLI (`recording:show`, `recording:list`) and MCP (`job_get` with `recordings`); it adds no operation and no name to SDD-000. The studio page draws the free space, the longest recording and the largest take from it and computes no limit. Like any other member, it is answered only to a caller who may see the recording (section 4); `Doctor` already answers the free space to a caller with `read`.
+
+### 21.5 Where the frames and the specification differ
+
+The page draws what frames 24a to 24f draw, except the points below. A specification wins over a frame on behaviour (`AGENTS.md` section 10); the frame is fixed in its own change.
+
+- **Frame 24a, Gradiente.** D-166 removes the gradient and the corner radius of the recording background, so the page offers a plain colour or none.
+- **Frame 24a, Formato.** Not built: no operation changes the format of a timeline that exists, and a standalone session is made at 16:9 (section 21.1). It waits for a decision of the author.
+- **Frame 24a, the picture and the levels before the capture.** The helper reports names and sizes of the sources, and levels only while it records, so the desktop preview is a drawing of the layout. A browser gives the screen only when the person starts, so its preview draws the screen too; the level of the microphone and the picture of the camera come from streams the person starts with a button, which are never stored. The level of the system sound is drawn only while the take is recorded.
+- **Frame 24b.** The page has the facts of the system it runs on, from `RecordingSources` or from the browser (capability, Permissions API), behind "System permissions". The rows of the other systems are not drawn: desktop capture on macOS and Linux is epics 67 and 68, and until they exist the rows, the macOS notice and its button would promise what is not there.
+- **Frame 24c.** The desktop helper sends no frame, so its picture is a drawing; the page draws the streams of a browser capture. The service numbers no take, so the title names the project and not "take 3". The page adds "Mark mistake" (`RecordingMark`) and "Discard take".
+- **Frame 24d.** The review is a card of the page, not a window over it. No operation lists the agents that can read one project, so the notice names none ("Hoje: Claude Code"). "Delete" is added.
+- **Frame 24e.** Desktop capture only: `RecordingPrepare` needs a listed source. The plan stores the id of a script, not its revision, so "Open in the teleprompter" opens the script of its project. What the agent is doing now is the scene bar of the shell.
+- **The scene bar** of the frames is the one of the shell (SDD-012).
 
 ### 21.6 A take goes to another project
 
@@ -544,15 +560,3 @@ While a recording is `recording` or `paused`, the `Recording` carries `limits`: 
 - **What moves.** Every track becomes an asset of the first timeline of the project (a take that was added reuses its file by hash), and the recording row moves with its marks, proposals and pointer events, so `recording.auto_zoom` and the others work there. `RecordingPlace` then puts it on that timeline.
 - **What stays.** The edit of the session, with its clips and effects, stays in the session: it is not copied. A session that holds nothing goes to the trash, where a person can restore it, and so does the empty session of a take that is discarded or deleted.
 - **A project with no timeline** (a text, D-134) gets its first one, "Screen recording", 16:9 at the frame rate of the take, by the rule of `ProjectItemAdd`. This holds for every `RecordingConfirm`, so a take recorded for such a project can be added.
-
-### 21.5 Where the frames and the specification differ
-
-The order of `AGENTS.md` section 10 applies: a specification wins over a frame on behaviour; the frame is fixed in its own change.
-
-- **Frame 24a, Gradiente and Formato 9:16.** D-166 removes the gradient and the corner radius of the recording background, so the page offers a plain colour or none. Recording has no output format (the format of a take is the size of its source), so the page draws no Formato control.
-- **Frame 24b, the table of every system.** The page shows one row of facts for the system it runs on, from what the service (`RecordingSources`) or the browser (capability, Permissions API) reports. It does not draw a table of other systems.
-- **Frame 24c, marked takes.** A person marks a take with `RecordingMark` (`good`, `bad`, `mistake`); the marks come back in `marks`.
-- **Frame 24d, confirm entry into the project.** The review step of `/record` is this frame: it lists the destination (a standalone session, or the project the person chose before recording), the length, the tracks and the marks, and the take is added only when the person confirms. "Save as Project" is `StandalonePromote` and "Attach to project" is section 21.6.
-- **Frame 24a, the source card.** The desktop list is radio buttons by name and size, not a picture of the source: the helper reports names and sizes only, and a browser would have to ask for the screen twice to show a live one.
-- **Frame 24e, an agent prepared the recording.** Native capture only: `RecordingPrepare` needs a listed source. Nothing is captured until a person presses Start (ADR-0051).
-- **Previews.** The level of a microphone and the preview of a camera before recording come from the browser streams the person starts with a button, are shown and are never stored; the desktop helper reports levels only while it records.

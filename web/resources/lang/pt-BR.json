@@ -521,6 +521,7 @@
       "prepared_source": "Fonte",
       "prepared_notes": "Notas",
       "prepared_script": "Abrir no teleprompter",
+      "prepared_start": "Iniciar esta gravação",
       "prepared_adjust": "Ajustar",
       "web_title": "O navegador grava com limites",
       "web_text": "Esta página precisa estar em HTTPS ou localhost. Se você compartilhar esta aba, o teleprompter aparece na gravação.",

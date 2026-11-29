@@ -521,6 +521,7 @@
       "prepared_source": "Source",
       "prepared_notes": "Notes",
       "prepared_script": "Open in the teleprompter",
+      "prepared_start": "Start this recording",
       "prepared_adjust": "Adjust",
       "web_title": "The browser records with limits",
       "web_text": "This page must be on HTTPS or localhost. If you share this tab, the teleprompter appears in the recording.",
