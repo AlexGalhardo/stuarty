@@ -14,8 +14,8 @@ import (
 // The kinds of a provider chat session (SDD-000 section 6, SDD-015 section 12, ADR-0054). A rule the person wrote
 // for KindChatSession approves the budget of a session without asking.
 const (
-	KindChatSession = "chat.session"
-	KindChatStep    = "chat.step"
+	KindChatSession = approval.KindChatSession
+	KindChatStep    = approval.KindChatStep
 
 	chatRefPrefix = "chat:"
 )
