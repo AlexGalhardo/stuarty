@@ -173,10 +173,25 @@ type RecordingListRequest struct {
 }
 
 // RecordingListResult is the visible recordings of a project, and whether native capture is here (SDD-025
-// section 21.8).
+// section 21.8). A service always fills Capture: it is the zero value, and left out of the JSON, only in what a
+// client decodes from a server older than the member, which did not say whether capture is here.
 type RecordingListResult struct {
 	Recordings []Recording  `json:"recordings"`
-	Capture    CaptureState `json:"capture"`
+	Capture    CaptureState `json:"capture,omitzero"`
+	Text       string       `json:"text"`
+}
+
+// RecordingListText is the text of a list of recordings: how many, and the line of each one. The service writes it
+// in every answer; the remote client writes it for a server older than the member.
+func RecordingListText(list []Recording) string {
+	lines := make([]string, 0, len(list)+1)
+	lines = append(lines, strconv.Itoa(len(list))+" recording(s)")
+
+	for i := range list {
+		lines = append(lines, list[i].Text)
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // CaptureState says whether native capture is here without an error: a machine with no helper is a normal place.
@@ -1303,6 +1318,8 @@ func (s *svc) RecordingList(ctx context.Context, req RecordingListRequest) (*Rec
 			out.Recordings = append(out.Recordings, *s.placedView(ctx, rows[i]))
 		}
 	}
+
+	out.Text = RecordingListText(out.Recordings)
 
 	return out, nil
 }

@@ -168,7 +168,7 @@ From epic 62 the picker also has a microphone list (none, the default one, or ea
 
 Where native capture is unavailable the same dialog records in the browser (section 18).
 
-The entry is a "Record screen" button in the library panel of the editor (`editor/library/Library.tsx`), the natural place today: the media panel is where files come in. The redesign of epic 75 moves it with the panel. The dialog reads `RecordingList` when it opens, and `RecordingSources` when the list says that native capture is here (section 21.8), so a recording still running, or one waiting for a person, is picked up again after the dialog was closed, and the recordings set aside with "Not now" are listed above the picker with Add to the project and Delete; while a recording runs it calls `RecordingGet` once a second, and the clock it draws is `duration_ms` of the answer, which the service takes from the last line of the helper.
+The entry is a "Record screen" button in the library panel of the editor (`editor/library/Library.tsx`), the natural place today: the media panel is where files come in. The redesign of epic 75 moves it with the panel. The dialog reads `RecordingList` when it opens, and `RecordingSources` unless the list says that native capture is not here (section 21.8), so a recording still running, or one waiting for a person, is picked up again after the dialog was closed, and the recordings set aside with "Not now" are listed above the picker with Add to the project and Delete; while a recording runs it calls `RecordingGet` once a second, and the clock it draws is `duration_ms` of the answer, which the service takes from the last line of the helper.
 
 **Packaging.** `scripts/build-capture.sh` builds `stuarty-capture.exe` into `capture/dist/` with its SHA-256 (`gate` runs the Rust gate). The Windows installer (`desktop/packaging/windows/stuarty-desktop.iss`) installs it next to `stuarty.exe` when it is given `/DCaptureBinary=`, and the server finds it there, or in `libexec/stuarty/`, or at `STUARTY_CAPTURE_HELPER`. The release workflow passes the file once it builds it (a change of `.github/workflows/`, which the author reviews).
 
@@ -585,7 +585,7 @@ The record dialog of the editor (section 12) is opened in one project and lists 
 
 A machine with no capture helper is a normal place to record from (the browser records there, section 18), so a page that only wants to know whether native capture exists must not be answered with an error: the browser logs every 503 it reads as a failed request.
 
-`RecordingList` (every surface that carries it: `GET /recordings`, `GET /projects/{id}/recordings`, `recording:list`, `job_get` with `recordings`, the remote client) also answers `capture`, always present:
+`RecordingList` (every surface that carries it: `GET /recordings`, `GET /projects/{id}/recordings`, `recording:list`, `job_get` with `recordings`, the remote client) also answers `capture`, always present in the answer of a server of this version:
 
 - `available`: true unless the service knows that native capture is not here;
 - `reason`: only when `available` is false, one of the reasons of section 1 that the service knows without starting anything: `platform`, `web`, `network_mode`, `ffmpeg_missing`, `helper_missing`. They are the same strings, in the same cases, as the `details.reason` of `E_CAPTURE_UNAVAILABLE` that `RecordingSources` answers, so the page has one list of reasons.
@@ -594,4 +594,10 @@ The answer is made from what the process knows at start (the mode, the system, t
 
 Who may ask is who may list: the `read` scope, with the project checks of section 21.2. The reasons say what `RecordingSources` says to any caller with the `read` scope, in network mode too, and nothing more: no path, no version, no device.
 
-The dialog and the studio page read the list they already need when they open and call `RecordingSources` only when `capture.available` is true. When it is false they act as they did for the error: the browser recorder for every reason but `ffmpeg_missing`, the sentence of the reason for it (section 18.1). `RecordingSources`, `RecordingStart` and the other operations that need the helper keep `E_CAPTURE_UNAVAILABLE`, its status and its `details.reason`.
+The list also answers `text`, made by the service like every other text (SDD-003 section 1.2): how many recordings there are, and the line of each one. The CLI and `job_get` print it.
+
+The dialog and the studio page read the list they already need when they open, and call `RecordingSources` unless `capture.available` is false. Only the answer of `RecordingSources` opens the native picker. When `capture.available` is false they act as they did for the error: the browser recorder for every reason but `ffmpeg_missing`, the sentence of the reason for it (section 18.1). `RecordingSources`, `RecordingStart` and the other operations that need the helper keep `E_CAPTURE_UNAVAILABLE`, its status and its `details.reason`.
+
+While the helper is asked, and when it fails, the recent takes of the studio page stay on it; the page then has "Try again", and the dialog asks again when it is opened again. The answers of an opening are dropped when the recorder is opened again, or the person goes on to a take, before they arrive: what the person picks from is always the last thing asked for.
+
+**Versions.** A server older than this section sends neither `capture` nor the `text` of the list, and that says nothing about capture. A page that gets no `capture` calls `RecordingSources`, as it did before. The remote client leaves `capture` out of its answer instead of saying it is not here, and makes the `text` from the recordings. An older client ignores both members and still gets the errors it knows.

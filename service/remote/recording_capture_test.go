@@ -1,7 +1,9 @@
 package remote
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/AlexGalhardo/stuarty/service"
@@ -35,6 +37,36 @@ func TestRemoteRecordingListCarriesTheStateOfCapture(t *testing.T) {
 				t.Errorf("request = %+v", got)
 			}
 		})
+	}
+}
+
+// A server older than `capture` did not say whether capture is here, so the client does not say it either, and the
+// CLI and the MCP tool still have a text to print.
+func TestRemoteRecordingListOfAnOlderServer(t *testing.T) {
+	t.Parallel()
+
+	var got seen
+
+	const body = `{"recordings":[{"recording_id":"rec_0123456789","text":"Recording rec_0123456789 is ready."}]}`
+
+	c := server(t, 200, body, &got)
+
+	res, err := c.RecordingList(asCLI("cli"), service.RecordingListRequest{ProjectID: "prj_a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "1 recording(s)\nRecording rec_0123456789 is ready."; res.Text != want {
+		t.Errorf("text = %q, want %q", res.Text, want)
+	}
+
+	raw, err := json.Marshal(res)
+	if err != nil || strings.Contains(string(raw), `"capture"`) {
+		t.Errorf("the client says something about capture: %s, %v", raw, err)
+	}
+
+	if got.path != "/api/v1/projects/prj_a/recordings" {
+		t.Errorf("path = %s", got.path)
 	}
 }
 

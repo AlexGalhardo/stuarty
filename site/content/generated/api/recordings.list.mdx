@@ -27,6 +27,7 @@ Content type `application/json`. Schema: [`RecordingListResult`](/docs/api/schem
 | --- | --- | --- | --- |
 | `capture` | [`CaptureState`](/docs/api/schemas#capturestate) | no |  |
 | `recordings` | array of [`Recording`](/docs/api/schemas#recording) | no |  |
+| `text` | `string` | no |  |
 
 ### 401 Unauthorized
 
@@ -235,7 +236,8 @@ puts "#{response.code} #{response.body}"
       "upload": {},
       "width": 0
     }
-  ]
+  ],
+  "text": "string"
 }
 ```
 

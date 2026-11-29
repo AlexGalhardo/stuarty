@@ -8716,6 +8716,9 @@
               "$ref": "#/components/schemas/Recording"
             },
             "type": "array"
+          },
+          "text": {
+            "type": "string"
           }
         },
         "type": "object"

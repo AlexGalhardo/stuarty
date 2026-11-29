@@ -669,12 +669,7 @@ func jobGet(ctx context.Context, svc service.Service, raw json.RawMessage) (*too
 			return nil, lerr
 		}
 
-		lines := []string{fmt.Sprintf("%d recording(s)", len(res.Recordings))}
-		for i := range res.Recordings {
-			lines = append(lines, res.Recordings[i].Text)
-		}
-
-		return &toolOutput{value: res, text: strings.Join(lines, "\n")}, nil
+		return &toolOutput{value: res, text: res.Text}, nil
 	case in.ApprovalID != "" || in.Approvals != "":
 		if in.JobID != "" || (in.ApprovalID != "" && in.Approvals != "") {
 			return nil, &service.Error{

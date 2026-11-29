@@ -1,7 +1,14 @@
 {
 	"name": "recording-capture-state",
 	"actor": "contract",
+	"fixtures": {"take": "not really a video, only bytes the fake ingest accepts"},
 	"steps": [
-		{"call": "RecordingList", "args": {}}
+		{"call": "RecordingList", "args": {}},
+		{"call": "ProjectCreate", "args": {"id": "prj_7k2m9x4q1b", "name": "Screen take", "description": "A screen recording of a short tutorial, listed on every surface before and after it is in the project.", "goal": {"specific": "Publish one short tutorial", "measurable": "One hundred views in the first week", "achievable": "The recording exists", "relevant": "It brings the first audience", "time_bound": "Publish on Tuesday", "due": "2999-12-31"}}},
+		{"call": "ProjectItemAdd", "args": {"project_id": "prj_7k2m9x4q1b", "kind": "timeline", "title": "Screen take"}},
+		{"call": "MediaImport", "args": {"project_id": "prj_7k2m9x4q1b", "files": [{"path": "$take", "asset_id": "ast_3c5v8n2w6d"}], "wait_ms": 20000}},
+		{"call": "SeedRecording", "args": {"project_id": "prj_7k2m9x4q1b", "asset_id": "ast_3c5v8n2w6d", "events": ""}},
+		{"call": "RecordingList", "args": {}},
+		{"call": "RecordingList", "args": {"project_id": "prj_7k2m9x4q1b"}}
 	]
 }
