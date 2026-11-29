@@ -318,18 +318,125 @@ func (*Adapter) Cancel(ctx context.Context, c connections.Credential, id string)
 	return ans.Status == "OK", nil
 }
 
-// GenerateImages implements providers.ImageGenerator: it submits, polls until COMPLETED, reads the result and
-// downloads the first image. A job that a restart interrupts here submits again (SDD-016 section 2.5, rule 5).
-func (a *Adapter) GenerateImages(
-	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
-) (providers.ImageResult, error) {
+var _ providers.ImageTaskGenerator = (*Adapter)(nil)
+
+// imageBody is the body of a request of an image: one image of the size, as a PNG.
+func imageBody(req provider.ImageRequest) map[string]any {
 	body := map[string]any{"prompt": req.Prompt, "num_images": 1, "output_format": "png"}
 
 	if w, h, ok := strings.Cut(req.Size, "x"); ok {
 		body["image_size"] = map[string]any{"width": atoi(w), "height": atoi(h)}
 	}
 
-	id, err := submit(ctx, c, req.Model, body)
+	return body
+}
+
+// imageTask checks a task read back from a job: the request id and the owner and app (split checks both), and no
+// address, since the address of a request is built from them.
+func imageTask(task providers.ImageTask) error {
+	requestID, _, ok := split(task.ID)
+	if task.Address != "" || !ok || strings.Contains(requestID, "/") {
+		return &providers.Error{Kind: providers.KindBadRequest}
+	}
+
+	return nil
+}
+
+// imageStatus maps a status to the state of an image task. Once submitted, a request that ends with no file may
+// have been charged: only some failures are said to be free, and a status does not say which one it was.
+func (a *Adapter) imageStatus(st *statusAnswer) (providers.ImageStatus, error) {
+	switch {
+	case st.Status == "IN_QUEUE" || st.Status == "IN_PROGRESS":
+		return providers.ImageStatus{State: providers.ImagePending, PollAfter: a.interval()}, nil
+	case st.failed():
+		return providers.ImageStatus{
+			State: providers.ImageFailed, Charged: true,
+			Err: &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK},
+		}, nil
+	case st.Status == "COMPLETED":
+		return providers.ImageStatus{State: providers.ImageDone}, nil
+	}
+
+	return providers.ImageStatus{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+}
+
+// SubmitImage implements providers.ImageTaskGenerator: POST {queue}/{model}. The task is the request id and the
+// owner and the app, which status, result and cancel use.
+func (*Adapter) SubmitImage(
+	ctx context.Context, c connections.Credential, req provider.ImageRequest,
+) (providers.ImageTask, error) {
+	id, err := submit(ctx, c, req.Model, imageBody(req))
+	if err != nil {
+		return providers.ImageTask{}, err
+	}
+
+	// A task that could not be read again is no task: the answer is unreadable.
+	if task := (providers.ImageTask{ID: id}); imageTask(task) == nil {
+		return task, nil
+	}
+
+	return providers.ImageTask{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+}
+
+// PollImage implements providers.ImageTaskGenerator: GET .../requests/{id}/status.
+func (a *Adapter) PollImage(
+	ctx context.Context, c connections.Credential, task providers.ImageTask,
+) (providers.ImageStatus, error) {
+	if err := imageTask(task); err != nil {
+		return providers.ImageStatus{}, err
+	}
+
+	st, err := status(ctx, c, task.ID)
+	if err != nil {
+		return providers.ImageStatus{}, err
+	}
+
+	return a.imageStatus(&st)
+}
+
+// FetchImage implements providers.ImageTaskGenerator: the result is read, and the image it names is downloaded
+// from a host the connection lists, with no key.
+func (*Adapter) FetchImage(
+	ctx context.Context, c connections.Credential, task providers.ImageTask, maxBytes int64,
+) (providers.GeneratedFile, error) {
+	if err := imageTask(task); err != nil {
+		return providers.GeneratedFile{}, err
+	}
+
+	ans, err := result(ctx, c, task.ID)
+	if err != nil {
+		return providers.GeneratedFile{}, err
+	}
+
+	if len(ans.Images) == 0 || ans.Images[0].URL == "" {
+		return providers.GeneratedFile{}, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+	}
+
+	data, err := wire.Media(ctx, c, ans.Images[0].URL, maxBytes, "image/")
+	if err != nil {
+		return providers.GeneratedFile{}, err
+	}
+
+	return providers.GeneratedFile{Data: data}, nil
+}
+
+// CancelImage implements providers.ImageTaskGenerator: as Cancel; only a request removed from the queue is
+// confirmed.
+func (a *Adapter) CancelImage(ctx context.Context, c connections.Credential, task providers.ImageTask) (bool, error) {
+	if err := imageTask(task); err != nil {
+		return false, err
+	}
+
+	return a.Cancel(ctx, c, task.ID)
+}
+
+// GenerateImages implements providers.ImageGenerator: it submits, polls until COMPLETED, reads the result and
+// downloads the first image, in one call. It is the one-call form of the four members above: a job that has to
+// survive a restart uses those (SDD-016 section 6.7), since a restart in here would submit again.
+func (a *Adapter) GenerateImages(
+	ctx context.Context, c connections.Credential, req provider.ImageRequest, maxBytes int64,
+) (providers.ImageResult, error) {
+	id, err := submit(ctx, c, req.Model, imageBody(req))
 	if err != nil {
 		return providers.ImageResult{}, err
 	}
@@ -344,16 +451,12 @@ func (a *Adapter) GenerateImages(
 
 		return rerr
 	}, func() (bool, error) {
-		switch {
-		case st.Status == "IN_QUEUE" || st.Status == "IN_PROGRESS":
-			return false, nil
-		case st.failed():
-			return false, &providers.Error{Kind: providers.KindUnavailable, Status: http.StatusOK}
-		case st.Status == "COMPLETED":
-			return true, nil
+		s, serr := a.imageStatus(&st)
+		if serr != nil {
+			return false, serr
 		}
 
-		return false, &providers.Error{Kind: providers.KindUnreadable, Status: http.StatusOK}
+		return wire.JudgeImage(&s, &owed)
 	})
 	if err != nil {
 		return owed, err

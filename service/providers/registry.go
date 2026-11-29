@@ -134,6 +134,19 @@ func (r *Registry) Image(kind string) (ImageGenerator, bool) {
 	return g, ok
 }
 
+// ImageTasks returns the provider of kind when its image is a task a job can save and resume (SDD-016 section
+// 6.7); a provider that answers with the image in the request has none.
+func (r *Registry) ImageTasks(kind string) (ImageTaskGenerator, bool) {
+	p, ok := r.Provider(kind)
+	if !ok || !slices.Contains(p.Descriptor().Capabilities, provider.CapabilityImage) {
+		return nil, false
+	}
+
+	g, ok := p.(ImageTaskGenerator)
+
+	return g, ok
+}
+
 // Voice returns the voice generator whose id is kind, when its descriptor says it makes speech.
 func (r *Registry) Voice(kind string) (VoiceGenerator, bool) {
 	p, ok := r.Provider(kind)
