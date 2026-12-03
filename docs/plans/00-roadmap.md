@@ -201,7 +201,7 @@ Every UI epic in this section updates `docs/design/final/stuarty-redesign-final-
 
 | Epic | Title | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | TODO |
+| [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | DONE (2026-12-03, `d9ece2cae`..`b73411745`; includes generation queue & locked-studio fix VV-456/VV-457; real providers not verified) |
 | [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 (given, D-168) | TODO (task 1 done 2026-11-29) |
 | [121](121-local-models-page.md) | Local models page: local tools and models, with their size, licence and state, and the install | M | none | TODO |
 
