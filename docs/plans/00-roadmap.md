@@ -217,6 +217,20 @@ Each epic starts with its specification. `122` and `123` both change SDD-015 and
 | [125](125-format-of-a-standalone-recording.md) | Choose the format of a standalone recording | M | 117 | TODO |
 | [126](126-move-a-recording-session-to-a-project.md) | Take an edited recording session to a project, with its edit and history | XL | 117 | TODO |
 
+### 1.12 Standalone native desktop without a browser (author decision D-175)
+
+A 100% native **Rust + GPUI + `gpui-kit`** (`https://gpui-kit.com/`, Apache-2.0, GPU-accelerated across Windows/macOS/Linux) desktop executable (`desktop/native/`) calling `service.Service` in Go via `desktop/nativebridge/` (zero browser, zero WebView, zero mandatory localhost HTTP server) and linking `renderer/` natively without WASM overhead in preview. The web UI (`web/resources/`) stays in parallel for self-hosted Docker/VPS deployments over the same `core/` and `service.Service`, and the Wails v3 WebView shell is preserved on `legacy/wails-v3-webview`. Epic `127` stops at task 1 for author approval of ADR-0055 (superseding ADR-0041 and amending `AGENTS.md` rule 5) and the exact pinned Rust crates before any code is written.
+
+| Epic | Title | Size | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust+GPUI shell | L | author approval of ADR-0055 (task 1 STOP) | TODO |
+| [128](128-native-desktop-projects-assets-and-writing.md) | Native desktop: Home, Projects, Asset Libraries, Brand Kit, Writing and History | L | 127 | TODO |
+| [129](129-native-desktop-media-playback-and-audio.md) | Native desktop: GPU frame presentation and native audio engine | L | 127 | TODO |
+| [130](130-native-desktop-video-editor.md) | Native desktop: Video Editor | XL | 128, 129 | TODO |
+| [131](131-native-desktop-image-and-sound-editors.md) | Native desktop: Image Editor and Sound Editor | XL | 128, 129 | TODO |
+| [132](132-native-desktop-record-agent-and-platform.md) | Native desktop: Screen Recording, Agent Chat, Publishing, Connections and Settings | L | 128, 129 | TODO |
+| [133](133-native-desktop-packaging-and-cutover.md) | Native desktop: single-binary packaging, tray service, updater and Wails cutover | M | 130, 131, 132 | TODO |
+
 ## 2. Dependency graph
 
 ```text
@@ -274,6 +288,7 @@ New specifications have their numbers reserved here, so that epics running side 
 | SDD-020 publishing | 18 (connectors), 20 (publications and the scheduler) |
 | SDD-021 image documents | 27 |
 | SDD-026 audio documents and Sound Editor | 118 |
+| SDD-027 native standalone desktop UI | 127 |
 
 ## 4. After the epics
 
