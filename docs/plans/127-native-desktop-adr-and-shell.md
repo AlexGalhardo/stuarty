@@ -15,7 +15,7 @@ A creator can run a single native Stuarty desktop executable built with Rust and
 
 - `docs/adrs/0055-native-standalone-desktop-in-slint.md` (proposed in task 1; approved on 2026-12-04): pins the Slint 1.19.1 crates and records the royalty-free licence exception, defines the framed local pipe bridge, updates `.agents/rules/rust.md`, and amends `AGENTS.md` rule 5.
 - `docs/sdds/027-native-desktop-ui.md` and amendments to `docs/sdds/007-security-model.md` (privileged-person actor over the native bridge, single-instance workspace lock, optional opt-in local MCP/CLI bridge, zero unintended egress).
-- Native Rust workspace `desktop/native/` (`Cargo.toml`, `Cargo.lock`, `deny.toml`, `src/app/`, `src/bridge/`, `src/theme/`, `src/i18n/`, `src/shell/`) plus Go bridge package `desktop/nativebridge/` (exposing `owner.Open` and `service.Service` to `desktop/native/` with zero HTTP/TCP server).
+- Native Rust workspace `desktop/native/` (`Cargo.toml`, `Cargo.lock`, `deny.toml`, `src/main.rs`, `src/bridge.rs`, `src/i18n.rs`, and `ui/`) plus Go bridge package `desktop/nativebridge/` (exposing `owner.Open` and `service.Service` to `desktop/native/` with zero HTTP/TCP server).
 - Design-system tokens (dark/light from `docs/design-system.md` mapped onto native semantic roles), Slint component wrappers (buttons, inputs with placeholders and FieldHelp tooltips, dialogs, menus, lists, docks, error banners), EN/pt-BR localization reading `web/resources/lang/*.json` directly (single source of truth), sidebar + top bar + back navigation stack, and local account login/lock/recovery screens.
 
 ## Out of scope
@@ -35,16 +35,16 @@ A creator can run a single native Stuarty desktop executable built with Rust and
 2. **Rust↔Go `service.Service` bridge (`desktop/nativebridge/`).** ADR-0055 selects framed messages over private inherited pipes to a Go workspace helper. The bridge uses existing service and owner lifecycle rules: zero TCP ports open by default, workspace resolution checks `workspace.Release` (VV-421), single-instance lock is held, and every call passes through `service.Service` with explicit privileged-person or locked context (ADR-0052).
 3. **Optional local agent/CLI bridge.** Only when the user opts in for external MCP/CLI agents to reach the open workspace does an authenticated local transport open, documented in ADR-0055 and SDD-007.
 4. **Strict thin client.** `desktop/native/` never touches SQLite, vault keys or `core/` mutation rules: it renders view models from `service.Service`, listens to domain events over the bridge, and sends commands. A static check (`cargo test` / lint script) enforces the boundary.
-5. **Single translation catalogue.** `desktop/native/src/i18n/` loads `web/resources/lang/en.json` and `web/resources/lang/pt-BR.json` and formats placeholders and error codes (`E_*`, `L_*`, `X_*`) identically to the web UI.
+5. **Single translation catalogue.** `desktop/native/src/i18n.rs` loads `web/resources/lang/en.json` and `web/resources/lang/pt-BR.json` and formats placeholders and error codes (`E_*`, `L_*`, `X_*`) identically to the web UI.
 6. **Rust quality gate.** `desktop/native/` obeys `.agents/rules/rust.md`: pinned stable toolchain in `rust-toolchain.toml`, `Cargo.lock` committed, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and `cargo deny check` (only the approved Slint licence exception and no GPL dependencies).
 
 ## Tasks
 
 - [x] 1. Write `docs/adrs/0055-native-standalone-desktop-in-slint.md` (exact pinned Slint crates, licence and attribution, Rust↔Go bridge choice, Linux/macOS/Windows GPU requirements, security model, and amendment to `AGENTS.md` rule 5 and `.agents/rules/rust.md`) and `docs/sdds/027-native-desktop-ui.md` + SDD-007 updates. Record author approval of Slint 1.19.1 before task 2. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
-- [ ] 2. Initialize `desktop/native/` (with `Cargo.lock` and `deny.toml`) and `desktop/nativebridge/` (Go `owner.Open` lifecycle, single-instance lock, clean shutdown, zero TCP sockets by default). Verify: `go test ./desktop/nativebridge/...` and `cd desktop/native && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` exit 0.
-- [ ] 3. Implement `desktop/native/src/theme/` (dark/light tokens from `docs/design-system.md`, typography, focus ring, base widgets with `FieldHelp` tooltips) and `desktop/native/src/i18n/` reading `web/resources/lang/*.json` with localized error formatting. Verify: `cd desktop/native && cargo test theme && cargo test i18n` passes.
-- [ ] 4. Implement the Slint shell (sidebar, top bar, breadcrumb, back navigation stack, theme and language toggles, status/error toasts) and local account screens (first-run sign-up, login, lock screen, password recovery, account switch) over the `service.Service` bridge. Verify: `cd desktop/native && cargo test shell && cargo test auth` passes with Slint headless test context.
-- [ ] 5. Add security tests (locked-studio isolation, sealed fields inaccessible while locked, zero TCP sockets bound by default, VV-421 release workspace guard, single-instance guard) and run all checks. Verify: every command of acceptance criterion 5 exits 0.
+- [x] 2. Initialize `desktop/native/` (with `Cargo.lock` and `deny.toml`) and `desktop/nativebridge/` (Go `owner.Open` lifecycle, single-instance lock, clean shutdown, zero TCP sockets by default). Verify: `go test ./desktop/nativebridge/...` and `cd desktop/native && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` exit 0.
+- [x] 3. Implement `desktop/native/ui/theme.slint` (dark/light tokens from `docs/design-system.md`, typography, focus ring, base widgets with `FieldHelp` tooltips) and `desktop/native/src/i18n.rs` reading `web/resources/lang/*.json` with localized error formatting. Verify: `cd desktop/native && cargo test theme && cargo test i18n` passes.
+- [x] 4. Implement the Slint shell (sidebar, top bar, breadcrumb, back navigation stack, theme and language toggles, status/error toasts) and local account screens (first-run sign-up, login, lock screen, password recovery, account switch) over the `service.Service` bridge. Verify: `cd desktop/native && cargo test shell && cargo test auth` passes with Slint headless test context.
+- [x] 5. Add security tests (locked-studio isolation, sealed fields inaccessible while locked, zero TCP sockets bound by default, VV-421 release workspace guard, single-instance guard) and run all checks. Verify: every command of acceptance criterion 5 exits 0.
 
 ## Test strategy
 
@@ -62,7 +62,7 @@ A creator can run a single native Stuarty desktop executable built with Rust and
 
 ## Risks and mitigation
 
-- **Slint backend and Windows GPU driver differences.** Mitigation: pin exact crate versions in `Cargo.lock`, isolate Slint primitives behind `desktop/native/src/theme/`, and test on real Windows hardware. **STOP** if pinned Slint fails to compile on the repository's pinned `rust-toolchain.toml` on Windows.
+- **Slint backend and Windows GPU driver differences.** Mitigation: pin exact crate versions in `Cargo.lock`, isolate Slint primitives behind `desktop/native/ui/theme.slint`, and test on real Windows hardware. **STOP** if pinned Slint fails to compile on the repository's pinned `rust-toolchain.toml` on Windows.
 - **Accessibility and IME maturity in Slint.** Mitigation: document current AccessKit/IME support and gaps honestly in ADR-0055 and SDD-027 before task 2.
 - **Domain logic leaking into Rust.** Mitigation: `desktop/native/` holds only view state and bridge calls; every domain rule stays in Go `core/`. **STOP** if any feature would duplicate a `core/` rule in Rust.
 

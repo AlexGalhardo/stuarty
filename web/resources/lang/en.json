@@ -1,5 +1,27 @@
 {
   "ui": {
+    "nativeDesktop": {
+      "about": "About",
+      "workspace": "Workspace",
+      "workspace_hint": "Enter the absolute path to the folder for this account.",
+      "opening": "Opening your workspace…",
+      "choose_workspace": "Choose a workspace",
+      "open_workspace": "Open workspace",
+      "lock_workspace": "Lock Stuarty",
+      "try_again": "Try again",
+      "recent_projects": "Recent projects",
+      "no_projects": "There are no active projects in this workspace.",
+      "home_intro": "Your local studio for creating and managing content.",
+      "cancel": "Cancel",
+      "dismiss": "Dismiss",
+      "password_example": "Type your password",
+      "bad_login": "The username or password is incorrect.",
+      "bad_recovery": "This recovery key does not match the workspace.",
+      "default_blocked": "Choose a separate workspace before opening this development build.",
+      "bad_path": "Enter an absolute folder path without ?, #, or %.",
+      "bridge_error": "Stuarty could not connect to its local workspace helper.",
+      "generic_error": "Stuarty could not complete this action."
+    },
     "help": {
       "more_info": "More information about {field}",
       "field": "this field",

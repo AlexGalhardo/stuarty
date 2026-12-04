@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	accountrules "github.com/AlexGalhardo/stuarty/core/account"
 	"github.com/AlexGalhardo/stuarty/core/chat"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/lint"
@@ -61,6 +62,8 @@ type Config struct {
 	Log *slog.Logger
 	// Now defaults to time.Now.
 	Now func() time.Time
+	// OnEvent also delivers committed service events to an in-process client.
+	OnEvent func(service.Event)
 	// Session is a workspace that workspace.Open already locked for this
 	// process (a command that became the owner); the owner then uses its
 	// directory and lock instead of taking them, and Close releases the lock.
@@ -236,6 +239,27 @@ func (o *Owner) accountApply() account.Apply {
 	return o.createAccount
 }
 
+// CreateLocalAccount applies the same account creation and workspace sealing
+// transaction as the web adapter. Only local person-facing adapters may call it.
+func (o *Owner) CreateLocalAccount(ctx context.Context, input accountrules.Input) (string, error) {
+	if o.Account == nil {
+		return "", account.ErrNoAccount
+	}
+	return o.Account.Create(ctx, input, o.accountApply())
+}
+
+func composeEventPublisher(primary, secondary func(service.Event)) func(service.Event) {
+	if secondary == nil {
+		return primary
+	}
+	return func(ev service.Event) {
+		if primary != nil {
+			primary(ev)
+		}
+		secondary(ev)
+	}
+}
+
 // take is steps 1 and 2 of SDD-005 section 6.3, or the session that a command
 // already holds.
 func (o *Owner) take(cfg Config) error {
@@ -364,6 +388,8 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 			o.Account.BeforeLock(func() { o.Agents.EndAll(chat.EndLocked) })
 		}
 	}
+
+	publish = composeEventPublisher(publish, cfg.OnEvent)
 
 	rates, err := rateLimitsFromEnv(cfg.Getenv, o.mode == config.ModeNetwork)
 	if err != nil {

@@ -1,0 +1,134 @@
+import { CheckBox, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Action, Copy, ErrorBanner, Field, Heading } from "components.slint";
+import { Screen, Texts } from "types.slint";
+
+export component AccountPanel inherits VerticalLayout {
+    in property <Screen> screen;
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> identity;
+    in property <string> recovery-value;
+    in property <string> former-copy;
+    in property <string> error-message;
+    in property <bool> can-cancel-switch;
+    callback submit(string, string, string, string);
+    callback change-screen(Screen);
+    callback dismiss-error();
+
+    private property <string> first;
+    private property <string> second;
+    private property <string> third;
+    private property <string> fourth;
+    private property <bool> saved;
+
+    changed screen => {
+        root.first = root.screen == Screen.login ? root.identity : "";
+        root.second = "";
+        root.third = "";
+        root.fourth = "";
+        root.saved = false;
+    }
+    changed identity => {
+        if (root.screen == Screen.login) { root.first = root.identity; }
+    }
+
+    function send() {
+        if (!root.busy && (root.screen != Screen.switch-workspace || root.first != "")) {
+            root.submit(root.first, root.second, root.third, root.fourth);
+            if (root.screen == Screen.create) {
+                root.third = "";
+                root.fourth = "";
+            }
+            if (root.screen == Screen.login) { root.second = ""; }
+            if (root.screen == Screen.recover) { root.first = ""; root.second = ""; root.third = ""; }
+        }
+    }
+
+    spacing: 15px;
+    alignment: start;
+
+    if root.screen == Screen.starting: Heading { text: root.texts.opening; }
+    if root.screen == Screen.unavailable: Heading { text: root.texts.choose-workspace; }
+    if root.error-message != "": ErrorBanner {
+        message: root.error-message;
+        dismiss-label: root.texts.dismiss;
+        dismissed => { root.dismiss-error(); }
+    }
+    if root.screen == Screen.unavailable: HorizontalLayout {
+        spacing: 10px;
+        Action { text: root.texts.choose-workspace; primary: true; enabled: !root.busy; clicked => { root.change-screen(Screen.switch-workspace); } }
+        Action { text: root.texts.try-again; enabled: !root.busy; clicked => { root.send(); } }
+    }
+
+    if root.screen == Screen.create: VerticalLayout {
+        spacing: 13px;
+        Heading { text: root.texts.create-title; }
+        Copy { text: root.texts.create-intro; }
+        Field { label: root.texts.username; example: root.texts.username-example; help: root.texts.username-help; value <=> root.first; enabled: !root.busy; accepted => { root.send(); } }
+        Field { label: root.texts.email; example: root.texts.email-example; help: root.texts.email-help; value <=> root.second; enabled: !root.busy; accepted => { root.send(); } }
+        Field { label: root.texts.password; example: root.texts.password-example; help: root.texts.password-help; value <=> root.third; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Field { label: root.texts.confirmation; example: root.texts.confirmation-example; value <=> root.fourth; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Action { text: root.texts.create-submit; primary: true; enabled: !root.busy; clicked => { root.send(); } }
+        Action { text: root.texts.switch-workspace; enabled: !root.busy; clicked => { root.change-screen(Screen.switch-workspace); } }
+    }
+
+    if root.screen == Screen.login: VerticalLayout {
+        spacing: 13px;
+        Heading { text: root.texts.sign-in-title; }
+        Copy { text: root.texts.sign-in-intro; }
+        Field { take-focus: root.identity == ""; label: root.texts.identity; example: root.texts.identity-example; help: root.texts.identity-help; compact-help: true; value <=> root.first; enabled: !root.busy; accepted => { root.send(); } }
+        Field { take-focus: root.identity != ""; label: root.texts.password; example: root.texts.password-example; value <=> root.second; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Action { text: root.texts.sign-in-submit; primary: true; enabled: !root.busy; clicked => { root.send(); } }
+        HorizontalLayout {
+            spacing: 10px;
+            Action { text: root.texts.forgot-password; enabled: !root.busy; clicked => { root.change-screen(Screen.recover); } }
+            Action { text: root.texts.switch-workspace; enabled: !root.busy; clicked => { root.change-screen(Screen.switch-workspace); } }
+        }
+    }
+
+    if root.screen == Screen.key-saved: VerticalLayout {
+        spacing: 13px;
+        Heading { text: root.texts.saved-title; }
+        Copy { text: root.texts.saved-intro; }
+        Rectangle {
+            min-height: 56px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.sunken;
+            LineEdit {
+                text: root.recovery-value;
+                read-only: true;
+                font-size: 16px;
+                accessible-label: root.texts.recovery-key;
+            }
+        }
+        Copy { text: root.texts.saved-warning; }
+        if root.former-copy != "": Copy { text: root.former-copy; }
+        CheckBox { text: root.texts.recovery-saved; checked <=> root.saved; }
+        Action { text: root.texts.recovery-continue; primary: true; enabled: root.saved; clicked => { root.change-screen(Screen.login); } }
+    }
+
+    if root.screen == Screen.recover: VerticalLayout {
+        spacing: 13px;
+        Heading { text: root.texts.recover-title; }
+        Copy { text: root.texts.recover-intro; }
+        Field { label: root.texts.recovery-key; example: root.texts.recovery-example; help: root.texts.recovery-help; value <=> root.first; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Field { label: root.texts.password; example: root.texts.password-example; help: root.texts.password-help; value <=> root.second; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Field { label: root.texts.confirmation; example: root.texts.confirmation-example; value <=> root.third; secret: true; enabled: !root.busy; accepted => { root.send(); } }
+        Action { text: root.texts.recover-submit; primary: true; enabled: !root.busy; clicked => { root.send(); } }
+        Action { text: root.texts.back; enabled: !root.busy; clicked => { root.change-screen(Screen.login); } }
+    }
+
+    if root.screen == Screen.switch-workspace: VerticalLayout {
+        spacing: 13px;
+        Heading { text: root.texts.choose-workspace; }
+        Field { take-focus: true; label: root.texts.workspace; help: root.texts.workspace-hint; value <=> root.first; enabled: !root.busy; accepted => { root.send(); } }
+        HorizontalLayout {
+            spacing: 10px;
+            Action { text: root.texts.open-workspace; primary: true; enabled: !root.busy && root.first != ""; clicked => { root.send(); } }
+            if root.can-cancel-switch: Action { text: root.texts.cancel; enabled: !root.busy; clicked => { root.change-screen(Screen.unavailable); } }
+        }
+    }
+}

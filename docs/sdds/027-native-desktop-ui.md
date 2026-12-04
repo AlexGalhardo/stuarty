@@ -32,6 +32,24 @@ service gate. The UI refreshes account state while open. A lock, switch
 or lost connection clears the protected views and history. Results for a
 previous workspace are discarded.
 
+| Operation | Input fields after the operation | Fields after `ok` |
+| --- | --- | --- |
+| `hello` | Protocol version | Protocol version |
+| `open` | Absolute workspace path, or empty for the configured workspace | Account state, username, resolved workspace path, project event sequence |
+| `status`, `activity`, `lock` | None | Account state, username, resolved workspace path, project event sequence |
+| `create` | Username, email, password, confirmation | One-time recovery key, former copy path if present, username |
+| `login` | Username or email, password | Account state, username, resolved workspace path, project event sequence |
+| `recover` | Recovery key, new password, confirmation | Account state, username, resolved workspace path, project event sequence |
+| `home` | None | Recent project names returned by `ProjectList` |
+
+Account state is `none`, `locked` or `unlocked`. The status poll cannot
+extend an active account session. The `activity` call records a user
+action. A refused workspace switch keeps the current owner open. Once
+the target is successfully opened, the helper closes the previous owner.
+Committed project events advance a workspace-local sequence. An unlocked
+Home view reloads its project names when the sequence advances. The
+sequence is zero while locked and the pipe carries no event payloads.
+
 ## Shell and account
 
 One window has a sidebar, top bar and content region. Its visual

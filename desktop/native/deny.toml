@@ -1,0 +1,45 @@
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+
+[licenses]
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+unused-allowed-license = "allow"
+confidence-threshold = 0.93
+
+# ADR-0055 selects these Slint crates' royalty-free desktop option.
+exceptions = [
+    { crate = "clipboard-win@5.4.3", allow = ["BSL-1.0"] },
+    { crate = "error-code@3.4.0", allow = ["BSL-1.0"] },
+    { crate = "slint@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "slint-build@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "slint-macros@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-backend-selector@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-backend-winit@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-common@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-compiler@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-core@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-core-macros@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-renderer-femtovg@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+    { crate = "i-slint-renderer-software@1.19.1", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[advisories]
+unmaintained = "workspace"

@@ -4,6 +4,7 @@
 development/
 # A local overview of the state of the project, written for the author.
 /OVERVIEW.md
+/STATUS.md
 # The prompts the author pastes to open a session: the work-session prompt and the
 # prompts for the product icon. Local, in Portuguese, never committed.
 /prompt-workers.md
@@ -70,3 +71,4 @@ spikes/**/models/
 /renderer/dist/
 /capture/target/
 /capture/dist/
+/desktop/native/target/

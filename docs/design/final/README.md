@@ -22,6 +22,11 @@ Bulk exported PNG captures are intentionally omitted from version control to kee
 
 ## Frame inventory in `stuarty-redesign-final-trilha.figcraft`
 
+The page `05 Desktop nativo (Slint)` contains the native shell at
+`1080x740` in dark and light themes. Its editable frames cover account
+creation, the one-time recovery key, sign-in and unlock, password recovery,
+workspace switching, Home, Settings and About.
+
 - **Design system (`01 Design System`)**: `primitive`, `theme` (`dark` / `light`), and `scale` variable collections, typography ramp (`h1` 30/38 down to `body-sm` 14/20 in dashboard and `editor-sm` 12/16 in editors), and 69 component sets (`SceneBar`, `TrailDetail`, `ApprovalNotice`, `NotificationBell`, `Sidebar`, `TopBar`, `EmptyState`, `NumberedStep`, `MediaCard`, `SoundRow`, editor panels, and site components).
 - **Product screens (104 frames across dark and light at `1440x900`)**: core sections 1–21 (including Publishing in month, week, and list views), Production workflow (`22`), Notification center (`23`), Screen recording (`24a`–`24f`), Finishing & editor stages (`25`–`30`), Local models (`31`), External motion (`32`), and Text-only project flow (`33a`–`33h`).
 - **States (133 frames)**: empty, loading, error, and all five agent states (`working`, `waiting`, `denied`, `done`, `failed`).
