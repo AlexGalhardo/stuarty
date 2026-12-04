@@ -1,0 +1,266 @@
+import { Button, CheckBox, ComboBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "types.slint";
+
+export component RecordPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <bool> recording-active;
+    in property <string> recording-id;
+    in property <string> recording-status;
+    in property <[string]> sources;
+    in-out property <bool> teleprompter-open;
+
+    callback start-recording(string, string);
+    callback stop-recording();
+    callback attach-to-project(string);
+
+    private property <string> format: "16:9";
+    private property <string> selected-source: "display:0";
+    private property <string> target-project-id;
+    private property <string> teleprompter-script: "Teleprompter script (excluded from capture on Windows via WDA_EXCLUDEFROMCAPTURE).";
+
+    spacing: 12px;
+    alignment: start;
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Screen Recording Studio"; font-size: 19px; }
+            if root.recording-status != "": Copy { text: root.recording-status; color: Theme.text; }
+            HorizontalLayout {
+                spacing: 8px;
+                ComboBox {
+                    model: ["16:9", "9:16", "1:1", "4:5"];
+                    current-value <=> root.format;
+                    enabled: !root.busy && !root.recording-active;
+                }
+                LineEdit { horizontal-stretch: 1; text <=> root.selected-source; enabled: !root.busy && !root.recording-active; }
+                Action {
+                    text: root.recording-active ? "Stop Capture" : "Start Capture";
+                    primary: true;
+                    enabled: !root.busy;
+                    clicked => {
+                        if (root.recording-active) { root.stop-recording(); }
+                        else { root.start-recording(root.format, root.selected-source); }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: "Teleprompter window (excluded from capture)"; checked <=> root.teleprompter-open; }
+            }
+            if root.teleprompter-open: TextEdit { min-height: 90px; text <=> root.teleprompter-script; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { horizontal-stretch: 1; placeholder-text: "Target project ID to attach/move recording"; text <=> root.target-project-id; enabled: !root.busy; }
+                Button {
+                    text: "Attach to Project";
+                    enabled: !root.busy && root.recording-id != "" && root.target-project-id != "";
+                    clicked => { root.attach-to-project(root.target-project-id); }
+                }
+            }
+        }
+    }
+}
+
+export component ChatPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> session-id;
+    in property <[string]> messages;
+    in property <string> pending-permission;
+    in property <string> scene-bar-status;
+
+    callback send-message(string);
+    callback answer-permission(bool);
+
+    private property <string> draft;
+
+    spacing: 12px;
+    alignment: start;
+
+    Copy { text: "Scene Bar · " + root.scene-bar-status; color: Theme.text; font-size: 12px; }
+
+    if root.pending-permission != "": Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.accent;
+        background: Theme.raised;
+        HorizontalLayout {
+            padding: 10px;
+            spacing: 8px;
+            Copy { text: "Permission requested: " + root.pending-permission; color: Theme.text; horizontal-stretch: 1; }
+            Action { text: "Allow"; primary: true; clicked => { root.answer-permission(true); } }
+            Button { text: "Deny"; clicked => { root.answer-permission(false); } }
+        }
+    }
+
+    for msg in root.messages: Copy { text: msg; color: Theme.text; }
+
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: "Message hosted agent or connected AI provider...";
+            text <=> root.draft;
+            enabled: !root.busy;
+            accepted => { root.send-message(root.draft); root.draft = ""; }
+        }
+        Action {
+            text: "Send";
+            primary: true;
+            enabled: !root.busy && root.draft != "";
+            clicked => { root.send-message(root.draft); root.draft = ""; }
+        }
+    }
+}
+
+export component AgentLibraryPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <[string]> skills;
+    in property <[string]> prompts;
+    in property <[string]> memories;
+
+    callback refresh-tab(string);
+    callback save-memory(string, string);
+    callback review-skill(string);
+
+    private property <string> mem-title;
+    private property <string> mem-body;
+
+    spacing: 12px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "Skills"; clicked => { root.refresh-tab("skills"); } }
+        Button { text: "Prompts"; clicked => { root.refresh-tab("prompts"); } }
+        Button { text: "Memory"; clicked => { root.refresh-tab("memory"); } }
+    }
+    for s in root.skills: Copy { text: "Skill: " + s; color: Theme.text; }
+    for p in root.prompts: Copy { text: "Prompt: " + p; color: Theme.text; }
+    for m in root.memories: Copy { text: "Memory: " + m; color: Theme.text; }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; placeholder-text: "Memory title"; text <=> root.mem-title; enabled: !root.busy; }
+        LineEdit { horizontal-stretch: 2; placeholder-text: "Memory note"; text <=> root.mem-body; enabled: !root.busy; }
+        Action {
+            text: root.texts.save;
+            primary: true;
+            enabled: !root.busy && root.mem-title != "";
+            clicked => { root.save-memory(root.mem-title, root.mem-body); root.mem-title = ""; root.mem-body = ""; }
+        }
+    }
+}
+
+export component ApprovalsPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <[string]> items;
+    in property <string> cost-summary;
+
+    callback decide(string, bool);
+    callback refresh-costs();
+
+    private property <string> target-id;
+
+    spacing: 12px;
+    alignment: start;
+
+    if root.cost-summary != "": Copy { text: root.cost-summary; color: Theme.text; }
+    for item in root.items: Copy { text: item; color: Theme.text; }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; placeholder-text: "Approval request ID"; text <=> root.target-id; enabled: !root.busy; }
+        Action { text: "Approve"; primary: true; enabled: !root.busy && root.target-id != ""; clicked => { root.decide(root.target-id, true); } }
+        Button { text: "Deny"; enabled: !root.busy && root.target-id != ""; clicked => { root.decide(root.target-id, false); } }
+    }
+}
+
+export component PublishPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> view-mode;
+    in property <string> selected-day;
+    in property <[string]> entries;
+    in property <string> status;
+
+    callback set-view(string, string);
+    callback toggle-quiet-day(string, bool);
+    callback export-ics();
+
+    private property <string> day-input: "2026-12-10";
+
+    spacing: 12px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "Month"; clicked => { root.set-view("month", ""); } }
+        Button { text: "Week"; clicked => { root.set-view("week", ""); } }
+        Button { text: "Day View"; clicked => { root.set-view("day", root.day-input); } }
+        LineEdit { horizontal-stretch: 1; text <=> root.day-input; }
+        Button { text: "Quiet Day"; enabled: !root.busy; clicked => { root.toggle-quiet-day(root.day-input, true); } }
+        Button { text: "Export .ics"; enabled: !root.busy; clicked => { root.export-ics(); } }
+    }
+    if root.status != "": Copy { text: root.status; color: Theme.text; }
+    for entry in root.entries: Copy { text: entry; color: Theme.text; }
+}
+
+export component ConnectionsPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <[string]> connections;
+    in property <[string]> local-models;
+    in-out property <bool> local-models-consent;
+    in property <[string]> api-keys;
+    in property <string> one-time-key;
+
+    callback refresh-local-models();
+    callback install-local-model(string);
+    callback create-api-key(string);
+    callback clear-one-time-key();
+
+    private property <string> key-name;
+
+    spacing: 12px;
+    alignment: start;
+
+    Heading { text: "Connections & MCPs"; font-size: 17px; }
+    for c in root.connections: Copy { text: c; color: Theme.text; }
+
+    Heading { text: "Local Models (Consent-Gated)"; font-size: 17px; }
+    CheckBox { text: "I consent to downloading pinned local model binaries"; checked <=> root.local-models-consent; }
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "Check status"; enabled: !root.busy; clicked => { root.refresh-local-models(); } }
+        Action { text: "Install whisper"; primary: true; enabled: !root.busy && root.local-models-consent; clicked => { root.install-local-model("whisper"); } }
+    }
+    for m in root.local-models: Copy { text: m; }
+
+    Heading { text: "Local API Keys (Shown Once)"; font-size: 17px; }
+    if root.one-time-key != "": HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; text: root.one-time-key; read-only: true; }
+        Button { text: root.texts.dismiss; clicked => { root.clear-one-time-key(); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit { horizontal-stretch: 1; placeholder-text: "API key label"; text <=> root.key-name; enabled: !root.busy; }
+        Action {
+            text: "Create API Key";
+            primary: true;
+            enabled: !root.busy && root.key-name != "";
+            clicked => { root.create-api-key(root.key-name); root.key-name = ""; }
+        }
+    }
+    for k in root.api-keys: Copy { text: k; color: Theme.text; }
+}

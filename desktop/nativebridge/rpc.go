@@ -77,7 +77,7 @@ func (s *session) dispatchCall(ctx context.Context, method, payload string) (any
 	if res, ok, err := s.callSoundEditor(ctx, method, payload); ok {
 		return res, true, err
 	}
-	return nil, false, nil
+	return s.callPlatform(ctx, method, payload)
 }
 
 func decodeJSON[T any](payload string) (T, error) {

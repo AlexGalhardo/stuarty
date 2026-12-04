@@ -6,6 +6,14 @@ import { BrandKitPanel } from "brandkit.slint";
 import { AboutPanel, Action, Copy, ErrorBanner, Heading } from "components.slint";
 import { HistoryPanel } from "history.slint";
 import { ImageEditorPanel } from "image_editor.slint";
+import {
+    AgentLibraryPanel,
+    ApprovalsPanel,
+    ChatPanel,
+    ConnectionsPanel,
+    PublishPanel,
+    RecordPanel,
+} from "platform.slint";
 import { BriefingPanel, ProjectDetailPanel, ProjectsPanel } from "projects.slint";
 import { SoundEditorPanel } from "sound_editor.slint";
 import { Theme } from "theme.slint";
@@ -139,6 +147,31 @@ export component AppWindow inherits Window {
     in property <bool> sound-updating-preview;
     in-out property <bool> sound-recording;
 
+    // Platform screens state (epic 132)
+    in property <bool> recording-active;
+    in property <string> recording-id;
+    in property <string> recording-status;
+    in property <[string]> recording-sources;
+    in-out property <bool> teleprompter-open;
+    in property <string> chat-session-id;
+    in property <[string]> chat-messages;
+    in property <string> chat-pending-permission;
+    in property <string> scene-bar-status: "Idle";
+    in property <[string]> agent-skills;
+    in property <[string]> agent-prompts;
+    in property <[string]> agent-memories;
+    in property <[string]> approval-items;
+    in property <string> cost-summary-text;
+    in property <string> publish-view-mode: "month";
+    in property <string> publish-selected-day;
+    in property <[string]> publish-entries;
+    in property <string> publish-status;
+    in property <[string]> connections-list;
+    in property <[string]> local-models-list;
+    in-out property <bool> local-models-consent;
+    in property <[string]> api-keys-list;
+    in property <string> one-time-api-key;
+
     // Shell callbacks
     callback toggle-language();
     callback navigate(Route);
@@ -217,6 +250,25 @@ export component AppWindow inherits Window {
     callback sound-redo();
     callback sound-export-run(string, bool);
 
+    // Platform screens callbacks (epic 132)
+    callback record-start(string, string);
+    callback record-stop();
+    callback record-attach-project(string);
+    callback chat-send(string);
+    callback chat-answer-permission(bool);
+    callback agent-refresh-tab(string);
+    callback agent-save-memory(string, string);
+    callback agent-review-skill(string);
+    callback approval-decide(string, bool);
+    callback approvals-refresh-costs();
+    callback publish-set-view(string, string);
+    callback publish-toggle-quiet-day(string, bool);
+    callback publish-export-ics();
+    callback connect-refresh-local-models();
+    callback connect-install-local-model(string);
+    callback connect-create-api-key(string);
+    callback connect-clear-one-time-key();
+
     private property <bool> about-open;
     private property <bool> unlocked: root.screen == Screen.unlocked;
     private property <string> heading:
@@ -227,6 +279,12 @@ export component AppWindow inherits Window {
         root.route == Route.video-editor ? root.texts.video-editor :
         root.route == Route.image-editor ? root.texts.image-editor :
         root.route == Route.sound-editor ? root.texts.sound-editor :
+        root.route == Route.record ? root.texts.record :
+        root.route == Route.chat ? root.texts.chat :
+        root.route == Route.agent ? root.texts.agent :
+        root.route == Route.approvals ? root.texts.approvals :
+        root.route == Route.publish ? root.texts.publish :
+        root.route == Route.connections ? root.texts.connections :
         root.route == Route.assets-video ? root.texts.video-assets :
         root.route == Route.assets-image ? root.texts.image-assets :
         root.route == Route.assets-sound ? root.texts.sound-assets :
@@ -389,6 +447,36 @@ export component AppWindow inherits Window {
                             text: root.texts.sound-editor;
                             primary: root.route == Route.sound-editor;
                             clicked => { root.navigate(Route.sound-editor); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.record;
+                            primary: root.route == Route.record;
+                            clicked => { root.navigate(Route.record); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.chat;
+                            primary: root.route == Route.chat;
+                            clicked => { root.navigate(Route.chat); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.agent;
+                            primary: root.route == Route.agent;
+                            clicked => { root.navigate(Route.agent); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.approvals;
+                            primary: root.route == Route.approvals;
+                            clicked => { root.navigate(Route.approvals); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.publish;
+                            primary: root.route == Route.publish;
+                            clicked => { root.navigate(Route.publish); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.connections;
+                            primary: root.route == Route.connections;
+                            clicked => { root.navigate(Route.connections); root.activity(); }
                         }
                         Action {
                             text: root.texts.writing;
@@ -563,6 +651,76 @@ export component AppWindow inherits Window {
                         undo => { root.sound-undo(); }
                         redo => { root.sound-redo(); }
                         export-run(fmt, save) => { root.sound-export-run(fmt, save); }
+                    }
+
+                    if root.route == Route.record: RecordPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        recording-active: root.recording-active;
+                        recording-id: root.recording-id;
+                        recording-status: root.recording-status;
+                        sources: root.recording-sources;
+                        teleprompter-open <=> root.teleprompter-open;
+                        start-recording(fmt, src) => { root.record-start(fmt, src); }
+                        stop-recording => { root.record-stop(); }
+                        attach-to-project(pid) => { root.record-attach-project(pid); }
+                    }
+
+                    if root.route == Route.chat: ChatPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        session-id: root.chat-session-id;
+                        messages: root.chat-messages;
+                        pending-permission: root.chat-pending-permission;
+                        scene-bar-status: root.scene-bar-status;
+                        send-message(msg) => { root.chat-send(msg); }
+                        answer-permission(allow) => { root.chat-answer-permission(allow); }
+                    }
+
+                    if root.route == Route.agent: AgentLibraryPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        skills: root.agent-skills;
+                        prompts: root.agent-prompts;
+                        memories: root.agent-memories;
+                        refresh-tab(tab) => { root.agent-refresh-tab(tab); }
+                        save-memory(t, b) => { root.agent-save-memory(t, b); }
+                        review-skill(name) => { root.agent-review-skill(name); }
+                    }
+
+                    if root.route == Route.approvals: ApprovalsPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        items: root.approval-items;
+                        cost-summary: root.cost-summary-text;
+                        decide(id, ok) => { root.approval-decide(id, ok); }
+                        refresh-costs => { root.approvals-refresh-costs(); }
+                    }
+
+                    if root.route == Route.publish: PublishPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        view-mode: root.publish-view-mode;
+                        selected-day: root.publish-selected-day;
+                        entries: root.publish-entries;
+                        status: root.publish-status;
+                        set-view(mode, day) => { root.publish-set-view(mode, day); }
+                        toggle-quiet-day(day, q) => { root.publish-toggle-quiet-day(day, q); }
+                        export-ics => { root.publish-export-ics(); }
+                    }
+
+                    if root.route == Route.connections: ConnectionsPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        connections: root.connections-list;
+                        local-models: root.local-models-list;
+                        local-models-consent <=> root.local-models-consent;
+                        api-keys: root.api-keys-list;
+                        one-time-key: root.one-time-api-key;
+                        refresh-local-models => { root.connect-refresh-local-models(); }
+                        install-local-model(id) => { root.connect-install-local-model(id); }
+                        create-api-key(name) => { root.connect-create-api-key(name); }
+                        clear-one-time-key => { root.connect-clear-one-time-key(); }
                     }
 
                     if root.route == Route.assets-video || root.route == Route.assets-image || root.route == Route.assets-sound: AssetLibraryPanel {

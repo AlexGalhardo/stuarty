@@ -36,11 +36,11 @@ Every remaining studio surface — Screen Recording + native Teleprompter, Hoste
 
 ## Tasks
 
-- [ ] 1. Specify the recording, chat, approvals, publishing, connections, local models and settings native screens plus ephemeral OAuth callback security in `docs/sdds/027-native-desktop-ui.md` and `docs/sdds/007-security-model.md`. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
-- [ ] 2. Implement the native Screen Recording studio (format picker, capture controls, polish, Attach/Move to Project) and native `WDA_EXCLUDEFROMCAPTURE` Teleprompter window. Verify: `cd desktop/native && cargo test screens::record` passes.
-- [ ] 3. Implement the Chat dock, Scene Bar, Skills, Prompts and Memory screens. Verify: `cd desktop/native && cargo test screens::chat && cargo test screens::agent` passes.
-- [ ] 4. Implement Approvals, Rules, Cost Ceilings and Publishing Calendar (month/week/day view, editor). Verify: `cd desktop/native && cargo test screens::approvals && cargo test screens::publish` passes.
-- [ ] 5. Implement Connections (AI/Social/Drive/Figma/MCPs with ephemeral OAuth listener), Webhooks, Local Models (consent-gated install), API Keys and Settings, then run all tests and security checks. Verify: every command of acceptance criterion 5 exits 0.
+- [x] 1. Specify the recording, chat, approvals, publishing, connections, local models and settings native screens plus ephemeral OAuth callback security in `docs/sdds/027-native-desktop-ui.md` and `docs/sdds/007-security-model.md`. Verify: `task lint:md` and `go run ./internal/tools/threatcheck` exit 0.
+- [x] 2. Implement the native Screen Recording studio (format picker, capture controls, polish, Attach/Move to Project) and native `WDA_EXCLUDEFROMCAPTURE` Teleprompter window. Verify: `cd desktop/native && cargo test screens::record` passes.
+- [x] 3. Implement the Chat dock, Scene Bar, Skills, Prompts and Memory screens. Verify: `cd desktop/native && cargo test screens::chat && cargo test screens::agent` passes.
+- [x] 4. Implement Approvals, Rules, Cost Ceilings and Publishing Calendar (month/week/day view, editor). Verify: `cd desktop/native && cargo test screens::approvals && cargo test screens::publish` passes.
+- [x] 5. Implement Connections (AI/Social/Drive/Figma/MCPs with ephemeral OAuth listener), Webhooks, Local Models (consent-gated install), API Keys and Settings, then run all tests and security checks. Verify: every command of acceptance criterion 5 exits 0.
 
 ## Test strategy
 

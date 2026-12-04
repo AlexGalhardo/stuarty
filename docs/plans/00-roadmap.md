@@ -228,7 +228,7 @@ A 100% native **Rust + Slint** (native Windows, macOS and Linux) desktop executa
 | [129](129-native-desktop-media-playback-and-audio.md) | Native desktop: GPU frame presentation and native audio engine | L | 127 | DONE (2026-12-04; OS-native winmm audio on Windows with zero unapproved crates; macOS/Linux and physical audio hardware pending) |
 | [130](130-native-desktop-video-editor.md) | Native desktop: Video Editor | XL | 128, 129 | DONE (2026-12-04; FFmpeg binary MP4 export run pending installed FFmpeg) |
 | [131](131-native-desktop-image-and-sound-editors.md) | Native desktop: Image Editor and Sound Editor | XL | 128, 129 | DONE (2026-12-04; real PNG export verified via service, FFmpeg MP3 export pending installed FFmpeg) |
-| [132](132-native-desktop-record-agent-and-platform.md) | Native desktop: Screen Recording, Agent Chat, Publishing, Connections and Settings | L | 128, 129 | TODO |
+| [132](132-native-desktop-record-agent-and-platform.md) | Native desktop: Screen Recording, Agent Chat, Publishing, Connections and Settings | L | 128, 129 | DONE (2026-12-04; threats T-313, T-314 verified; real provider/social accounts not verified) |
 | [133](133-native-desktop-packaging-and-cutover.md) | Native desktop: single-binary packaging, tray service, updater and Wails cutover | M | 130, 131, 132 | TODO |
 
 ## 2. Dependency graph

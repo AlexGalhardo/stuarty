@@ -1,7 +1,7 @@
 # SDD-027: Native desktop UI
 
-Status: specified for epics 127 to 131. Recording, platform surfaces and
-packaging are extended in epics 132 and 133.
+Status: specified for epics 127 to 132. Packaging, tray, updater and cutover
+are extended in epic 133.
 
 ## Workspace and transport
 
@@ -186,6 +186,38 @@ or timeline rules in Rust:
   with "Hear mix" / "Hear microphone" switches, guaranteed handle release
   on every exit path, and WAV upload to `SoundImportFile`. Export supports
   WAV/MP3/FLAC/AAC with "Save to Sound Assets" and "Send to Video Editor".
+
+## Native studio surfaces (epic 132)
+
+- **Screen Recording and Teleprompter (`screens/record.rs`).** Lists capture
+  sources (`RecordingSources`), lets the creator select standalone format
+  (`16:9`, `9:16`, `1:1`, `4:5`), start/pause/resume/stop/cancel/confirm
+  recordings (`Recording*`), and attach/move a recording to a project. The
+  native Teleprompter opens as a dedicated always-on-top window and invokes
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` on Windows so screen
+  capture excludes it cleanly.
+- **Agent Chat dock, Scene Bar and Library (`screens/chat.rs`, `screens/agent.rs`).**
+  Streams hosted ACP and provider chat sessions (`Chat*`), presents
+  Allow/Deny permission confirmations (`ChatAnswerPermission`), shows
+  curated vs third-party provenance on Skills (`Skill*`), and manages
+  Prompts (`Prompt*`) and Memory (`Memory*`). All external tool
+  descriptions, agent outputs and filenames render strictly as plain Slint
+  text with untrusted badges.
+- **Approvals, Cost Ceilings and Publishing Calendar (`screens/approvals.rs`, `screens/publish.rs`).**
+  Exposes the unified inbox (`InboxList`), approval decisions
+  (`ApprovalDecide`), auto-approval rules with daily budget explanations
+  (`ApprovalRule*`), cost ceilings (`CostSummary`, `CostCeilingSet`), and
+  month/week/day Publishing Calendar (`CalendarPlan`, `CalendarDaySet`,
+  `CalendarQuietSet`, `CalendarSlot*`, `CalendarExport` `.ics`,
+  `Publication*`).
+- **Connections, Ephemeral OAuth, Webhooks, Local Models and API Keys (`screens/connect.rs`).**
+  Normal desktop launches bind zero TCP ports. Only when the user clicks
+  Connect for an OAuth flow does `EphemeralOAuthListener` open on
+  `127.0.0.1:0`, validate the exact matching `state` parameter, and close
+  immediately upon callback, cancel or timeout (SDD-007 T-313). Local
+  Models (`ToolsStatus` / `ToolsInstall`) performs zero network downloads
+  until explicit user consent is checked (T-314). API keys (`KeyCreate`)
+  display the raw secret once and never return it on subsequent reads.
 
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user
