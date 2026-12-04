@@ -1,27 +1,25 @@
 name: desktop
 
-# Builds and tests the installers of the desktop application (SDD-009 sections 10.4 and 10.5, P3-REL-003,
-# D-033): the Windows setup .exe (Inno Setup), the Debian package (dpkg-deb) and a macOS disk image per
-# architecture (hdiutil). The launcher updates itself from three more files, listed in the feed under
-# "launchers" (SDD-009 section 10.5 item 6): the AppImage (appimagetool, pinned by version and SHA-256 in
-# .config/installers/tools.env) and one zip per macOS architecture that holds Stuarty.app. Each holds the native window (desktop/shell/app, Wails) and the server it starts.
-# None is signed with a paid certificate (D-033): the release lists their SHA-256 in checksums.txt, signs
-# that file with cosign and attests every file. The windows and the server are installed or mounted and
-# checked, but not started: a runner has no screen.
+# Builds and tests the installers of the standalone native Rust + Slint desktop application
+# (ADR-0055, SDD-009 sections 10.4 and 10.5, SDD-027, D-033): the Windows setup .exe (Inno Setup),
+# the Debian package (dpkg-deb) and AppImage on Linux, and a macOS disk image + app.zip per
+# architecture (hdiutil). Each holds the native Rust + Slint executable (`stuarty-desktop`) and
+# its private pipe helper (`stuarty-nativebridge`) with no WebView runtime and no bundled
+# `stuarty` HTTP server process.
 #
-# It is called by release.yml with the tag to build, and runs on its own for a pull request that touches
-# the desktop application or its packaging, and on demand. When the repository variable
-# UPDATE_FEED_PUBLIC_KEY is set the application is built with the public key and the feed URL of its
-# update client; without it the update menu says the build has no feed (SDD-009 section 10.5).
+# It is called by release.yml with the tag to build, and runs on its own for a pull request that
+# touches the desktop application or its packaging, and on demand. When the repository variable
+# UPDATE_FEED_PUBLIC_KEY is set the native bridge is built with the public key and feed URL of
+# its signed update client; without it the updater reports that the build has no feed.
 on:
   workflow_call:
     inputs:
       ref:
-        description: "Git ref to build, for example refs/tags/v0.16.0"
+        description: "Git ref to build, for example refs/tags/v0.66.0"
         required: true
         type: string
       version:
-        description: "Version of the installers, for example 0.16.0"
+        description: "Version of the installers, for example 0.66.0"
         required: true
         type: string
   workflow_dispatch:
@@ -29,62 +27,21 @@ on:
     paths:
       - ".github/workflows/desktop.yml"
       - "desktop/**"
-      - "web/cmd/app/**"
-      - ".config/goreleaser.yaml"
-      - "scripts/installer-binaries.sh"
+      - "renderer/**"
 
 permissions:
   contents: read
 
 env:
-  # A pull request or a manual run builds a snapshot; the release passes the tag.
   VERSION: ${{ inputs.version || '0.0.0-snapshot' }}
-  SNAPSHOT: ${{ inputs.ref == '' && '--snapshot' || '' }}
   UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_FEED_PUBLIC_KEY }}
-  # The feed is served by GitHub Pages, from the same host as the installers it lists (the client follows
-  # no redirect and talks to one host only; SDD-009 section 10.5).
   UPDATE_FEED_URL: ${{ vars.SITE_URL || 'https://stuarty.com' }}/updates/feed.json
 
 jobs:
-  # In a release the binaries come from installers.yml, which release.yml runs first and which uploads the
-  # artifact "binaries" in the same run. On its own, this workflow builds them.
-  binaries:
-    name: Binaries
-    if: inputs.ref == ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.5
-      - name: Install the web dependencies
-        working-directory: web
-        run: bun install --frozen-lockfile
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: "v2.18.2"
-          args: build --clean ${{ env.SNAPSHOT }}
-      - name: Collect the binaries
-        run: bash scripts/installer-binaries.sh flatten dist/artifacts.json bin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: binaries
-          path: bin
-          if-no-files-found: error
-
   windows:
     name: Windows installer
-    needs: binaries
-    if: ${{ !cancelled() && !failure() }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,25 +50,23 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: binaries
-          path: binaries
-      - name: Build the application
+      - name: Build native bridge and desktop application
         shell: bash
         run: |
           set -euo pipefail
-          flags="-s -w -H windowsgui -X main.version=${VERSION}"
+          flags="-s -w -H windowsgui -X github.com/AlexGalhardo/stuarty/web/app/agentdocs.Version=${VERSION}"
           if [ -n "$UPDATE_PUBLIC_KEY" ]; then
             flags="$flags -X github.com/AlexGalhardo/stuarty/desktop/update.FeedURL=${UPDATE_FEED_URL} -X github.com/AlexGalhardo/stuarty/desktop/update.PublicKeyHex=${UPDATE_PUBLIC_KEY}"
           fi
           mkdir -p out
-          (cd desktop/shell/app && go build -trimpath -ldflags "$flags" -o "../../../out/stuarty-desktop.exe" .)
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$flags" \
+            -o out/stuarty-nativebridge.exe ./desktop/nativebridge/cmd/stuarty-nativebridge
+          (cd desktop/native && cargo build --release --locked)
+          cp desktop/native/target/release/stuarty-desktop.exe out/stuarty-desktop.exe
       - name: Build the installer
         shell: bash
         run: |
           iscc="$(bash scripts/fetch-installer-tool.sh inno)"
-          # The own FFmpeg (epic 98): carried once .config/ffmpeg.env pins it, from the published archive by digest.
           ffmpeg_args=()
           if grep -q '^FFMPEG_SOURCE="own"' .config/ffmpeg.env; then
             ffmpeg_dir="$(bash scripts/stage-ffmpeg-installer.sh "$PWD/ffmpeg-stage")"
@@ -119,7 +74,7 @@ jobs:
           fi
           MSYS2_ARG_CONV_EXCL='*' "$iscc" "/DAppVersion=${VERSION}" "/DFileVersion=${VERSION//./-}" "${ffmpeg_args[@]}" \
             "/DDesktopBinary=$(cygpath -w "$PWD/out/stuarty-desktop.exe")" \
-            "/DServerBinary=$(cygpath -w "$PWD/binaries/windows_amd64/stuarty.exe")" \
+            "/DBridgeBinary=$(cygpath -w "$PWD/out/stuarty-nativebridge.exe")" \
             "/DOutputDir=$(cygpath -w "$PWD/installer")" \
             desktop/packaging/windows/stuarty-desktop.iss
           ls -l installer
@@ -137,10 +92,8 @@ jobs:
 
   linux:
     name: Debian package and AppImage
-    needs: binaries
-    if: ${{ !cancelled() && !failure() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,34 +102,30 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: binaries
-          path: binaries
-      # purego: no cgo and no GTK or WebKitGTK headers at build time; the window loads them at run time.
-      - name: Build the application
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            desktop-file-utils pkg-config libfontconfig1-dev libxkbcommon-dev \
+            libwayland-dev libx11-dev libgl-dev
+      - name: Build native bridge and desktop application
         run: |
           set -euo pipefail
-          flags="-s -w -X main.version=${VERSION}"
+          flags="-s -w -X github.com/AlexGalhardo/stuarty/web/app/agentdocs.Version=${VERSION}"
           if [ -n "$UPDATE_PUBLIC_KEY" ]; then
             flags="$flags -X github.com/AlexGalhardo/stuarty/desktop/update.FeedURL=${UPDATE_FEED_URL} -X github.com/AlexGalhardo/stuarty/desktop/update.PublicKeyHex=${UPDATE_PUBLIC_KEY}"
           fi
           mkdir -p out
-          (cd desktop/shell/app && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags purego -trimpath -ldflags "$flags" -o "../../../out/stuarty-desktop" .)
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$flags" \
+            -o out/stuarty-nativebridge ./desktop/nativebridge/cmd/stuarty-nativebridge
+          (cd desktop/native && cargo build --release --locked)
+          cp desktop/native/target/release/stuarty-desktop out/stuarty-desktop
       - name: Build the package
-        run: |
-          chmod +x binaries/linux_amd64/stuarty
-          bash desktop/packaging/linux/build-deb.sh out/stuarty-desktop binaries/linux_amd64/stuarty "$VERSION" package
+        run: bash desktop/packaging/linux/build-deb.sh out/stuarty-desktop out/stuarty-nativebridge "$VERSION" package
       - name: Test the package
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends desktop-file-utils
-          bash desktop/packaging/linux/smoke-test.sh package/*.deb
-      # The AppImage is what the launcher installs updates from on Linux. appimagetool is the pinned
-      # version of .config/installers/tools.env, downloaded by exact URL and checked by SHA-256 before use.
+        run: bash desktop/packaging/linux/smoke-test.sh package/*.deb
       - name: Build the AppImage
-        run: bash desktop/packaging/linux/build-appimage.sh out/stuarty-desktop binaries/linux_amd64/stuarty "$VERSION" package
-      # Runners have no FUSE and no screen: the AppImage is extracted, not run.
+        run: bash desktop/packaging/linux/build-appimage.sh out/stuarty-desktop out/stuarty-nativebridge "$VERSION" package
       - name: Check the AppImage
         run: |
           set -euo pipefail
@@ -185,8 +134,9 @@ jobs:
           dir="$(mktemp -d)"
           (cd "$dir" && APPIMAGE_EXTRACT_AND_RUN=1 "$OLDPWD/$appimage" --appimage-extract >/dev/null)
           test -x "$dir/squashfs-root/usr/bin/stuarty-desktop"
-          test -x "$dir/squashfs-root/usr/bin/stuarty"
-          "$dir/squashfs-root/usr/bin/stuarty" version
+          test -x "$dir/squashfs-root/usr/bin/stuarty-nativebridge"
+          test ! -e "$dir/squashfs-root/usr/bin/stuarty"
+          test -f "$dir/squashfs-root/licenses/Slint-Royalty-free-2.0.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-linux
@@ -197,14 +147,14 @@ jobs:
 
   macos:
     name: macOS disk image and app zip (${{ matrix.arch }})
-    needs: binaries
-    if: ${{ !cancelled() && !failure() }}
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, rust_target: x86_64-apple-darwin }
+          - { arch: arm64, rust_target: aarch64-apple-darwin }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,39 +163,34 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: binaries
-          path: binaries
-      # purego: no cgo, so one Apple silicon runner builds both architectures.
-      - name: Build the application
+      - name: Build native bridge and desktop application
         run: |
           set -euo pipefail
-          flags="-s -w -X main.version=${VERSION}"
+          rustup target add ${{ matrix.rust_target }}
+          flags="-s -w -X github.com/AlexGalhardo/stuarty/web/app/agentdocs.Version=${VERSION}"
           if [ -n "$UPDATE_PUBLIC_KEY" ]; then
             flags="$flags -X github.com/AlexGalhardo/stuarty/desktop/update.FeedURL=${UPDATE_FEED_URL} -X github.com/AlexGalhardo/stuarty/desktop/update.PublicKeyHex=${UPDATE_PUBLIC_KEY}"
           fi
           mkdir -p out
-          (cd desktop/shell/app && CGO_ENABLED=0 GOOS=darwin GOARCH=${{ matrix.arch }} go build -tags purego -trimpath -ldflags "$flags" -o "../../../out/stuarty-desktop" .)
+          CGO_ENABLED=0 GOOS=darwin GOARCH=${{ matrix.arch }} go build -trimpath -ldflags "$flags" \
+            -o out/stuarty-nativebridge ./desktop/nativebridge/cmd/stuarty-nativebridge
+          (cd desktop/native && cargo build --release --locked --target ${{ matrix.rust_target }})
+          cp desktop/native/target/${{ matrix.rust_target }}/release/stuarty-desktop out/stuarty-desktop
       - name: Build the disk image
-        run: |
-          chmod +x binaries/darwin_${{ matrix.arch }}/stuarty
-          bash desktop/packaging/macos/build-dmg.sh out/stuarty-desktop binaries/darwin_${{ matrix.arch }}/stuarty "$VERSION" ${{ matrix.arch }} image
-      # macos-latest is an Apple silicon machine: only the arm64 image is mounted and its server run here.
+        run: bash desktop/packaging/macos/build-dmg.sh out/stuarty-desktop out/stuarty-nativebridge "$VERSION" ${{ matrix.arch }} image
       - name: Test the disk image
         if: matrix.arch == 'arm64'
         run: bash desktop/packaging/macos/smoke-test.sh image/*-arm64.dmg
-      # The launcher refuses a zip that does not hold exactly one Stuarty.app (SDD-009 section 10.5).
       - name: Check the app zip
         run: |
           set -euo pipefail
           zip="$(ls image/stuarty-desktop_*_darwin_${{ matrix.arch }}.app.zip)"
-          # A variable, not a pipe: grep -q stops reading early, and pipefail reports the SIGPIPE of unzip.
           names="$(unzip -Z1 "$zip")"
           tops="$(cut -d/ -f1 <<<"$names" | sort -u)"
           [ "$tops" = "Stuarty.app" ] || { echo "::error::the zip holds: $tops"; exit 1; }
           grep -qx 'Stuarty.app/Contents/MacOS/stuarty-desktop' <<<"$names"
-          grep -qx 'Stuarty.app/Contents/MacOS/stuarty' <<<"$names"
+          grep -qx 'Stuarty.app/Contents/MacOS/stuarty-nativebridge' <<<"$names"
+          if grep -qx 'Stuarty.app/Contents/MacOS/stuarty' <<<"$names"; then echo "::error::the zip must not carry legacy stuarty server"; exit 1; fi
           if grep -E '(^|/)\._' <<<"$names"; then echo "::error::the zip holds AppleDouble files"; exit 1; fi
           dir="$(mktemp -d)"
           unzip -q "$zip" -d "$dir"

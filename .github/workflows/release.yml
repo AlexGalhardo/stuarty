@@ -241,7 +241,7 @@ jobs:
       # The installers of the desktop application (desktop.yml) join the same directory: they are
       # listed in checksums.txt, covered by its signature and attested with the rest. They are not
       # signed with a paid certificate (D-033). The binaries inside were built by desktop.yml from the
-      # same tag; the SBOM lists the Go modules of the application (desktop/shell/app).
+      # same tag; the SBOM lists the crates of the standalone native desktop application (desktop/native).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*
@@ -252,7 +252,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          syft scan dir:desktop/shell/app --source-name stuarty-desktop --source-version "${TAG#v}" \
+          syft scan dir:desktop/native --source-name stuarty-desktop --source-version "${TAG#v}" \
             -o "spdx-json=dist-installers/stuarty-desktop_${TAG#v}.sbom.json"
       - name: Attach the installers
         env:

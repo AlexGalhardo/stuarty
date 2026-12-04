@@ -77,9 +77,9 @@ jobs:
           if-no-files-found: warn
 
   # The shell (Wails v3, ADR-0023) is a module of its own. Run its tests natively
-  # and also check the amd64 build. The purego tag avoids cgo and WebKitGTK headers.
+  # Verify the Go native bridge compiles cleanly for all three desktop operating systems.
   shell-build:
-    name: Shell build (${{ matrix.goos }})
+    name: Native bridge build (${{ matrix.goos }})
     strategy:
       fail-fast: false
       matrix:
@@ -98,19 +98,15 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: |
-            go.sum
-            desktop/shell/app/go.sum
-      - name: Vet and test the native shell
-        working-directory: desktop/shell/app
+          cache-dependency-path: go.sum
+      - name: Vet and test the native bridge
         shell: bash
         run: |
-          go vet -tags purego ./...
-          go test -tags purego -count=1 ./...
-      - name: Build the amd64 shell
-        working-directory: desktop/shell/app
+          go vet ./desktop/nativebridge/... ./desktop/service/... ./desktop/update/...
+          go test -short -count=1 ./desktop/nativebridge/... ./desktop/service/... ./desktop/update/...
+      - name: Build the amd64 native bridge
         shell: bash
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: amd64
-        run: go build -tags purego -o ./stuarty-shell ./...
+        run: go build -o ./stuarty-nativebridge ./desktop/nativebridge/cmd/stuarty-nativebridge

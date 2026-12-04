@@ -27,18 +27,16 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$dmg"
 
 app="$mnt/Stuarty.app"
 [ -x "$app/Contents/MacOS/stuarty-desktop" ] || fail "no desktop application in $app"
-[ -x "$app/Contents/MacOS/stuarty" ] || fail "no server next to the application"
+[ -x "$app/Contents/MacOS/stuarty-nativebridge" ] || fail "no native bridge next to the application"
+[ ! -e "$app/Contents/MacOS/stuarty" ] || fail "the bundle must not carry legacy stuarty HTTP server"
 plutil -lint "$app/Contents/Info.plist" >/dev/null || fail "Info.plist is not valid"
 [ "$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" = stuarty-desktop ] || fail "CFBundleExecutable is not the desktop application"
 [ -f "$app/Contents/Resources/stuarty.icns" ] || fail "no icon"
+[ -f "$app/Contents/Resources/licenses/Slint-Royalty-free-2.0.txt" ] || fail "no Slint licence text"
 [ -L "$mnt/Applications" ] || fail "no Applications link"
-pass "the application, the server next to it, the icon and the Applications link are in the image"
+pass "the native desktop application, pipe helper, licences, icon and Applications link are in the image"
 
 codesign --verify --deep --strict "$app" || fail "the signature of the bundle is not valid: macOS would report a download as damaged"
 pass "the ad hoc signature of the bundle is valid"
 
-workspace="$(mktemp -d)"
-trap 'rm -rf "$workspace"; cleanup' EXIT
-STUARTY_HOME="$workspace" "$app/Contents/MacOS/stuarty" version >/dev/null || fail "the packaged server does not run"
-pass "the packaged server runs: stuarty version"
 echo "smoke test passed"
