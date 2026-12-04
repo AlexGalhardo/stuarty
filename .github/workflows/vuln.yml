@@ -25,9 +25,6 @@ jobs:
           cache-dependency-path: go.sum
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-      - name: govulncheck (desktop/shell/app)
-        working-directory: desktop/shell/app
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
   bun-audit:
     name: bun audit (web and site)
@@ -69,4 +66,7 @@ jobs:
         run: cargo deny check advisories
       - name: Check capture advisories
         working-directory: capture
+        run: cargo deny check advisories
+      - name: Check native desktop advisories
+        working-directory: desktop/native
         run: cargo deny check advisories

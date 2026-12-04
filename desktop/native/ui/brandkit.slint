@@ -1,0 +1,80 @@
+import { Button, LineEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { BrandColorView, Texts } from "types.slint";
+
+export component BrandKitPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in-out property <string> logo-hash;
+    in property <[BrandColorView]> colors;
+    in property <string> summary;
+
+    callback add-color(string, string);
+    callback remove-color(string);
+    callback save-brand-kit(string);
+
+    private property <string> new-color-name;
+    private property <string> new-color-hex: "#5B5DEA";
+
+    spacing: 14px;
+    alignment: start;
+
+    if root.summary != "": Copy { text: root.summary; }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Logo"; font-size: 18px; }
+            LineEdit {
+                placeholder-text: "sha256:... image asset hash";
+                text <=> root.logo-hash;
+                enabled: !root.busy;
+            }
+            Heading { text: "Brand colours"; font-size: 18px; }
+            for swatch in root.colors: HorizontalLayout {
+                spacing: 10px;
+                Text { text: swatch.name; color: Theme.text; font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; }
+                Copy { text: swatch.hex; vertical-alignment: center; }
+                Button { text: root.texts.unlink; enabled: !root.busy; clicked => { root.remove-color(swatch.name); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    placeholder-text: "token_name (e.g. primary)";
+                    text <=> root.new-color-name;
+                    enabled: !root.busy;
+                }
+                LineEdit {
+                    horizontal-stretch: 1;
+                    placeholder-text: "#5B5DEA";
+                    text <=> root.new-color-hex;
+                    enabled: !root.busy;
+                }
+                Button {
+                    text: "+";
+                    enabled: !root.busy && root.new-color-name != "" && root.new-color-hex != "";
+                    clicked => {
+                        root.add-color(root.new-color-name, root.new-color-hex);
+                        root.new-color-name = "";
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Action {
+                    text: root.texts.save;
+                    primary: true;
+                    enabled: !root.busy;
+                    clicked => { root.save-brand-kit(root.logo-hash); }
+                }
+            }
+        }
+    }
+}

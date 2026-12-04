@@ -1,0 +1,198 @@
+import { AboutSlint, Button, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: 29px;
+    font-weight: 650;
+    wrap: word-wrap;
+}
+
+export component Copy inherits Text {
+    color: Theme.muted;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+export component Action inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-width: native.min-width;
+    preferred-width: native.preferred-width;
+    min-height: 40px;
+    vertical-stretch: 0;
+    native := Button {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        text: root.text;
+        primary: root.primary;
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    if root.primary: Rectangle {
+        x: 0;
+        y: 0;
+        border-radius: 6px;
+        border-width: native.has-focus ? 2px : 0px;
+        border-color: Theme.focus;
+        background: !root.enabled ? Theme.hover : native.pressed ? Theme.accent-pressed : Theme.accent;
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.on-accent : Theme.muted;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+component FieldHelp inherits FocusScope {
+    in property <string> message;
+    in property <string> field;
+    private property <bool> dismissed: false;
+    private property <bool> active: self.has-focus || pointer.has-hover;
+    private property <bool> open: root.active && !root.dismissed;
+
+    width: 23px;
+    height: 23px;
+    accessible-role: button;
+    accessible-label: root.field;
+    accessible-description: root.message;
+    accessible-action-default => { root.focus(); }
+
+    changed active => { if (!root.active) { root.dismissed = false; } }
+    changed open => {
+        if (root.open) { hint.show(); } else { hint.close(); }
+    }
+    key-pressed(key) => {
+        if (key.text == Key.Escape && root.open) {
+            root.dismissed = true;
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: Theme.surface;
+        border-color: root.has-focus ? Theme.focus : Theme.border;
+        border-width: 1px;
+        border-radius: 12px;
+        Text {
+            text: "?";
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    pointer := TouchArea { clicked => { root.focus(); root.dismissed = false; } }
+    hint := PopupWindow {
+        x: -18px;
+        y: root.height + 4px;
+        width: 292px;
+        height: 66px;
+        close-policy: no-auto-close;
+        Rectangle {
+            background: Theme.raised;
+            border-color: Theme.border;
+            border-width: 1px;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 10px;
+                alignment: center;
+                Copy { text: root.message; font-size: 12px; }
+            }
+        }
+    }
+}
+
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> example;
+    in property <string> help;
+    in property <bool> secret;
+    in property <bool> enabled: true;
+    in property <bool> take-focus: false;
+    in property <bool> compact-help: false;
+    in-out property <string> value <=> entry.text;
+    callback accepted();
+    init => { if (root.take-focus) { entry.focus(); } }
+
+    spacing: 5px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 7px;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if root.compact-help && root.help != "": FieldHelp {
+            field: root.label;
+            message: root.help;
+        }
+    }
+    entry := LineEdit {
+        min-height: 39px;
+        placeholder-text: root.example;
+        input-type: root.secret ? InputType.password : InputType.text;
+        enabled: root.enabled;
+        accessible-label: root.label;
+        accessible-description: root.help;
+        accepted => { root.accepted(); }
+    }
+    if !root.compact-help && root.help != "": Copy {
+        text: root.help;
+        font-size: 12px;
+    }
+}
+
+export component ErrorBanner inherits Rectangle {
+    in property <string> message;
+    in property <string> dismiss-label;
+    callback dismissed();
+    background: Theme.danger-soft;
+    border-radius: 8px;
+    accessible-role: region;
+    accessible-live-region: assertive;
+    accessible-label: root.message;
+    HorizontalLayout {
+        spacing: 12px;
+        padding: 10px;
+        Copy { text: root.message; color: Theme.danger-text; horizontal-stretch: 1; vertical-alignment: center; }
+        Button { text: root.dismiss-label; clicked => { root.dismissed(); } }
+    }
+}
+
+export component AboutPanel inherits FocusScope {
+    in property <string> title;
+    in property <string> dismiss-label;
+    callback dismissed();
+
+    forward-focus: close;
+    init => { close.focus(); }
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            root.dismissed();
+            return accept;
+        }
+        return reject;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        padding: 26px;
+        spacing: 18px;
+        Heading { text: root.title; horizontal-alignment: center; }
+        AboutSlint { height: 110px; width: 310px; }
+        close := Button { text: root.dismiss-label; clicked => { root.dismissed(); } }
+    }
+}

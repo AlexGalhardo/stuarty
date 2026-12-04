@@ -716,8 +716,15 @@ func (s *svc) runPublish(ctx context.Context, run JobRun) (JobOutcome, error) {
 		return JobOutcome{}, internalError()
 	}
 
-	pub, err := s.sendPost(ctx, &in, "", func(p float64, m string) { run.Report(ctx, p, m) })
+	opened := false
+
+	pub, err := s.sendPost(ctx, &in, "", func(p float64, m string) { run.Report(ctx, p, m) }, &opened)
 	if err != nil {
+		// The studio locked before the connection could be opened: nothing was sent (SDD-005 section 14.9).
+		if !opened && s.studioLocked(ctx, run.ID) {
+			return JobOutcome{}, &waitSignInError{}
+		}
+
 		return JobOutcome{}, err
 	}
 
@@ -734,10 +741,10 @@ func (s *svc) runPublish(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 // sendPost sends an approved post: it checks that the files are the ones that were shown, and reaches the
 // network only through the connection. keyExtra, when set, is added to the key of the upload session, so two
-// targets with the same post do not share a session (SDD-020 section 7.4). The error is the service error
-// to show.
+// targets with the same post do not share a session (SDD-020 section 7.4). opened, when it is not nil, says
+// whether the connection was opened: nothing was sent before it. The error is the service error to show.
 func (s *svc) sendPost(
-	ctx context.Context, in *publishInput, keyExtra string, report func(float64, string),
+	ctx context.Context, in *publishInput, keyExtra string, report func(float64, string), opened *bool,
 ) (social.Published, error) {
 	reg, err := s.socialRegistry()
 	if err != nil {
@@ -789,6 +796,10 @@ func (s *svc) sendPost(
 	var moved bool
 
 	werr := s.conns.With(ctx, in.Args.ConnectionID, func(cred connections.Credential) error {
+		if opened != nil {
+			*opened = true
+		}
+
 		// The account the person approved, and no other: nothing is sent when the connection now signs in as
 		// another account or has none chosen.
 		if acc, ok := conn.SignedIn(cred.Secret); in.Account != "" && (!ok || acc.ID != in.Account) {

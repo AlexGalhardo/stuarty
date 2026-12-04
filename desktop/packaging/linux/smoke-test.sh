@@ -16,14 +16,18 @@ trap 'rm -rf "$work"' EXIT
 dpkg-deb -x "$deb" "$work"
 
 [ "$(dpkg-deb -f "$deb" Package)" = stuarty-desktop ] || fail "the package name is not stuarty-desktop"
-dpkg-deb -f "$deb" Depends | grep -q libwebkit2gtk-4.1-0 || fail "the package does not depend on WebKitGTK"
-pass "the control file names the package and the window dependencies"
+if dpkg-deb -f "$deb" Depends | grep -q libwebkit2gtk; then
+	fail "the standalone native package must not depend on WebKitGTK"
+fi
+pass "the control file names the package and drops WebKitGTK"
 
 lib="$work/usr/lib/stuarty-desktop"
-[ -x "$lib/stuarty-desktop" ] && [ -x "$lib/stuarty" ] || fail "the application and the server are not both in $lib"
+[ -x "$lib/stuarty-desktop" ] && [ -x "$lib/stuarty-nativebridge" ] || fail "the application and the native bridge are not both in $lib"
+[ ! -e "$lib/stuarty" ] || fail "the package must not bundle legacy stuarty HTTP server in $lib"
 [ -L "$work/usr/bin/stuarty-desktop" ] || fail "no /usr/bin/stuarty-desktop link"
 [ ! -e "$work/usr/bin/stuarty" ] || fail "the package must not own /usr/bin/stuarty (the server package does)"
-pass "the application and the server sit in one folder, and /usr/bin/stuarty is left to the server package"
+[ -f "$work/usr/share/doc/stuarty-desktop/licenses/Slint-Royalty-free-2.0.txt" ] || fail "no Slint licence text"
+pass "the standalone native application and pipe helper sit in one folder, and /usr/bin/stuarty is left to the server package"
 
 entry="$work/usr/share/applications/stuarty-desktop.desktop"
 [ -f "$entry" ] || fail "no desktop entry"
@@ -33,6 +37,4 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
 	pass "desktop-file-validate accepts the entry"
 fi
 
-STUARTY_HOME="$work/workspace" "$lib/stuarty" version >/dev/null || fail "the packaged server does not run"
-pass "the packaged server runs: stuarty version"
 echo "smoke test passed"

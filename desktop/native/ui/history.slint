@@ -1,0 +1,65 @@
+import { Button, ComboBox } from "std-widgets.slint";
+import { Copy } from "components.slint";
+import { Theme } from "theme.slint";
+import { ActivityRowView, Texts } from "types.slint";
+
+export component HistoryPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> scope-label;
+    in property <[ActivityRowView]> entries;
+    in property <bool> has-more;
+
+    callback filter-changed(string, string);
+    callback load-more();
+    callback clear-project-scope();
+
+    private property <string> actor-filter: "all";
+    private property <string> domain-filter: "all";
+
+    spacing: 12px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 10px;
+        Copy { text: root.scope-label; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+        ComboBox {
+            model: ["all", "human", "agent", "system"];
+            current-value <=> root.actor-filter;
+            selected(val) => { root.filter-changed(val, root.domain-filter); }
+        }
+        ComboBox {
+            model: ["all", "project", "video", "image", "audio", "writing", "asset", "publish", "provider", "memory", "workspace"];
+            current-value <=> root.domain-filter;
+            selected(val) => { root.filter-changed(root.actor-filter, val); }
+        }
+        Button { text: root.texts.refresh; enabled: !root.busy; clicked => { root.filter-changed(root.actor-filter, root.domain-filter); } }
+    }
+
+    if root.entries.length == 0: Copy { text: root.texts.no-history; }
+
+    for entry in root.entries: Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 10px;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: entry.action; color: Theme.text; font-weight: 600; horizontal-stretch: 1; }
+                Copy { text: entry.domain + " · " + entry.actor-kind; font-size: 12px; }
+            }
+            Copy {
+                text: entry.actor-label + (entry.project-name != "" ? " · " + entry.project-name : "") + " · " + entry.at;
+                font-size: 12px;
+            }
+        }
+    }
+
+    if root.has-more: HorizontalLayout {
+        alignment: start;
+        Button { text: "Load more"; enabled: !root.busy; clicked => { root.load-more(); } }
+    }
+}

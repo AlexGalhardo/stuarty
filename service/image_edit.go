@@ -100,11 +100,14 @@ type imageEditInput struct {
 	Price       provider.Price         `json:"price"`
 	PriceSource string                 `json:"price_source"`
 	Estimate    core.Money             `json:"estimate"`
+	// imageResume are the tasks of a generate whose provider makes the image as a task (SDD-016 section 6.7).
+	imageResume
 }
 
 func (s *svc) registerImageEditKind() {
 	s.kinds[JobImageEdit] = &ApprovableKind{
 		Name: JobImageEdit, Scope: ScopeEdit, ProjectWide: true, Prepare: s.prepareImageEdit, Run: s.runImageEdit,
+		Abandon: s.abandonImage,
 	}
 }
 
@@ -497,6 +500,13 @@ func (s *svc) readImageEditInput(run *JobRun) (imageEditInput, error) {
 // asset with the origin generated, one batch committed to the document as the actor that asked, and the real
 // cost, the price the person saw times the images that arrived.
 func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) {
+	return s.withImageTasks(ctx, &run, func(tasks *imageTaskRun) (JobOutcome, error) {
+		return s.editImage(ctx, run, tasks)
+	})
+}
+
+// editImage is runImageEdit with the run through tasks, or nil for an operation or a provider that answers at once.
+func (s *svc) editImage(ctx context.Context, run JobRun, tasks *imageTaskRun) (JobOutcome, error) {
 	in, err := s.readImageEditInput(&run)
 	if err != nil {
 		return JobOutcome{}, err
@@ -504,11 +514,14 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 
 	limit := s.generationLimit(maxGeneratedImage)
 
-	if lerr := s.checkFreeSpace(limit); lerr != nil {
-		return JobOutcome{}, lerr
+	// An image that is a task checks the disk before its submission, not before it polls a task it already has.
+	if tasks == nil {
+		if lerr := s.checkFreeSpace(limit); lerr != nil {
+			return JobOutcome{}, lerr
+		}
 	}
 
-	res, err := s.askForTheImage(ctx, &run, &in, limit)
+	res, err := s.askForTheImage(ctx, &run, &in, tasks, limit)
 	if err != nil {
 		return billedOutcome(&res, in.Price), err
 	}
@@ -550,6 +563,11 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 		},
 	)
 	if serr != nil {
+		// The lock of the studio stopped it: the run after the sign-in fetches it again.
+		if tasks != nil && s.studioLocked(ctx, run.ID) {
+			return JobOutcome{}, &waitSignInError{ran: true}
+		}
+
 		out.Notes = append(out.Notes, "the image was not stored: "+serr.Message)
 
 		return s.finishGenerated(ctx, run.ProjectID, out, &spent)
@@ -559,7 +577,13 @@ func (s *svc) runImageEdit(ctx context.Context, run JobRun) (JobOutcome, error) 
 	out.Items = append(out.Items, item)
 	s.awaitIngest(ctx, run.ProjectID, out)
 
-	s.applyImageEdit(ctx, &run, &in, &out.Items[0], out, in.Edit != nil && format == "png" && hasTransparency(data))
+	// The gate refused the change of the document because the studio locked: the document is as it was, so the run
+	// after the sign-in makes it. A change that was made is not repeated, so the job is not Repeatable.
+	if refused := s.applyImageEdit(
+		ctx, &run, &in, &out.Items[0], out, in.Edit != nil && format == "png" && hasTransparency(data),
+	); refused && tasks != nil {
+		return JobOutcome{}, &waitSignInError{ran: true}
+	}
 
 	raw, merr := json.Marshal(JobResult{Generated: out})
 	if merr != nil {
@@ -591,6 +615,7 @@ func (s *svc) askForTheImage(
 	ctx context.Context,
 	run *JobRun,
 	in *imageEditInput,
+	tasks *imageTaskRun,
 	limit int64,
 ) (providers.ImageResult, error) {
 	var res providers.ImageResult
@@ -609,7 +634,7 @@ func (s *svc) askForTheImage(
 
 		run.Report(ctx, 0.1, "sending the picture to the provider")
 
-		err := s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+		err := s.askProvider(ctx, run, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
 			var gerr error
 
 			res, gerr = ed.RemoveBackground(ctx, c, *in.Edit, src, limit)
@@ -639,7 +664,7 @@ func (s *svc) askForTheImage(
 
 		run.Report(ctx, 0.1, "sending the picture to the provider")
 
-		err := s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+		err := s.askProvider(ctx, run, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
 			var gerr error
 
 			res, gerr = rt.Retouch(ctx, c, *in.Edit, pic, mask, limit)
@@ -656,9 +681,20 @@ func (s *svc) askForTheImage(
 			return res, providerGone(in.Provider)
 		}
 
+		if tasks != nil {
+			// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7).
+			var err error
+
+			if res, err = s.runImageTasks(ctx, tasks); err != nil {
+				return res, err
+			}
+
+			break
+		}
+
 		run.Report(ctx, 0.1, "asking the provider")
 
-		err := s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+		err := s.askProvider(ctx, run, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
 			var gerr error
 
 			res, gerr = gen.GenerateImages(ctx, c, *in.Image, limit)
@@ -696,10 +732,11 @@ func echoFree(c connections.Credential, files []providers.GeneratedFile) []provi
 
 // applyImageEdit commits the batch that puts the file in the document, as the actor that asked and against the
 // revision Prepare read. A batch the document refuses does not fail the job: the file is stored and paid for, so
-// the job says what happened and leaves the asset in the library.
+// the job says what happened and leaves the asset in the library. locked says that the studio locked before the
+// change was made.
 func (s *svc) applyImageEdit(
 	ctx context.Context, run *JobRun, in *imageEditInput, item *GeneratedItem, out *GeneratedResult, transparent bool,
-) {
+) (locked bool) {
 	applied := &ImageApplied{ImageID: in.ImageID, LayerID: in.LayerID}
 	out.Image = applied
 
@@ -710,7 +747,7 @@ func (s *svc) applyImageEdit(
 	if item.State != string(IngestReady) {
 		keep("the file did not become a ready image, so it was not put in the document")
 
-		return
+		return false
 	}
 
 	var ops []command.Operation
@@ -720,7 +757,7 @@ func (s *svc) applyImageEdit(
 		if !transparent {
 			keep("the provider returned a picture with no transparent pixel, so the layer was not changed")
 
-			return
+			return false
 		}
 
 		ops = []command.Operation{
@@ -751,17 +788,20 @@ func (s *svc) applyImageEdit(
 
 		if e, ok := errors.AsType[*Error](err); ok {
 			reason += " (" + e.Code + ": " + e.Message + ")"
+			locked = e.Code == CodeLocked
 		}
 
 		keep(reason)
 
-		return
+		return locked
 	}
 
 	applied.Revision, applied.Applied = res.Revision, res.Applied
 	if !res.Applied {
 		keep("the change left the document as it was")
 	}
+
+	return false
 }
 
 func operation(name string, args map[string]any) command.Operation {

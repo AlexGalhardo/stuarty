@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	accountrules "github.com/AlexGalhardo/stuarty/core/account"
 	"github.com/AlexGalhardo/stuarty/core/chat"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/lint"
@@ -61,6 +62,8 @@ type Config struct {
 	Log *slog.Logger
 	// Now defaults to time.Now.
 	Now func() time.Time
+	// OnEvent also delivers committed service events to an in-process client.
+	OnEvent func(service.Event)
 	// Session is a workspace that workspace.Open already locked for this
 	// process (a command that became the owner); the owner then uses its
 	// directory and lock instead of taking them, and Close releases the lock.
@@ -236,6 +239,27 @@ func (o *Owner) accountApply() account.Apply {
 	return o.createAccount
 }
 
+// CreateLocalAccount applies the same account creation and workspace sealing
+// transaction as the web adapter. Only local person-facing adapters may call it.
+func (o *Owner) CreateLocalAccount(ctx context.Context, input accountrules.Input) (string, error) {
+	if o.Account == nil {
+		return "", account.ErrNoAccount
+	}
+	return o.Account.Create(ctx, input, o.accountApply())
+}
+
+func composeEventPublisher(primary, secondary func(service.Event)) func(service.Event) {
+	if secondary == nil {
+		return primary
+	}
+	return func(ev service.Event) {
+		if primary != nil {
+			primary(ev)
+		}
+		secondary(ev)
+	}
+}
+
 // take is steps 1 and 2 of SDD-005 section 6.3, or the session that a command
 // already holds.
 func (o *Owner) take(cfg Config) error {
@@ -364,6 +388,8 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 			o.Account.BeforeLock(func() { o.Agents.EndAll(chat.EndLocked) })
 		}
 	}
+
+	publish = composeEventPublisher(publish, cfg.OnEvent)
 
 	rates, err := rateLimitsFromEnv(cfg.Getenv, o.mode == config.ModeNetwork)
 	if err != nil {
@@ -679,6 +705,8 @@ func (o *Owner) Work(ctx context.Context) error {
 					return
 				case <-tick.C:
 					o.Account.Tick()
+					// What the function of the sign-in did not hand to the queue.
+					service.WakeWaitingJobs(o.Service)
 				}
 			}
 		}()
@@ -709,18 +737,53 @@ func (o *Owner) Work(ctx context.Context) error {
 		defer func() { <-done }()
 	}
 
-	err := o.Queue.Work(ctx, queue.WorkOptions{
-		Queues:      jobs.Queues,
-		Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2,
-		Limits:      map[string]int{jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports},
-		Sleep:       100 * time.Millisecond,
-		StopTimeout: ShutdownTimeout,
-	})
-	if errors.Is(err, context.Canceled) {
-		return nil
+	return work(ctx, o.Queue, o.workOptions())
+}
+
+// work runs a set of workers for each of the options until ctx ends. When one set ends with an error, the others are
+// stopped too.
+func work(ctx context.Context, q *queue.Queue, sets []queue.WorkOptions) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
+	ended := make(chan error, len(sets))
+
+	for i := range sets {
+		go func() { ended <- q.Work(ctx, sets[i]) }()
 	}
 
-	return err
+	var errs []error
+
+	for range sets {
+		if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+			errs = append(errs, err)
+
+			stop()
+		}
+	}
+
+	return errors.Join(errs...)
+}
+
+// workOptions are the workers of the queues (SDD-005 section 14.1), in two sets that share nothing: the jobs that wait
+// at a provider for up to 30 minutes have workers of their own, so neither set can keep the other from running, however
+// many jobs wait (section 14.9). The polls of the first set are frequent because a person waits for a short job.
+func (o *Owner) workOptions() []queue.WorkOptions {
+	return []queue.WorkOptions{
+		{
+			Queues:      []string{jobs.QueueIngest, jobs.QueueExport, jobs.QueueDefault},
+			Concurrency: o.limits.MaxIngests + o.limits.MaxExports + 2,
+			Limits:      map[string]int{jobs.QueueIngest: o.limits.MaxIngests, jobs.QueueExport: o.limits.MaxExports},
+			Sleep:       100 * time.Millisecond,
+			StopTimeout: ShutdownTimeout,
+		},
+		{
+			Queues:      []string{jobs.QueueGenerate},
+			Concurrency: jobs.MaxGenerations,
+			Sleep:       time.Second,
+			StopTimeout: ShutdownTimeout,
+		},
+	}
 }
 
 // Close is the last step of a graceful shutdown: the runtime file, the

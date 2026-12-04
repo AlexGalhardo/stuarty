@@ -1,0 +1,145 @@
+import { Button, ComboBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { TextDocView, TextRevisionView, Texts } from "types.slint";
+
+export component WritingPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> active-project-id;
+    in property <[TextDocView]> docs;
+    in property <string> selected-id;
+    in-out property <string> editor-title;
+    in-out property <string> editor-kind;
+    in-out property <string> editor-body;
+    in property <string> status-note;
+    in property <[TextRevisionView]> revisions;
+
+    callback filter-kind(string);
+    callback select-doc(string, string);
+    callback new-doc();
+    callback save-doc(string, string, string);
+    callback revert-revision(int);
+    callback check-post();
+    callback request-draft(string);
+
+    private property <string> kind-filter: "all";
+    private property <string> draft-instruction;
+
+    spacing: 14px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 10px;
+        ComboBox {
+            model: ["all", "script", "copy", "caption", "post"];
+            current-value <=> root.kind-filter;
+            selected(val) => { root.filter-kind(val); }
+        }
+        Action {
+            text: root.texts.new-text;
+            primary: true;
+            enabled: !root.busy;
+            clicked => { root.new-doc(); }
+        }
+    }
+
+    if root.docs.length == 0: Copy { text: root.texts.no-texts; }
+
+    for doc in root.docs: Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: doc.id == root.selected-id ? Theme.accent : Theme.border;
+        background: doc.id == root.selected-id ? Theme.selected : Theme.surface;
+        TouchArea {
+            clicked => { root.select-doc(doc.project-id, doc.id); }
+        }
+        HorizontalLayout {
+            padding: 10px;
+            spacing: 10px;
+            Text { text: doc.title; color: Theme.text; font-weight: 600; horizontal-stretch: 1; }
+            Copy { text: doc.text-kind + " · r" + doc.revision + " · " + doc.words + "w"; font-size: 12px; }
+        }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 2;
+                    placeholder-text: "Title";
+                    text <=> root.editor-title;
+                    enabled: !root.busy;
+                }
+                ComboBox {
+                    horizontal-stretch: 1;
+                    model: ["script", "copy", "caption", "post"];
+                    current-value <=> root.editor-kind;
+                    enabled: !root.busy && root.selected-id == "";
+                }
+            }
+            TextEdit {
+                min-height: 160px;
+                text <=> root.editor-body;
+                enabled: !root.busy;
+            }
+            if root.status-note != "": Copy { text: root.status-note; color: Theme.text; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Action {
+                    text: root.texts.save;
+                    primary: true;
+                    enabled: !root.busy && root.editor-title != "";
+                    clicked => { root.save-doc(root.editor-title, root.editor-kind, root.editor-body); }
+                }
+                if root.selected-id != "" && root.editor-kind == "post": Button {
+                    text: "Check post";
+                    enabled: !root.busy;
+                    clicked => { root.check-post(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    placeholder-text: "AI draft instruction (goes through approval queue)...";
+                    text <=> root.draft-instruction;
+                    enabled: !root.busy && root.selected-id != "";
+                }
+                Button {
+                    text: root.texts.request-ai-draft;
+                    enabled: !root.busy && root.selected-id != "" && root.draft-instruction != "";
+                    clicked => {
+                        root.request-draft(root.draft-instruction);
+                        root.draft-instruction = "";
+                    }
+                }
+            }
+        }
+    }
+
+    if root.revisions.length > 0: Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Heading { text: root.texts.revisions; font-size: 16px; }
+            for rev in root.revisions: HorizontalLayout {
+                spacing: 10px;
+                Text { text: "r" + rev.revision + " · " + rev.source + " · " + rev.actor; color: Theme.text; horizontal-stretch: 1; }
+                Button { text: root.texts.revert; enabled: !root.busy; clicked => { root.revert-revision(rev.revision); } }
+            }
+        }
+    }
+}

@@ -1,0 +1,194 @@
+import { Button, LineEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { AllocationView, AssetItemView, Texts } from "types.slint";
+
+export component AssetLibraryPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> section;
+    in property <string> summary-text;
+    in property <[AssetItemView]> assets;
+    in property <string> selected-hash;
+    in property <string> selected-name;
+    in property <[AllocationView]> allocations;
+    in property <bool> copy-modal-open;
+    in property <[string]> pending-import-paths;
+    in-out property <string> search-query;
+
+    callback search-changed(string);
+    callback pick-files();
+    callback queue-drop-path(string);
+    callback confirm-import(bool);
+    callback cancel-import();
+    callback select-asset(string);
+    callback double-click-asset(string);
+    callback rename-asset(string, string);
+    callback reveal-asset(string);
+    callback unlink-asset(string);
+
+    private property <string> rename-draft;
+    private property <string> drop-path-input;
+
+    spacing: 14px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 10px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: root.texts.search-placeholder;
+            text <=> root.search-query;
+            edited(text) => { root.search-changed(text); }
+        }
+        Action {
+            text: root.texts.import-files;
+            primary: true;
+            enabled: !root.busy;
+            clicked => { root.pick-files(); }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: "Drop or paste a local file path to import...";
+            text <=> root.drop-path-input;
+            enabled: !root.busy;
+            accepted => {
+                if (root.drop-path-input != "") {
+                    root.queue-drop-path(root.drop-path-input);
+                    root.drop-path-input = "";
+                }
+            }
+        }
+        Button {
+            text: root.texts.import-files;
+            enabled: !root.busy && root.drop-path-input != "";
+            clicked => {
+                root.queue-drop-path(root.drop-path-input);
+                root.drop-path-input = "";
+            }
+        }
+    }
+
+    if root.summary-text != "": Copy { text: root.summary-text; }
+
+    if root.copy-modal-open: Rectangle {
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.raised;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: root.texts.copy-to-library-title; font-size: 18px; }
+            Copy { text: root.texts.copy-to-library-body; }
+            for path in root.pending-import-paths: Copy { text: path; color: Theme.text; font-size: 12px; }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Action {
+                    text: root.texts.keep-in-library;
+                    primary: true;
+                    enabled: !root.busy;
+                    clicked => { root.confirm-import(true); }
+                }
+                Button {
+                    text: root.texts.project-only;
+                    enabled: !root.busy;
+                    clicked => { root.confirm-import(false); }
+                }
+                Button {
+                    text: root.texts.cancel;
+                    enabled: !root.busy;
+                    clicked => { root.cancel-import(); }
+                }
+            }
+        }
+    }
+
+    if root.assets.length == 0: Copy { text: root.texts.no-assets; }
+
+    for asset in root.assets: Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: asset.hash == root.selected-hash ? Theme.accent : Theme.border;
+        background: asset.hash == root.selected-hash ? Theme.selected : Theme.surface;
+        TouchArea {
+            clicked => {
+                root.rename-draft = asset.name;
+                root.select-asset(asset.hash);
+            }
+            double-clicked => { root.double-click-asset(asset.hash); }
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: asset.name;
+                    color: Theme.text;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                Copy { text: asset.kind + " · " + asset.size-text; vertical-alignment: center; }
+                Copy { text: asset.origin; font-size: 12px; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Copy {
+                    text: asset.library-only ? "Library only" : "Projects: " + asset.allocations-count;
+                    font-size: 12px;
+                    horizontal-stretch: 1;
+                }
+                if asset.tags != "": Copy { text: asset.tags; font-size: 12px; }
+            }
+        }
+    }
+
+    if root.selected-hash != "": Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: root.selected-name; font-size: 18px; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text <=> root.rename-draft;
+                    enabled: !root.busy;
+                }
+                Button {
+                    text: root.texts.rename;
+                    enabled: !root.busy && root.rename-draft != "";
+                    clicked => { root.rename-asset(root.selected-hash, root.rename-draft); }
+                }
+                Button {
+                    text: root.texts.reveal-in-folder;
+                    enabled: !root.busy;
+                    clicked => { root.reveal-asset(root.selected-hash); }
+                }
+                Button {
+                    text: root.texts.unlink;
+                    enabled: !root.busy;
+                    clicked => { root.unlink-asset(root.selected-hash); }
+                }
+            }
+            Heading { text: root.texts.allocations; font-size: 15px; }
+            if root.allocations.length == 0: Copy { text: "Library only (not attached to any project yet)."; font-size: 12px; }
+            for alloc in root.allocations: Copy {
+                text: alloc.project-name + " · " + alloc.target-kind + " · " + alloc.target-title;
+                color: Theme.text;
+                font-size: 12px;
+            }
+        }
+    }
+}

@@ -29,13 +29,15 @@ try {
 		'/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$app", "/LOG=$root\setup.log")
 	Assert ($p.ExitCode -eq 0) 'the installer exits 0'
 	Assert (Test-Path (Join-Path $app 'stuarty-desktop.exe')) 'stuarty-desktop.exe is installed'
-	Assert (Test-Path (Join-Path $app 'stuarty.exe')) 'stuarty.exe is installed next to it'
+	Assert (Test-Path (Join-Path $app 'stuarty-nativebridge.exe')) 'stuarty-nativebridge.exe is installed next to it'
+	Assert (-not (Test-Path (Join-Path $app 'stuarty.exe'))) 'no legacy stuarty.exe HTTP server is bundled'
+	Assert (Test-Path (Join-Path $app 'licenses\Slint-Royalty-free-2.0.txt')) 'the Slint licence text is installed'
 	Assert (Test-Path $lnk) 'the Start menu shortcut exists'
 
 	if ($FFmpegDir) {
 		foreach ($name in 'ffmpeg.exe', 'ffprobe.exe') {
 			$want = (Get-FileHash -Algorithm SHA256 (Join-Path $FFmpegDir $name)).Hash
-			Assert (Test-Path (Join-Path $app $name)) "$name is installed next to stuarty.exe"
+			Assert (Test-Path (Join-Path $app $name)) "$name is installed next to stuarty-nativebridge.exe"
 			Assert ((Get-FileHash -Algorithm SHA256 (Join-Path $app $name)).Hash -eq $want) "the installed $name has the pinned digest"
 		}
 		Assert (Test-Path (Join-Path $app 'licenses\ffmpeg-build\ffmpeg\COPYING.LGPLv3')) 'the licence texts of the FFmpeg build are installed'
@@ -45,10 +47,6 @@ try {
 
 	$shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 	Assert ($shortcut.TargetPath -eq (Join-Path $app 'stuarty-desktop.exe')) 'the shortcut targets stuarty-desktop.exe'
-
-	$env:STUARTY_HOME = $workspace
-	$version = & (Join-Path $app 'stuarty.exe') version
-	Assert ($LASTEXITCODE -eq 0 -and $version) 'the installed server runs: stuarty version'
 
 	# The application writes this value when the person turns on "Start when I sign in" (epic 21); the installer
 	# never does. It is written here the way the application writes it, to prove the uninstaller removes it.
@@ -71,7 +69,7 @@ finally {
 	# Whatever happened above, the check leaves no start at sign-in behind on the machine it ran on.
 	Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'StuartyDesktop' -ErrorAction SilentlyContinue
 	Remove-Item Env:STUARTY_HOME -ErrorAction SilentlyContinue
-	Get-Process stuarty, stuarty-desktop -ErrorAction SilentlyContinue | Stop-Process -Force
+	Get-Process stuarty-desktop, stuarty-nativebridge -ErrorAction SilentlyContinue | Stop-Process -Force
 	Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 }
 Write-Host 'smoke test passed'

@@ -86,16 +86,21 @@ type generateInput struct {
 	Video        *provider.VideoRequest `json:"video,omitempty"`
 	// TaskID is the task the provider started for a video: saved before the first poll, so that a run that is
 	// queued again after a restart resumes it and does not submit (and charge) twice (SDD-016 section 6.4).
-	TaskID      string         `json:"task_id,omitempty"`
+	TaskID string `json:"task_id,omitempty"`
+	// MayHaveLost says that a run before the one that saved TaskID may have left another task at the provider.
+	MayHaveLost bool           `json:"may_have_lost,omitempty"`
 	Price       provider.Price `json:"price"`
 	PriceSource string         `json:"price_source"`
 	Estimate    core.Money     `json:"estimate"`
+	// imageResume are the tasks of an image whose provider makes it as a task: saved before the first poll, so that
+	// a restart never asks for the same image twice (SDD-016 section 6.7).
+	imageResume
 }
 
 func (s *svc) imageGenerateKind() ApprovableKind {
 	return ApprovableKind{
 		Name: JobImageGenerate, Scope: ScopeEdit, ProjectWide: true,
-		Prepare: s.prepareImage, Run: s.runImage,
+		Prepare: s.prepareImage, Run: s.runImage, Abandon: s.abandonImage,
 	}
 }
 
@@ -299,9 +304,35 @@ func (s *svc) readGenerateInput(run *JobRun) (generateInput, error) {
 	return in, nil
 }
 
+// askProvider is the call of a job to its provider. When the studio locked before the connection could be opened,
+// nothing was sent, and the error is the one of a job that waits for the sign-in (SDD-005 section 14.9).
+func (s *svc) askProvider(
+	ctx context.Context, run *JobRun, connectionID string, timeout time.Duration, fn func(connections.Credential) error,
+) error {
+	called := false
+
+	err := s.conns.WithTimeout(ctx, connectionID, timeout, func(c connections.Credential) error {
+		called = true
+
+		return fn(c)
+	})
+	if err != nil && !called && s.studioLocked(ctx, run.ID) {
+		return &waitSignInError{}
+	}
+
+	return err
+}
+
 // runImage is the job once approved: one request through the connection, the files checked and stored as assets
 // with the origin generated, and the real cost, the price the person saw times the images that arrived.
 func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
+	return s.withImageTasks(ctx, &run, func(tasks *imageTaskRun) (JobOutcome, error) {
+		return s.generateImages(ctx, run, tasks)
+	})
+}
+
+// generateImages is runImage with the run through tasks, or nil for a provider that answers at once.
+func (s *svc) generateImages(ctx context.Context, run JobRun, tasks *imageTaskRun) (JobOutcome, error) {
 	in, err := s.readGenerateInput(&run)
 	if err != nil {
 		return JobOutcome{}, err
@@ -314,29 +345,38 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	req, limit := *in.Image, s.generationLimit(maxGeneratedImage)
 
-	if lerr := s.checkFreeSpace(limit * int64(req.Count)); lerr != nil {
-		return JobOutcome{}, lerr
-	}
-
-	run.Report(ctx, 0.1, "asking the provider")
-
 	var res providers.ImageResult
 
-	err = s.conns.WithTimeout(ctx, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
-		var gerr error
-
-		res, gerr = gen.GenerateImages(ctx, c, req, limit)
-		for i := range res.Files {
-			// A server that speaks the protocol may repeat the key it was sent (T-55).
-			if c.Echoes(res.Files[i].RevisedPrompt) {
-				res.Files[i].RevisedPrompt = connections.EchoedAnswer
-			}
+	if tasks != nil {
+		// The image is a task: it is submitted once and saved before the first poll (SDD-016 section 6.7). The
+		// disk is checked before the submissions, not here.
+		res, err = s.runImageTasks(ctx, tasks)
+		if err != nil {
+			return billedOutcome(&res, in.Price), err
+		}
+	} else {
+		if lerr := s.checkFreeSpace(limit * int64(req.Count)); lerr != nil {
+			return JobOutcome{}, lerr
 		}
 
-		return gerr
-	})
-	if err != nil {
-		return billedOutcome(&res, in.Price), providerError(err)
+		run.Report(ctx, 0.1, "asking the provider")
+
+		err = s.askProvider(ctx, &run, in.ConnectionID, imageTimeout, func(c connections.Credential) error {
+			var gerr error
+
+			res, gerr = gen.GenerateImages(ctx, c, req, limit)
+			for i := range res.Files {
+				// A server that speaks the protocol may repeat the key it was sent (T-55).
+				if c.Echoes(res.Files[i].RevisedPrompt) {
+					res.Files[i].RevisedPrompt = connections.EchoedAnswer
+				}
+			}
+
+			return gerr
+		})
+		if err != nil {
+			return billedOutcome(&res, in.Price), providerError(err)
+		}
 	}
 
 	// The provider billed what it made, whatever the product makes of the files.
@@ -372,6 +412,10 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 			Prompt: cut(req.Prompt, asset.MaxPrompt), CostMicros: originCost(each), Source: "job " + run.ID,
 		})
 		if serr != nil {
+			if again := s.storedLater(ctx, &run, tasks); again != nil {
+				return JobOutcome{}, again
+			}
+
 			out.Notes = append(out.Notes, fmt.Sprintf("image %d was not stored: %s", i+1, serr.Message))
 
 			continue
@@ -381,7 +425,25 @@ func (s *svc) runImage(ctx context.Context, run JobRun) (JobOutcome, error) {
 		out.Items = append(out.Items, item)
 	}
 
-	return s.finishGenerated(ctx, run.ProjectID, out, &spent)
+	done, err := s.finishGenerated(ctx, run.ProjectID, out, &spent)
+	done.Repeatable = tasks != nil
+
+	return done, err
+}
+
+// storedLater is the error of a run that could not store an image that is paid for and that another run fetches
+// again: a shutdown or the lock of the studio stopped it, and its task is saved. It is nil otherwise.
+func (s *svc) storedLater(ctx context.Context, run *JobRun, tasks *imageTaskRun) error {
+	switch {
+	case tasks == nil:
+		return nil
+	case imageRunsAgain(ctx, run):
+		return ctx.Err()
+	case s.studioLocked(ctx, run.ID):
+		return &waitSignInError{ran: true}
+	}
+
+	return nil
 }
 
 // billedOutcome is the outcome of a request for images that failed: what the provider charged, or may have charged,
@@ -418,7 +480,7 @@ func (s *svc) runVoice(ctx context.Context, run JobRun) (JobOutcome, error) {
 
 	var res providers.VoiceResult
 
-	err = s.conns.WithTimeout(ctx, in.ConnectionID, voiceTimeout, func(c connections.Credential) error {
+	err = s.askProvider(ctx, &run, in.ConnectionID, voiceTimeout, func(c connections.Credential) error {
 		var gerr error
 
 		res, gerr = gen.GenerateVoice(ctx, c, req, limit)

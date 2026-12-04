@@ -745,24 +745,24 @@ func TestExecRunner(t *testing.T) {
 	}
 }
 
-// TestDesktopShellModuleIsCollected: the nested module of the desktop shell is
-// listed too, for its three systems and with cgo on, and the product module that
-// it requires through a replace is not a third-party component.
-func TestDesktopShellModuleIsCollected(t *testing.T) {
+// TestDesktopNativeBridgeIsCollected: the native desktop bridge binary is
+// listed too, for its three desktop systems with CGO_ENABLED=0, and the product
+// module itself is not listed as a third-party component.
+func TestDesktopNativeBridgeIsCollected(t *testing.T) {
 	t.Parallel()
 
 	r := newFakeRepo(t)
 	fixInventory(t, r)
-	r.modules["github.com/wailsapp/wails/v3\tv3.1.0"] = mitText
+	r.modules["example.com/nativebridge-dep\tv1.0.0"] = mitText
 	r.modules[productModule+"\tv0.0.0"] = mitText
 
 	base := r.run(t)
 
-	var shell []string
+	var bridge []string
 
 	run := func(ctx context.Context, dir string, env []string, name string, args ...string) ([]byte, error) {
-		if filepath.Base(dir) == "app" && filepath.Base(filepath.Dir(dir)) == "shell" {
-			shell = append(shell, strings.Join(env, " ")+" "+args[len(args)-1])
+		if len(args) > 0 && args[len(args)-1] == "./desktop/nativebridge/cmd/stuarty-nativebridge" {
+			bridge = append(bridge, strings.Join(env, " ")+" "+args[len(args)-1])
 		}
 
 		return base(ctx, dir, env, name, args...)
@@ -773,13 +773,14 @@ func TestDesktopShellModuleIsCollected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(shell) != len(desktopTargets) || !strings.Contains(shell[0], "CGO_ENABLED=1 .") {
-		t.Fatalf("the shell is listed once per desktop system with cgo on: %q", shell)
+	if len(bridge) != len(desktopTargets) ||
+		!strings.Contains(bridge[0], "CGO_ENABLED=0 ./desktop/nativebridge/cmd/stuarty-nativebridge") {
+		t.Fatalf("the native bridge is listed once per desktop system with CGO_ENABLED=0: %q", bridge)
 	}
 
 	text := string(files[noticesFile])
-	if !strings.Contains(text, "github.com/wailsapp/wails/v3") {
-		t.Error("a module of the desktop shell is missing from the notices")
+	if !strings.Contains(text, "example.com/nativebridge-dep") {
+		t.Error("a module of the desktop native bridge is missing from the notices")
 	}
 
 	if strings.Contains(text, productModule+"@") {

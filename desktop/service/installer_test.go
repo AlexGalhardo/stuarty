@@ -58,9 +58,10 @@ func TestInstallerRemovesTheStartAtSignIn(t *testing.T) {
 	}
 }
 
-// The installer carries the own FFmpeg next to stuarty.exe, where discovery looks for it (SDD-011 section 8.1),
-// takes it from the folder the staging script made, fetches nothing at install time and never carries OpenH264
-// (epic 98, D-152, D-087).
+// The installer carries the own FFmpeg next to stuarty-nativebridge.exe, where discovery looks for it
+// (SDD-011 section 8.1, SDD-027), takes it from the folder the staging script made, fetches nothing at
+// install time, bundles the Slint licence text, never bundles stuarty.exe HTTP server or WebView2, and
+// never carries OpenH264 (epic 98, epic 133, D-152, D-087).
 func TestInstallerCarriesTheOwnFFmpeg(t *testing.T) {
 	t.Parallel()
 
@@ -70,7 +71,8 @@ func TestInstallerCarriesTheOwnFFmpeg(t *testing.T) {
 		`Source: "{#FFmpegDir}\ffmpeg.exe"; DestDir: "{app}";`,
 		`Source: "{#FFmpegDir}\ffprobe.exe"; DestDir: "{app}";`,
 		`Source: "{#FFmpegDir}\licenses\*"; DestDir: "{app}\licenses\ffmpeg-build";`,
-		`Source: "{#ServerBinary}"; DestDir: "{app}"; DestName: "{#ServerExe}"`,
+		`Source: "{#BridgeBinary}"; DestDir: "{app}"; DestName: "{#BridgeExe}"`,
+		`Source: "..\..\native\licenses\Slint-Royalty-free-2.0.txt"; DestDir: "{app}\licenses";`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the installer script lacks %q", want)
@@ -84,7 +86,10 @@ func TestInstallerCarriesTheOwnFFmpeg(t *testing.T) {
 		t.Error("a {#FFmpegDir} line is outside #ifdef FFmpegDir")
 	}
 
-	for _, banned := range []string{"openh264", "OpenH264", "DownloadTemporaryFile", "idp", "InetGet", "curl", "Invoke-WebRequest"} {
+	for _, banned := range []string{
+		"openh264", "OpenH264", "DownloadTemporaryFile", "idp", "InetGet", "curl", "Invoke-WebRequest",
+		"WebView2", "ServerBinary",
+	} {
 		// The comment of the section names OpenH264 to say it is not carried.
 		for line := range strings.SplitSeq(src, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), ";") {

@@ -11,7 +11,9 @@ import (
 	"github.com/AlexGalhardo/vukem/queue"
 )
 
-func TestJobApproval_PanicReleasesReservation(t *testing.T) {
+// A handler that panics may have sent its request already, and nobody can say what it spent: the job fails and its
+// estimate is settled, so it is counted and holds no reservation (SDD-015 section 6).
+func TestJobApproval_PanicKeepsTheEstimate(t *testing.T) {
 	t.Parallel()
 
 	lazy := &lazyRunner{}
@@ -71,7 +73,11 @@ func TestJobApproval_PanicReleasesReservation(t *testing.T) {
 		t.Fatalf("job state = %s, want failed", got.State)
 	}
 
-	if spent := e.spentToday(); spent != 0 {
-		t.Errorf("spentToday = %d after handler panic, want 0 (reservation leaked)", spent)
+	if spent := e.spentToday(); spent != est.Micros {
+		t.Errorf("spentToday = %d after handler panic, want the estimate", spent)
+	}
+
+	if held, err := e.store.Approvals().Reserved(context.Background(), job.JobID); err != nil || held {
+		t.Errorf("the job still holds a reservation: %v, %v", held, err)
 	}
 }

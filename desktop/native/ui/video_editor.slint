@@ -1,0 +1,199 @@
+import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { Texts, VideoClipView, VideoRevisionView } from "types.slint";
+
+export component VideoEditorPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> project-id;
+    in property <string> title;
+    in property <int> revision;
+    in property <string> status;
+    in property <[VideoClipView]> clips;
+    in property <[VideoRevisionView]> revisions;
+    in property <[string]> checkpoints;
+    in property <[string]> presets;
+
+    callback new-standalone(string, string);
+    callback undo();
+    callback redo();
+    callback add-text-track();
+    callback create-checkpoint(string);
+    callback revert-checkpoint(string);
+    callback promote-project(string);
+    callback start-export(string);
+
+    private property <string> standalone-name: "Untitled Video";
+    private property <string> aspect-preset: "9:16";
+    private property <string> checkpoint-name;
+    private property <string> promote-name;
+    private property <string> export-preset: "youtube_shorts";
+    private property <bool> playing: false;
+    private property <bool> safe-area: true;
+    private property <bool> palette-open: false;
+    private property <string> palette-query;
+
+    spacing: 14px;
+    alignment: start;
+
+    if root.project-id == "": Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Standalone Video Editor"; font-size: 19px; }
+            Copy { text: "Open a timeline immediately without a pre-created project, then Save as Project or Export."; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { horizontal-stretch: 2; text <=> root.standalone-name; enabled: !root.busy; }
+                ComboBox {
+                    horizontal-stretch: 1;
+                    model: ["9:16", "16:9", "1:1", "4:5"];
+                    current-value <=> root.aspect-preset;
+                    enabled: !root.busy;
+                }
+                Action {
+                    text: "Create session";
+                    primary: true;
+                    enabled: !root.busy && root.standalone-name != "";
+                    clicked => { root.new-standalone(root.standalone-name, root.aspect-preset); }
+                }
+            }
+        }
+    }
+
+    if root.project-id != "": VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            Heading { text: root.title + " · r" + root.revision; font-size: 19px; horizontal-stretch: 1; }
+            Button { text: "Undo"; enabled: !root.busy; clicked => { root.undo(); } }
+            Button { text: "Redo"; enabled: !root.busy; clicked => { root.redo(); } }
+            Button { text: root.safe-area ? "Hide Safe Area" : "Show Safe Area"; clicked => { root.safe-area = !root.safe-area; } }
+            Button { text: "Ctrl+K"; clicked => { root.palette-open = !root.palette-open; } }
+        }
+        if root.status != "": Copy { text: root.status; color: Theme.text; font-size: 12px; }
+
+        if root.palette-open: Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.accent;
+            background: Theme.raised;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                LineEdit { placeholder-text: "Command Palette (Space Play, Ctrl+B Split, Ctrl+Z Undo, Ctrl+E Export)..."; text <=> root.palette-query; }
+                Copy { text: "CapCut keymap (SDD-012 §18.7): Space Play/Pause · Ctrl+B Split · J/K/L Shuttle · Left/Right Step · M Marker"; font-size: 12px; }
+            }
+        }
+
+        // Preview canvas (backed by native stuarty-renderer)
+        Rectangle {
+            min-height: 180px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.sunken;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                alignment: center;
+                if root.safe-area: Rectangle {
+                    min-height: 110px;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.accent;
+                    background: Theme.canvas;
+                    Copy {
+                        text: "Native stuarty-renderer preview · Safe Area ON · " + (root.playing ? "Playing" : "Paused");
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: center;
+                    Action {
+                        text: root.playing ? "Pause (Space)" : "Play (Space)";
+                        primary: true;
+                        clicked => { root.playing = !root.playing; }
+                    }
+                    Button { text: "+ Text Track"; enabled: !root.busy; clicked => { root.add-text-track(); } }
+                }
+            }
+        }
+
+        // Virtualized multi-track timeline
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Heading { text: "Multi-Track Timeline"; font-size: 16px; }
+                for clip in root.clips: Rectangle {
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.accent;
+                    background: Theme.selected;
+                    HorizontalLayout {
+                        padding: 8px;
+                        spacing: 10px;
+                        Text { text: clip.track; color: Theme.text; font-weight: 700; }
+                        Text { text: clip.label; color: Theme.text; horizontal-stretch: 1; }
+                        Copy { text: clip.range; font-size: 12px; }
+                    }
+                }
+            }
+        }
+
+        // Checkpoints, Save as Project & Export
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Heading { text: "Checkpoints, History & Export"; font-size: 16px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { horizontal-stretch: 1; placeholder-text: "Checkpoint name"; text <=> root.checkpoint-name; enabled: !root.busy; }
+                    Button {
+                        text: "Save checkpoint";
+                        enabled: !root.busy && root.checkpoint-name != "";
+                        clicked => { root.create-checkpoint(root.checkpoint-name); root.checkpoint-name = ""; }
+                    }
+                }
+                for cp in root.checkpoints: Copy { text: "Checkpoint: " + cp; font-size: 12px; color: Theme.text; }
+                for rev in root.revisions: Copy { text: "r" + rev.revision + " · " + rev.kind + " · " + rev.actor; font-size: 12px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { horizontal-stretch: 1; placeholder-text: "Save as Project name"; text <=> root.promote-name; enabled: !root.busy; }
+                    Button {
+                        text: "Save as Project";
+                        enabled: !root.busy && root.promote-name != "";
+                        clicked => { root.promote-project(root.promote-name); root.promote-name = ""; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { horizontal-stretch: 1; text <=> root.export-preset; enabled: !root.busy; }
+                    Action {
+                        text: "Export MP4";
+                        primary: true;
+                        enabled: !root.busy;
+                        clicked => { root.start-export(root.export-preset); }
+                    }
+                }
+            }
+        }
+    }
+}

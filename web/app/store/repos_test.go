@@ -695,6 +695,22 @@ func TestJobLifecycle(t *testing.T) {
 	if running, _ := jobs.Running(ctx); len(running) != 1 || running[0].Attempts != 2 {
 		t.Errorf("Running = %+v", running)
 	}
+	// A claim that the lock of the studio stopped is not counted, down to the least the caller asks for.
+	if ok, _ := jobs.Unclaim(ctx, "job_1", "waiting for the sign-in", 0, 6); !ok {
+		t.Fatal("Unclaim")
+	}
+	if j, _ = jobs.Get(ctx, "job_1"); j.State != "queued" || j.Attempts != 1 || j.StartedMs != nil {
+		t.Errorf("unclaimed = %+v, want queued with 1 attempt", j)
+	}
+	if ok, _ := jobs.Unclaim(ctx, "job_1", "", 0, 6); ok {
+		t.Error("Unclaim of a queued job must not update")
+	}
+	jobs.Claim(ctx, "job_1", 6)
+	jobs.Unclaim(ctx, "job_1", "", 2, 6)
+	if j, _ = jobs.Get(ctx, "job_1"); j.Attempts != 2 {
+		t.Errorf("attempts = %d, want the least asked for, 2", j.Attempts)
+	}
+	jobs.Claim(ctx, "job_1", 6)
 	ok, err := jobs.Finish(ctx, "job_1", "succeeded", json.RawMessage(`{"export":{}}`), nil, 7)
 	if !ok || err != nil {
 		t.Fatalf("Finish = %v, %v", ok, err)

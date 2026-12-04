@@ -1,0 +1,116 @@
+import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "types.slint";
+
+export component SoundEditorPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> doc-id;
+    in property <string> doc-name;
+    in property <int> revision;
+    in property <string> loudness;
+    in property <[string]> tracks;
+    in property <string> status;
+    in property <bool> updating-preview;
+    in-out property <bool> recording;
+
+    callback create-blank(string);
+    callback add-track(string);
+    callback undo();
+    callback redo();
+    callback export-run(string, bool);
+
+    private property <string> new-name: "Podcast Master";
+    private property <string> track-name: "Voice Over";
+    private property <bool> hear-mix: true;
+    private property <bool> hear-mic: false;
+    private property <bool> save-to-assets: true;
+    private property <string> export-format: "wav";
+
+    spacing: 14px;
+    alignment: start;
+
+    if root.doc-id == "": Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Native Sound Editor"; font-size: 19px; }
+            Copy { text: "Multi-track waveforms, spectrograms, mastering FX, EQ, and native OS microphone punch-in over engine-rendered SoundPreview."; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { horizontal-stretch: 1; text <=> root.new-name; enabled: !root.busy; }
+                Action {
+                    text: "Create empty sound";
+                    primary: true;
+                    enabled: !root.busy && root.new-name != "";
+                    clicked => { root.create-blank(root.new-name); }
+                }
+            }
+        }
+    }
+
+    if root.doc-id != "": VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            Heading { text: root.doc-name + " · r" + root.revision; font-size: 19px; horizontal-stretch: 1; }
+            Button { text: "Undo"; enabled: !root.busy; clicked => { root.undo(); } }
+            Button { text: "Redo"; enabled: !root.busy; clicked => { root.redo(); } }
+        }
+        if root.updating-preview: Copy { text: "Updating preview..."; color: Theme.accent; font-size: 12px; }
+        if root.status != "": Copy { text: root.status; color: Theme.text; font-size: 12px; }
+        if root.loudness != "": Copy { text: "Loudness: " + root.loudness; font-size: 12px; }
+
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Heading { text: "Tracks, Waveform & Punch-In"; font-size: 16px; }
+                for trk in root.tracks: Copy { text: "• " + trk; color: Theme.text; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { horizontal-stretch: 1; text <=> root.track-name; enabled: !root.busy; }
+                    Button {
+                        text: "+ Track";
+                        enabled: !root.busy && root.track-name != "";
+                        clicked => { root.add-track(root.track-name); }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    CheckBox { text: "Hear mix"; checked <=> root.hear-mix; }
+                    CheckBox { text: "Hear microphone"; checked <=> root.hear-mic; }
+                    Action {
+                        text: root.recording ? "Stop Punch-In" : "Record Punch-In";
+                        primary: root.recording;
+                        clicked => { root.recording = !root.recording; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ComboBox {
+                        model: ["wav", "mp3", "flac", "aac"];
+                        current-value <=> root.export-format;
+                        enabled: !root.busy;
+                    }
+                    CheckBox { text: "Save to Sound Assets"; checked <=> root.save-to-assets; }
+                    Action {
+                        text: "Export Audio";
+                        primary: true;
+                        enabled: !root.busy;
+                        clicked => { root.export-run(root.export-format, root.save-to-assets); }
+                    }
+                }
+            }
+        }
+    }
+}

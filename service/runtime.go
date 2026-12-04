@@ -25,7 +25,18 @@ const (
 	// QueueKindExportBatch is the parent job of an export batch (SDD-004 section 8.4). It runs on the default
 	// queue: it holds no encoder, its children are exports that take their own slots.
 	QueueKindExportBatch = "video.export_batch"
+	// QueueKindGenerate is a job that waits at a provider for up to 10 minutes (an image) or 30 (a clip): it has a
+	// queue and a limit of its own, so the wait never holds the worker of a short job (SDD-005 section 14.9).
+	QueueKindGenerate = "video.generation"
 )
+
+type queueKindKey struct{}
+
+// WithQueueKind says which kind of message delivered a job: an earlier version put a generation in a message of the
+// short jobs, and RunJob hands such a job to the queue of the generations (SDD-005 section 14.9).
+func WithQueueKind(ctx context.Context, kind string) context.Context {
+	return context.WithValue(ctx, queueKindKey{}, kind)
+}
 
 // Enqueuer hands a job to the workers. Enqueue runs inside the write
 // transaction that created the job row, so that both exist or neither does;

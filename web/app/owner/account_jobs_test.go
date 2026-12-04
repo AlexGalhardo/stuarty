@@ -131,7 +131,8 @@ func TestSecurity_T109_TheWordsInJobsApprovalsAndPublishedPostsAreSealed(t *test
 		t.Fatalf("the post after the sign-in: %+v %v", post, err)
 	}
 
-	// A job whose input is sealed cannot run while locked: it fails with E_LOCKED and is not left queued.
+	// A job whose input is sealed cannot run while locked: it is not claimed, failed or settled, and waits for the
+	// sign-in, which hands it to the queue again (SDD-005 section 14.9).
 	if err := jobs.CreateLimited(ctx, service.JobRow{
 		ID: "job_later", Kind: service.JobTextDraft, ProjectID: &project, Actor: "local:ui", Input: input,
 		CreatedMs: 4, UpdatedMs: 4,
@@ -145,8 +146,24 @@ func TestSecurity_T109_TheWordsInJobsApprovalsAndPublishedPostsAreSealed(t *test
 		t.Fatalf("RunJob while locked: %v", err)
 	}
 
-	failed, err := jobs.Get(ctx, "job_later")
-	if err != nil || failed.State != service.JobFailed || !strings.Contains(string(failed.Error), service.CodeLocked) {
-		t.Fatalf("the job while locked: state %s error %s (%v)", failed.State, failed.Error, err)
+	waiting, err := jobs.Get(ctx, "job_later")
+	if err != nil || waiting.State != service.JobQueued || waiting.Attempts != 0 || len(waiting.Error) != 0 {
+		t.Fatalf("the job while locked: state %s, %d attempts, error %s (%v)",
+			waiting.State, waiting.Attempts, waiting.Error, err)
+	}
+
+	// The owner here runs its jobs inline, so the message the sign-in hands to the queue is delivered at once: the
+	// job is claimed once, which only the sign-in of the real account can have caused.
+	if err := o.Account.Login(ctx, "stuart", migrateInput.Password); err != nil {
+		t.Fatal(err)
+	}
+
+	if ran, err := jobs.Get(ctx, "job_later"); err != nil || ran.Attempts != 1 || ran.State == service.JobQueued {
+		t.Fatalf(
+			"the job after the sign-in: state %s, %d attempts (%v), want it delivered once",
+			ran.State,
+			ran.Attempts,
+			err,
+		)
 	}
 }

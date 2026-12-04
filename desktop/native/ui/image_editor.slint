@@ -1,0 +1,116 @@
+import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "types.slint";
+
+export component ImageEditorPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> doc-id;
+    in property <string> doc-name;
+    in property <int> revision;
+    in property <string> doc-size;
+    in property <[string]> layers;
+    in property <string> status;
+
+    callback create-blank(string, int, int);
+    callback add-text(string);
+    callback undo();
+    callback redo();
+    callback export-run(string);
+
+    private property <string> new-name: "Thumbnail 16:9";
+    private property <string> text-draft;
+    private property <string> export-format: "png";
+
+    spacing: 14px;
+    alignment: start;
+
+    if root.doc-id == "": Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Native Image Editor (stuarty-renderer)"; font-size: 19px; }
+            Copy { text: "Create a standalone thumbnail/graphic rendered directly through the native Rust pixel renderer."; }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit { horizontal-stretch: 1; text <=> root.new-name; enabled: !root.busy; }
+                Action {
+                    text: "Create 1280x720";
+                    primary: true;
+                    enabled: !root.busy && root.new-name != "";
+                    clicked => { root.create-blank(root.new-name, 1280, 720); }
+                }
+                Button {
+                    text: "Create 1080x1080";
+                    enabled: !root.busy && root.new-name != "";
+                    clicked => { root.create-blank(root.new-name, 1080, 1080); }
+                }
+            }
+        }
+    }
+
+    if root.doc-id != "": VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            Heading { text: root.doc-name + " (" + root.doc-size + ") · r" + root.revision; font-size: 19px; horizontal-stretch: 1; }
+            Button { text: "Undo"; enabled: !root.busy; clicked => { root.undo(); } }
+            Button { text: "Redo"; enabled: !root.busy; clicked => { root.redo(); } }
+        }
+        if root.status != "": Copy { text: root.status; color: Theme.text; font-size: 12px; }
+
+        Rectangle {
+            min-height: 170px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.sunken;
+            Copy {
+                text: "Direct stuarty-renderer GPU/CPU canvas · Smart Guides · Magic Resize · Gradients · Curved Text · LUTs";
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Heading { text: "Layers & Tools"; font-size: 16px; }
+                for lyr in root.layers: Copy { text: "• " + lyr; color: Theme.text; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit { horizontal-stretch: 1; placeholder-text: "Add text layer..."; text <=> root.text-draft; enabled: !root.busy; }
+                    Button {
+                        text: "+ Text Layer";
+                        enabled: !root.busy && root.text-draft != "";
+                        clicked => { root.add-text(root.text-draft); root.text-draft = ""; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ComboBox {
+                        model: ["png", "jpeg", "webp"];
+                        current-value <=> root.export-format;
+                        enabled: !root.busy;
+                    }
+                    Action {
+                        text: "Export Image";
+                        primary: true;
+                        enabled: !root.busy;
+                        clicked => { root.export-run(root.export-format); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # ADR-0041: One web UI; the desktop is the Wails shell; the Gio window is removed
 
-- Status: Accepted (2026-11-18)
+- Status: Accepted (2026-11-18). Superseded for the new native desktop by [ADR-0055](0055-native-standalone-desktop-in-slint.md). This ADR describes the legacy Wails build through epic 133.
 - Deciders: author
 - Supersedes: ADR-0030
 - Confirms: ADR-0023 (the desktop is a shell around the same binary and the same UI)

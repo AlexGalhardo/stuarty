@@ -235,7 +235,7 @@ func New(tb testing.TB, o Options) *Env {
 		defer close(done)
 
 		_ = q.Work(ctx, queue.WorkOptions{
-			Queues: []string{jobs.QueueIngest, jobs.QueueExport, jobs.QueueDefault}, Concurrency: 2,
+			Queues: jobs.Queues, Concurrency: 2,
 			Sleep: 20 * time.Millisecond, StopTimeout: 5 * time.Second,
 		})
 	}()

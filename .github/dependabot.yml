@@ -48,12 +48,12 @@ updates:
       prefix: build
       include: scope
 
-  - package-ecosystem: gomod
-    directory: /desktop/shell/app
+  - package-ecosystem: cargo
+    directory: /desktop/native
     schedule:
       interval: weekly
     groups:
-      desktop-go-deps:
+      desktop-native-cargo-deps:
         patterns: ["*"]
     commit-message:
       prefix: build

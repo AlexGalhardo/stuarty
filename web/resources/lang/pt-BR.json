@@ -1,5 +1,27 @@
 {
   "ui": {
+    "nativeDesktop": {
+      "about": "Sobre",
+      "workspace": "Área de trabalho",
+      "workspace_hint": "Informe o caminho absoluto da pasta desta conta.",
+      "opening": "Abrindo sua área de trabalho…",
+      "choose_workspace": "Escolher área de trabalho",
+      "open_workspace": "Abrir área de trabalho",
+      "lock_workspace": "Bloquear Stuarty",
+      "try_again": "Tentar novamente",
+      "recent_projects": "Projetos recentes",
+      "no_projects": "Esta área de trabalho ainda não tem projetos ativos.",
+      "home_intro": "Seu estúdio local para criar e gerenciar conteúdo.",
+      "cancel": "Cancelar",
+      "dismiss": "Dispensar",
+      "password_example": "Digite sua senha",
+      "bad_login": "O nome de usuário ou a senha está incorreto.",
+      "bad_recovery": "Esta chave de recuperação não corresponde à área de trabalho.",
+      "default_blocked": "Escolha uma área de trabalho separada para abrir esta versão de desenvolvimento.",
+      "bad_path": "Informe o caminho absoluto de uma pasta sem ?, # ou %.",
+      "bridge_error": "O Stuarty não conseguiu iniciar o serviço da área de trabalho.",
+      "generic_error": "O Stuarty não conseguiu concluir esta ação."
+    },
     "help": {
       "more_info": "Mais informações sobre {field}",
       "field": "este campo",

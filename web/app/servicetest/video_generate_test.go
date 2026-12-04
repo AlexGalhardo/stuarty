@@ -23,7 +23,6 @@ import (
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/providers"
-	"github.com/AlexGalhardo/stuarty/service/vault"
 )
 
 const (
@@ -52,6 +51,17 @@ type clipMaker struct {
 	frames [][]byte
 	// echoID makes the provider answer a task id that repeats the key.
 	echoID bool
+
+	// cutSubmit keeps a submission until its run ends, and onSubmit and onFetch run in a submission and in a
+	// download.
+	cutSubmit         atomic.Bool
+	onSubmit, onFetch atomic.Pointer[func()]
+}
+
+func runHook(p *atomic.Pointer[func()]) {
+	if fn := p.Load(); fn != nil {
+		(*fn)()
+	}
 }
 
 func newClipMaker() *clipMaker {
@@ -84,9 +94,16 @@ func (*clipMaker) VideoLimits(string) provider.VideoLimits {
 }
 
 func (c *clipMaker) Submit(
-	_ context.Context, cred connections.Credential, _ provider.VideoRequest, frame *providers.VideoFrame,
+	ctx context.Context, cred connections.Credential, _ provider.VideoRequest, frame *providers.VideoFrame,
 ) (string, error) {
 	c.submits.Add(1)
+	runHook(&c.onSubmit)
+
+	if c.cutSubmit.Load() {
+		<-ctx.Done()
+
+		return "", ctx.Err()
+	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -135,6 +152,7 @@ func (c *clipMaker) Fetch(
 	_ context.Context, _ connections.Credential, _ string, _ int64,
 ) (providers.GeneratedFile, error) {
 	c.fetches.Add(1)
+	runHook(&c.onFetch)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -179,9 +197,20 @@ func newVideoEnv(tb testing.TB) *videoEnv {
 func newVideoEnvWith(tb testing.TB, pinned bool) *videoEnv {
 	tb.Helper()
 
+	return newVideoEnvIn(tb, pinned, nil)
+}
+
+// newVideoEnvIn is newVideoEnvWith in a workspace that has an account, when st is not nil.
+func newVideoEnvIn(tb testing.TB, pinned bool, st *studio, tune ...func(*mediaCfg)) *videoEnv {
+	tb.Helper()
+
 	v := &videoEnv{maker: newClipMaker()}
 
-	cfg := mediaCfg{realIngest: pinned, realExport: pinned}
+	cfg := mediaCfg{realIngest: pinned, realExport: pinned, studio: st}
+	for _, fn := range tune {
+		fn(&cfg)
+	}
+
 	cfg.ingest = func(_ context.Context, in ingest.Input) (*ingest.Result, error) {
 		res, err := fakeResult(v.ws, in)
 		if err != nil {
@@ -197,7 +226,7 @@ func newVideoEnvWith(tb testing.TB, pinned bool) *videoEnv {
 	cfg.with = func(e *env, o *service.Options) {
 		m := connections.NewManager(connections.Options{
 			Store: o.Store.Connections(), Now: e.clock.now,
-			Vault: vault.Open(filepath.Join(string(e.dir), "vault.json"), vault.NewMemoryProvider(nil)),
+			Vault: st.vault(filepath.Join(string(e.dir), "vault.json")),
 		})
 		reg := providers.NewRegistry(
 			m, providers.NewPriceBook(filepath.Join(string(e.dir), "providers", providers.PriceFile)), e.clock.now,

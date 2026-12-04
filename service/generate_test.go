@@ -16,6 +16,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
 	"github.com/AlexGalhardo/stuarty/internal/testfs"
+	"github.com/AlexGalhardo/stuarty/service/approval"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/connections/connectionstest"
 	"github.com/AlexGalhardo/stuarty/service/providers"
@@ -107,7 +108,21 @@ func newGenerateRig(t *testing.T, caps ...string) *generateRig {
 		t.Fatal(err)
 	}
 
-	return &generateRig{s: &svc{conns: h.Manager, providers: reg}, maker: m, conn: connectionstest.ID, book: book}
+	return &generateRig{
+		s:     &svc{conns: h.Manager, providers: reg, store: unapprovedStore{}},
+		maker: m, conn: connectionstest.ID, book: book,
+	}
+}
+
+// unapprovedStore has no request of any job: the run of an image job reads the one that was approved.
+type unapprovedStore struct{ Store }
+
+func (unapprovedStore) Approvals() approval.Store { return unapproved{} }
+
+type unapproved struct{ approval.Store }
+
+func (unapproved) RequestOfJob(context.Context, string) (approval.Row, error) {
+	return approval.Row{}, approval.ErrNotFound
 }
 
 func (r *generateRig) setPrice(t *testing.T, p provider.Price) {

@@ -201,7 +201,7 @@ Every UI epic in this section updates `docs/design/final/stuarty-redesign-final-
 
 | Epic | Title | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | TODO |
+| [119](119-resumable-image-generation.md) | Resumable image generation: a restart continues the task that was submitted | L | 109 | DONE (2026-12-03, `d9ece2cae`..`b73411745`; includes generation queue & locked-studio fix VV-456/VV-457; real providers not verified) |
 | [120](120-api-keys-in-local-mode.md) | API keys in local mode | L | the author's approval of the amendment of ADR-0019 (given, D-168) | TODO (task 1 done 2026-11-29) |
 | [121](121-local-models-page.md) | Local models page: local tools and models, with their size, licence and state, and the install | M | none | TODO |
 
@@ -216,6 +216,20 @@ Each epic starts with its specification. `122` and `123` both change SDD-015 and
 | [124](124-hosts-of-an-existing-connection.md) | Change the file hosts of an existing connection, and fetch a paid video again | L | 109, 119 | TODO |
 | [125](125-format-of-a-standalone-recording.md) | Choose the format of a standalone recording | M | 117 | TODO |
 | [126](126-move-a-recording-session-to-a-project.md) | Take an edited recording session to a project, with its edit and history | XL | 117 | TODO |
+
+### 1.12 Standalone native desktop without a browser (author decision D-175)
+
+A 100% native **Rust + Slint** (native Windows, macOS and Linux) desktop executable (`desktop/native/`) calling `service.Service` in Go via `desktop/nativebridge/` (zero browser, zero WebView, zero mandatory localhost HTTP server) and linking `renderer/` natively without WASM overhead in preview. The web UI (`web/resources/`) stays in parallel for self-hosted Docker/VPS deployments over the same `core/` and `service.Service`, and the Wails v3 WebView shell is preserved on `legacy/wails-v3-webview`. The author approved Slint 1.19.1 for ADR-0055 and its scoped royalty-free licence exception on 2026-12-04.
+
+| Epic | Title | Size | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust and Slint shell | L | ADR-0055 | DONE (2026-12-04, `5d6964f31`..`8d6730e7e`; macOS/Linux pending hardware) |
+| [128](128-native-desktop-projects-assets-and-writing.md) | Native desktop: Home, Projects, Asset Libraries, Brand Kit, Writing and History | L | 127 | DONE (2026-12-04; macOS/Linux pending hardware) |
+| [129](129-native-desktop-media-playback-and-audio.md) | Native desktop: GPU frame presentation and native audio engine | L | 127 | DONE (2026-12-04; OS-native winmm audio on Windows with zero unapproved crates; macOS/Linux and physical audio hardware pending) |
+| [130](130-native-desktop-video-editor.md) | Native desktop: Video Editor | XL | 128, 129 | DONE (2026-12-04; FFmpeg binary MP4 export run pending installed FFmpeg) |
+| [131](131-native-desktop-image-and-sound-editors.md) | Native desktop: Image Editor and Sound Editor | XL | 128, 129 | DONE (2026-12-04; real PNG export verified via service, FFmpeg MP3 export pending installed FFmpeg) |
+| [132](132-native-desktop-record-agent-and-platform.md) | Native desktop: Screen Recording, Agent Chat, Publishing, Connections and Settings | L | 128, 129 | DONE (2026-12-04; threats T-313, T-314 verified; real provider/social accounts not verified) |
+| [133](133-native-desktop-packaging-and-cutover.md) | Native desktop: single-binary packaging, tray service, updater and Wails cutover | M | 130, 131, 132 | DONE (2026-12-04; tray, signed updater, standalone packaging, Wails `desktop/shell/app` retired; Inno Setup manual install and macOS/Linux hardware pending) |
 
 ## 2. Dependency graph
 
@@ -274,6 +288,7 @@ New specifications have their numbers reserved here, so that epics running side 
 | SDD-020 publishing | 18 (connectors), 20 (publications and the scheduler) |
 | SDD-021 image documents | 27 |
 | SDD-026 audio documents and Sound Editor | 118 |
+| SDD-027 native standalone desktop UI | 127 |
 
 ## 4. After the epics
 
