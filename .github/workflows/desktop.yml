@@ -54,7 +54,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          flags="-s -w -H windowsgui -X github.com/AlexGalhardo/stuarty/web/app/agentdocs.Version=${VERSION}"
+          # Do not pass -H windowsgui to stuarty-nativebridge.exe: stuarty-desktop spawns it with
+          # CREATE_NO_WINDOW (zero console flash), and the standard subsystem preserves inherited
+          # stdin/stdout pipes reliably on Windows.
+          flags="-s -w -X github.com/AlexGalhardo/stuarty/web/app/agentdocs.Version=${VERSION}"
           if [ -n "$UPDATE_PUBLIC_KEY" ]; then
             flags="$flags -X github.com/AlexGalhardo/stuarty/desktop/update.FeedURL=${UPDATE_FEED_URL} -X github.com/AlexGalhardo/stuarty/desktop/update.PublicKeyHex=${UPDATE_PUBLIC_KEY}"
           fi
