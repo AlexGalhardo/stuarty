@@ -20,8 +20,11 @@ import {
     TextDocView,
     TextRevisionView,
     Texts,
+    VideoClipView,
+    VideoRevisionView,
     WorkflowStepView,
 } from "types.slint";
+import { VideoEditorPanel } from "video_editor.slint";
 import { WritingPanel } from "writing.slint";
 
 export {
@@ -38,6 +41,8 @@ export {
     TextRevisionView,
     Texts,
     Theme,
+    VideoClipView,
+    VideoRevisionView,
     WorkflowStepView,
 }
 
@@ -104,6 +109,16 @@ export component AppWindow inherits Window {
     in property <[ActivityRowView]> history-entries;
     in property <bool> history-has-more;
 
+    // Video Editor state (epic 130)
+    in property <string> video-project-id;
+    in property <string> video-title;
+    in property <int> video-revision;
+    in property <string> video-status;
+    in property <[VideoClipView]> video-clips;
+    in property <[VideoRevisionView]> video-revisions;
+    in property <[string]> video-checkpoints;
+    in property <[string]> video-presets;
+
     // Shell callbacks
     callback toggle-language();
     callback navigate(Route);
@@ -158,6 +173,16 @@ export component AppWindow inherits Window {
     callback history-load-more();
     callback history-open-project();
 
+    // Video Editor callbacks
+    callback video-new-standalone(string, string);
+    callback video-undo();
+    callback video-redo();
+    callback video-add-text-track();
+    callback video-create-checkpoint(string);
+    callback video-revert-checkpoint(string);
+    callback video-promote-project(string);
+    callback video-export-start(string);
+
     private property <bool> about-open;
     private property <bool> unlocked: root.screen == Screen.unlocked;
     private property <string> heading:
@@ -165,6 +190,7 @@ export component AppWindow inherits Window {
         root.route == Route.projects ? root.texts.projects :
         root.route == Route.project-detail ? root.active-project.name :
         root.route == Route.briefing ? root.texts.briefing :
+        root.route == Route.video-editor ? root.texts.video-editor :
         root.route == Route.assets-video ? root.texts.video-assets :
         root.route == Route.assets-image ? root.texts.image-assets :
         root.route == Route.assets-sound ? root.texts.sound-assets :
@@ -314,6 +340,11 @@ export component AppWindow inherits Window {
                             clicked => { root.navigate(Route.projects); root.activity(); }
                         }
                         Action {
+                            text: root.texts.video-editor;
+                            primary: root.route == Route.video-editor;
+                            clicked => { root.navigate(Route.video-editor); root.activity(); }
+                        }
+                        Action {
                             text: root.texts.writing;
                             primary: root.route == Route.writing;
                             clicked => { root.navigate(Route.writing); root.activity(); }
@@ -431,6 +462,27 @@ export component AppWindow inherits Window {
                         update-answer(idx, val) => { root.briefing-answer-changed(idx, val); }
                         submit-guided => { root.briefing-submit(); }
                         save-free-brief(text) => { root.brief-save-free(text); }
+                    }
+
+                    if root.route == Route.video-editor: VideoEditorPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        project-id: root.video-project-id;
+                        title: root.video-title;
+                        revision: root.video-revision;
+                        status: root.video-status;
+                        clips: root.video-clips;
+                        revisions: root.video-revisions;
+                        checkpoints: root.video-checkpoints;
+                        presets: root.video-presets;
+                        new-standalone(name, preset) => { root.video-new-standalone(name, preset); }
+                        undo => { root.video-undo(); }
+                        redo => { root.video-redo(); }
+                        add-text-track => { root.video-add-text-track(); }
+                        create-checkpoint(name) => { root.video-create-checkpoint(name); }
+                        revert-checkpoint(name) => { root.video-revert-checkpoint(name); }
+                        promote-project(name) => { root.video-promote-project(name); }
+                        start-export(preset) => { root.video-export-start(preset); }
                     }
 
                     if root.route == Route.assets-video || root.route == Route.assets-image || root.route == Route.assets-sound: AssetLibraryPanel {

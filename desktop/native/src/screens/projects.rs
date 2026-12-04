@@ -38,6 +38,7 @@ pub fn step_target_route(target: &str) -> Route {
     match target {
         "briefing" => Route::Briefing,
         "script" | "writing" => Route::Writing,
+        "editing" | "finishing" => Route::VideoEditor,
         "recording" | "assets" => Route::AssetsVideo,
         "history" => Route::History,
         _ => Route::ProjectDetail,

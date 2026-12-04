@@ -1,7 +1,7 @@
 # SDD-027: Native desktop UI
 
-Status: specified for epics 127 to 129. Editors, recording, platform surfaces
-and packaging are extended in epics 130 to 133.
+Status: specified for epics 127 to 130. Image/sound editors, recording,
+platform surfaces and packaging are extended in epics 131 to 133.
 
 ## Workspace and transport
 
@@ -128,6 +128,36 @@ without `<video>`, WebCodecs, Web Audio, WASM or a browser context:
   display-only input level meter (`0.0..=1.0`), writes standard PCM WAV
   bytes for `service.SoundImportFile`, and guarantees device handle release
   on stop, cancel, error and `Drop`.
+
+## Native Video Editor (epic 130)
+
+`desktop/native/src/editors/video/` implements the standalone and
+project-attached Video Editor over `desktop/nativebridge/` with zero domain
+or timeline rules in Rust:
+
+- **Strict thin-client gesture mapping.** Canvas transform/crop/rotate
+  handles, timeline split/trim/ripple/drag gestures, inspector controls
+  (audio FX, captions, blur, color wheels, transitions, speed ramps,
+  stabilization, tracking, nested groups) and transcript deletions translate
+  UI coordinates or field values directly into typed `service.Edit`,
+  `service.Undo`, `service.Redo`, `service.HistoryRevert` and
+  `service.Checkpoint*` calls. The preview and timeline redraw solely from
+  the committed revision snapshot and `PlanWindow` / `SnapPoints` replies.
+- **Virtualized multi-track timeline.** Track rows and clips are culled to
+  the visible time span (`[viewport_start_ms, viewport_end_ms]`) and visible
+  track window before populating the Slint model so scrolling remains smooth
+  with hundreds of clips. Snap guides draw exclusively from `SnapPoints`.
+- **CapCut keymap and Command Palette.** `editors/video/keymap.rs` defines
+  one action table matching SDD-012 §18.7 (`Space` play/pause, `Ctrl+B`
+  split, `Delete` delete, `Ctrl+Z` undo, `Ctrl+Shift+Z` redo, `Ctrl+K`
+  command palette, `?` shortcut cheat sheet, `J`/`K`/`L` shuttle,
+  `Left`/`Right` frame step, `M` marker, `V` select, `B` blade) with
+  rebindable shortcuts and localized labels in EN and pt-BR.
+- **Standalone and Export.** Users can open a standalone session
+  (`StandaloneVideoCreate`), promote it to a full project
+  (`StandalonePromote`), inspect export presets (`ExportPresetList`), check
+  constraints (`ExportCheck`), and start single or batch exports
+  (`JobStart` / `ExportBatch`, H.264/H.265/AV1).
 
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user

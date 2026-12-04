@@ -11,6 +11,8 @@ use std::{
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode};
 
 mod bridge;
+#[allow(dead_code)]
+mod editors;
 mod i18n;
 mod json;
 #[allow(dead_code)]

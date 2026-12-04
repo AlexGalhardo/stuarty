@@ -24,6 +24,7 @@ pub fn wire_all(app: &AppWindow, sender: &Sender<Request>) {
     brandkit::wire(app, sender);
     writing::wire(app, sender);
     history::wire(app, sender);
+    crate::editors::video::wire(app, sender);
 }
 
 pub fn clear_all(app: &AppWindow) {
@@ -32,6 +33,7 @@ pub fn clear_all(app: &AppWindow) {
     brandkit::clear(app);
     writing::clear(app);
     history::clear(app);
+    crate::editors::video::clear(app);
 }
 
 pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
@@ -48,6 +50,7 @@ pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
             let id = app.get_active_project().id.to_string();
             projects::load_briefing(app, sender, &id);
         }
+        Route::VideoEditor => crate::editors::video::load(app, sender),
         Route::AssetsVideo => assets::load_section(app, sender, "video", ""),
         Route::AssetsImage => assets::load_section(app, sender, "visual", ""),
         Route::AssetsSound => assets::load_section(app, sender, "audio", ""),
@@ -69,6 +72,9 @@ pub fn apply_rpc_reply(app: &AppWindow, sender: &Sender<Request>, method: &str, 
         return;
     }
     if writing::apply(app, sender, method, body) {
+        return;
+    }
+    if crate::editors::video::apply(app, sender, method, body) {
         return;
     }
     history::apply(app, method, body);

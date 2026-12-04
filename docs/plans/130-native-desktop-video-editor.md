@@ -36,11 +36,11 @@ A creator can edit videos end-to-end inside the standalone Rust + Slint desktop 
 
 ## Tasks
 
-- [ ] 1. Document the Slint Video Editor layout, gesture-to-command mapping and keymap in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
-- [ ] 2. Implement the preview viewport (backed by epic 129), transport bar, safe-area guide and canvas transform/crop handles. Verify: `cd desktop/native && cargo test editors::video::preview` passes.
-- [ ] 3. Implement the virtualized multi-track timeline (ruler, zoom, playhead, clips, waveforms, snap guides from `SnapPoints`, split, trim, ripple, keyframes, nested groups). Verify: `cd desktop/native && cargo test editors::video::timeline` passes.
-- [ ] 4. Implement the Inspector (all video/audio/caption/color/transition/tracking/speed controls), Transcript edit-by-text panel, History/Checkpoints/Revert sidebar, Command Palette and CapCut keymap. Verify: `cd desktop/native && cargo test editors::video::inspector && cargo test editors::video::history` passes.
-- [ ] 5. Implement standalone mode, Save/Attach to Project and Export dialog (presets, batch queue, progress), then run end-to-end native edit-to-export integration tests with pinned FFmpeg. Verify: every command of acceptance criterion 4 exits 0.
+- [x] 1. Document the Slint Video Editor layout, gesture-to-command mapping and keymap in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
+- [x] 2. Implement the preview viewport (backed by epic 129), transport bar, safe-area guide and canvas transform/crop handles. Verify: `cd desktop/native && cargo test editors::video::preview` passes.
+- [x] 3. Implement the virtualized multi-track timeline (ruler, zoom, playhead, clips, waveforms, snap guides from `SnapPoints`, split, trim, ripple, keyframes, nested groups). Verify: `cd desktop/native && cargo test editors::video::timeline` passes.
+- [x] 4. Implement the Inspector (all video/audio/caption/color/transition/tracking/speed controls), Transcript edit-by-text panel, History/Checkpoints/Revert sidebar, Command Palette and CapCut keymap. Verify: `cd desktop/native && cargo test editors::video::inspector && cargo test editors::video::history` passes.
+- [x] 5. Implement standalone mode, Save/Attach to Project and Export dialog (presets, batch queue, progress), then run end-to-end native edit-to-export integration tests with pinned FFmpeg. Verify: every command of acceptance criterion 4 exits 0.
 
 ## Test strategy
 

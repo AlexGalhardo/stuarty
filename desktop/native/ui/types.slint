@@ -5,6 +5,7 @@ export enum Route {
     projects,
     project-detail,
     briefing,
+    video-editor,
     assets-video,
     assets-image,
     assets-sound,
@@ -12,6 +13,20 @@ export enum Route {
     writing,
     history,
     settings,
+}
+
+export struct VideoClipView {
+    id: string,
+    track: string,
+    label: string,
+    range: string,
+}
+
+export struct VideoRevisionView {
+    revision: int,
+    kind: string,
+    actor: string,
+    summary: string,
 }
 
 export struct ProjectSummary {
@@ -111,6 +126,7 @@ export struct Texts {
     home: string,
     projects: string,
     briefing: string,
+    video-editor: string,
     video-assets: string,
     image-assets: string,
     sound-assets: string,
