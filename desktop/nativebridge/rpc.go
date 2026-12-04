@@ -285,6 +285,14 @@ func (s *session) callStudioMisc(ctx context.Context, method, payload string) (a
 		return runRPC(payload, func(r service.ActivityListRequest) (*service.ActivityListResult, error) {
 			return svc.ActivityList(ctx, r)
 		})
+	case "media.plan_window":
+		return runRPC(payload, func(r service.PlanWindowRequest) (*service.PlanWindowResult, error) {
+			return svc.PlanWindow(ctx, r)
+		})
+	case "media.view_frame":
+		return runRPC(payload, func(r service.ViewFrameRequest) (*service.ViewResult, error) {
+			return svc.ViewFrame(ctx, r)
+		})
 	case "dialog.pick_files":
 		return runRPC(payload, func(r pickFilesRequest) (*pickFilesResult, error) {
 			picker := s.pickFilesFn

@@ -38,11 +38,11 @@ The standalone Rust + Slint desktop app plays timelines at 60–120 fps, scrubs 
 
 ## Tasks
 
-- [ ] 1. Specify the native `renderer/` linkage, frame scheduler, audio-master clock and native audio/mic trait boundary in `docs/sdds/027-native-desktop-ui.md`. **STOP for author approval of the exact audio crate pin (`cpal` or alternative) in `.agents/rules/rust.md` before task 2.** Verify: `task lint:md` exits 0.
-- [ ] 2. Link `renderer/` natively into `desktop/native/src/media/`, implement the async frame queue with stale-frame cancellation and Slint image presentation, and prove byte-for-byte parity with `engine/export` goldens (`skills/renderer-parity/`). Verify: `cd desktop/native && cargo test media::frame && cargo test media::parity` passes with the pinned LGPL FFmpeg.
-- [ ] 3. Implement the native audio playback sink, audio-master clock synchronization and ~80 ms scrub burst with deterministic fake-device tests. Verify: `cd desktop/native && cargo test media::audio && cargo test media::clock` passes.
-- [ ] 4. Implement native microphone capture for punch-in recording with guaranteed handle release on stop/cancel/error/close. Verify: `cd desktop/native && cargo test media::mic` passes.
-- [ ] 5. Measure scrub and playback latency on an idle machine (with all agents stopped) and record results in `docs/perf/`. Verify: every command of acceptance criterion 4 exits 0.
+- [x] 1. Specify the native `renderer/` linkage, frame scheduler, audio-master clock and native audio/mic trait boundary in `docs/sdds/027-native-desktop-ui.md`. **STOP for author approval of the exact audio crate pin (`cpal` or alternative) in `.agents/rules/rust.md` before task 2.** Verify: `task lint:md` exits 0.
+- [x] 2. Link `renderer/` natively into `desktop/native/src/media/`, implement the async frame queue with stale-frame cancellation and Slint image presentation, and prove byte-for-byte parity with `engine/export` goldens (`skills/renderer-parity/`). Verify: `cd desktop/native && cargo test media::frame && cargo test media::parity` passes with the pinned LGPL FFmpeg.
+- [x] 3. Implement the native audio playback sink, audio-master clock synchronization and ~80 ms scrub burst with deterministic fake-device tests. Verify: `cd desktop/native && cargo test media::audio && cargo test media::clock` passes.
+- [x] 4. Implement native microphone capture for punch-in recording with guaranteed handle release on stop/cancel/error/close. Verify: `cd desktop/native && cargo test media::mic` passes.
+- [x] 5. Measure scrub and playback latency on an idle machine (with all agents stopped) and record results in `docs/perf/`. Verify: every command of acceptance criterion 4 exits 0.
 
 ## Test strategy
 

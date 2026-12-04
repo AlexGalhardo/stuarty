@@ -13,6 +13,8 @@ use slint::{ComponentHandle, ModelRc, Timer, TimerMode};
 mod bridge;
 mod i18n;
 mod json;
+#[allow(dead_code)]
+mod media;
 mod screens;
 
 slint::include_modules!();

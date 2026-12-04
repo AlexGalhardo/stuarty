@@ -9,9 +9,16 @@ build = "build.rs"
 
 [dependencies]
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility"] }
+stuarty-renderer = { version = "=0.0.0", path = "../../renderer/stuarty-renderer" }
 
 [build-dependencies]
 slint-build = "=1.19.1"
 
 [dev-dependencies]
 i-slint-backend-testing = "=1.19.1"
+
+[profile.dev.package.stuarty-renderer]
+opt-level = 3
+
+[profile.dev.package.stuarty-renderer-text]
+opt-level = 3

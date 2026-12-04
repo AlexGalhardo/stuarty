@@ -1,7 +1,7 @@
 # SDD-027: Native desktop UI
 
-Status: specified for epics 127 and 128. Media playback, editors, recording,
-platform surfaces and packaging are extended in epics 129 to 133.
+Status: specified for epics 127 to 129. Editors, recording, platform surfaces
+and packaging are extended in epics 130 to 133.
 
 ## Workspace and transport
 
@@ -92,6 +92,42 @@ navigation stack and breadcrumb.
   prompt, script, blog preview and activity actor label renders strictly as
   plain Slint `Text` (never interpreted HTML or markup), paired with explicit
   origin or actor badges.
+
+## Native media presentation and audio engine (epic 129)
+
+`desktop/native/src/media/` renders frames and plays or captures audio
+without `<video>`, WebCodecs, Web Audio, WASM or a browser context:
+
+- **Single pixel renderer (`stuarty-renderer`).** `desktop/native/` links
+  `renderer/stuarty-renderer` directly as a Rust crate (`rlib`). Go
+  `core/plan` produces the frame plan (`PlanWindow` / `ImageFrame`) and
+  passes it over the private bridge. `NativeRenderer` feeds the exact plan
+  bytes into `stuarty_renderer::host::Renderer` (and `TextHost` for
+  rasterized text/shapes) and uploads the resulting premultiplied RGBA8
+  buffer directly into `slint::Image::from_rgba8_premultiplied`. Preview
+  and `engine/export` remain byte-identical.
+- **Bounded prefetch ring buffer and stale-frame cancellation.**
+  `FrameScheduler` keeps a bounded frame ring buffer (`capacity <= 32`)
+  tagged with a monotonic scrub generation counter. Any seek or scrub
+  increments the generation atomically, cancelling in-flight stale renders
+  before they touch the UI surface and preventing thread or child leaks.
+- **Audio-master clock and engine-rendered PCM.** `AudioEngine` plays only
+  engine-rendered PCM (`SoundPreview` / rendered timeline audio) and never
+  performs DSP or mixing in Rust (D-166). During playback,
+  `AudioMasterClock` derives playback time from the sink's played-sample
+  counter so video frames present, hold or drop cleanly within `±30 ms`
+  without stalling audio. Paused scrubbing triggers an ~80 ms PCM burst
+  around the playhead.
+- **Native OS audio and microphone boundary.** Audio output (`AudioSink`)
+  and punch-in microphone capture (`MicSource`) are isolated behind
+  deterministic traits so CI tests use in-memory fake devices. On Windows,
+  an isolated OS boundary module (`os_audio_windows.rs`) calls `winmm.dll`
+  (`waveOut*` / `waveIn*`) directly with zero additional third-party crates
+  and zero GPL dependencies; macOS/Linux backends or an author-approved
+  `cpal` crate plug into the same traits. `MicRecorder` computes a
+  display-only input level meter (`0.0..=1.0`), writes standard PCM WAV
+  bytes for `service.SoundImportFile`, and guarantees device handle release
+  on stop, cancel, error and `Drop`.
 
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user
