@@ -13,6 +13,7 @@ import (
 
 	rules "github.com/AlexGalhardo/stuarty/core/account"
 	"github.com/AlexGalhardo/stuarty/core/command"
+	desktopservice "github.com/AlexGalhardo/stuarty/desktop/service"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/account"
 	"github.com/AlexGalhardo/stuarty/service/config"
@@ -30,6 +31,7 @@ type session struct {
 	projectRevision *atomic.Uint64
 	revealFn        func(path string) error
 	pickFilesFn     func(title, filter string, multi bool) ([]string, error)
+	registrar       desktopservice.Registrar
 }
 
 // Serve handles one desktop session using exclusively the supplied pipes. EOF

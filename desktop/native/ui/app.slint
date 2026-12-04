@@ -172,6 +172,13 @@ export component AppWindow inherits Window {
     in property <[string]> api-keys-list;
     in property <string> one-time-api-key;
 
+    // System tray, background service & signed updater state (epic 133)
+    in-out property <bool> service-keep-running;
+    in-out property <bool> service-start-at-sign-in;
+    in property <string> app-version: "0.66.0";
+    in-out property <bool> updater-auto-check;
+    in property <string> updater-status;
+
     // Shell callbacks
     callback toggle-language();
     callback navigate(Route);
@@ -268,6 +275,11 @@ export component AppWindow inherits Window {
     callback connect-install-local-model(string);
     callback connect-create-api-key(string);
     callback connect-clear-one-time-key();
+
+    // System tray & signed updater callbacks (epic 133)
+    callback service-save-settings(bool, bool);
+    callback updater-check();
+    callback updater-toggle-auto(bool);
 
     private property <bool> about-open;
     private property <bool> unlocked: root.screen == Screen.unlocked;
@@ -788,21 +800,81 @@ export component AppWindow inherits Window {
                         load-more => { root.history-load-more(); }
                     }
 
-                    if root.route == Route.settings: Rectangle {
-                        border-radius: 10px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        background: Theme.surface;
-                        VerticalLayout {
-                            padding: 18px;
-                            spacing: 10px;
-                            Heading { text: root.texts.workspace; font-size: 19px; }
-                            Copy { text: root.workspace-path; wrap: char-wrap; }
-                            Copy { text: root.texts.signed-in + " " + root.identity; }
-                            Action {
-                                text: root.texts.switch-workspace;
-                                enabled: !root.busy;
-                                clicked => { root.change-screen(Screen.switch-workspace); }
+                    if root.route == Route.settings: VerticalLayout {
+                        spacing: 14px;
+                        Rectangle {
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.surface;
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 10px;
+                                Heading { text: root.texts.workspace; font-size: 19px; }
+                                Copy { text: root.workspace-path; wrap: char-wrap; }
+                                Copy { text: root.texts.signed-in + " " + root.identity; }
+                                Action {
+                                    text: root.texts.switch-workspace;
+                                    enabled: !root.busy;
+                                    clicked => { root.change-screen(Screen.switch-workspace); }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.surface;
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 10px;
+                                Heading { text: "Background service & tray"; font-size: 19px; }
+                                Copy { text: "Keep Stuarty running in the system tray for scheduled posts and optionally start hidden at sign-in (current user only)."; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    Button {
+                                        text: root.service-keep-running ? "Keep running in tray: On" : "Keep running in tray: Off";
+                                        enabled: !root.busy;
+                                        clicked => {
+                                            root.service-save-settings(!root.service-keep-running, root.service-start-at-sign-in);
+                                        }
+                                    }
+                                    Button {
+                                        text: root.service-start-at-sign-in ? "Start at sign-in: On" : "Start at sign-in: Off";
+                                        enabled: !root.busy && root.service-keep-running;
+                                        clicked => {
+                                            root.service-save-settings(root.service-keep-running, !root.service-start-at-sign-in);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.surface;
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 10px;
+                                Heading { text: "Signed updates"; font-size: 19px; }
+                                Copy { text: root.updater-status != "" ? root.updater-status : "Version v" + root.app-version + " (auto-check off by default)"; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    Action {
+                                        text: "Check for updates";
+                                        primary: true;
+                                        enabled: !root.busy;
+                                        clicked => { root.updater-check(); }
+                                    }
+                                    Button {
+                                        text: root.updater-auto-check ? "Auto-check updates: On" : "Auto-check updates: Off";
+                                        enabled: !root.busy;
+                                        clicked => { root.updater-toggle-auto(!root.updater-auto-check); }
+                                    }
+                                }
                             }
                         }
                     }
@@ -830,7 +902,14 @@ export component AppWindow inherits Window {
                     }
                 }
                 Copy { text: root.texts.local-mode; font-size: 12px; vertical-alignment: center; }
+                if root.recording-active: Copy { text: "● REC"; font-size: 12px; color: Theme.danger-text; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
+                if root.updater-status != "": Copy { text: root.updater-status; font-size: 12px; vertical-alignment: center; }
+                Button {
+                    text: "v" + root.app-version;
+                    enabled: !root.busy && !root.about-open;
+                    clicked => { root.updater-check(); }
+                }
                 if root.busy && !root.unlocked: Spinner { width: 17px; height: 17px; }
                 if root.unlocked: Copy { text: root.identity; font-size: 12px; vertical-alignment: center; }
             }

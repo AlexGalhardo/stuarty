@@ -219,6 +219,36 @@ or timeline rules in Rust:
   until explicit user consent is checked (T-314). API keys (`KeyCreate`)
   display the raw secret once and never return it on subsequent reads.
 
+## Packaging, tray service, signed updater and Wails cutover (epic 133)
+
+- **Background service and tray (`desktop/native/src/tray/`, `desktop/nativebridge/rpc_system.go`).**
+  Bridges `desktop.service_get` and `desktop.service_set` to `desktop/service`
+  (`background.json` in the desktop state folder and per-user `HKCU\...\Run`
+  `StuartyDesktop` registration on Windows with zero administrator rights,
+  using an in-memory registrar in tests). Supports close-to-tray when
+  scheduled posts or an active recording are present, red recording tray
+  indicator, Open / Pause publishing / Quit menu transitions with pending
+  scheduled-post warning, and automatic normalization (`start_at_sign_in`
+  requires `keep_running`).
+- **Signed auto-updater (`desktop/native/src/updater/`, `desktop/nativebridge/rpc_system.go`).**
+  Bridges `desktop.update_status` and `desktop.update_check` to `desktop/update`
+  (SDD-009 §10.5): auto-check is off by default (zero outbound connections),
+  explicit checks verify Ed25519 signatures and SHA-256 checksums, download
+  progress is tracked cleanly, and a staged update that fails to reach
+  healthy boot rolls back to the previous version via the watchdog state
+  machine.
+- **Standalone packaging and Wails retirement.**
+  Windows (`desktop/packaging/windows/stuarty-desktop.iss`), macOS
+  (`desktop/packaging/macos/build-dmg.sh`) and Linux
+  (`desktop/packaging/linux/build-deb.sh`, `build-appimage.sh`) ship the
+  native Rust + Slint `stuarty-desktop` executable alongside its private pipe
+  helper `stuarty-nativebridge`, pinned LGPL FFmpeg (Windows),
+  `THIRD_PARTY_NOTICES.md`, `licenses/` and `Slint-Royalty-free-2.0.txt`,
+  with no WebView2/WebKitGTK runtime and no bundled `stuarty` HTTP server
+  process. The legacy Wails v3 module (`desktop/shell/app`) is retired
+  (preserved on `legacy/wails-v3-webview`), while `web/` and the
+  web/CLI/MCP/Docker `stuarty` binary remain intact.
+
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user
 action. A refused workspace switch keeps the current owner open. Once

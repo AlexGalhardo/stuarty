@@ -9,6 +9,7 @@ pub mod home;
 pub mod projects;
 pub mod publish;
 pub mod record;
+pub mod system;
 pub mod writing;
 
 use std::sync::mpsc::Sender;
@@ -36,6 +37,7 @@ pub fn wire_all(app: &AppWindow, sender: &Sender<Request>) {
     approvals::wire(app, sender);
     publish::wire(app, sender);
     connect::wire(app, sender);
+    system::wire(app, sender);
     crate::editors::video::wire(app, sender);
     crate::editors::image::wire(app, sender);
     crate::editors::sound::wire(app, sender);
@@ -53,6 +55,7 @@ pub fn clear_all(app: &AppWindow) {
     approvals::clear(app);
     publish::clear(app);
     connect::clear(app);
+    system::clear(app);
     crate::editors::video::clear(app);
     crate::editors::image::clear(app);
     crate::editors::sound::clear(app);
@@ -87,7 +90,7 @@ pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
         Route::BrandKit => brandkit::load(app, sender),
         Route::Writing => writing::load_list(app, sender, ""),
         Route::History => history::load(app, sender, "", "all", "all", ""),
-        Route::Settings => {}
+        Route::Settings => system::load(app, sender),
     }
 }
 
@@ -102,6 +105,7 @@ pub fn apply_rpc_reply(app: &AppWindow, sender: &Sender<Request>, method: &str, 
         || approvals::apply(app, sender, method, body)
         || publish::apply(app, method, body)
         || connect::apply(app, sender, method, body)
+        || system::apply(app, method, body)
         || crate::editors::video::apply(app, sender, method, body)
         || crate::editors::image::apply(app, sender, method, body)
         || crate::editors::sound::apply(app, sender, method, body)

@@ -35,10 +35,10 @@ The distributed Stuarty Desktop installer ships a standalone native Rust + Slint
 
 ## Tasks
 
-- [ ] 1. Wire `desktop/service` (start-at-sign-in, tray menu, recording indicator, close-to-tray) and `desktop/update` (signed feed check, progress dialog, watchdog rollback) into `desktop/native/`. Verify: `cd desktop/native && cargo test tray && cargo test updater` passes.
-- [ ] 2. Update Windows/macOS/Linux desktop packaging scripts to package the standalone Slint desktop without Wails or child `stuarty.exe`, preserving `THIRD_PARTY_NOTICES.md`, `licenses/` and LGPL FFmpeg. Verify: Windows `.iss` consistency tests and packaging lint checks pass.
-- [ ] 3. Run full parity checklist comparing native desktop against every section of SDD-027, verify zero regressions in the `stuarty` web/CLI/MCP/Docker binary, and retire `desktop/shell/app`. Verify: `go build ./...`, `cd desktop/native && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check`, `task lint`, `task test`, and `task test:web` pass.
-- [ ] 4. Update user guides and documentation site (`site/content/docs/`, `site/content/last-updated.json`) to describe the standalone native desktop binary alongside the web/Docker server. Verify: `task lint:site` and `task lint:md` exit 0.
+- [x] 1. Wire `desktop/service` (start-at-sign-in, tray menu, recording indicator, close-to-tray) and `desktop/update` (signed feed check, progress dialog, watchdog rollback) into `desktop/native/`. Verify: `cd desktop/native && cargo test tray && cargo test updater` passes.
+- [x] 2. Update Windows/macOS/Linux desktop packaging scripts to package the standalone Slint desktop without Wails or child `stuarty.exe`, preserving `THIRD_PARTY_NOTICES.md`, `licenses/` and LGPL FFmpeg. Verify: Windows `.iss` consistency tests and packaging lint checks pass.
+- [x] 3. Run full parity checklist comparing native desktop against every section of SDD-027, verify zero regressions in the `stuarty` web/CLI/MCP/Docker binary, and retire `desktop/shell/app`. Verify: `go build ./...`, `cd desktop/native && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check`, `task lint`, `task test`, and `task test:web` pass.
+- [x] 4. Update user guides and documentation site (`site/content/docs/`, `site/content/last-updated.json`) to describe the standalone native desktop binary alongside the web/Docker server. Verify: `task lint:site` and `task lint:md` exit 0.
 
 ## Test strategy
 

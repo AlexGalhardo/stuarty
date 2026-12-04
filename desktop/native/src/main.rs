@@ -18,6 +18,10 @@ mod json;
 #[allow(dead_code)]
 mod media;
 mod screens;
+#[allow(dead_code)]
+mod tray;
+#[allow(dead_code)]
+mod updater;
 
 slint::include_modules!();
 
@@ -32,6 +36,9 @@ fn start_worker(app: slint::Weak<AppWindow>) -> (Sender<Request>, thread::JoinHa
     let worker = thread::spawn(move || {
         let mut bridge: Option<bridge::Bridge> = None;
         for request in receiver {
+            if request.operation == "shutdown" {
+                break;
+            }
             let result = (|| {
                 if bridge.is_none() {
                     bridge = Some(bridge::Bridge::start()?);
@@ -341,6 +348,10 @@ fn main() -> Result<(), slint::PlatformError> {
     timer.stop();
     drop(timer);
     drop(app);
+    let _ = sender.send(Request {
+        operation: "shutdown",
+        fields: vec![],
+    });
     drop(sender);
     let _ = worker.join();
     result
@@ -459,5 +470,20 @@ mod tests {
         assert_eq!(app.get_recovery_value(), "ACCOUNT-KEY");
         app.invoke_change_screen(Screen::Login);
         assert!(app.get_recovery_value().is_empty());
+    }
+
+    #[test]
+    fn worker_shuts_down_cleanly_on_shutdown_request() {
+        i_slint_backend_testing::init_no_event_loop();
+        let app = AppWindow::new().unwrap();
+        let (sender, worker) = start_worker(app.as_weak());
+        sender
+            .send(Request {
+                operation: "shutdown",
+                fields: vec![],
+            })
+            .unwrap();
+        drop(sender);
+        worker.join().unwrap();
     }
 }

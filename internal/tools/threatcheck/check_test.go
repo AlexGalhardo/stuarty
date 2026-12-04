@@ -146,10 +146,11 @@ func TestTheRealModelParses(t *testing.T) {
 	// T-250 is the take that goes to another project (epic 117).
 	// T-280 to T-283 are the saved task of a resumable image, its key, a second submission and a changed input (epic 119).
 	// T-300 to T-309 are the API keys of local mode (epic 120, D-168).
-	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 + 5 + 8 + 7 + 1 + 1 + 4 + 10 = 181.
-	if len(threats) != 181 {
+	// T-310 to T-314 are the native desktop bridge, ephemeral OAuth loopback and Local Models consent threats (epics 127, 132).
+	// 109 + 15 - 6 removed + 1 + 7 + 1 + 4 + 1 + 3 + 4 + 1 + 1 + 4 + 5 + 8 + 7 + 1 + 1 + 4 + 10 + 5 = 186.
+	if len(threats) != 186 {
 		t.Errorf(
-			"the model has %d threats, want 181 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-193, T-200 to T-207, T-220 to T-226, T-230, T-250, T-280 to T-283, T-300 to T-309)",
+			"the model has %d threats, want 186 (T-89, T-100 to T-125, T-130 to T-137, T-160 to T-167, T-170, T-180 to T-193, T-200 to T-207, T-220 to T-226, T-230, T-250, T-280 to T-283, T-300 to T-314)",
 			len(threats),
 		)
 	}

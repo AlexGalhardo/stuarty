@@ -1,16 +1,17 @@
 ; Inno Setup script of the Windows installer of the desktop application (SDD-009 sections 10.4 and 10.5,
 ; P3-REL-003, D-033).
 ;
-; Build:  ISCC.exe /DAppVersion=0.15.0 /DFileVersion=0-15-0 /DDesktopBinary=<stuarty-desktop.exe>
-;                  /DServerBinary=<stuarty.exe> /DOutputDir=<dir> [/DCaptureBinary=<stuarty-capture.exe>]
+; Build:  ISCC.exe /DAppVersion=0.66.0 /DFileVersion=0-66-0 /DDesktopBinary=<stuarty-desktop.exe>
+;                  /DBridgeBinary=<stuarty-nativebridge.exe> /DOutputDir=<dir> [/DCaptureBinary=<stuarty-capture.exe>]
 ;                  [/DFFmpegDir=<folder made by scripts/stage-ffmpeg-installer.sh>] stuarty-desktop.iss
 ; FileVersion is AppVersion with dots replaced by dashes, so the download is
-; stuarty-desktop-0-15-0.exe.
+; stuarty-desktop-0-66-0.exe.
 ;
 ; The installer is per user by default, with no administrator prompt and no paid signing (D-033): Windows
 ; SmartScreen shows "Windows protected your PC" until the user chooses "More info" then "Run anyway". The
-; desktop application and the server it starts (it looks for stuarty.exe in its own folder) go to
-; %LOCALAPPDATA%\Programs\Stuarty Desktop. A Start menu shortcut runs the desktop application.
+; standalone native Rust + Slint desktop application and its private pipe helper (stuarty-nativebridge.exe;
+; no HTTP server and no WebView runtime, ADR-0055 / SDD-027) go to %LOCALAPPDATA%\Programs\Stuarty Desktop.
+; A Start menu shortcut runs the desktop application.
 ; Uninstall removes the program and the shortcuts and keeps the workspace (%USERPROFILE%\.stuarty, or
 ; STUARTY_HOME): the user's projects and media are never deleted by an uninstall.
 ;
@@ -27,8 +28,8 @@
 #ifndef DesktopBinary
   #error DesktopBinary is required: the path of stuarty-desktop.exe
 #endif
-#ifndef ServerBinary
-  #error ServerBinary is required: the path of stuarty.exe
+#ifndef BridgeBinary
+  #error BridgeBinary is required: the path of stuarty-nativebridge.exe
 #endif
 #ifndef OutputDir
   #define OutputDir "."
@@ -38,7 +39,8 @@
 #endif
 #define AppName "Stuarty Desktop"
 #define AppExe "stuarty-desktop.exe"
-#define ServerExe "stuarty.exe"
+#define BridgeExe "stuarty-nativebridge.exe"
+#define LegacyServerExe "stuarty.exe"
 #define FormerAppExe "vukem-video-desktop.exe"
 #define FormerServerExe "vukem-video.exe"
 
@@ -77,17 +79,18 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "{#DesktopBinary}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
-Source: "{#ServerBinary}"; DestDir: "{app}"; DestName: "{#ServerExe}"; Flags: ignoreversion
+Source: "{#BridgeBinary}"; DestDir: "{app}"; DestName: "{#BridgeExe}"; Flags: ignoreversion
 #ifdef CaptureBinary
-; The screen capture helper (ADR-0049, SDD-025): the server looks for it next to its own executable. Build it with
-; scripts/build-capture.sh and pass /DCaptureBinary=<stuarty-capture.exe>; without it the app answers that recording
-; is not available.
+; The screen capture helper (ADR-0049, SDD-025): the native bridge looks for it next to its own executable. Build it
+; with scripts/build-capture.sh and pass /DCaptureBinary=<stuarty-capture.exe>; without it the app answers that
+; recording is not available.
 Source: "{#CaptureBinary}"; DestDir: "{app}"; DestName: "stuarty-capture.exe"; Flags: ignoreversion
 #endif
 #ifdef FFmpegDir
-; The own LGPL FFmpeg build (epic 98, D-152, ADR-0011): a separate process, next to stuarty.exe, where discovery
-; looks for it before the PATH (SDD-011 section 8.1). The folder is made by scripts/stage-ffmpeg-installer.sh, which
-; checks every digest; this script copies it and nothing is fetched at install time. OpenH264 is never carried (D-087).
+; The own LGPL FFmpeg build (epic 98, D-152, ADR-0011): a separate process, next to stuarty-nativebridge.exe, where
+; discovery looks for it before the PATH (SDD-011 section 8.1). The folder is made by
+; scripts/stage-ffmpeg-installer.sh, which checks every digest; this script copies it and nothing is fetched at
+; install time. OpenH264 is never carried (D-087).
 Source: "{#FFmpegDir}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#FFmpegDir}\ffprobe.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#FFmpegDir}\licenses\*"; DestDir: "{app}\licenses\ffmpeg-build"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -96,6 +99,7 @@ Source: "..\..\..\.config\installers\assets\stuarty.ico"; DestDir: "{app}"; Flag
 Source: "..\..\..\LICENSE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\native\licenses\Slint-Royalty-free-2.0.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\stuarty.ico"; Comment: "Open the Stuarty desktop application"
@@ -107,8 +111,9 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "StuartyDesktop"; ValueType: none; Flags: dontcreatekey uninsdeletevalue
 
 [InstallDelete]
-; An upgrade of an installed Vukem Video Desktop (same AppId, so the same folder): remove what carried the former
-; name. Only program files and shortcuts, never the workspace (SDD-009 section 10.5).
+; An upgrade of an installed Vukem Video Desktop or legacy Wails desktop (same AppId, so the same folder): remove
+; legacy binaries and former shortcuts. Only program files and shortcuts, never the workspace (SDD-009 section 10.5).
+Type: files; Name: "{app}\{#LegacyServerExe}"
 Type: files; Name: "{app}\{#FormerAppExe}"
 Type: files; Name: "{app}\{#FormerServerExe}"
 Type: files; Name: "{app}\vukem-video.ico"
@@ -122,21 +127,22 @@ Filename: "{app}\{#AppExe}"; Description: "Open {#AppName} now"; Flags: postinst
 ; The start at sign-in is removed first, so a stopped application is never started again by the next sign-in
 ; (the [Registry] entry does the same; a value that is already gone is not an error).
 Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v StuartyDesktop /f"; Flags: runhidden; RunOnceId: "RemoveStartAtSignIn"
-; The server the application started may outlive it: stop both so the program can be removed. The workspace is not touched.
+; Stop the native desktop and its private bridge helper so the program can be removed. The workspace is not touched.
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden; RunOnceId: "StopDesktop"
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#ServerExe}"; Flags: runhidden; RunOnceId: "StopServer"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#BridgeExe}"; Flags: runhidden; RunOnceId: "StopBridge"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#FormerAppExe}"; Flags: runhidden; RunOnceId: "StopFormerDesktop"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM {#FormerServerExe}"; Flags: runhidden; RunOnceId: "StopFormerServer"
 
 [Code]
-// An upgrade or a reinstall replaces the program: stop the application and its server first, or Windows
+// An upgrade or a reinstall replaces the program: stop the application and its helper first, or Windows
 // keeps the files locked.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#ServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#BridgeExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#LegacyServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   // An installed Vukem Video Desktop and its server own the workspace until they stop.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#FormerAppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#FormerServerExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);

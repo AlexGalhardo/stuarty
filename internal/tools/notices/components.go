@@ -54,9 +54,7 @@ var buildTargets = [][2]string{
 }
 
 // goRoot is a Go module whose binary is shipped: the directory to run `go list`
-// in, the package to list, the targets it is built for and CGO_ENABLED. The
-// desktop shell is a nested module (ADR-0023) that links Wails v3, which needs
-// cgo on macOS and Linux; `go list` does not compile, so it needs no C compiler.
+// in, the package to list, the targets it is built for and CGO_ENABLED.
 type goRoot struct {
 	dir, pkg, cgo string
 	targets       [][2]string
@@ -64,7 +62,7 @@ type goRoot struct {
 
 var goRoots = []goRoot{
 	{dir: ".", pkg: "./web/cmd/app", cgo: "0", targets: buildTargets},
-	{dir: "desktop/shell/app", pkg: ".", cgo: "1", targets: desktopTargets},
+	{dir: ".", pkg: "./desktop/nativebridge/cmd/stuarty-nativebridge", cgo: "0", targets: desktopTargets},
 }
 
 // desktopTargets are the systems the desktop shell is built for.
