@@ -219,11 +219,11 @@ Each epic starts with its specification. `122` and `123` both change SDD-015 and
 
 ### 1.12 Standalone native desktop without a browser (author decision D-175)
 
-A 100% native **Rust + GPUI + `gpui-kit`** (`https://gpui-kit.com/`, Apache-2.0, GPU-accelerated across Windows/macOS/Linux) desktop executable (`desktop/native/`) calling `service.Service` in Go via `desktop/nativebridge/` (zero browser, zero WebView, zero mandatory localhost HTTP server) and linking `renderer/` natively without WASM overhead in preview. The web UI (`web/resources/`) stays in parallel for self-hosted Docker/VPS deployments over the same `core/` and `service.Service`, and the Wails v3 WebView shell is preserved on `legacy/wails-v3-webview`. Epic `127` stops at task 1 for author approval of ADR-0055 (superseding ADR-0041 and amending `AGENTS.md` rule 5) and the exact pinned Rust crates before any code is written.
+A 100% native **Rust + Slint** (native Windows, macOS and Linux) desktop executable (`desktop/native/`) calling `service.Service` in Go via `desktop/nativebridge/` (zero browser, zero WebView, zero mandatory localhost HTTP server) and linking `renderer/` natively without WASM overhead in preview. The web UI (`web/resources/`) stays in parallel for self-hosted Docker/VPS deployments over the same `core/` and `service.Service`, and the Wails v3 WebView shell is preserved on `legacy/wails-v3-webview`. The author approved Slint 1.19.1 for ADR-0055 and its scoped royalty-free licence exception on 2026-12-04.
 
 | Epic | Title | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust+GPUI shell | L | author approval of ADR-0055 (task 1 STOP) | TODO |
+| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust and Slint shell | L | ADR-0055 | IN PROGRESS (Codex, 2026-12-04) |
 | [128](128-native-desktop-projects-assets-and-writing.md) | Native desktop: Home, Projects, Asset Libraries, Brand Kit, Writing and History | L | 127 | TODO |
 | [129](129-native-desktop-media-playback-and-audio.md) | Native desktop: GPU frame presentation and native audio engine | L | 127 | TODO |
 | [130](130-native-desktop-video-editor.md) | Native desktop: Video Editor | XL | 128, 129 | TODO |

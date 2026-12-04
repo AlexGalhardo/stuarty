@@ -2,7 +2,7 @@
 
 ## Goal
 
-A creator can edit videos end-to-end inside the standalone Rust + GPUI desktop app — multi-track GPU timeline, live native preview with canvas handles, inspector, keyframes, speed ramps, color wheels, captions, transcript text-editing, history/checkpoints/revert and export — with full parity against the Go command core and zero browser.
+A creator can edit videos end-to-end inside the standalone Rust + Slint desktop app — multi-track GPU timeline, live native preview with canvas handles, inspector, keyframes, speed ramps, color wheels, captions, transcript text-editing, history/checkpoints/revert and export — with full parity against the Go command core and zero browser.
 
 ## Context and related decisions
 
@@ -31,12 +31,12 @@ A creator can edit videos end-to-end inside the standalone Rust + GPUI desktop a
 ## Technical design
 
 1. **Strict thin client.** Pointer gestures translate screen coordinates to command arguments and call `service.Service.Edit` over `desktop/nativebridge/`; the timeline and preview redraw exclusively from the returned revision and document snapshot.
-2. **Shared command palette and keymap.** Single GPUI action/keymap table in `desktop/native/src/editors/video/keymap.rs` matching the CapCut defaults of SDD-012 §18.7, with user rebinding saved in local preferences.
+2. **Shared command palette and keymap.** Single Slint action/keymap table in `desktop/native/src/editors/video/keymap.rs` matching the CapCut defaults of SDD-012 §18.7, with user rebinding saved in local preferences.
 3. **Live event sync.** Subscribes to `batch.committed` events over the bridge so edits performed by AI agents highlight live on the timeline and inspector.
 
 ## Tasks
 
-- [ ] 1. Document the GPUI Video Editor layout, gesture-to-command mapping and keymap in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
+- [ ] 1. Document the Slint Video Editor layout, gesture-to-command mapping and keymap in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
 - [ ] 2. Implement the preview viewport (backed by epic 129), transport bar, safe-area guide and canvas transform/crop handles. Verify: `cd desktop/native && cargo test editors::video::preview` passes.
 - [ ] 3. Implement the virtualized multi-track timeline (ruler, zoom, playhead, clips, waveforms, snap guides from `SnapPoints`, split, trim, ripple, keyframes, nested groups). Verify: `cd desktop/native && cargo test editors::video::timeline` passes.
 - [ ] 4. Implement the Inspector (all video/audio/caption/color/transition/tracking/speed controls), Transcript edit-by-text panel, History/Checkpoints/Revert sidebar, Command Palette and CapCut keymap. Verify: `cd desktop/native && cargo test editors::video::inspector editors::video::history` passes.
@@ -44,7 +44,7 @@ A creator can edit videos end-to-end inside the standalone Rust + GPUI desktop a
 
 ## Test strategy
 
-- GPUI headless tests (`#[gpui::test]`) driving keyboard-only edit flows (import, add to timeline, split, trim, nudge, add caption, undo, redo, checkpoint, revert, export) against a real `desktop/nativebridge/` workspace and verifying the exported MP4 with pinned LGPL FFmpeg.
+- Slint headless tests driving keyboard-only edit flows (import, add to timeline, split, trim, nudge, add caption, undo, redo, checkpoint, revert, export) against a real `desktop/nativebridge/` workspace and verifying the exported MP4 with pinned LGPL FFmpeg.
 
 ## Acceptance criteria
 
@@ -55,7 +55,7 @@ A creator can edit videos end-to-end inside the standalone Rust + GPUI desktop a
 
 ## Risks and mitigation
 
-- **120 fps timeline scrolling with hundreds of clips and waveforms.** Mitigation: GPU instanced quads/path batching in GPUI with viewport culling of visible tracks and time span.
+- **120 fps timeline scrolling with hundreds of clips and waveforms.** Mitigation: Slint viewport culling of visible tracks and the time span, with measured rendering and batching.
 - **STOP** if any video editor feature requires duplicating `core/` logic in Rust or bypassing `renderer/`.
 
 ## Size

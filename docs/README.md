@@ -99,6 +99,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0052 | a local account with a password opens the studio, and its key encrypts the user's content |
 | 0053 | the library files, the documents, the edit log and the asset notes are sealed too (amends 0052 and 0040) |
 | 0054 | the chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint (amends 0037 item 3; accepted; implemented by epic 107 except Gemini) |
+| 0055 | native desktop presentation in Slint over a private Go workspace bridge |
 
 ## Specifications (`sdds/`)
 
@@ -125,6 +126,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 022 | outbound webhooks: the record, the events and their metadata payload, signature, delivery and retries, the address rules | ADR-0032, ADR-0033 |
 | 023 | edit by text: the word-to-timeline mapping, deleting a word range, filler and repetition detection, the review before removal | ADR-0021, ADR-0031 |
 | 026 | audio documents and the Sound Editor: the document, the catalogue of audio operations, the effects and the render, loudness, export, storage | ADR-0038 |
+| 027 | Slint desktop shell, local account and Go workspace bridge | ADR-0055 |
 | 025 | screen recording: the state machine, the review, the helper protocol, the host, the file, recovery, the surfaces | ADR-0049, ADR-0051 |
 | 024 | the local AI helper: the catalogue and install of the face set, the helper protocol, face tracking and framing, vertical cut proposals | ADR-0050, ADR-0032 |
 | 018 | memory, skills and prompts: the files, front matter, review, the skill lint, import and export, the index and search | ADR-0040 |

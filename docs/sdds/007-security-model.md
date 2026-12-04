@@ -471,6 +471,20 @@ On their own computer a person can give a script or an agent a key of its own, w
 
 Tests: T-300 to T-309 (section 2).
 
+### 3.12 Native desktop workspace (ADR-0055)
+
+The first-party desktop window and the Go workspace helper communicate
+through private inherited pipes with bounded, typed messages. The helper
+derives the local person from account state. Opening the workspace uses
+the release guard in section 3.10 and the owner's process lock. The same
+account lock and sealed-field protections apply in both local UIs.
+
+The helper starts no HTTP listener, does not accept remote clients and
+has no network endpoint. Default egress remains forbidden by section 10.
+The privileged native pipe is never made available to an external agent
+or CLI process. See [SDD-027](027-native-desktop-ui.md) for the wire
+contract, account transitions and verification.
+
 ## 4. Network mode
 
 Network mode is any bind address that is not loopback, with `STUARTY_MODE=network`. A non-loopback address with `STUARTY_MODE=local` is a boot error (4.5). The local token is not accepted and the `token` file is not created.

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Every remaining studio surface — Screen Recording + native Teleprompter, Hosted Agent & Provider Chat dock + Scene Bar, Approvals & Rules, Publishing Calendar + Day View, Skills/Prompts/Memory, Connections (AI/Social/Drive/Figma/MCPs), Webhooks, Local Models, API Keys and Settings — works natively inside the standalone Rust + GPUI desktop app with zero browser.
+Every remaining studio surface — Screen Recording + native Teleprompter, Hosted Agent & Provider Chat dock + Scene Bar, Approvals & Rules, Publishing Calendar + Day View, Skills/Prompts/Memory, Connections (AI/Social/Drive/Figma/MCPs), Webhooks, Local Models, API Keys and Settings — works natively inside the standalone Rust + Slint desktop app with zero browser.
 
 ## Context and related decisions
 
@@ -11,7 +11,7 @@ Every remaining studio surface — Screen Recording + native Teleprompter, Hoste
 
 ## Scope
 
-- `desktop/native/src/screens/record/`: native Record studio backed by `service.Recording*` and `capture/` (format selector from epic 125, standalone polish, Attach/Move to Project from epic 126) plus native always-on-top GPUI Teleprompter window with `WDA_EXCLUDEFROMCAPTURE` on Windows.
+- `desktop/native/src/screens/record/`: native Record studio backed by `service.Recording*` and `capture/` (format selector from epic 125, standalone polish, Attach/Move to Project from epic 126) plus native always-on-top Slint Teleprompter window with `WDA_EXCLUDEFROMCAPTURE` on Windows.
 - `desktop/native/src/screens/chat/`: Chat dock and bottom Scene Bar (hosted ACP agents + provider chat sessions, permission Allow/Deny, skill & tool slots, untrusted text framing).
 - `desktop/native/src/screens/approvals/`: Unified inbox, Approvals queue, Auto-approval Rules (including epic 122 daily budget explanation) and Cost Ceilings.
 - `desktop/native/src/screens/publish/`: Publishing Calendar (month/week/day view, double-click day, recurring slots, notes, quiet days, `.ics`), publication editor and AI disclosure.
@@ -31,8 +31,8 @@ Every remaining studio surface — Screen Recording + native Teleprompter, Hoste
 ## Technical design
 
 1. **Zero-egress OAuth handling.** Normal desktop usage binds zero HTTP ports. Only during an explicit user-initiated OAuth flow (YouTube, Meta, X, TikTok, Drive, Figma, OpenRouter/ChatGPT), an ephemeral loopback callback listener opens on `127.0.0.1:0` for that flow only and closes immediately on callback, cancel or timeout, opening the user's system browser solely for the provider's consent URL (ADR-0032, ADR-0035).
-2. **Native Teleprompter exclusion.** The teleprompter opens as a second GPUI OS window with always-on-top and `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` on Windows so screen captures exclude it cleanly.
-3. **Untrusted text everywhere.** External MCP tool descriptions, agent outputs, social comments and filenames render strictly as plain GPUI text with explicit untrusted markers; credentials never appear in logs, state dumps or UI readbacks.
+2. **Native Teleprompter exclusion.** The teleprompter opens as a second Slint OS window with always-on-top and `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` on Windows so screen captures exclude it cleanly.
+3. **Untrusted text everywhere.** External MCP tool descriptions, agent outputs, social comments and filenames render strictly as plain Slint text with explicit untrusted markers; credentials never appear in logs, state dumps or UI readbacks.
 
 ## Tasks
 
@@ -44,7 +44,7 @@ Every remaining studio surface — Screen Recording + native Teleprompter, Hoste
 
 ## Test strategy
 
-- GPUI headless tests against real `desktop/nativebridge/` with fake providers/connectors/capture helper/download server on loopback; zero real accounts or paid calls.
+- Slint headless tests against real `desktop/nativebridge/` with fake providers/connectors/capture helper/download server on loopback; zero real accounts or paid calls.
 - Security tests proving zero downloads before Local Models consent, ephemeral OAuth callback listener closes immediately and accepts only matching state/PKCE, no credential returned, and approvals never bypassed.
 
 ## Acceptance criteria

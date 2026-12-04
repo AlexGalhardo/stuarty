@@ -2,7 +2,7 @@
 
 ## Goal
 
-A creator can design thumbnails/graphics in the native Rust + GPUI Image Editor (with Canva/Photoshop parity and direct `renderer/` GPU preview) and edit/master audio in the native Sound Editor (GPU waveforms/spectrograms, mastering FX rack, EQ curve and live native microphone punch-in) completely inside the standalone desktop binary with zero browser.
+A creator can design thumbnails/graphics in the native Rust + Slint Image Editor (with Canva/Photoshop parity and direct `renderer/` GPU preview) and edit/master audio in the native Sound Editor (GPU waveforms/spectrograms, mastering FX rack, EQ curve and live native microphone punch-in) completely inside the standalone desktop binary with zero browser.
 
 ## Context and related decisions
 
@@ -31,13 +31,13 @@ A creator can design thumbnails/graphics in the native Rust + GPUI Image Editor 
 
 ## Technical design
 
-1. **Image canvas parity.** Image plans from Go `core/` render directly through the native Rust `renderer/` crate and upload to GPUI GPU textures, guaranteeing byte-identical preview and export (`skills/renderer-parity/`).
+1. **Image canvas parity.** Image plans from Go `core/` render directly through the native Rust `renderer/` crate and upload to Slint image surfaces, guaranteeing byte-identical preview and export (`skills/renderer-parity/`).
 2. **Sound preview fidelity.** Sound playback plays the exact `SoundPreview` WAV/PCM buffer rendered by `engine/`, swapping cleanly at the playhead after an edit while showing "Updating preview".
 3. **Standalone parity.** Both editors open directly on local files without a project and offer Save as Project / Attach to Project.
 
 ## Tasks
 
-- [ ] 1. Specify the GPUI Image Editor and Sound Editor panels, tools and gestures in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
+- [ ] 1. Specify the Slint Image Editor and Sound Editor panels, tools and gestures in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
 - [ ] 2. Implement the native Image Editor canvas (direct `renderer/`), layer panel, transform/smart guides, Magic Resize, gradients, curved text, vector frames, masks, brush/stamp and LUT/adjustments inspector. Verify: `cd desktop/native && cargo test editors::image` passes.
 - [ ] 3. Implement Image Editor AI retouching dialog (with approval/estimate strip), history/checkpoints/revert and export. Verify: `cd desktop/native && cargo test editors::image::model editors::image::export` passes.
 - [ ] 4. Implement the native Sound Editor timeline (waveforms, spectrograms, trim/fade, markers), inspector, mastering FX rack, EQ curve and loudness meters over `SoundAnalyze` and `SoundPreview`. Verify: `cd desktop/native && cargo test editors::sound` passes.
@@ -45,7 +45,7 @@ A creator can design thumbnails/graphics in the native Rust + GPUI Image Editor 
 
 ## Test strategy
 
-- GPUI headless tests covering image creation, Magic Resize, brush mask, spot heal, undo/redo, export PNG (verified byte-identical against `engine/export`), and sound import, trim, EQ band set, normalize, fake-mic punch-in recording (verifying mic release on close) and WAV/MP3 export with pinned FFmpeg.
+- Slint headless tests covering image creation, Magic Resize, brush mask, spot heal, undo/redo, export PNG (verified byte-identical against `engine/export`), and sound import, trim, EQ band set, normalize, fake-mic punch-in recording (verifying mic release on close) and WAV/MP3 export with pinned FFmpeg.
 
 ## Acceptance criteria
 
@@ -56,7 +56,7 @@ A creator can design thumbnails/graphics in the native Rust + GPUI Image Editor 
 
 ## Risks and mitigation
 
-- **Brush stroke and EQ drag responsiveness.** Mitigation: draw live stroke preview overlay in GPUI and commit normalized points on pointer up (same contract as SDD-012 §24.16).
+- **Brush stroke and EQ drag responsiveness.** Mitigation: draw live stroke preview overlay in Slint and commit normalized points on pointer up (same contract as SDD-012 §24.16).
 - **STOP** if any operation requires mixing audio or computing pixels outside `renderer/`.
 
 ## Size
