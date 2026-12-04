@@ -1,8 +1,122 @@
 export enum Screen { starting, unavailable, create, key-saved, login, recover, switch-workspace, unlocked }
-export enum Route { home, settings }
+
+export enum Route {
+    home,
+    projects,
+    project-detail,
+    briefing,
+    assets-video,
+    assets-image,
+    assets-sound,
+    brand-kit,
+    writing,
+    history,
+    settings,
+}
+
+export struct ProjectSummary {
+    id: string,
+    name: string,
+    kind: string,
+    state: string,
+    description: string,
+    step-summary: string,
+    next-step: string,
+    updated-at: string,
+}
+
+export struct WorkflowStepView {
+    id: string,
+    label: string,
+    state: string,
+    optional: bool,
+    target: string,
+}
+
+export struct ProjectItemView {
+    id: string,
+    kind: string,
+    title: string,
+    text-kind: string,
+    state: string,
+    updated-at: string,
+}
+
+export struct BriefQuestionView {
+    id: string,
+    heading: string,
+    prompt: string,
+    kind: string,
+    required: bool,
+    options-hint: string,
+    answer: string,
+}
+
+export struct AssetItemView {
+    hash: string,
+    name: string,
+    kind: string,
+    sound-kind: string,
+    size-text: string,
+    origin: string,
+    tags: string,
+    reusable: bool,
+    allocations-count: int,
+    library-only: bool,
+}
+
+export struct AllocationView {
+    project-id: string,
+    project-name: string,
+    target-kind: string,
+    target-title: string,
+}
+
+export struct BrandColorView {
+    name: string,
+    hex: string,
+}
+
+export struct TextDocView {
+    id: string,
+    project-id: string,
+    project-name: string,
+    title: string,
+    text-kind: string,
+    words: int,
+    reading-minutes: int,
+    revision: int,
+    updated-at: string,
+}
+
+export struct TextRevisionView {
+    revision: int,
+    actor: string,
+    source: string,
+    created-at: string,
+}
+
+export struct ActivityRowView {
+    id: string,
+    at: string,
+    actor-label: string,
+    actor-kind: string,
+    domain: string,
+    action: string,
+    project-name: string,
+    subject-kind: string,
+}
 
 export struct Texts {
     home: string,
+    projects: string,
+    briefing: string,
+    video-assets: string,
+    image-assets: string,
+    sound-assets: string,
+    brand-kit: string,
+    writing: string,
+    history: string,
     settings: string,
     back: string,
     local-mode: string,
@@ -57,4 +171,31 @@ export struct Texts {
     recovery-example: string,
     recovery-help: string,
     signed-in: string,
+    // Studio screens (epic 128)
+    create-project: string,
+    search-placeholder: string,
+    save: string,
+    refresh: string,
+    import-files: string,
+    rename: string,
+    reveal-in-folder: string,
+    unlink: string,
+    trash: string,
+    restore: string,
+    open: string,
+    skip-step: string,
+    restore-step: string,
+    copy-to-library-title: string,
+    copy-to-library-body: string,
+    keep-in-library: string,
+    project-only: string,
+    allocations: string,
+    no-assets: string,
+    no-texts: string,
+    no-history: string,
+    new-text: string,
+    revisions: string,
+    revert: string,
+    request-ai-draft: string,
+    untrusted-badge: string,
 }

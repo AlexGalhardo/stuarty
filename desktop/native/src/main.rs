@@ -8,20 +8,23 @@ use std::{
     time::Duration,
 };
 
-use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, ModelRc, Timer, TimerMode};
 
 mod bridge;
 mod i18n;
+mod json;
+mod screens;
 
 slint::include_modules!();
 
-struct Request {
-    operation: &'static str,
-    fields: Vec<String>,
+pub struct Request {
+    pub operation: &'static str,
+    pub fields: Vec<String>,
 }
 
 fn start_worker(app: slint::Weak<AppWindow>) -> (Sender<Request>, thread::JoinHandle<()>) {
     let (sender, receiver) = mpsc::channel::<Request>();
+    let worker_sender = sender.clone();
     let worker = thread::spawn(move || {
         let mut bridge: Option<bridge::Bridge> = None;
         for request in receiver {
@@ -41,8 +44,20 @@ fn start_worker(app: slint::Weak<AppWindow>) -> (Sender<Request>, thread::JoinHa
                     vec!["error".into(), "E_NATIVE_BRIDGE".into()]
                 }
             };
+            let send_clone = worker_sender.clone();
+            let method = (request.operation == "call")
+                .then(|| request.fields.first().cloned())
+                .flatten();
             if app
-                .upgrade_in_event_loop(move |app| apply_reply(&app, request.operation, &reply))
+                .upgrade_in_event_loop(move |app| {
+                    apply_reply(
+                        &app,
+                        &send_clone,
+                        request.operation,
+                        method.as_deref(),
+                        &reply,
+                    )
+                })
                 .is_err()
             {
                 return;
@@ -52,7 +67,12 @@ fn start_worker(app: slint::Weak<AppWindow>) -> (Sender<Request>, thread::JoinHa
     (sender, worker)
 }
 
-fn set_request(app: &AppWindow, sender: &Sender<Request>, op: &'static str, fields: Vec<String>) {
+pub fn set_request(
+    app: &AppWindow,
+    sender: &Sender<Request>,
+    op: &'static str,
+    fields: Vec<String>,
+) {
     if app.get_busy() {
         return;
     }
@@ -60,6 +80,7 @@ fn set_request(app: &AppWindow, sender: &Sender<Request>, op: &'static str, fiel
     if !matches!(op, "status" | "activity" | "home") {
         app.set_error_message("".into());
     }
+    let method = (op == "call").then(|| fields.first().cloned()).flatten();
     if sender
         .send(Request {
             operation: op,
@@ -68,13 +89,35 @@ fn set_request(app: &AppWindow, sender: &Sender<Request>, op: &'static str, fiel
         .is_err()
     {
         app.set_busy(false);
-        apply_reply(app, op, &["error".into(), "E_NATIVE_BRIDGE".into()]);
+        apply_reply(
+            app,
+            sender,
+            op,
+            method.as_deref(),
+            &["error".into(), "E_NATIVE_BRIDGE".into()],
+        );
     }
 }
 
-fn apply_reply(app: &AppWindow, op: &str, reply: &[String]) {
+fn apply_reply(
+    app: &AppWindow,
+    sender: &Sender<Request>,
+    op: &str,
+    method: Option<&str>,
+    reply: &[String],
+) {
     app.set_busy(false);
     match reply {
+        [status, payload] if status == "ok" && op == "call" => {
+            if let Some(m) = method {
+                match json::parse(payload) {
+                    Ok(value) => screens::apply_rpc_reply(app, sender, m, &value),
+                    Err(_) => app.set_error_message(
+                        i18n::error(app.get_portuguese(), op, "E_NATIVE_BRIDGE", &[]).into(),
+                    ),
+                }
+            }
+        }
         [status, key, former, user] if status == "ok" && op == "create" => {
             app.set_recovery_value(key.into());
             app.set_identity(user.into());
@@ -86,8 +129,7 @@ fn apply_reply(app: &AppWindow, op: &str, reply: &[String]) {
             app.set_screen(Screen::KeySaved);
         }
         [status, projects @ ..] if status == "ok" && op == "home" => {
-            let names: Vec<SharedString> = projects.iter().map(SharedString::from).collect();
-            app.set_recent(ModelRc::new(VecModel::from(names)));
+            screens::home::apply_recent(app, projects);
         }
         [status, state, user, path, revision] if status == "ok" => {
             if op == "open" {
@@ -139,10 +181,11 @@ fn clear_workspace_view(app: &AppWindow) {
     app.set_recent(ModelRc::default());
     app.set_recovery_value("".into());
     app.set_former_copy("".into());
+    screens::clear_all(app);
     app.invoke_reset_history();
 }
 
-fn wire_navigation(app: &AppWindow, sender: &Sender<Request>) {
+pub fn wire_navigation(app: &AppWindow, sender: &Sender<Request>) {
     let history = Rc::new(RefCell::new(Vec::new()));
     let remembered = Rc::clone(&history);
     let weak = app.as_weak();
@@ -154,9 +197,7 @@ fn wire_navigation(app: &AppWindow, sender: &Sender<Request>) {
                 app.set_can_go_back(true);
                 app.set_route(route);
             }
-            if route == Route::Home {
-                set_request(&app, &send, "home", vec![]);
-            }
+            screens::load_for_route(&app, &send, route);
         }
     });
     let remembered = Rc::clone(&history);
@@ -168,9 +209,7 @@ fn wire_navigation(app: &AppWindow, sender: &Sender<Request>) {
             if let Some(route) = previous.pop() {
                 app.set_route(route);
                 app.set_can_go_back(!previous.is_empty());
-                if route == Route::Home {
-                    set_request(&app, &send, "home", vec![]);
-                }
+                screens::load_for_route(&app, &send, route);
             }
         }
     });
@@ -270,6 +309,7 @@ fn main() -> Result<(), slint::PlatformError> {
     wire_navigation(&app, &sender);
     wire_account(&app, &sender);
     wire_preferences(&app);
+    screens::wire_all(&app, &sender);
 
     let weak = app.as_weak();
     let send = sender.clone();
@@ -347,11 +387,19 @@ mod tests {
         wire_navigation(&app, &sender);
         app.set_screen(Screen::Unlocked);
         app.invoke_navigate(Route::Settings);
-        apply_reply(&app, "home", &["ok".into(), "Private project".into()]);
+        apply_reply(
+            &app,
+            &sender,
+            "home",
+            None,
+            &["ok".into(), "Private project".into()],
+        );
         assert!(app.get_can_go_back());
         apply_reply(
             &app,
+            &sender,
             "lock",
+            None,
             &[
                 "ok".into(),
                 "locked".into(),
@@ -376,7 +424,9 @@ mod tests {
         app.set_project_revision("1".into());
         apply_reply(
             &app,
+            &sender,
             "status",
+            None,
             &[
                 "ok".into(),
                 "unlocked".into(),
@@ -396,7 +446,9 @@ mod tests {
         wire_account(&app, &sender);
         apply_reply(
             &app,
+            &sender,
             "create",
+            None,
             &["ok".into(), "ACCOUNT-KEY".into(), "".into(), "maker".into()],
         );
         assert_eq!(app.get_screen(), Screen::KeySaved);

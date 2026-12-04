@@ -25,7 +25,11 @@ const protocolVersion = "1"
 type session struct {
 	getenv          func(string) string
 	owner           *owner.Owner
+	workCancel      context.CancelFunc
+	workDone        <-chan struct{}
 	projectRevision *atomic.Uint64
+	revealFn        func(path string) error
+	pickFilesFn     func(title, filter string, multi bool) ([]string, error)
 }
 
 // Serve handles one desktop session using exclusively the supplied pipes. EOF
@@ -80,6 +84,10 @@ func (s *session) request(ctx context.Context, fields []string) []string {
 	case "create", "login", "recover":
 		if len(args) == map[string]int{"create": 4, "login": 2, "recover": 3}[op] {
 			return s.authenticate(ctx, op, args)
+		}
+	case "call":
+		if len(args) == 2 {
+			return s.call(ctx, args[0], args[1])
 		}
 	}
 	return []string{"error", command.CodeValidation}
@@ -184,7 +192,8 @@ func (s *session) open(ctx context.Context, path string) error {
 		Log:      slog.New(slog.DiscardHandler),
 		OnEvent: func(event service.Event) {
 			switch event.Type {
-			case "project.updated", "batch.committed":
+			case "project.updated", "batch.committed", "asset.updated", "image.updated",
+				"job.updated", "approval.requested", "approval.decided", "publication.updated":
 				projects.Add(1)
 			}
 		},
@@ -195,7 +204,15 @@ func (s *session) open(ctx context.Context, path string) error {
 	if err := s.close(); err != nil {
 		return errors.Join(err, o.Close())
 	}
+	workCtx, workCancel := context.WithCancel(context.WithoutCancel(ctx))
+	workDone := make(chan struct{})
+	go func() {
+		defer close(workDone)
+		_ = o.Work(workCtx)
+	}()
 	s.owner = o
+	s.workCancel = workCancel
+	s.workDone = workDone
 	s.projectRevision = projects
 	return nil
 }
@@ -203,6 +220,14 @@ func (s *session) open(ctx context.Context, path string) error {
 func (s *session) close() error {
 	if s.owner == nil {
 		return nil
+	}
+	if s.workCancel != nil {
+		s.workCancel()
+		s.workCancel = nil
+	}
+	if s.workDone != nil {
+		<-s.workDone
+		s.workDone = nil
 	}
 	o := s.owner
 	s.owner = nil

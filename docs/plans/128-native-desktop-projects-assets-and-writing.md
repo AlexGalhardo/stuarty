@@ -33,11 +33,11 @@ A creator using the standalone Rust + Slint desktop app can manage projects, run
 
 ## Tasks
 
-- [ ] 1. Specify screen layouts, shortcuts and native file-drop/picker flows in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
-- [ ] 2. Implement Home dashboard, Projects list/detail, clickable workflow trail and guided Briefing screen. Verify: `cd desktop/native && cargo test home && cargo test projects` passes.
-- [ ] 3. Implement Video, Image and Sound Asset Libraries with native file picker, drag-and-drop, copy-to-library modal, allocation details, reveal-in-folder and Brand Kit screen. Verify: `cd desktop/native && cargo test assets && cargo test brandkit` passes.
-- [ ] 4. Implement Writing screens (scripts, copy, captions, blog posts) and Global + Per-Project History screens. Verify: `cd desktop/native && cargo test writing && cargo test history` passes.
-- [ ] 5. Run full Rust gate (`fmt`, `clippy`, `test`, `deny`), Go bridge tests and repository linters. Verify: every command of acceptance criterion 4 exits 0.
+- [x] 1. Specify screen layouts, shortcuts and native file-drop/picker flows in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
+- [x] 2. Implement Home dashboard, Projects list/detail, clickable workflow trail and guided Briefing screen. Verify: `cd desktop/native && cargo test home && cargo test projects` passes.
+- [x] 3. Implement Video, Image and Sound Asset Libraries with native file picker, drag-and-drop, copy-to-library modal, allocation details, reveal-in-folder and Brand Kit screen. Verify: `cd desktop/native && cargo test assets && cargo test brandkit` passes.
+- [x] 4. Implement Writing screens (scripts, copy, captions, blog posts) and Global + Per-Project History screens. Verify: `cd desktop/native && cargo test writing && cargo test history` passes.
+- [x] 5. Run full Rust gate (`fmt`, `clippy`, `test`, `deny`), Go bridge tests and repository linters. Verify: every command of acceptance criterion 4 exits 0.
 
 ## Test strategy
 

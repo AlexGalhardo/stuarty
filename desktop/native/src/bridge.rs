@@ -4,7 +4,7 @@ use std::{
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
 
-const MAX_FRAME: usize = 1 << 20;
+const MAX_FRAME: usize = 4 << 20;
 const MAX_FIELDS: usize = 64;
 
 pub struct Bridge {
@@ -54,6 +54,23 @@ impl Bridge {
         let input = self.input.as_mut().expect("child still in use");
         write_frame(input, fields)?;
         read_frame(&mut self.output)
+    }
+
+    #[cfg(test)]
+    pub fn call_json(
+        &mut self,
+        method: &str,
+        payload: &crate::json::Value,
+    ) -> Result<crate::json::Value, String> {
+        let body = payload.to_json_string();
+        let reply = self
+            .request(&["call", method, &body])
+            .map_err(|_| "E_NATIVE_BRIDGE".to_owned())?;
+        match reply.as_slice() {
+            [status, json_text] if status == "ok" => crate::json::parse(json_text),
+            [status, code, ..] if status == "error" => Err(code.clone()),
+            _ => Err("E_NATIVE_BRIDGE".to_owned()),
+        }
     }
 }
 
@@ -147,5 +164,57 @@ mod tests {
     fn bridge_rejects_invalid_lengths_before_allocating() {
         assert!(super::read_frame(&[0x7f, 0xff, 0xff, 0xff][..]).is_err());
         assert!(super::read_frame(&[0, 0, 0, 4, 0, 0, 0, 1][..]).is_err());
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn bridge_call_json_enforces_lock_and_lists_projects() {
+        let dir = std::env::temp_dir().join(format!("stuarty-bridge-test-{}", std::process::id()));
+        let ws = dir.join("studio");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut cmd = std::process::Command::new(super::helper_from_build());
+        cmd.stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .env("STUARTY_HOME", &ws)
+            .env("STUARTY_MASTER_KEY_FILE", dir.join("master.key"))
+            .env("STUARTY_MIN_FREE_BYTES", "1");
+        let mut child = cmd.spawn().unwrap();
+        let output = child.stdout.take().unwrap();
+        let input = child.stdin.take().unwrap();
+        let mut bridge = super::Bridge {
+            child,
+            input: Some(input),
+            output,
+        };
+        assert_eq!(bridge.request(&["hello", "1"]).unwrap(), ["ok", "1"]);
+        assert_eq!(bridge.request(&["open", ""]).unwrap()[0], "ok");
+        assert_eq!(
+            bridge
+                .call_json("project.list", &crate::json::Value::object(vec![]))
+                .unwrap_err(),
+            "E_LOCKED"
+        );
+        let created = bridge
+            .request(&[
+                "create",
+                "stuart",
+                "stuart@example.com",
+                "Correct-Horse-9",
+                "Correct-Horse-9",
+            ])
+            .unwrap();
+        assert_eq!(created[0], "ok");
+        let login = bridge
+            .request(&["login", "stuart", "Correct-Horse-9"])
+            .unwrap();
+        assert_eq!(login[1], "unlocked");
+        let list = bridge
+            .call_json("project.list", &crate::json::Value::object(vec![]))
+            .unwrap();
+        assert!(list.get("projects").is_some());
+        drop(bridge);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

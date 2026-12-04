@@ -1,0 +1,288 @@
+import { Button, ComboBox, LineEdit, TextEdit } from "std-widgets.slint";
+import { Action, Copy, Heading } from "components.slint";
+import { Theme } from "theme.slint";
+import { BriefQuestionView, ProjectItemView, ProjectSummary, Texts, WorkflowStepView } from "types.slint";
+
+export component ProjectsPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <[ProjectSummary]> projects;
+    in-out property <string> search-query;
+    callback search-changed(string);
+    callback refresh();
+    callback open-project(string);
+    callback create-project(string, string, string, string);
+    callback trash-project(string);
+
+    private property <string> new-name;
+    private property <string> new-description;
+    private property <string> new-kind: "video";
+    private property <string> new-goal;
+
+    spacing: 14px;
+    alignment: start;
+
+    HorizontalLayout {
+        spacing: 10px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: root.texts.search-placeholder;
+            text <=> root.search-query;
+            edited(text) => { root.search-changed(text); }
+        }
+        Button { text: root.texts.refresh; enabled: !root.busy; clicked => { root.refresh(); } }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: root.texts.create-project; font-size: 18px; }
+            HorizontalLayout {
+                spacing: 10px;
+                LineEdit {
+                    horizontal-stretch: 2;
+                    placeholder-text: "Project name";
+                    text <=> root.new-name;
+                    enabled: !root.busy;
+                }
+                ComboBox {
+                    horizontal-stretch: 1;
+                    model: ["video", "short", "commercial", "long", "text", "image"];
+                    current-value <=> root.new-kind;
+                    enabled: !root.busy;
+                }
+            }
+            LineEdit {
+                placeholder-text: "Description (what you are creating and who it serves)";
+                text <=> root.new-description;
+                enabled: !root.busy;
+            }
+            LineEdit {
+                placeholder-text: "Specific goal (what success looks like)";
+                text <=> root.new-goal;
+                enabled: !root.busy;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Action {
+                    text: root.texts.create-project;
+                    primary: true;
+                    enabled: !root.busy && root.new-name != "";
+                    clicked => {
+                        root.create-project(root.new-name, root.new-description, root.new-kind, root.new-goal);
+                        root.new-name = "";
+                        root.new-description = "";
+                        root.new-goal = "";
+                    }
+                }
+            }
+        }
+    }
+
+    if root.projects.length == 0: Copy { text: root.texts.no-projects; }
+
+    for project in root.projects: Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        TouchArea {
+            double-clicked => { root.open-project(project.id); }
+        }
+        VerticalLayout {
+            padding: 14px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: project.name;
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                Copy { text: project.kind + " · " + project.step-summary; vertical-alignment: center; }
+                Button { text: root.texts.open; enabled: !root.busy; clicked => { root.open-project(project.id); } }
+                Button { text: root.texts.trash; enabled: !root.busy; clicked => { root.trash-project(project.id); } }
+            }
+            if project.description != "": Copy { text: project.description; }
+        }
+    }
+}
+
+export component ProjectDetailPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <ProjectSummary> project;
+    in property <[WorkflowStepView]> steps;
+    in property <[ProjectItemView]> items;
+    callback open-step(string);
+    callback toggle-step-skip(string, bool);
+    callback open-briefing();
+    callback open-writing();
+    callback open-history();
+
+    spacing: 14px;
+    alignment: start;
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Heading { text: root.project.name; font-size: 22px; }
+            Copy { text: root.project.kind + " · " + root.project.state; }
+            if root.project.description != "": Copy { text: root.project.description; color: Theme.text; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Action { text: root.texts.briefing; primary: true; clicked => { root.open-briefing(); } }
+                Button { text: root.texts.writing; clicked => { root.open-writing(); } }
+                Button { text: root.texts.history; clicked => { root.open-history(); } }
+            }
+        }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Heading { text: "Workflow"; font-size: 18px; }
+            for step in root.steps: Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: step.state == "done" ? Theme.success : Theme.border;
+                background: Theme.raised;
+                TouchArea {
+                    double-clicked => { root.open-step(step.target); }
+                }
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 10px;
+                    Text {
+                        text: step.label;
+                        color: Theme.text;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    Copy { text: step.state; vertical-alignment: center; }
+                    Button { text: root.texts.open; clicked => { root.open-step(step.target); } }
+                    if step.optional: Button {
+                        text: step.state == "skipped" ? root.texts.restore-step : root.texts.skip-step;
+                        enabled: !root.busy;
+                        clicked => { root.toggle-step-skip(step.id, step.state == "skipped"); }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+            Heading { text: "Items"; font-size: 18px; }
+            for item in root.items: HorizontalLayout {
+                spacing: 10px;
+                Text { text: item.title; color: Theme.text; horizontal-stretch: 1; }
+                Copy { text: item.kind + (item.text-kind != "" ? " / " + item.text-kind : ""); }
+            }
+        }
+    }
+}
+
+export component BriefingPanel inherits VerticalLayout {
+    in property <Texts> texts;
+    in property <bool> busy;
+    in property <string> project-name;
+    in property <string> production-kind;
+    in property <[BriefQuestionView]> questions;
+    in-out property <string> free-brief;
+    callback update-answer(int, string);
+    callback submit-guided();
+    callback save-free-brief(string);
+
+    spacing: 14px;
+    alignment: start;
+
+    Copy { text: root.project-name + " · " + root.production-kind; }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: root.texts.briefing; font-size: 18px; }
+            for q[idx] in root.questions: VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: q.heading + (q.required ? " *" : "");
+                    color: Theme.text;
+                    font-weight: 600;
+                }
+                Copy { text: q.prompt; font-size: 12px; }
+                LineEdit {
+                    text: q.answer;
+                    placeholder-text: q.options-hint;
+                    enabled: !root.busy;
+                    edited(text) => { root.update-answer(idx, text); }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Action {
+                    text: root.texts.save;
+                    primary: true;
+                    enabled: !root.busy && root.questions.length > 0;
+                    clicked => { root.submit-guided(); }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.surface;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            Heading { text: "Brief (Markdown)"; font-size: 18px; }
+            TextEdit {
+                min-height: 120px;
+                text <=> root.free-brief;
+                enabled: !root.busy;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: root.texts.save;
+                    enabled: !root.busy;
+                    clicked => { root.save-free-brief(root.free-brief); }
+                }
+            }
+        }
+    }
+}

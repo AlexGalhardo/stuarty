@@ -223,8 +223,8 @@ A 100% native **Rust + Slint** (native Windows, macOS and Linux) desktop executa
 
 | Epic | Title | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust and Slint shell | L | ADR-0055 | IN PROGRESS (Codex, 2026-12-04) |
-| [128](128-native-desktop-projects-assets-and-writing.md) | Native desktop: Home, Projects, Asset Libraries, Brand Kit, Writing and History | L | 127 | TODO |
+| [127](127-native-desktop-adr-and-shell.md) | Native standalone desktop: ADR-0055, specification and Rust and Slint shell | L | ADR-0055 | DONE (2026-12-04, `5d6964f31`..`8d6730e7e`; macOS/Linux pending hardware) |
+| [128](128-native-desktop-projects-assets-and-writing.md) | Native desktop: Home, Projects, Asset Libraries, Brand Kit, Writing and History | L | 127 | DONE (2026-12-04; macOS/Linux pending hardware) |
 | [129](129-native-desktop-media-playback-and-audio.md) | Native desktop: GPU frame presentation and native audio engine | L | 127 | TODO |
 | [130](130-native-desktop-video-editor.md) | Native desktop: Video Editor | XL | 128, 129 | TODO |
 | [131](131-native-desktop-image-and-sound-editors.md) | Native desktop: Image Editor and Sound Editor | XL | 128, 129 | TODO |

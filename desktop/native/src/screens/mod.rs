@@ -1,0 +1,75 @@
+pub mod assets;
+pub mod brandkit;
+pub mod history;
+pub mod home;
+pub mod projects;
+pub mod writing;
+
+use std::sync::mpsc::Sender;
+
+use crate::{AppWindow, Request, Route, json::Value};
+
+pub fn send_rpc(app: &AppWindow, sender: &Sender<Request>, method: &str, payload: Value) {
+    crate::set_request(
+        app,
+        sender,
+        "call",
+        vec![method.to_owned(), payload.to_json_string()],
+    );
+}
+
+pub fn wire_all(app: &AppWindow, sender: &Sender<Request>) {
+    projects::wire(app, sender);
+    assets::wire(app, sender);
+    brandkit::wire(app, sender);
+    writing::wire(app, sender);
+    history::wire(app, sender);
+}
+
+pub fn clear_all(app: &AppWindow) {
+    projects::clear(app);
+    assets::clear(app);
+    brandkit::clear(app);
+    writing::clear(app);
+    history::clear(app);
+}
+
+pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
+    match route {
+        Route::Home => home::load(app, sender),
+        Route::Projects => projects::load_list(app, sender, ""),
+        Route::ProjectDetail => {
+            let id = app.get_active_project().id.to_string();
+            if !id.is_empty() {
+                projects::load_detail(app, sender, &id);
+            }
+        }
+        Route::Briefing => {
+            let id = app.get_active_project().id.to_string();
+            projects::load_briefing(app, sender, &id);
+        }
+        Route::AssetsVideo => assets::load_section(app, sender, "video", ""),
+        Route::AssetsImage => assets::load_section(app, sender, "visual", ""),
+        Route::AssetsSound => assets::load_section(app, sender, "audio", ""),
+        Route::BrandKit => brandkit::load(app, sender),
+        Route::Writing => writing::load_list(app, sender, ""),
+        Route::History => history::load(app, sender, "", "all", "all", ""),
+        Route::Settings => {}
+    }
+}
+
+pub fn apply_rpc_reply(app: &AppWindow, sender: &Sender<Request>, method: &str, body: &Value) {
+    if projects::apply(app, sender, method, body) {
+        return;
+    }
+    if assets::apply(app, sender, method, body) {
+        return;
+    }
+    if brandkit::apply(app, method, body) {
+        return;
+    }
+    if writing::apply(app, sender, method, body) {
+        return;
+    }
+    history::apply(app, method, body);
+}

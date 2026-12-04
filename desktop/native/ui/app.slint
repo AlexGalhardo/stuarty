@@ -1,18 +1,53 @@
 import { Button, Palette, ScrollView, Spinner } from "std-widgets.slint";
 import "../../../renderer/fonts/Inter-Variable.ttf";
 import { AccountPanel } from "account.slint";
+import { AssetLibraryPanel } from "assets.slint";
+import { BrandKitPanel } from "brandkit.slint";
 import { AboutPanel, Action, Copy, ErrorBanner, Heading } from "components.slint";
+import { HistoryPanel } from "history.slint";
+import { BriefingPanel, ProjectDetailPanel, ProjectsPanel } from "projects.slint";
 import { Theme } from "theme.slint";
-import { Route, Screen, Texts } from "types.slint";
-export { Theme, Route, Screen, Texts }
+import {
+    ActivityRowView,
+    AllocationView,
+    AssetItemView,
+    BrandColorView,
+    BriefQuestionView,
+    ProjectItemView,
+    ProjectSummary,
+    Route,
+    Screen,
+    TextDocView,
+    TextRevisionView,
+    Texts,
+    WorkflowStepView,
+} from "types.slint";
+import { WritingPanel } from "writing.slint";
+
+export {
+    ActivityRowView,
+    AllocationView,
+    AssetItemView,
+    BrandColorView,
+    BriefQuestionView,
+    ProjectItemView,
+    ProjectSummary,
+    Route,
+    Screen,
+    TextDocView,
+    TextRevisionView,
+    Texts,
+    Theme,
+    WorkflowStepView,
+}
 
 export component AppWindow inherits Window {
     title: "Stuarty";
     default-font-family: "Inter";
-    preferred-width: 1080px;
-    preferred-height: 740px;
-    min-width: 690px;
-    min-height: 570px;
+    preferred-width: 1180px;
+    preferred-height: 780px;
+    min-width: 760px;
+    min-height: 600px;
     background: Theme.canvas;
 
     in property <Texts> texts;
@@ -29,6 +64,47 @@ export component AppWindow inherits Window {
     in property <string> recovery-value;
     in property <string> former-copy;
     in property <[string]> recent;
+
+    // Projects & Briefing state (epic 128)
+    in property <[ProjectSummary]> projects;
+    in-out property <string> project-search;
+    in property <ProjectSummary> active-project;
+    in property <[WorkflowStepView]> active-steps;
+    in property <[ProjectItemView]> active-items;
+    in property <string> briefing-kind;
+    in property <[BriefQuestionView]> briefing-questions;
+    in-out property <string> free-brief;
+
+    // Asset library state (epic 128)
+    in property <string> asset-summary;
+    in property <[AssetItemView]> assets;
+    in property <string> selected-asset-hash;
+    in property <string> selected-asset-name;
+    in property <[AllocationView]> asset-allocations;
+    in property <bool> copy-modal-open;
+    in property <[string]> pending-import-paths;
+    in-out property <string> asset-search;
+
+    // Brand Kit state (epic 128)
+    in-out property <string> brand-logo;
+    in property <[BrandColorView]> brand-colors;
+    in property <string> brand-summary;
+
+    // Writing state (epic 128)
+    in property <[TextDocView]> writing-docs;
+    in property <string> selected-text-id;
+    in-out property <string> writing-title;
+    in-out property <string> writing-kind: "script";
+    in-out property <string> writing-body;
+    in property <string> writing-note;
+    in property <[TextRevisionView]> writing-revisions;
+
+    // History state (epic 128)
+    in property <string> history-scope;
+    in property <[ActivityRowView]> history-entries;
+    in property <bool> history-has-more;
+
+    // Shell callbacks
     callback toggle-language();
     callback navigate(Route);
     callback go-back();
@@ -39,9 +115,63 @@ export component AppWindow inherits Window {
     callback lock-workspace();
     callback activity();
 
+    // Projects & Briefing callbacks
+    callback projects-search(string);
+    callback projects-refresh();
+    callback project-open(string);
+    callback project-create(string, string, string, string);
+    callback project-trash(string);
+    callback workflow-step-open(string);
+    callback workflow-step-skip(string, bool);
+    callback briefing-answer-changed(int, string);
+    callback briefing-submit();
+    callback brief-save-free(string);
+
+    // Asset library callbacks
+    callback assets-search(string);
+    callback assets-pick-files();
+    callback assets-queue-drop(string);
+    callback assets-confirm-import(bool);
+    callback assets-cancel-import();
+    callback asset-select(string);
+    callback asset-double-click(string);
+    callback asset-rename(string, string);
+    callback asset-reveal(string);
+    callback asset-unlink(string);
+
+    // Brand Kit callbacks
+    callback brand-add-color(string, string);
+    callback brand-remove-color(string);
+    callback brand-save(string);
+
+    // Writing callbacks
+    callback writing-filter(string);
+    callback writing-select(string, string);
+    callback writing-new();
+    callback writing-save(string, string, string);
+    callback writing-revert(int);
+    callback writing-check-post();
+    callback writing-request-draft(string);
+
+    // History callbacks
+    callback history-filter(string, string);
+    callback history-load-more();
+    callback history-open-project();
+
     private property <bool> about-open;
-    private property <string> heading: root.route == Route.home ? root.texts.home : root.texts.settings;
     private property <bool> unlocked: root.screen == Screen.unlocked;
+    private property <string> heading:
+        root.route == Route.home ? root.texts.home :
+        root.route == Route.projects ? root.texts.projects :
+        root.route == Route.project-detail ? root.active-project.name :
+        root.route == Route.briefing ? root.texts.briefing :
+        root.route == Route.assets-video ? root.texts.video-assets :
+        root.route == Route.assets-image ? root.texts.image-assets :
+        root.route == Route.assets-sound ? root.texts.sound-assets :
+        root.route == Route.brand-kit ? root.texts.brand-kit :
+        root.route == Route.writing ? root.texts.writing :
+        root.route == Route.history ? root.texts.history :
+        root.texts.settings;
 
     init => { Palette.color-scheme = ColorScheme.dark; }
 
@@ -161,33 +291,71 @@ export component AppWindow inherits Window {
                 }
             }
         }
+
         if !root.about-open && root.unlocked: HorizontalLayout {
             vertical-stretch: 1;
             Rectangle {
-                width: 180px;
+                width: 204px;
                 background: Theme.sunken;
                 accessible-role: navigation;
-                VerticalLayout {
-                    padding: 16px;
-                    alignment: start;
-                    spacing: 9px;
-                    Action {
-                        text: root.texts.home;
-                        primary: root.route == Route.home;
-                        clicked => { root.navigate(Route.home); root.activity(); }
-                    }
-                    Action {
-                        text: root.texts.settings;
-                        primary: root.route == Route.settings;
-                        clicked => { root.navigate(Route.settings); root.activity(); }
+                ScrollView {
+                    VerticalLayout {
+                        padding: 14px;
+                        alignment: start;
+                        spacing: 7px;
+                        Action {
+                            text: root.texts.home;
+                            primary: root.route == Route.home;
+                            clicked => { root.navigate(Route.home); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.projects;
+                            primary: root.route == Route.projects || root.route == Route.project-detail || root.route == Route.briefing;
+                            clicked => { root.navigate(Route.projects); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.writing;
+                            primary: root.route == Route.writing;
+                            clicked => { root.navigate(Route.writing); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.video-assets;
+                            primary: root.route == Route.assets-video;
+                            clicked => { root.navigate(Route.assets-video); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.image-assets;
+                            primary: root.route == Route.assets-image;
+                            clicked => { root.navigate(Route.assets-image); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.sound-assets;
+                            primary: root.route == Route.assets-sound;
+                            clicked => { root.navigate(Route.assets-sound); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.brand-kit;
+                            primary: root.route == Route.brand-kit;
+                            clicked => { root.navigate(Route.brand-kit); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.history;
+                            primary: root.route == Route.history;
+                            clicked => { root.navigate(Route.history); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.settings;
+                            primary: root.route == Route.settings;
+                            clicked => { root.navigate(Route.settings); root.activity(); }
+                        }
                     }
                 }
             }
             ScrollView {
                 accessible-role: main;
                 VerticalLayout {
-                    padding: 28px;
-                    spacing: 17px;
+                    padding: 26px;
+                    spacing: 16px;
                     alignment: start;
                     HorizontalLayout {
                         spacing: 10px;
@@ -201,9 +369,18 @@ export component AppWindow inherits Window {
                         dismiss-label: root.texts.dismiss;
                         dismissed => { root.dismiss-error(); }
                     }
+
                     if root.route == Route.home: VerticalLayout {
                         spacing: 14px;
                         Copy { text: root.texts.home-intro; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Action { text: root.texts.projects; primary: true; clicked => { root.navigate(Route.projects); } }
+                            Button { text: root.texts.writing; clicked => { root.navigate(Route.writing); } }
+                            Button { text: root.texts.video-assets; clicked => { root.navigate(Route.assets-video); } }
+                            Button { text: root.texts.history; clicked => { root.navigate(Route.history); } }
+                        }
                         Rectangle {
                             border-radius: 10px;
                             border-width: 1px;
@@ -218,6 +395,109 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+
+                    if root.route == Route.projects: ProjectsPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        projects: root.projects;
+                        search-query <=> root.project-search;
+                        search-changed(q) => { root.projects-search(q); }
+                        refresh => { root.projects-refresh(); }
+                        open-project(id) => { root.project-open(id); }
+                        create-project(name, desc, kind, goal) => { root.project-create(name, desc, kind, goal); }
+                        trash-project(id) => { root.project-trash(id); }
+                    }
+
+                    if root.route == Route.project-detail: ProjectDetailPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        project: root.active-project;
+                        steps: root.active-steps;
+                        items: root.active-items;
+                        open-step(target) => { root.workflow-step-open(target); }
+                        toggle-step-skip(step, restore) => { root.workflow-step-skip(step, restore); }
+                        open-briefing => { root.navigate(Route.briefing); }
+                        open-writing => { root.navigate(Route.writing); }
+                        open-history => { root.history-open-project(); }
+                    }
+
+                    if root.route == Route.briefing: BriefingPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        project-name: root.active-project.name;
+                        production-kind: root.briefing-kind;
+                        questions: root.briefing-questions;
+                        free-brief <=> root.free-brief;
+                        update-answer(idx, val) => { root.briefing-answer-changed(idx, val); }
+                        submit-guided => { root.briefing-submit(); }
+                        save-free-brief(text) => { root.brief-save-free(text); }
+                    }
+
+                    if root.route == Route.assets-video || root.route == Route.assets-image || root.route == Route.assets-sound: AssetLibraryPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        section: root.route == Route.assets-video ? "video" : root.route == Route.assets-image ? "visual" : "audio";
+                        summary-text: root.asset-summary;
+                        assets: root.assets;
+                        selected-hash: root.selected-asset-hash;
+                        selected-name: root.selected-asset-name;
+                        allocations: root.asset-allocations;
+                        copy-modal-open: root.copy-modal-open;
+                        pending-import-paths: root.pending-import-paths;
+                        search-query <=> root.asset-search;
+                        search-changed(q) => { root.assets-search(q); }
+                        pick-files => { root.assets-pick-files(); }
+                        queue-drop-path(p) => { root.assets-queue-drop(p); }
+                        confirm-import(save) => { root.assets-confirm-import(save); }
+                        cancel-import => { root.assets-cancel-import(); }
+                        select-asset(h) => { root.asset-select(h); }
+                        double-click-asset(h) => { root.asset-double-click(h); }
+                        rename-asset(h, name) => { root.asset-rename(h, name); }
+                        reveal-asset(h) => { root.asset-reveal(h); }
+                        unlink-asset(h) => { root.asset-unlink(h); }
+                    }
+
+                    if root.route == Route.brand-kit: BrandKitPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        logo-hash <=> root.brand-logo;
+                        colors: root.brand-colors;
+                        summary: root.brand-summary;
+                        add-color(name, hex) => { root.brand-add-color(name, hex); }
+                        remove-color(name) => { root.brand-remove-color(name); }
+                        save-brand-kit(logo) => { root.brand-save(logo); }
+                    }
+
+                    if root.route == Route.writing: WritingPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        active-project-id: root.active-project.id;
+                        docs: root.writing-docs;
+                        selected-id: root.selected-text-id;
+                        editor-title <=> root.writing-title;
+                        editor-kind <=> root.writing-kind;
+                        editor-body <=> root.writing-body;
+                        status-note: root.writing-note;
+                        revisions: root.writing-revisions;
+                        filter-kind(k) => { root.writing-filter(k); }
+                        select-doc(pid, id) => { root.writing-select(pid, id); }
+                        new-doc => { root.writing-new(); }
+                        save-doc(title, kind, body) => { root.writing-save(title, kind, body); }
+                        revert-revision(rev) => { root.writing-revert(rev); }
+                        check-post => { root.writing-check-post(); }
+                        request-draft(inst) => { root.writing-request-draft(inst); }
+                    }
+
+                    if root.route == Route.history: HistoryPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        scope-label: root.history-scope;
+                        entries: root.history-entries;
+                        has-more: root.history-has-more;
+                        filter-changed(actor, domain) => { root.history-filter(actor, domain); }
+                        load-more => { root.history-load-more(); }
+                    }
+
                     if root.route == Route.settings: Rectangle {
                         border-radius: 10px;
                         border-width: 1px;

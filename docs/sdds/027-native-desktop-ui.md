@@ -1,7 +1,7 @@
 # SDD-027: Native desktop UI
 
-Status: specified for epic 127. Domain screens are delivered by epics
-128 to 132 and the distribution cutover by epic 133.
+Status: specified for epics 127 and 128. Media playback, editors, recording,
+platform surfaces and packaging are extended in epics 129 to 133.
 
 ## Workspace and transport
 
@@ -18,7 +18,7 @@ UTF-8 fields, each with a four-byte length prefix. The first request is
 `hello` with protocol version `1`. Each request names an operation and
 carries a fixed number of positional values. A response starts with `ok`
 or `error`. Failures return a stable public code and optionally field
-identifiers or existing localization keys. Frames are capped at 1 MiB
+identifiers or existing localization keys. Frames are capped at 4 MiB
 and contain at most 64 fields. Malformed or truncated frames end the
 session. The UI sends one request at a time on its bridge worker. No
 credentials appear in stderr, terminal output, process arguments or
@@ -41,6 +41,57 @@ previous workspace are discarded.
 | `login` | Username or email, password | Account state, username, resolved workspace path, project event sequence |
 | `recover` | Recovery key, new password, confirmation | Account state, username, resolved workspace path, project event sequence |
 | `home` | None | Recent project names returned by `ProjectList` |
+| `call` | Domain method name, UTF-8 JSON request payload | UTF-8 JSON response payload from `service.Service` |
+
+Domain `call` operations require an unlocked local account (`E_LOCKED` while
+locked) and always build `service.Caller{Actor: "local:ui", Scopes:
+service.AllScopes, Browser: true}` inside the Go helper. Rust never supplies
+caller identity, scopes or vault keys.
+
+## Studio screens (epic 128)
+
+The unlocked sidebar exposes Home, Projects, Video Assets, Image Assets,
+Sound Assets, Brand Kit, Writing, History and Settings, preserving the back
+navigation stack and breadcrumb.
+
+- **Home and Projects.** Home lists recent projects with production kind,
+  workflow progress and quick navigation. Projects supports listing, search,
+  creating a project (name, description, SMART goal and kind), inspecting a
+  project detail view, trashing/restoring, adding items and double-clicking
+  any project card or clickable workflow step to jump directly to its target
+  screen (briefing, writing, assets or editors). Optional workflow steps can
+  be skipped or restored via `ProjectStepSkip`.
+- **Guided Briefing.** Loads questions from `BriefingQuestions` for the
+  selected project or production kind, submits structured answers through
+  `BriefingAnswer`, and also supports free Markdown brief editing via
+  `BriefGet` and `BriefSet`.
+- **Asset Libraries (Video, Image, Sound).** Each library tab queries
+  `AssetList` by section (`video`, `visual`, `audio`) with text search,
+  origin/reusable/sound-kind filtering, storage-size summary, rename
+  (`AssetRename`), tagging (`AssetTag`), reveal-in-folder (`AssetReveal`
+  validated through `shell.Revealer`), unlink (`AssetUnlink`) and project
+  allocation details (`AssetGet`). Importing local files uses the native OS
+  file picker (`dialog.pick_files`) or window drag-and-drop paths and opens
+  a copy-to-library confirmation modal before invoking `AssetImport`
+  (`save_to_library` true or false when linked to a project). Double-clicking
+  an asset card opens its details or target editor.
+- **Brand Kit.** Loads and saves the workspace Brand Kit (`BrandKitGet`,
+  `BrandKitSet`): logo asset hash selection, named hex colour tokens and
+  font family weights.
+- **Writing.** Lists and filters scripts, commercial copy, captions and blog
+  posts across or within projects (`TextList`), edits and saves revisions
+  (`TextGet`, `TextWrite`), inspects and restores revisions (`TextRevisions`,
+  `TextRevert`), validates captions (`CaptionValidate`), estimates script
+  read duration (`ScriptEstimate`), checks blog posts (`PostCheck`) and
+  requests AI drafts through `TextDraft` (entering the approval queue when
+  required).
+- **Global and Per-Project History.** Queries `ActivityList` globally or
+  scoped to a project with actor-kind (`all`, `human`, `agent`, `system`)
+  and domain filters plus cursor pagination.
+- **Untrusted text.** Every project title, asset filename, origin label,
+  prompt, script, blog preview and activity actor label renders strictly as
+  plain Slint `Text` (never interpreted HTML or markup), paired with explicit
+  origin or actor badges.
 
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user

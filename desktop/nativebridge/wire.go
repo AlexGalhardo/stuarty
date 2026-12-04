@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	maxFrame  = 1 << 20
+	maxFrame  = 4 << 20
 	maxFields = 64
 )
 

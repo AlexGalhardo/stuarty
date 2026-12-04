@@ -25,10 +25,37 @@ pub fn tr(portuguese: bool, key: &str) -> &'static str {
         .unwrap_or("")
 }
 
+pub fn tr_or<'a>(
+    portuguese: bool,
+    key: &str,
+    fallback_en: &'a str,
+    fallback_pt: &'a str,
+) -> &'a str {
+    let found = tr(portuguese, key);
+    if !found.is_empty() {
+        return found;
+    }
+    if portuguese { fallback_pt } else { fallback_en }
+}
+
 pub fn apply(app: &AppWindow) {
     let pt = app.get_portuguese();
     app.set_texts(Texts {
         home: tr(pt, "ui.nav.dashboard_home").into(),
+        projects: tr(pt, "ui.nav.projects").into(),
+        briefing: tr_or(
+            pt,
+            "ui.workflow.step.briefing.title",
+            "Briefing",
+            "Briefing",
+        )
+        .into(),
+        video_assets: tr(pt, "ui.nav.section.video-assets").into(),
+        image_assets: tr(pt, "ui.nav.section.visual-assets").into(),
+        sound_assets: tr(pt, "ui.nav.section.sound-assets").into(),
+        brand_kit: tr(pt, "ui.nav.brand_kit").into(),
+        writing: tr(pt, "ui.nav.section.write").into(),
+        history: tr(pt, "ui.nav.history").into(),
         settings: tr(pt, "ui.nav.settings").into(),
         back: tr(pt, "ui.shell.back").into(),
         local_mode: tr(pt, "ui.shell.mode.local").into(),
@@ -83,6 +110,93 @@ pub fn apply(app: &AppWindow) {
         recovery_example: tr(pt, "ui.help.g1.recovery_key_ph").into(),
         recovery_help: tr(pt, "ui.help.g1.recovery_key_help").into(),
         signed_in: tr(pt, "ui.account.settings.signed_in").into(),
+        create_project: tr_or(pt, "ui.projects.create", "Create project", "Criar projeto").into(),
+        search_placeholder: tr_or(pt, "ui.assets.filter.text", "Search", "Buscar").into(),
+        save: tr_or(pt, "ui.common.save", "Save", "Salvar").into(),
+        refresh: tr_or(pt, "ui.history.refresh", "Refresh", "Atualizar").into(),
+        import_files: tr_or(pt, "ui.assets.import", "Import files", "Importar arquivos").into(),
+        rename: tr_or(pt, "ui.assets.rename", "Rename", "Renomear").into(),
+        reveal_in_folder: tr_or(pt, "ui.assets.reveal", "Show in folder", "Mostrar na pasta")
+            .into(),
+        unlink: tr_or(pt, "ui.assets.unlink", "Remove", "Remover").into(),
+        trash: tr_or(pt, "ui.common.trash", "Trash", "Lixeira").into(),
+        restore: tr_or(pt, "ui.common.restore", "Restore", "Restaurar").into(),
+        open: tr_or(pt, "ui.common.open", "Open", "Abrir").into(),
+        skip_step: tr_or(pt, "ui.workflow.skip", "Skip step", "Pular etapa").into(),
+        restore_step: tr_or(pt, "ui.workflow.restore", "Restore step", "Restaurar etapa").into(),
+        copy_to_library_title: tr_or(
+            pt,
+            "ui.assets.copy_modal.title",
+            "Keep a copy in the library?",
+            "Manter uma cópia na biblioteca?",
+        )
+        .into(),
+        copy_to_library_body: tr_or(
+            pt,
+            "ui.assets.copy_modal.body",
+            "Files copied to the library stay available across every project.",
+            "Arquivos copiados para a biblioteca ficam disponíveis em todos os projetos.",
+        )
+        .into(),
+        keep_in_library: tr_or(
+            pt,
+            "ui.assets.copy_modal.keep",
+            "Copy to library",
+            "Copiar para a biblioteca",
+        )
+        .into(),
+        project_only: tr_or(
+            pt,
+            "ui.assets.copy_modal.project_only",
+            "Project only",
+            "Somente neste projeto",
+        )
+        .into(),
+        allocations: tr_or(
+            pt,
+            "ui.assets.allocations",
+            "Project allocations",
+            "Uso em projetos",
+        )
+        .into(),
+        no_assets: tr_or(
+            pt,
+            "ui.assets.empty",
+            "No files in this library yet.",
+            "Nenhum arquivo nesta biblioteca ainda.",
+        )
+        .into(),
+        no_texts: tr_or(
+            pt,
+            "ui.writing.empty",
+            "No texts yet.",
+            "Nenhum texto ainda.",
+        )
+        .into(),
+        no_history: tr_or(
+            pt,
+            "ui.history.empty.title",
+            "No activity recorded yet",
+            "Nenhuma atividade registrada ainda",
+        )
+        .into(),
+        new_text: tr_or(pt, "ui.writing.new", "New text", "Novo texto").into(),
+        revisions: tr_or(pt, "ui.writing.revisions", "Revisions", "Revisões").into(),
+        revert: tr_or(pt, "ui.writing.revert", "Revert", "Reverter").into(),
+        request_ai_draft: tr_or(
+            pt,
+            "ui.writing.ai_draft",
+            "Request AI draft",
+            "Pedir rascunho de IA",
+        )
+        .into(),
+        untrusted_badge: tr_or(
+            pt,
+            "ui.common.untrusted",
+            "Untrusted text",
+            "Texto não confiável",
+        )
+        .into(),
     });
 }
 
