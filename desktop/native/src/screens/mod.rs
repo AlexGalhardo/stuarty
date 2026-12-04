@@ -25,6 +25,8 @@ pub fn wire_all(app: &AppWindow, sender: &Sender<Request>) {
     writing::wire(app, sender);
     history::wire(app, sender);
     crate::editors::video::wire(app, sender);
+    crate::editors::image::wire(app, sender);
+    crate::editors::sound::wire(app, sender);
 }
 
 pub fn clear_all(app: &AppWindow) {
@@ -34,6 +36,8 @@ pub fn clear_all(app: &AppWindow) {
     writing::clear(app);
     history::clear(app);
     crate::editors::video::clear(app);
+    crate::editors::image::clear(app);
+    crate::editors::sound::clear(app);
 }
 
 pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
@@ -51,6 +55,8 @@ pub fn load_for_route(app: &AppWindow, sender: &Sender<Request>, route: Route) {
             projects::load_briefing(app, sender, &id);
         }
         Route::VideoEditor => crate::editors::video::load(app, sender),
+        Route::ImageEditor => crate::editors::image::load(app, sender),
+        Route::SoundEditor => crate::editors::sound::load(app, sender),
         Route::AssetsVideo => assets::load_section(app, sender, "video", ""),
         Route::AssetsImage => assets::load_section(app, sender, "visual", ""),
         Route::AssetsSound => assets::load_section(app, sender, "audio", ""),
@@ -75,6 +81,12 @@ pub fn apply_rpc_reply(app: &AppWindow, sender: &Sender<Request>, method: &str, 
         return;
     }
     if crate::editors::video::apply(app, sender, method, body) {
+        return;
+    }
+    if crate::editors::image::apply(app, sender, method, body) {
+        return;
+    }
+    if crate::editors::sound::apply(app, sender, method, body) {
         return;
     }
     history::apply(app, method, body);

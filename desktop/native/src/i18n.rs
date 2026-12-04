@@ -51,6 +51,8 @@ pub fn apply(app: &AppWindow) {
         )
         .into(),
         video_editor: tr(pt, "ui.nav.section.edit-video").into(),
+        image_editor: tr(pt, "ui.nav.section.edit-image").into(),
+        sound_editor: tr(pt, "ui.nav.section.edit-sound").into(),
         video_assets: tr(pt, "ui.nav.section.video-assets").into(),
         image_assets: tr(pt, "ui.nav.section.visual-assets").into(),
         sound_assets: tr(pt, "ui.nav.section.sound-assets").into(),

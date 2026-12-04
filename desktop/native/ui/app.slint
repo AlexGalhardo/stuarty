@@ -5,7 +5,9 @@ import { AssetLibraryPanel } from "assets.slint";
 import { BrandKitPanel } from "brandkit.slint";
 import { AboutPanel, Action, Copy, ErrorBanner, Heading } from "components.slint";
 import { HistoryPanel } from "history.slint";
+import { ImageEditorPanel } from "image_editor.slint";
 import { BriefingPanel, ProjectDetailPanel, ProjectsPanel } from "projects.slint";
+import { SoundEditorPanel } from "sound_editor.slint";
 import { Theme } from "theme.slint";
 import {
     ActivityRowView,
@@ -119,6 +121,24 @@ export component AppWindow inherits Window {
     in property <[string]> video-checkpoints;
     in property <[string]> video-presets;
 
+    // Image Editor state (epic 131)
+    in property <string> image-doc-id;
+    in property <string> image-doc-name;
+    in property <int> image-doc-revision;
+    in property <string> image-doc-size;
+    in property <[string]> image-layers;
+    in property <string> image-status;
+
+    // Sound Editor state (epic 131)
+    in property <string> sound-doc-id;
+    in property <string> sound-doc-name;
+    in property <int> sound-doc-revision;
+    in property <string> sound-loudness;
+    in property <[string]> sound-tracks;
+    in property <string> sound-status;
+    in property <bool> sound-updating-preview;
+    in-out property <bool> sound-recording;
+
     // Shell callbacks
     callback toggle-language();
     callback navigate(Route);
@@ -183,6 +203,20 @@ export component AppWindow inherits Window {
     callback video-promote-project(string);
     callback video-export-start(string);
 
+    // Image Editor callbacks
+    callback image-create-blank(string, int, int);
+    callback image-add-text(string);
+    callback image-undo();
+    callback image-redo();
+    callback image-export-run(string);
+
+    // Sound Editor callbacks
+    callback sound-create-blank(string);
+    callback sound-add-track(string);
+    callback sound-undo();
+    callback sound-redo();
+    callback sound-export-run(string, bool);
+
     private property <bool> about-open;
     private property <bool> unlocked: root.screen == Screen.unlocked;
     private property <string> heading:
@@ -191,6 +225,8 @@ export component AppWindow inherits Window {
         root.route == Route.project-detail ? root.active-project.name :
         root.route == Route.briefing ? root.texts.briefing :
         root.route == Route.video-editor ? root.texts.video-editor :
+        root.route == Route.image-editor ? root.texts.image-editor :
+        root.route == Route.sound-editor ? root.texts.sound-editor :
         root.route == Route.assets-video ? root.texts.video-assets :
         root.route == Route.assets-image ? root.texts.image-assets :
         root.route == Route.assets-sound ? root.texts.sound-assets :
@@ -345,6 +381,16 @@ export component AppWindow inherits Window {
                             clicked => { root.navigate(Route.video-editor); root.activity(); }
                         }
                         Action {
+                            text: root.texts.image-editor;
+                            primary: root.route == Route.image-editor;
+                            clicked => { root.navigate(Route.image-editor); root.activity(); }
+                        }
+                        Action {
+                            text: root.texts.sound-editor;
+                            primary: root.route == Route.sound-editor;
+                            clicked => { root.navigate(Route.sound-editor); root.activity(); }
+                        }
+                        Action {
                             text: root.texts.writing;
                             primary: root.route == Route.writing;
                             clicked => { root.navigate(Route.writing); root.activity(); }
@@ -483,6 +529,40 @@ export component AppWindow inherits Window {
                         revert-checkpoint(name) => { root.video-revert-checkpoint(name); }
                         promote-project(name) => { root.video-promote-project(name); }
                         start-export(preset) => { root.video-export-start(preset); }
+                    }
+
+                    if root.route == Route.image-editor: ImageEditorPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        doc-id: root.image-doc-id;
+                        doc-name: root.image-doc-name;
+                        revision: root.image-doc-revision;
+                        doc-size: root.image-doc-size;
+                        layers: root.image-layers;
+                        status: root.image-status;
+                        create-blank(name, w, h) => { root.image-create-blank(name, w, h); }
+                        add-text(text) => { root.image-add-text(text); }
+                        undo => { root.image-undo(); }
+                        redo => { root.image-redo(); }
+                        export-run(fmt) => { root.image-export-run(fmt); }
+                    }
+
+                    if root.route == Route.sound-editor: SoundEditorPanel {
+                        texts: root.texts;
+                        busy: root.busy;
+                        doc-id: root.sound-doc-id;
+                        doc-name: root.sound-doc-name;
+                        revision: root.sound-doc-revision;
+                        loudness: root.sound-loudness;
+                        tracks: root.sound-tracks;
+                        status: root.sound-status;
+                        updating-preview: root.sound-updating-preview;
+                        recording <=> root.sound-recording;
+                        create-blank(name) => { root.sound-create-blank(name); }
+                        add-track(name) => { root.sound-add-track(name); }
+                        undo => { root.sound-undo(); }
+                        redo => { root.sound-redo(); }
+                        export-run(fmt, save) => { root.sound-export-run(fmt, save); }
                     }
 
                     if root.route == Route.assets-video || root.route == Route.assets-image || root.route == Route.assets-sound: AssetLibraryPanel {

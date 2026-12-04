@@ -1,7 +1,7 @@
 # SDD-027: Native desktop UI
 
-Status: specified for epics 127 to 130. Image/sound editors, recording,
-platform surfaces and packaging are extended in epics 131 to 133.
+Status: specified for epics 127 to 131. Recording, platform surfaces and
+packaging are extended in epics 132 and 133.
 
 ## Workspace and transport
 
@@ -158,6 +158,34 @@ or timeline rules in Rust:
   (`StandalonePromote`), inspect export presets (`ExportPresetList`), check
   constraints (`ExportCheck`), and start single or batch exports
   (`JobStart` / `ExportBatch`, H.264/H.265/AV1).
+
+## Native Image Editor and Sound Editor (epic 131)
+
+- **Native Image Editor (`desktop/native/src/editors/image/`).** Opens
+  standalone or project image documents via `ImageCreate` /
+  `ImageOpenFromAsset`, renders image plans directly through the single
+  native `stuarty-renderer` crate (byte-identical with `engine/export`),
+  and sends all edits (`ImageEdit`, `ImageUndo`, `ImageRedo`,
+  `ImageCheckpoint*`, `ImageRevert`) over `desktop/nativebridge/`: layers,
+  smart guides, transform/flip, Magic Resize, linear/radial gradients,
+  curved text, vector frames, LUT/adjustments, and normalized brush-mask /
+  spot-heal strokes committed on pointer-up (SDD-012 §24.16). AI retouching
+  (`ImageModelEdit`: remove background, generative fill, magic eraser,
+  magic expand, upscale) displays plain-text privacy and cost notices and
+  enters the approval queue. Export supports PNG, JPEG and WebP via
+  `ImageExport`.
+- **Native Sound Editor (`desktop/native/src/editors/sound/`).** Opens
+  standalone or project audio documents (`SoundCreate`, `SoundDescribe`,
+  `SoundEdit`, `SoundUndo`, `SoundRedo`, `SoundCheckpoint*`, `SoundRevert`)
+  and displays waveform/spectrogram summaries (`SoundWaveform`,
+  `SoundSpectrogram`), trim/fade handles, markers, mastering FX rack,
+  parametric EQ bands and loudness meters (`SoundAnalyze`). Playback plays
+  exclusively engine-rendered `SoundPreview` PCM via `media::audio` (zero
+  UI audio mixing, D-166), displaying "Updating preview" when an edit
+  invalidates the rendered buffer. Punch-in recording uses `media::mic`
+  with "Hear mix" / "Hear microphone" switches, guaranteed handle release
+  on every exit path, and WAV upload to `SoundImportFile`. Export supports
+  WAV/MP3/FLAC/AAC with "Save to Sound Assets" and "Send to Video Editor".
 
 Account state is `none`, `locked` or `unlocked`. The status poll cannot
 extend an active account session. The `activity` call records a user

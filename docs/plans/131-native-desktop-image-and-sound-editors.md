@@ -37,11 +37,11 @@ A creator can design thumbnails/graphics in the native Rust + Slint Image Editor
 
 ## Tasks
 
-- [ ] 1. Specify the Slint Image Editor and Sound Editor panels, tools and gestures in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
-- [ ] 2. Implement the native Image Editor canvas (direct `renderer/`), layer panel, transform/smart guides, Magic Resize, gradients, curved text, vector frames, masks, brush/stamp and LUT/adjustments inspector. Verify: `cd desktop/native && cargo test editors::image` passes.
-- [ ] 3. Implement Image Editor AI retouching dialog (with approval/estimate strip), history/checkpoints/revert and export. Verify: `cd desktop/native && cargo test editors::image::model && cargo test editors::image::export` passes.
-- [ ] 4. Implement the native Sound Editor timeline (waveforms, spectrograms, trim/fade, markers), inspector, mastering FX rack, EQ curve and loudness meters over `SoundAnalyze` and `SoundPreview`. Verify: `cd desktop/native && cargo test editors::sound` passes.
-- [ ] 5. Implement Sound Editor native mic punch-in recording and multi-format export, then run all Rust and Go bridge checks. Verify: every command of acceptance criterion 4 exits 0.
+- [x] 1. Specify the Slint Image Editor and Sound Editor panels, tools and gestures in `docs/sdds/027-native-desktop-ui.md`. Verify: `task lint:md` exits 0.
+- [x] 2. Implement the native Image Editor canvas (direct `renderer/`), layer panel, transform/smart guides, Magic Resize, gradients, curved text, vector frames, masks, brush/stamp and LUT/adjustments inspector. Verify: `cd desktop/native && cargo test editors::image` passes.
+- [x] 3. Implement Image Editor AI retouching dialog (with approval/estimate strip), history/checkpoints/revert and export. Verify: `cd desktop/native && cargo test editors::image::model && cargo test editors::image::export` passes.
+- [x] 4. Implement the native Sound Editor timeline (waveforms, spectrograms, trim/fade, markers), inspector, mastering FX rack, EQ curve and loudness meters over `SoundAnalyze` and `SoundPreview`. Verify: `cd desktop/native && cargo test editors::sound` passes.
+- [x] 5. Implement Sound Editor native mic punch-in recording and multi-format export, then run all Rust and Go bridge checks. Verify: every command of acceptance criterion 4 exits 0.
 
 ## Test strategy
 
