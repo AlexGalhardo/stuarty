@@ -33,17 +33,15 @@ tasks:
       - git config core.hooksPath .githooks
 
   fmt:
-    desc: Format Go code and the web front end
+    desc: Format Go code
     cmds:
       - golangci-lint fmt ./...
-      - cd web && bun run format
 
   lint:
-    desc: Lint Go code, Markdown, the web front end and the site, and check the agent surface budget
+    desc: Lint Go code and Markdown, and check the agent surface budget
     cmds:
       - task: lint:go
       - task: lint:md
-      - task: lint:web
       - task: lint:site
       - task: lint:budget
 
@@ -62,15 +60,6 @@ tasks:
     cmds:
       - bunx markdownlint-cli2@{{.MARKDOWNLINT_VERSION}} "**/*.md"
 
-  lint:web:
-    desc: Typecheck and lint the web front end with Biome
-    dir: web
-    cmds:
-      - bun run typecheck
-      - bun run lint
-      - bun run check:thin-client
-      - bun run check:i18n
-
   lint:site:
     desc: Lint the documentation site and check its build (skipped while site/ does not exist)
     status:
@@ -86,12 +75,11 @@ tasks:
     cmds:
       - go run ./internal/tools/labelsync .github/labels.txt
   codegen:
-    desc: Regenerate the contracts (core/schema and web/resources/js/generated), the material for agents (web/app/agentdocs/out, one guide page per domain) and the FFmpeg pins (internal/ffmpegpins)
+    desc: Regenerate the contracts (core/schema), agent docs (web/app/agentdocs/out), and FFmpeg pins (internal/ffmpegpins)
     cmds:
       - go run ./internal/tools/contractgen
       - go run ./internal/tools/ffmpegpins
       - go run ./web/cmd/gen-agent-docs
-      - cd web && bun run codegen:ts
 
   test:
     desc: Run the Go tests
@@ -102,12 +90,6 @@ tasks:
     desc: Run the Go tests of core, service and web/app with the race detector (needs cgo)
     cmds:
       - go test -race -short -count=1 -timeout 30m ./core/... ./service/... ./web/app/...
-
-  test:web:
-    desc: Run the web unit tests (Vitest)
-    dir: web
-    cmds:
-      - bun run test
 
   test:cover:
     desc: Run the Go tests with coverage and apply the coverage gate (SDD-009 section 13.2)
@@ -175,12 +157,11 @@ tasks:
       - bash scripts/release-verify.sh {{.CLI_ARGS}}
 
   release:preflight:
-    desc: Everything the CI-equivalent checks run, plus the notices, generated files, site and image
+    desc: Everything the CI-equivalent checks run, plus notices, generated files and site
     cmds:
       - task: ci
       - task: generate:check
       - task: site:build
-      - task: image:smoke
 
   generate:check:
     desc: Regenerate every generated folder and fail when one differs from what is committed
@@ -188,7 +169,7 @@ tasks:
       - task: codegen
       - UPDATE_OPENAPI=1 go test ./web/contract/ -run OpenAPI -count=1
       - cd site && bun run reference
-      - git diff --exit-code -- core/schema web/resources/js/generated site/generated site/content/generated internal/ffmpegpins web/app/agentdocs/out
+      - git diff --exit-code -- core/schema site/generated site/content/generated internal/ffmpegpins web/app/agentdocs/out
 
   site:build:
     desc: Build the documentation site and run its checks
@@ -201,26 +182,14 @@ tasks:
       - bun run reference:check
       - bun run check:last-updated
 
-  image:build:
-    desc: Build the container image as stuarty:local
-    cmds:
-      - docker build -f .config/docker/stuarty.Dockerfile -t stuarty:local .
-
-  image:smoke:
-    desc: Smoke test the image built by image:build
-    cmds:
-      - bash scripts/image-smoke.sh stuarty:local
-
   notices:
     desc: Regenerate THIRD_PARTY_NOTICES.md and the licence texts under licenses/
     cmds:
-      - bun install --frozen-lockfile --cwd web
       - go run ./internal/tools/notices
 
   notices:check:
     desc: Fail with a diff when the third-party notices are stale or a licence is not allowed
     cmds:
-      - bun install --frozen-lockfile --cwd web
       - go run ./internal/tools/notices -check
 
   ci:
@@ -229,6 +198,5 @@ tasks:
       - task: lint
       - task: vet
       - task: test
-      - task: test:web
       - task: tidy:check
       - task: notices:check

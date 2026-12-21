@@ -64,11 +64,7 @@ type goRoot struct {
 
 var goRoots = []goRoot{
 	{dir: ".", pkg: "./web/cmd/app", cgo: "0", targets: buildTargets},
-	{dir: "desktop/shell/app", pkg: ".", cgo: "1", targets: desktopTargets},
 }
-
-// desktopTargets are the systems the desktop shell is built for.
-var desktopTargets = [][2]string{{"linux", "amd64"}, {"darwin", "arm64"}, {"windows", "amd64"}}
 
 // productModule is the module of the repository; the shell requires it through a
 // replace directive, and it is not a third-party component.

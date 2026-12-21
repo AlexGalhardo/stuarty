@@ -1,10 +1,8 @@
-// Package bootstrap wires the application together. There is no hidden
-// registration: everything the app uses is listed here.
+// Package bootstrap wires the local Stuarty backend service together.
+// There is no hidden registration: everything the app uses is listed here.
 package bootstrap
 
 import (
-	"context"
-
 	httpapi "github.com/AlexGalhardo/stuarty/web/app/http"
 	"github.com/AlexGalhardo/stuarty/web/app/listeners"
 	"github.com/AlexGalhardo/stuarty/web/database/migrations"
@@ -13,10 +11,9 @@ import (
 	"github.com/AlexGalhardo/stuarty/web/routes"
 
 	vukem "github.com/AlexGalhardo/vukem"
-	"github.com/AlexGalhardo/vukem/inertia"
 )
 
-// defaultEnv is where the server listens until the workspace configuration
+// defaultEnv is where the local daemon listens until workspace configuration
 // (SDD-000 section 10, STUARTY_ADDR) replaces it. vukem reads HOST and PORT.
 var defaultEnv = map[string]string{
 	"HOST": "127.0.0.1",
@@ -29,11 +26,9 @@ var defaultEnv = map[string]string{
 // enabled here: WithJobsFunc is deliberately absent.
 func New(opts ...vukem.Option) (*vukem.App, error) { return NewWith(nil, opts...) }
 
-// NewWith is New with the HTTP API of SDD-003 section 6 installed over the
-// given dependencies; nil installs none (the commands that never serve).
+// NewWith is New with the local HTTP JSON API of SDD-003 section 6 installed
+// over the given dependencies; nil installs none (commands that never serve).
 func NewWith(api *httpapi.Deps, opts ...vukem.Option) (*vukem.App, error) {
-	var app *vukem.App
-
 	base := []vukem.Option{
 		vukem.WithName("Stuarty"),
 		vukem.WithEnvDefaults(defaultEnv),
@@ -41,7 +36,6 @@ func NewWith(api *httpapi.Deps, opts ...vukem.Option) (*vukem.App, error) {
 		vukem.WithMigrations(migrations.All()),
 		vukem.WithSeeders(seeders.All()...),
 		vukem.WithListeners(listeners.All()...),
-		// The pages middleware of routes.Web reads the language, with or without the API.
 		vukem.WithTranslations(resources.Lang()),
 	}
 
@@ -50,9 +44,6 @@ func NewWith(api *httpapi.Deps, opts ...vukem.Option) (*vukem.App, error) {
 		base = append(base,
 			vukem.WithOpenAPI(httpapi.Info()),
 			vukem.WithRoutes(httpapi.Routes(api)),
-			vukem.WithViews(resources.Views()),
-			vukem.WithVite(resources.Public()),
-			vukem.WithInertia(errorPages(func() *vukem.App { return app })),
 		)
 	}
 
@@ -60,14 +51,7 @@ func NewWith(api *httpapi.Deps, opts ...vukem.Option) (*vukem.App, error) {
 		base = append(base, vukem.WithRoutes(fn))
 	}
 
-	if api != nil {
-		// After Web, whose default middleware the pages use.
-		base = append(base, vukem.WithRoutes(routes.Pages(api)))
-	}
-
-	var err error
-
-	app, err = vukem.New(append(base, opts...)...)
+	app, err := vukem.New(append(base, opts...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -75,26 +59,4 @@ func NewWith(api *httpapi.Deps, opts ...vukem.Option) (*vukem.App, error) {
 	app.AddCommand(Commands()...)
 
 	return app, nil
-}
-
-// errorPages makes a page that does not exist answer the Inertia error page with
-// the layout instead of the bare status line (ErrorFullPages). A route that does
-// not match never runs the route middleware that shares the catalogue, so the
-// config shares the one of the default locale for the error page; a matched page
-// shares its own and wins.
-func errorPages(app func() *vukem.App) inertia.Config {
-	lazy := func(value func(*vukem.App) any) func(context.Context) (any, error) {
-		return func(context.Context) (any, error) { return value(app()), nil }
-	}
-
-	return inertia.Config{
-		ErrorFullPages: true,
-		Shared: inertia.Props{
-			"locale":  lazy(func(a *vukem.App) any { return a.I18n.Default() }),
-			"locales": lazy(func(a *vukem.App) any { return a.I18n.Locales() }),
-			"messages": lazy(func(a *vukem.App) any {
-				return a.I18n.Messages(a.I18n.Default(), "ui.")
-			}),
-		},
-	}
 }
