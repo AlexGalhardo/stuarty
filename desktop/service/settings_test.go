@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/AlexGalhardo/stuarty/desktop/shell"
 )
 
 func TestSettingsDefaultToEverythingOff(t *testing.T) {
@@ -54,11 +52,11 @@ func TestSettingsRoundTripAndStartNeedsKeepRunning(t *testing.T) {
 	}
 }
 
-func TestBackgroundFlagAgreesWithTheShell(t *testing.T) {
+func TestBackgroundFlagValue(t *testing.T) {
 	t.Parallel()
 
-	if BackgroundFlag != shell.BackgroundFlag {
-		t.Errorf("registration passes %q, the shell reads %q", BackgroundFlag, shell.BackgroundFlag)
+	if BackgroundFlag != "--background" {
+		t.Errorf("BackgroundFlag = %q, want %q", BackgroundFlag, "--background")
 	}
 }
 

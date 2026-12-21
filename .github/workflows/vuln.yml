@@ -25,12 +25,9 @@ jobs:
           cache-dependency-path: go.sum
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-      - name: govulncheck (desktop/shell/app)
-        working-directory: desktop/shell/app
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
   bun-audit:
-    name: bun audit (web and site)
+    name: bun audit (site)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -40,11 +37,6 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
-      - name: bun audit (web)
-        working-directory: web
-        run: |
-          bun install --frozen-lockfile
-          bun audit --audit-level=high
       - name: bun audit (site)
         working-directory: site
         run: |
