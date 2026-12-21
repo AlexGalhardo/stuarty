@@ -4,9 +4,11 @@ Read this file first, then the roadmap in `docs/plans/00-roadmap.md` and the rul
 
 ## 1. What this is
 
-**Stuarty: create, edit, manage and publish your content in one place.** An open source (MIT), self-hosted studio, web and desktop, for independent creators, with AI agents as first-class users: everything a person does in the UI is possible through the HTTP API, the CLI and MCP. Files, tokens and credentials stay on the user's machine or on the user's own server.
+**Stuarty: create, edit, manage and publish your content in one place.** An open source (MIT), local-first **native desktop** studio built with **[GPUI Kit](https://gpui-kit.com/)** (`gpui-kit` in Rust) for maximum performance, with AI agents as first-class users: everything a person does in the desktop UI is possible through the local HTTP JSON API, the CLI and MCP. Files, tokens and credentials stay on the user's machine.
 
-It grew out of a video editor called Vukem Video. The editor (a command core in Go, a renderer in Rust, MCP, CLI and HTTP API with tested parity) is what exists; the other domains (projects as productions, the dashboard, image editing, writing, AI providers, the agent chat, publishing, memory, skills and prompts) are built by the epics of `docs/plans/`. The first complete flow to deliver is a short vertical video with captions and a thumbnail, from the briefing to the publication (ADR-0031, PRD-004 section 3).
+> **Desktop-only direction (v0.66.0+):** Stuarty is focused exclusively on the native desktop application using **GPUI Kit**, retiring the browser web UI, Wails WebView shell, Docker/VPS web deployment, and Slint experiments. The complete legacy web version is preserved on the `legacy-web` branch. Active desktop UI designs (Light & Dark `.figcraft` + `.png`) live in `design/`, and current progress is tracked in `STATUS.md`.
+
+It grew out of a video editor called Vukem Video. The command core in Go, the pixel renderer in Rust, MCP, CLI and local JSON API with tested parity are what exists; the new native desktop UI is being built with GPUI Kit on top of that core. The first complete flow to deliver is a short vertical video with captions and a thumbnail, from the briefing to the publication (ADR-0031, PRD-004 section 3).
 
 What defines the product: requirements (`docs/prds/`), architecture decisions (`docs/adrs/`), specifications (`docs/sdds/`), and the decisions of the author (`D-NNN`, private, cited by id). What is left to do: the epics of `docs/plans/`, in the order of `docs/plans/00-roadmap.md`. There are no phases and no milestones (ADR-0045).
 
@@ -17,36 +19,38 @@ What defines the product: requirements (`docs/prds/`), architecture decisions (`
 ```text
 the repository (remote AlexGalhardo/stuarty)
 ├── AGENTS.md                       this file
-├── CLAUDE.md                       points here
-├── .agents/                        rules/ (always apply) and skills/ (procedures); start with .agents/README.md
+├── CLAUDE.md                       Claude session entrypoint (points here + BeautifulRust)
+├── GEMINI.md                       Gemini / Antigravity session entrypoint (points here + BeautifulRust)
+├── STATUS.md                       current desktop GPUI Kit development status
+├── design/                         GPUI Kit Light & Dark .figcraft + .png screen designs
+├── .agents/                        rules/, workflows/ and skills/ (includes BeautifulRust); start with .agents/README.md
 ├── .claude/agents/                 the seven agents of the team (section 4)
 ├── development/                    local work files only, git-ignored, in Portuguese (rule development-folder.md)
 ├── docs/                           prds/, adrs/, sdds/, plans/ (the epics and 00-roadmap.md), README.md (index), design-system.md
 ├── core/                           the pure rules of every domain (Go, no I/O)
 ├── engine/                         media: FFmpeg, ingest, export, transcription, the renderer hosts
-├── renderer/                       the pixel renderer (Rust, compiled to WebAssembly)
+├── renderer/                       the pixel renderer (Rust)
 ├── capture/                        the native capture helper (Rust, ADR-0049)
 ├── aihelper/                       the local AI helper: faces over ONNX Runtime (Rust, ADR-0050)
 ├── service/                        the Service interface and its implementation
-├── web/                            the server (vukem), the MCP server, the CLI, the web UI in web/resources/
-├── desktop/                        the Wails shell, packaging, the update feed
-├── deploy/                         Docker Compose and self-hosting deployment templates
+├── web/                            the Go local API server (vukem), MCP server, CLI, SQLite store, embedded skills/templates/lang (browser UI retired to legacy-web)
+├── desktop/                        native desktop integration, background service, packaging, signed updater, and upcoming GPUI Kit app
 ├── site/                           the documentation site
 ├── internal/, scripts/, licenses/  build tools, scripts, third-party licences
 └── spikes/                         disposable experiments, never promoted to product code
 ```
 
-- The work: `docs/plans/NN-<slug>.md`, one file per epic, in English, with the index `docs/plans/00-roadmap.md` (rule `.agents/rules/plans.md`).
-- `development/` is git-ignored: nothing in it is published, and nothing outside it may reference it, except this file, `CLAUDE.md` and `.agents/`. The current state of the work is in `development/STATE.md` (read it first); questions waiting for the author in `development/QUESTIONS.md`; decisions of the author in `development/brainstorming.md`; the open product issues in `development/feedbacks/vukem-video.md`; research notes in `development/search/`; the state of the code on 2026-11-18 in `development/context/estado-atual.md`. How the folder is used, and who may write what in it, is the rule `.agents/rules/development-folder.md`; the folder is kept in step with the project, so what a change makes stale there is updated or deleted in the same change.
-- There is one UI: the desktop application is the Wails shell over the same web UI (ADR-0041). A page is written once in `web/resources/`.
+- The work: `STATUS.md` and `docs/plans/NN-<slug>.md`, one file per epic, in English, with the index `docs/plans/00-roadmap.md` (rule `.agents/rules/plans.md`).
+- `development/` is git-ignored: nothing in it is published, and nothing outside it may reference it, except this file, `CLAUDE.md`, `GEMINI.md` and `.agents/`.
+- **Native Desktop UI only:** The UI is built natively in Rust using **GPUI Kit** (`https://gpui-kit.com/`), following the approved designs in `design/`. The legacy web browser UI and Wails shell live only on the `legacy-web` branch.
 
 ## 3. The rules that are never traded
 
-1. **One command core.** The rules of every domain live in `core/` (Go, pure, no I/O). The UI, the MCP server, the CLI and the HTTP API are thin adapters over `service.Service`. A rule written in a handler, a tool or in TypeScript is rejected in review, even "for now" (ADR-0002, ADR-0007, ADR-0008, ADR-0031).
-2. **The UI never computes an edit result.** It draws what the core says and sends commands. `bun run check:thin-client` enforces it (SDD-012 §1).
+1. **One command core.** The rules of every domain live in `core/` (Go, pure, no I/O). The GPUI Kit desktop UI, the MCP server, the CLI and the local HTTP JSON API are thin adapters over `service.Service`. A business rule written in a UI view, handler, or tool is rejected in review, even "for now" (ADR-0002, ADR-0007, ADR-0008, ADR-0031).
+2. **The UI never computes an edit result.** It draws what the core says and sends commands.
 3. **Names come from one place.** Operations, tables, error codes, variables: `docs/sdds/000-shared-definitions.md`. Change it first, then everything else.
 4. **A specification is the contract.** When the code must differ from an SDD, fix the SDD in the same change and say why. A new domain gets its specification before its code.
-5. **Only LGPL FFmpeg, as a separate process; pixels are composed by one renderer** (ADR-0003, ADR-0011, ADR-0029, ADR-0038). The Rust renderer in `renderer/`, compiled to WebAssembly, draws video frames and image documents in the browser and, through `wazero` (no cgo), in the export. Rust lives only in `renderer/`, in the native capture helper `capture/` (ADR-0049) and in the local AI helper `aihelper/` (ADR-0050); the plan stays in Go and neither decides anything. No GPL component in anything we publish.
+5. **Only LGPL FFmpeg, as a separate process; pixels are composed by one renderer; native Rust for performance** (ADR-0003, ADR-0011, ADR-0029, ADR-0038). The Rust renderer in `renderer/` composes frames and images; native desktop GUI is built with **GPUI Kit** (`gpui-kit`), native capture lives in `capture/` (ADR-0049), and local AI inference lives in `aihelper/` (ADR-0050). Always follow **BeautifulRust** (`.agents/skills/rust-best-practices/SKILL.md` and `.agents/skills/rust-review/SKILL.md`) for every Rust change. No GPL component in anything we publish.
 6. **Outbound only to connected destinations; publishing waits for a person; no telemetry** (ADR-0032). With no connection configured, the product opens no outbound connection. An agent can prepare a publication or a costly generation and cannot run it without the approval queue or a rule the user wrote. Credentials live only in the vault and no tool returns one (ADR-0033).
 7. **The user brings their own access.** Social networks through the user's own developer apps (ADR-0035); AI through an API key, Sign in with ChatGPT, OpenRouter or the user's local agent (ADR-0036). Never a subscription login a provider forbids, never automation of a service with no API, never a central Stuarty service.
 8. **Everything in the repository is in English**; the git-ignored `development/` is in Portuguese. The conversation with the author is in Brazilian Portuguese.
@@ -73,8 +77,8 @@ Seven agents, defined in `.claude/agents/`.
 
 ## 5. Starting a session
 
-1. Read this file, `.agents/rules/`, `docs/plans/00-roadmap.md` and the current state in `development/STATE.md`, then `development/QUESTIONS.md` for what the author answered.
-2. Follow the author's instructions for the session start (model and effort; questions through the question tool, one at a time, with a recommended option first).
+1. Read this file, `STATUS.md`, `.agents/rules/` (especially `.agents/rules/rust.md`), `.agents/workflows/rust-session-start.md`, and `docs/plans/00-roadmap.md`.
+2. **Mandatory Rust skills:** Load `.agents/skills/rust-best-practices/SKILL.md` at the start of every session touching Rust code, and run `.agents/skills/rust-review/SKILL.md` before every Rust commit or PR.
 3. Pick the next epics whose dependencies are done and whose modules do not intersect: at most five seniors at once. Parallel agents and worktrees need the author's explicit yes; the work-session prompt carries it.
 4. For each epic, write a briefing (section 6), dispatch, and keep working on what does not depend on the answer.
 5. After every event (an epic dispatched, handed off, reviewed, merged or blocked), at the end, and before a context compaction, rewrite `development/STATE.md`: what each agent is doing, epics done, commands that validate, decisions taken, what waits for the author.
@@ -121,18 +125,15 @@ The author confirms before: a push or a merge to `main` outside the release trai
 
 | Command | Does |
 | --- | --- |
-| `task lint` | Go, TypeScript and Markdown linters |
+| `task lint` | Go and Markdown linters + MCP surface budget check |
 | `task test` | Go tests (short mode, no race detector) |
 | `task test:race` | Go tests of core, service and web/app with the race detector |
-| `task test:web` | the web unit tests (Vitest) |
-| `task codegen` | regenerates schemas, TypeScript types and the registry snapshot |
-| `bun run typecheck` and `bun run check:thin-client` (in `web/`) | the TypeScript types and the thin-client rules |
-| `bun run e2e` (in `web/`) | the browser tests (Playwright) |
+| `task codegen` | regenerates Go schemas, agent docs, and FFmpeg pins |
 | `go test -run TestSecurity_ ./...` | the security suite |
-| `bash .agents/skills/verify/scripts/verify.sh --quick --base release/vX.Y.Z` | the checks of what changed against the open release branch, before a commit (without `--base` it compares with `main`) |
-| `bash scripts/build-renderer.sh` | builds the Rust renderer natively and to WebAssembly, reproducibly |
-| `cargo fmt --check && cargo clippy -- -D warnings && cargo test && cargo deny check` (in `renderer/`, `capture/`, and `aihelper/` with `clippy --all-targets`) | the Rust gate (rule `.agents/rules/rust.md`) |
-| `task ci`, `task gate -- <tag>`, `verify.sh --full` | the full gates; not required while releases are deferred (ADR-0045), useful before a large merge |
+| `bash .agents/skills/verify/scripts/verify.sh --quick --base release/vX.Y.Z` | the checks of what changed against the open release branch, before a commit |
+| `bash scripts/build-renderer.sh` | builds the Rust renderer reproducibly |
+| `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` | the mandatory Rust gate for GPUI Kit desktop, `renderer/`, `capture/`, and `aihelper/` (rule `.agents/rules/rust.md` + BeautifulRust skills) |
+| `task ci`, `task gate -- <tag>`, `verify.sh --full` | the full gates |
 
 Read `.agents/rules/rust.md` and `.agents/skills/renderer-parity/` before touching `renderer/`, the preview executor or the export compositor.
 

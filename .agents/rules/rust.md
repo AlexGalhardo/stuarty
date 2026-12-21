@@ -1,14 +1,32 @@
 # Rust
 
-Rust exists in this repository for one reason: the pixel renderer of ADR-0029 (D-035). These rules apply to everything under `renderer/` and to the code that hosts it.
+Rust powers Stuarty's performance-critical native components: the **GPUI Kit** desktop GUI (`https://gpui-kit.com/`), the pixel renderer in `renderer/` (ADR-0029), the native capture helper in `capture/` (ADR-0049), and the local AI helper in `aihelper/` (ADR-0050).
 
-1. Rust lives only in `renderer/` and, for the native capture helper, in `capture/` (ADR-0049, where rules 2 to 4, 7 and 8 apply and the crates it lists are approved) and, for the local AI helper, in `aihelper/` (ADR-0050, where rules 2 to 4, 7 and 8 apply; the one crate approved for it is `ort`, the ONNX Runtime binding, D-139: it loads the pinned official ONNX Runtime library from a path and the build downloads nothing). The command core, the frame plan (`core/plan`), the service, the agent surfaces and the UI stay in Go and TypeScript. A renderer never interpolates, never reads the document and never decides what a frame contains: it draws the frame plan it receives (AGENTS.md rules 1 and 5).
-2. Toolchain: the stable Rust pinned in `rust-toolchain.toml` (with the `wasm32-unknown-unknown` target, `rustfmt` and `clippy`); `Cargo.lock` is committed; every crate is at an exact version (`=x.y.z`). Approved by D-035: `wgpu`, `wasm-bindgen` and its CLI, `bytemuck`, `cargo-deny`; `wazero` on the Go side. Approved on 2026-11-16 for the text port (P5-RND-006): `harfrust`, `skrifa`, `unicode-bidi`, `unicode-linebreak` and `unicode-script` (replacing `rustybuzz` and `ttf-parser`, which RustSec lists as unmaintained). Approved by D-139 for `aihelper/` only: `ort` (MIT OR Apache-2.0), with its own dependencies as cargo resolves them, at `=2.0.0-rc.15` because the project has published no other 2.x version and no 1.x version supports the pinned runtime. This is a **temporary exception to the "no rc" rule, approved by the author (D-141), for this one crate only**: swap it for the stable 2.0.0 as soon as that release exists, and never extend the exception to another dependency; the `load-dynamic` feature loads the official ONNX Runtime library (MIT, pinned by SHA-256) from a path, so no build step downloads a binary. For `capture/` only, ADR-0049 approves `windows-capture`, `wasapi`, `cpal` and, by D-142 (2026-11-24), the `windows` crate at the exact locked version (0.62.2) for Media Foundation. Any other crate, build dependency or tool needs the author's approval first, like any dependency (AGENTS.md rule 9).
-3. Before every commit that touches `renderer/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo deny check`. The licence allowlist of `renderer/deny.toml` comes from `internal/tools/notices`; never add a licence to one without the other. No GPL, LGPL-linked or unknown-licence crate.
-4. No `unsafe` outside the reviewed boundary modules (the WebAssembly exports and the native process I/O). Each `unsafe` block carries a `// SAFETY:` comment, and a new one needs the orchestrator's review.
-5. The CPU path is the truth and must be bit-exact on Linux, macOS, Windows and in WebAssembly: integer or fixed-point arithmetic for every value that reaches a pixel, no `f32`/`f64` in the blend or sampling of the CPU path, no platform SIMD intrinsics whose results differ, no iteration over a `HashMap` that affects output, no thread count that changes results. Floating point is allowed in the GPU path only, held by the tolerance of SDD-013.
-6. The WebAssembly module imports nothing from its host except memory: no WASI, no clock, no random, no file or network. `wazero` runs it with a memory limit; the browser runs it in a worker. A new import is a security change (SDD-007 threat row first).
-7. No cgo, ever. The Go export reaches the renderer through `wazero` or, for the optional native GPU host, through a child process under the FFmpeg process policy (SDD-007 §6).
-8. Every input that crosses the boundary (frame plan, decoded frames, fonts) is validated with explicit limits (size, layer count, dimensions) and fails with an error code from SDD-000, never a panic. The plan decoder and the composition are fuzzed.
-9. Builds are reproducible: `scripts/build-renderer.sh` with `SOURCE_DATE_EPOCH`, `--remap-path-prefix` and a fixed build path. The module's SHA-256 is checked where Go embeds it and where the browser loads it; two clean builds give the same digest. The Linux runner and a Windows machine build the same bytes: cargo hashes the host line of `rustc -vV` into the symbols of every crate, so off x86-64 Linux the script builds with `internal/tools/rustchost`, which reports the host of the runner in that line (epic 93; `internal/tools/wasmdiff` compares two modules).
-10. A change of the renderer's output is proven by the parity gates of `skills/renderer-parity/`, never by eye.
+## 0. Mandatory BeautifulRust Skills (Every Session)
+
+At the start of every session that touches Rust code, agents MUST load and apply the two installed skills from `https://github.com/morganlinton/BeautifulRust`:
+
+- **Authoring & refactoring**: `.agents/skills/rust-best-practices/SKILL.md` (and `.agents/skills/rust-best-practices/references/`).
+- **Code review & pre-commit audit**: `.agents/skills/rust-review/SKILL.md`.
+- Follow `.agents/workflows/rust-session-start.md` on every Rust session.
+
+## Rules
+
+1. **Scope & Architecture.** Rust lives in the GPUI Kit desktop application, `renderer/`, `capture/`, and `aihelper/`. The command core (`core/`), frame plan (`core/plan`), and service rules (`service/`) stay pure and authoritative; the GPUI desktop UI, CLI, and MCP remain thin adapters over the service layer, and `renderer/` never reads documents or decides frame plans (AGENTS.md rules 1 and 5). Slint and WebView/Wails shells are retired (preserved in `legacy-web`).
+2. **Toolchain & Dependencies.** Use the stable Rust toolchain pinned in `rust-toolchain.toml` (`rustfmt`, `clippy`). Commit `Cargo.lock` and pin crate versions cleanly. Approved families:
+   - Desktop UI: `gpui-kit` (and its workspace crates `gpui`, `gpui-base`, `gpui-component`, `gpui-kit-assets`, `gpui-platform`).
+   - `renderer/`: `wgpu`, `wasm-bindgen`, `bytemuck`, `cargo-deny`, `harfrust`, `skrifa`, `unicode-bidi`, `unicode-linebreak`, `unicode-script` (D-035, P5-RND-006).
+   - `capture/`: `windows-capture`, `wasapi`, `cpal`, `windows` (ADR-0049, D-142).
+   - `aihelper/`: `ort` with `load-dynamic` (ADR-0050, D-139, D-141).
+   - Any other external dependency requires the author's approval (AGENTS.md rule 9). No GPL or unknown-licence crates.
+3. **Mandatory Verification Gate.** Before every commit touching any Rust crate, run:
+   - `cargo fmt --check`
+   - `cargo clippy --all-targets -- -D warnings`
+   - `cargo test`
+   - `cargo deny check` (for crates with `deny.toml`)
+   - Review the diff against `.agents/skills/rust-review/SKILL.md`.
+4. **Safety & Error Handling.** Make invalid states unrepresentable; avoid `unwrap()` / `expect()` / panicking indexing on reachable runtime paths. No `unsafe` outside reviewed boundary/FFI modules, and every `unsafe` block MUST carry a `// SAFETY:` comment. Never place `#![deny(warnings)]` in source files (enforce warnings-as-errors via `clippy -- -D warnings`).
+5. **Deterministic Renderer CPU Path.** In `renderer/`, the CPU path is the truth and must remain bit-exact across Linux, macOS, Windows, and WebAssembly: integer/fixed-point arithmetic for pixel output, no `HashMap` iteration order leaking into output, and changes proven via `.agents/skills/renderer-parity/`.
+6. **No cgo.** Go reaches the renderer via `wazero` or child process boundaries, never cgo.
+7. **Input Validation at Boundaries.** Validate every frame plan, decoded frame, IPC payload, and font with explicit limits, returning typed errors instead of panicking.
+8. **Reproducible Renderer Builds.** Keep `scripts/build-renderer.sh` reproducible (`SOURCE_DATE_EPOCH`, `--remap-path-prefix`).
