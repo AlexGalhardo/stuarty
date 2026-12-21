@@ -30,7 +30,9 @@
 
 **Why use so many tools to create your content, when you can focus on one tool and connect to other tools and services when needed? This is why Stuarty exists.**
 
-Stuarty is an open source (MIT), self-hosted studio for video, images and text, on the web and on your desktop. Your AI agent works beside you, and nothing is published until you say yes. Files, tokens and credentials stay on your machine or on your own server.
+Stuarty is an open source (MIT), local-first **native desktop studio** for video, images, audio, and text, powered by **[GPUI Kit](https://gpui-kit.com/)** (Rust GPU-accelerated UI) over a Go command core and Rust media engine. Your AI agent works beside you, and nothing is published until you say yes. Files, tokens and credentials stay on your machine.
+
+> **Desktop-only focus (v0.66.0+):** Stuarty is focused exclusively on the native desktop experience using **GPUI Kit**. The legacy web-browser UI and Wails shell are preserved on the [`legacy-web`](https://github.com/AlexGalhardo/stuarty/tree/legacy-web) branch. See [`design/`](design/README.md) for the Light & Dark desktop screen designs and [`STATUS.md`](STATUS.md) for current progress.
 
 ## How it works
 
@@ -198,9 +200,7 @@ Everything you do in the UI, an agent can do through the [CLI](https://stuarty.c
 
 ## Install
 
-Stuarty is in alpha: expect rough edges. Install it as a [desktop app](https://stuarty.com/docs/guide/desktop/), a [single binary](https://stuarty.com/docs/self-hosting/binary/) or with [Docker](https://stuarty.com/docs/self-hosting/docker/) on a [VPS](https://stuarty.com/docs/self-hosting/vps/). See the [installation guide](https://stuarty.com/docs/installation/) and [backups and upgrades](https://stuarty.com/docs/self-hosting/backups-and-upgrades/).
-
-New here? Start with the [introduction](https://stuarty.com/docs/introduction/) and the [quick start](https://stuarty.com/docs/quick-start/).
+Stuarty is in alpha and currently transitioning to its native **GPUI Kit** desktop interface: expect rough edges. Follow progress in [`STATUS.md`](STATUS.md) and review the desktop UI designs in [`design/`](design/README.md).
 
 ## Stability
 
@@ -208,7 +208,7 @@ Versions follow SemVer. Stuarty is in `0.x`: a minor release may break. A projec
 
 ## Contributing
 
-To build from source you need Go (see `go.mod`) and Bun for `web/`. The task runner is [Task](https://taskfile.dev): `task lint` and `task test`. Read the [contribution guide](.github/CONTRIBUTING.md) to get started and [`AGENTS.md`](AGENTS.md) for how the team of agents works. The planning documents (requirements, decisions, specifications and epics) are in [docs/](docs/README.md).
+To build from source you need Go (see `go.mod`) and the stable Rust toolchain pinned in `rust-toolchain.toml`. The task runner is [Task](https://taskfile.dev): `task lint` and `task test`. Read the [contribution guide](.github/CONTRIBUTING.md), [`AGENTS.md`](AGENTS.md), and [`.agents/rules/rust.md`](.agents/rules/rust.md) (which enforces the installed `BeautifulRust` skills: `rust-best-practices` and `rust-review`). The planning documents live in [docs/](docs/README.md).
 
 ## Code of conduct
 

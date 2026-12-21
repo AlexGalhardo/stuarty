@@ -2,11 +2,15 @@
 
 This folder is for the people and agents who work on this repository. It holds what earlier sessions learned the hard way, so that the same mistakes are not made twice. The team itself (five seniors, an intern and a specialist) is defined in `.claude/agents/` and described in `AGENTS.md` section 4.
 
-- `rules/`: workflow rules that always apply. Read them before you start: `orchestration.md` (how the orchestrator, the seniors, the intern and the specialist work together), `plans.md` (the epics of `docs/plans/`, the unit of work, and their completion protocol), `git-and-branches.md` (the release train, one branch per epic), `commits.md`, `ci.md`, `naming.md` (folders, files and ids), `development-folder.md` (the git-ignored local work folder), `rust.md` (the renderer).
+- `rules/`: workflow rules that always apply. Read them before you start: `desktop-gpui.md` (desktop-only GPUI Kit architecture), `rust.md` (GPUI Kit desktop, renderer, capture, aihelper, and mandatory BeautifulRust rules), `orchestration.md`, `plans.md`, `git-and-branches.md`, `commits.md`, `ci.md`, `naming.md`, `development-folder.md`.
+- `workflows/`: repeatable session procedures. Start every Rust / GPUI Kit session with `workflows/rust-session-start.md`.
 - `skills/`: step-by-step procedures, one per folder, each with a `SKILL.md`. Load the one that matches the task.
 
 | Skill | Use it when |
 | --- | --- |
+| `skills/rust-best-practices/` | **always at the start of every session** when writing, refactoring, or debugging Rust code (from `BeautifulRust`) |
+| `skills/rust-review/` | **always before committing or handing off** Rust code, crates, or diffs (from `BeautifulRust`) |
+| `skills/gpui-kit-desktop/` | **always** when designing, implementing, or modifying Stuarty's native GPUI Kit desktop GUI |
 | `skills/verify/` | before every commit (`--quick --base <integration branch>`: without `--base` the change is compared with `main` and every epic is reported as changing the checks): runs the checks of what changed. `--full` boots the product end to end and runs the gate; it is not required while releases are deferred (ADR-0045) and is useful before a large merge |
 | `skills/orchestrator-loop/` | running the work session as the orchestrator: the loop that picks, dispatches, reviews, merges, pushes and keeps the state, for hours unattended |
 | `skills/epic-loop/` | working one epic (or one fix of the feedback queue) as its senior: one task, its `Verify:` command, fix until it passes, commit, next task, then the hand-off |
