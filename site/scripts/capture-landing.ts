@@ -327,7 +327,6 @@ const SHOTS: Shot[] = [
 			await page.getByText("Mistake 1", { exact: true }).first().click();
 		},
 	},
-	{ name: "home-mobile", path: () => "/", viewport: { width: 390, height: 844 } },
 	// The steps of the path of the landing that the screens above do not show (author change after the review).
 	{ name: "projects", path: () => "/projects" },
 	{

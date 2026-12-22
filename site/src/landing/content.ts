@@ -55,12 +55,6 @@ export const screens = {
 		width: 1600,
 		height: 1000,
 	},
-	homeMobile: {
-		src: "/landing/home-mobile",
-		alt: "The Stuarty home on a phone: the project in progress, what waits for your yes and the scene bar at the bottom.",
-		width: 1600,
-		height: 3464,
-	},
 	briefing: {
 		src: "/landing/project-brief",
 		alt: "The briefing of a new project: its name, description and goal, answered before the project is created.",
@@ -151,8 +145,6 @@ export const hero = {
 	/** The start of `title` drawn in the colours of the accent palette: the reading focus. */
 	titleFocus: "Create, edit, manage and publish",
 	lead: "Plan, describe, cut, caption, thumbnail, post texts, images and videos from one studio on your own machine. Your AI agent works for and beside you, all integrated.",
-	/** The phone layout of the design shortens the lead and the note under the buttons. */
-	leadMobile: "Write, cut, caption and post from one studio on your own machine. Your AI agent works for and beside you.",
 	/** The name of the download and setup cards under the lead, which replaced the two buttons of the hero. */
 	downloads: "Download Stuarty or set it up",
 	note: "Free and open source. No subscriptions.",

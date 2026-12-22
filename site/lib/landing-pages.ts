@@ -315,8 +315,6 @@ export const homeDemo = {
 		status: "Asks for your permission",
 		title: "Add a caption at 14.5 s",
 		why: "One item is added. You can undo it from the history.",
-		/** The phone layout of the design shortens it. */
-		whyMobile: "One item is added. You can undo it.",
 		rows: [
 			["Skill", "short-vertical-video, loaded"],
 			["Tool", "edit: caption.add"],
@@ -423,7 +421,7 @@ export const homeTimeline: TimelineClip[] = [
 			"One home that links to every part of the work",
 			"Each card says what its section holds",
 			"The same pages in the browser and the desktop app",
-			"A sidebar that folds to icons, a drawer on the phone",
+			"A sidebar that folds to icons",
 			"Nothing goes online until you open Connections",
 		],
 	},
