@@ -42,7 +42,7 @@ None. A decision goes through the existing `ChatAnswerPermission` and `ApprovalD
 ## Technical design
 
 - **Sidebar.** Groups: Create (Projects, Write, Edit video, Edit image), Assets (Video, Visual, Sound, Brand kit), Agent (Skills, Prompts, Memory), Publish (Approvals, Publish), Connect (Connections, Webhooks, API keys). Home sits above them; Settings and Log out in the footer, as epic 57 leaves them. Record and Local models appear only when epics 61 and 70 add their routes. `SECTION_KEYS` and the Go test `TestDashboardSectionsMatchTheSidebar` keep working; groups are a separate list over those keys, plus links to routes that already exist.
-- **Forms of the sidebar:** full, icon rail at 1280 px, drawer at phone width.
+- **Forms of the sidebar:** full, icon rail at 1280 px.
 - **Top bar:** breadcrumb, bell with its count, Chat button.
 - **`SceneBar`** at the bottom of each page, 56 px, with the variants `none`, `idle`, `working`, `waiting`, `denied`, `done` and `failed`. It shows the agent profile, the state from `chat.State`, the tool title of the last `tool_call` event as untrusted text, and Allow and Deny for an open `permission_request`.
 - **Honest fields.** Until epic 76 lands, the skill slot says "Not reported". Nothing presumes a skill, a next step or a cost. "Always allow" is never offered, even when the agent offers that option.
@@ -55,11 +55,11 @@ None. A decision goes through the existing `ChatAnswerPermission` and `ApprovalD
 - [x] 1. Write the shell section of SDD-012. Verify: `bunx markdownlint-cli2@0.24.1 docs/sdds/012-ui-architecture.md` exits 0.
 - [x] 2. The grouped sidebar with its three forms, keeping the keys. Verify: `go test ./web/routes/...` and `cd web && bun run test -- Sidebar sections` pass.
 - [x] 3. The top bar and breadcrumb. Verify: `cd web && bun run typecheck && bun run test` pass.
-- [x] 4. `SceneBar` and its mobile form, from the chat state, with every variant. Verify: a Vitest per variant, and `bun run check:i18n` exits 0.
+- [x] 4. `SceneBar`, from the chat state, with every variant. Verify: a Vitest per variant, and `bun run check:i18n` exits 0.
 - [x] 5. Allow and Deny on the bar through the existing endpoint, with no "always" option. Verify: `cd web && bun run e2e -- agent-chat` and a new spec `scene-bar` pass.
 - [x] 6. The bell and the notification center over the existing reads. Verify: new spec `notification-center` passes, and `cd web && bun run e2e -- approval` passes.
 - [x] 7. Mount the shell in `DashboardLayout`, with focus order and the skip link. Verify: `cd web && bun run e2e -- a11y` passes.
-- [x] 8. Check 1440, 1280 and 390 px in both themes. Verify: the screenshots are in the hand-off and `task test:web` passes.
+- [x] 8. Check 1440 and 1280 px in both themes. Verify: the screenshots are in the hand-off and `task test:web` passes.
 
 ## Test strategy
 

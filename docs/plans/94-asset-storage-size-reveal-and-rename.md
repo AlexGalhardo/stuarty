@@ -75,4 +75,4 @@ M
 
 ## Hand-off for review
 
-The diff against the open release branch, the commands above with their results, screenshots of the three libraries and the detail in both themes at 1440 and 390 px, and the list of edge cases with the test that covers each.
+The diff against the open release branch, the commands above with their results, screenshots of the three libraries and the detail in both themes at 1440 px, and the list of edge cases with the test that covers each.

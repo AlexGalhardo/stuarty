@@ -62,7 +62,7 @@ Navigating Stuarty feels immediate and effortless: every screen has a consistent
 
 3. **Clickable workflow step dots (`HomeTrail.tsx` + `continueTarget.ts`)**:
    - Extend `continueTarget(step, projectId, textItemId)` to cover every step id cleanly (`briefing` -> `/projects/{id}#brief-title`, `script`/`writing`/`review` -> `/write?...`, `recording`/`editing`/`finishing` -> `/editor/{id}`, `thumbnail`/`image` -> `/edit-image?project={id}`, `approval` -> `/approvals?project={id}`, `publication` -> `/publish?project={id}`).
-   - In `HomeTrail.tsx`, wrap each step circle and label in an accessible link (`<a>` when `isDocumentNavigation(href)` is true, Inertia `<Link>` otherwise) with hover/focus ring and `aria-label` describing `"Go to step: <step title>"`. Do the same for the compact mobile view.
+   - In `HomeTrail.tsx`, wrap each step circle and label in an accessible link (`<a>` when `isDocumentNavigation(href)` is true, Inertia `<Link>` otherwise) with hover/focus ring and `aria-label` describing `"Go to step: <step title>"`.
 
 ## Tasks
 

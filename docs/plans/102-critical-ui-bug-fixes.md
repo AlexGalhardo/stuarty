@@ -43,7 +43,7 @@ Clicking "Continue" on a project from the Home screen opens the editor cleanly w
 
 3. **Container-aware `EmptyState` steps (`EmptyState.tsx`, `NumberedStep.tsx`)**:
    - Add `@container` class to `<section data-slot="empty-state">`.
-   - Change the steps `<ol>` from `sm:grid-cols-3` to `grid-cols-1 @[34rem]:grid-cols-3` (544px container width threshold) and add `overflow-hidden` / `min-w-0` safety on the `<ol>` and `<li>` elements so narrow panes (Prompts, Memory, Skills, mobile) render a clean vertical 1-column numbered checklist with zero horizontal overflow, while full-width empty states (Home, Projects, Library) keep the 3-column layout.
+   - Change the steps `<ol>` from `sm:grid-cols-3` to `grid-cols-1 @[34rem]:grid-cols-3` (544px container width threshold) and add `overflow-hidden` / `min-w-0` safety on the `<ol>` and `<li>` elements so narrow panes (Prompts, Memory, Skills) render a clean vertical 1-column numbered checklist with zero horizontal overflow, while full-width empty states (Home, Projects, Library) keep the 3-column layout.
 
 ## Tasks
 

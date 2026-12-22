@@ -48,7 +48,7 @@ None.
 - **Values in OKLCH.** The contrast check reads OKLCH from `:root` and `.dark`. The hex values of the redesign are converted once and written in OKLCH, so the check keeps its method and only its pairs and the numbers of section 2.6 change.
 - **Migration by aliases.** The current names (`--background`, `--primary`, `--muted`, `--card` and the rest) stay and point to the new tokens, so that a page not yet migrated repaints correctly with no change to its code. An alias is removed only by the last epic that stops using it.
 - **Text scale.** The rule `html[data-text-scale="dashboard"]` maps the Tailwind sizes to the new scale, with `--text-xs` at 14 px, for every width. The editors keep 12 px as their minimum. Headings follow `h1` 30/38, `h2` 24/32, `h3` 18/26.
-- **Base components.** The components of `components/ui/` are restyled in place, with the same props and the same base-ui primitives. Control height is at least 32 px on desktop and 44 px at phone width. Every interactive control has a 2 px focus ring in `--color-focus`.
+- **Base components.** The components of `components/ui/` are restyled in place, with the same props and the same base-ui primitives. Control height is at least 32 px. Every interactive control has a 2 px focus ring in `--color-focus`.
 - **New shared components**, data-free: `PageHeader`, `EmptyState`, `GuideStrip`, `NumberedStep`, `DataRow`, `ListRow`, `SectionTitle`, `StatusBadge` (always icon and word). Loading uses a static skeleton and a sentence, with no spinner.
 - **Type.** Inter (SIL OFL 1.1) replaces Geist only after the author approves the dependency. `@fontsource/inter` 5.3.0 is already pinned in `site/`. Until then the font token stays on Geist, and nothing else waits for it. The mono family stays on the system stack.
 - **Rules of the document.** `docs/design-system.md` records the new tokens and retires the old aesthetic prohibitions the author lifted. Accessibility, tokens only, nothing by colour alone, reduced motion and no external origins stay mandatory.
@@ -60,7 +60,7 @@ None.
 - [x] 3. Restyle the form controls (`button`, `input`, `textarea`, `select`, `checkbox`, `radio-group`, `switch`, `slider`, `toggle`, `toggle-group`). Verify: `cd web && bun run test` passes and `bun run lint` exits 0.
 - [x] 4. Restyle the surfaces and overlays (`card`, `dialog`, `alert-dialog`, `sheet`, `popover`, `dropdown-menu`, `context-menu`, `tooltip`, `tabs`, `badge`, `skeleton`, `progress`, `separator`). Verify: `cd web && bun run e2e -- editor-menus-dark` passes.
 - [x] 5. Add the data-free shared components, each with a unit test of its accessible name and states. Verify: `cd web && bun run test` passes.
-- [x] 6. Check the existing pages at 1440, 1280 and 390 px in both themes, and fix only what the tokens broke. Verify: `cd web && bun run e2e -- a11y` passes, and the screenshots are in the hand-off.
+- [x] 6. Check the existing pages at 1440 and 1280 px in both themes, and fix only what the tokens broke. Verify: `cd web && bun run e2e -- a11y` passes, and the screenshots are in the hand-off.
 - [x] 7. Update `docs/design-system.md`. Verify: `bunx markdownlint-cli2@0.24.1 docs/design-system.md` exits 0 and `cd web && bun run check:contrast` exits 0.
 - [x] 8. Only if the author approved it: bundle Inter and add its notice. Verify: `task notices:check` exits 0, and the built page requests no external origin.
 

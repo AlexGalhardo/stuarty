@@ -84,7 +84,7 @@ The workspace feed uses `stuarty activity` and `GET /api/v1/projects/{id}/activi
 | Approvals, connections and publishing | Existing approval and connection audit, publication mutations, and successful target sends |
 | Hosted agents | Session and control audit plus tool-call metadata, retained when the transcript is pruned or deleted |
 
-History uses source records that still exist. Previously purged jobs, project links and chat transcripts cannot be reconstructed. Pending requests and external publishing are exercised with fixtures. The design master includes editable `34a` and `34b` frames and the browser spec checks both views in both themes and locales at 1440 and 390 px, including accessibility and overflow.
+History uses source records that still exist. Previously purged jobs, project links and chat transcripts cannot be reconstructed. Pending requests and external publishing are exercised with fixtures. The design master includes editable `34a` and `34b` frames and the browser spec checks both views in both themes and locales at 1440 px, including accessibility and overflow.
 
 ## Acceptance criteria
 

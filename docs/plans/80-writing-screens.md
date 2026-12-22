@@ -43,7 +43,7 @@ None new.
 
 - The page has one primary action per state: Save, then Review, then the next workflow step.
 - Reading time and words come from the server.
-- The review compares two stored revisions, side by side at desktop width and stacked at phone width, and runs the existing `PostCheck` for a post.
+- The review compares two stored revisions, side by side, and runs the existing `PostCheck` for a post.
 - In a text-only project, the agent panel offers only text actions, and states that cut, video caption and export do not apply.
 - A `copy` ends in "Copy" and "Export". Sending it to a blog is an explicit choice.
 

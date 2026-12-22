@@ -54,7 +54,7 @@ The rules are those of the amendment. Items 1 to 6 are the proposal it came from
 - Security tests for each rule of the design: creating, listing and revoking a key as every other caller (the local token, a key, an agent, the hosted agent, a page of another origin, a wrong `Host`); each scope and the project limit; operations that need a person; a key in a query string, a cookie or a log; an expired or revoked key; a locked studio and its sealed fields; the events stream after a revoke.
 - The tests of the keys of network mode and of the local token stay as they are and pass.
 - Upgrade tests: a workspace from an earlier version opens with no key and behaves as before.
-- Playwright in local and in network mode: create, copy once, use, revoke; both themes, both languages, phone width, keyboard and axe.
+- Playwright in local and in network mode: create, copy once, use, revoke; both themes, both languages, keyboard and axe.
 
 ## Acceptance criteria
 

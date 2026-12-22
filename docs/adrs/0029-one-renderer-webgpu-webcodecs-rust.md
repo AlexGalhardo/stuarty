@@ -9,7 +9,7 @@
 
 ADR-0003 settled "one function decides what every frame contains; two executors only put pixels where it says". The plan (`core/plan`) is in Go and stays the single decision. The two executors are different code: the export composes in Go (`engine/compositor`, `engine/raster`) and the browser preview composes with PixiJS on WebGL over `<video>` elements. BETA spent a large part of its effort keeping them within the tolerance of ADR-0003 item 6 (SSIM of at least 0.97, at most 1 pixel): `preview-vs-export` carried expected divergences until v0.17.0, and an intermittent black video texture is still open (P2-QA-003).
 
-The author wants the product to grow into the main open-source alternative to CapCut. That needs real-time effects, many simultaneous video layers, frame-exact scrubbing, and later mobile and offline browser editing. The CPU compositor in Go and one `<video>` element per layer will not carry that, and two independent executors make every new effect a second implementation.
+The author wants the product to grow into the main open-source alternative to CapCut. That needs real-time effects, many simultaneous video layers, frame-exact scrubbing, and later offline browser editing. The CPU compositor in Go and one `<video>` element per layer will not carry that, and two independent executors make every new effect a second implementation.
 
 ## Decision
 
