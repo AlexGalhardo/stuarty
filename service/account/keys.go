@@ -34,8 +34,6 @@ const (
 var (
 	// ErrWrongPassword is a password that does not open the account. An unknown name is the same error.
 	ErrWrongPassword = errors.New("account: the password is not right")
-	// ErrWrongRecoveryKey is a recovery key that does not open the account.
-	ErrWrongRecoveryKey = errors.New("account: the recovery key is not right")
 	// ErrCorrupt is a record whose keys cannot be read.
 	ErrCorrupt = errors.New("account: the account record is damaged")
 )
@@ -140,27 +138,12 @@ func FormatRecoveryKey(key []byte) string {
 	return b.String()
 }
 
-// ParseRecoveryKey reads what a person typed or pasted: case and the dashes and spaces between groups are
-// ignored, and the letters Crockford folds together (I and L as 1, O as 0) are folded.
+// ParseRecoveryKey reads the recovery key of an older account as a person typed or pasted it: case and the dashes
+// and spaces between groups are ignored, and the letters Crockford folds together (I and L as 1, O as 0) are folded.
 func ParseRecoveryKey(text string) ([]byte, error) {
-	var clean strings.Builder
-
-	for _, r := range strings.ToUpper(text) {
-		switch r {
-		case '-', ' ', '\t', '\r', '\n':
-			continue
-		case 'I', 'L':
-			r = '1'
-		case 'O':
-			r = '0'
-		}
-
-		clean.WriteRune(r)
-	}
-
-	key, err := recoveryEncoding.DecodeString(clean.String())
+	key, err := recoveryEncoding.DecodeString(foldCrockford(text))
 	if err != nil || len(key) != KeySize {
-		return nil, ErrWrongRecoveryKey
+		return nil, ErrWrongBackupCode
 	}
 
 	return key, nil
@@ -238,59 +221,41 @@ func (k *Keys) Wipe() {
 
 func wipe(b []byte) { clear(b) }
 
-// seal builds the record of a new account from fresh keys and returns the keys and the recovery key to show. The
+// seal builds the record of a new account from fresh keys and returns the keys and the backup codes to show. The
 // password is derived in its composed Unicode form (VV-380).
-func seal(username, email, password string, p Params) (rec Record, keys Keys, recovery string, err error) {
+func seal(username, email, password string, p Params) (rec Record, keys Keys, codes []string, err error) {
 	return sealSecret(username, email, rules.Normalize(password), p)
 }
 
 // sealSecret is seal for the exact bytes that are derived. Only a test calls it with a password that is not
 // normalized, to make the record that an older version made.
-func sealSecret(username, email, secret string, p Params) (rec Record, keys Keys, recovery string, err error) {
+func sealSecret(username, email, secret string, p Params) (rec Record, keys Keys, codes []string, err error) {
 	kdf, err := newKDF(p)
 	if err != nil {
-		return Record{}, Keys{}, "", err
+		return Record{}, Keys{}, nil, err
 	}
 
 	kek, verifier, err := derive(secret, kdf)
 	if err != nil {
-		return Record{}, Keys{}, "", err
+		return Record{}, Keys{}, nil, err
 	}
 
 	defer wipe(kek)
 
 	if keys.Data, err = random(KeySize); err != nil {
-		return Record{}, Keys{}, "", err
+		return Record{}, Keys{}, nil, err
 	}
 
 	if keys.Vault, err = random(KeySize); err != nil {
 		wipe(keys.Data)
 
-		return Record{}, Keys{}, "", err
+		return Record{}, Keys{}, nil, err
 	}
-
-	recoveryRaw, err := random(KeySize)
-	if err != nil {
-		keys.Wipe()
-
-		return Record{}, Keys{}, "", err
-	}
-
-	defer wipe(recoveryRaw)
-
-	rkek, err := recoveryKEK(recoveryRaw)
-	if err != nil {
-		keys.Wipe()
-
-		return Record{}, Keys{}, "", err
-	}
-
-	defer wipe(rkek)
 
 	rec = Record{Username: username, Email: email, KDF: kdf, Verifier: verifier}
 
 	if rec.KeyByPassword, err = wrap(kek, wrapAAD("data-by-password"), keys.Data); err == nil {
-		if rec.KeyByRecovery, err = wrap(rkek, wrapAAD("data-by-recovery"), keys.Data); err == nil {
+		if rec.KeyByRecovery, codes, err = newBackupCodes(keys.Data); err == nil {
 			rec.VaultKey, err = wrap(keys.Data, wrapAAD("vault"), keys.Vault)
 		}
 	}
@@ -298,10 +263,10 @@ func sealSecret(username, email, secret string, p Params) (rec Record, keys Keys
 	if err != nil {
 		keys.Wipe()
 
-		return Record{}, Keys{}, "", err
+		return Record{}, Keys{}, nil, err
 	}
 
-	return rec, keys, FormatRecoveryKey(recoveryRaw), nil
+	return rec, keys, codes, nil
 }
 
 // OpenWithPassword checks the password against the verifier, in constant time, and unwraps the keys.
@@ -357,8 +322,8 @@ func openWithSecret(rec Record, secret string) (Keys, error) {
 	return openVault(rec, data)
 }
 
-// OpenWithRecoveryKey unwraps the keys with the recovery key.
-func OpenWithRecoveryKey(rec Record, recoveryText string) (Keys, error) {
+// openWithRecoveryKey unwraps the keys of an older account with its recovery key.
+func openWithRecoveryKey(rec Record, recoveryText string) (Keys, error) {
 	raw, err := ParseRecoveryKey(recoveryText)
 	if err != nil {
 		return Keys{}, err
@@ -375,7 +340,7 @@ func OpenWithRecoveryKey(rec Record, recoveryText string) (Keys, error) {
 
 	data, err := unwrap(rkek, wrapAAD("data-by-recovery"), rec.KeyByRecovery)
 	if err != nil {
-		return Keys{}, ErrWrongRecoveryKey
+		return Keys{}, ErrWrongBackupCode
 	}
 
 	return openVault(rec, data)
@@ -424,31 +389,4 @@ func rewrap(rec Record, dataKey []byte, newPassword string, p Params) (Record, e
 	rec.KDF, rec.Verifier, rec.KeyByPassword = kdf, verifier, wrapped
 
 	return rec, nil
-}
-
-// rewrapRecovery returns rec with the data key wrapped by a new recovery key, and that key to show. The password
-// record and the sealed fields do not change, and the old recovery key opens nothing any more.
-func rewrapRecovery(rec Record, dataKey []byte) (Record, string, error) {
-	raw, err := random(KeySize)
-	if err != nil {
-		return Record{}, "", err
-	}
-
-	defer wipe(raw)
-
-	rkek, err := recoveryKEK(raw)
-	if err != nil {
-		return Record{}, "", err
-	}
-
-	defer wipe(rkek)
-
-	wrapped, err := wrap(rkek, wrapAAD("data-by-recovery"), dataKey)
-	if err != nil {
-		return Record{}, "", err
-	}
-
-	rec.KeyByRecovery = wrapped
-
-	return rec, FormatRecoveryKey(raw), nil
 }

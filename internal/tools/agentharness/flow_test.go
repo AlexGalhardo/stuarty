@@ -460,7 +460,7 @@ func newFakeAccountServer(t *testing.T, existing string) (*httptest.Server, *fak
 		f.hasAcct, f.password = true, in.Password
 		f.created++
 
-		_, _ = w.Write([]byte(`{"recovery_key":"k"}`))
+		_, _ = w.Write([]byte(`{"backup_codes":["k"]}`))
 	})
 	mux.HandleFunc("POST /auth/account/login", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

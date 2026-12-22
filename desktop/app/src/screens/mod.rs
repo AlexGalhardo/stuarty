@@ -1,5 +1,6 @@
 //! One module per screen. A screen is built when it is opened and dropped when the person leaves it.
 
+mod account;
 mod approvals;
 mod assets;
 pub mod auth;
@@ -52,5 +53,6 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> AnyView {
 		Route::Connections => view(window, cx, connections::ConnectionsScreen::new),
 		Route::Webhooks => view(window, cx, webhooks::WebhooksScreen::new),
 		Route::Settings => view(window, cx, settings::SettingsScreen::new),
+		Route::Account => view(window, cx, account::AccountScreen::new),
 	}
 }

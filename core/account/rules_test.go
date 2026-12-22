@@ -97,8 +97,8 @@ func TestPasswordBoundariesAndClasses(t *testing.T) {
 		name, in string
 		want     []string
 	}{
-		{"seven characters", "Abcde1!", []string{"too_short"}},
-		{"eight characters", "Abcdef1!", nil},
+		{"five characters", "Abc1!", []string{"too_short"}},
+		{"six characters", "Abcd1!", nil},
 		{"thirty-two characters", "Aa1!" + strings.Repeat("x", 28), nil},
 		{"thirty-three characters", "Aa1!" + strings.Repeat("x", 29), []string{"too_long"}},
 		{"no uppercase", "abcdef1!", []string{"no_uppercase"}},
@@ -200,10 +200,10 @@ func TestPasswordIsComparedInItsComposedForm(t *testing.T) {
 		t.Errorf("the decomposed form of an 8-character password = %v, want none", got)
 	}
 
-	// Seven composed characters are seven, in either form: the decomposed one is nine code points.
-	short := "Abcdé" + "1!"
+	// Five composed characters are five, in either form: the decomposed one is six code points.
+	short := "Abé" + "1!"
 	if got := reasons(Password(short)); !slices.Equal(got, []string{"password:too_short"}) {
-		t.Errorf("seven characters typed decomposed = %v, want too_short", got)
+		t.Errorf("five characters typed decomposed = %v, want too_short", got)
 	}
 
 	if got := Confirmation(composed, decomposed); got != nil {

@@ -2,16 +2,20 @@
 //! may approve, publish and talk to agents (ADR-0052, SDD-007 section 3.9 item 5).
 
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Disableable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EventEmitter, SharedString, Window, div, px};
+use gpui_kit::{Context, Entity, EventEmitter, SharedString, Subscription, Window, div, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api::ApiError;
 use crate::load;
-use crate::theme::{MONO, palette};
+use crate::theme::palette;
+use crate::ui::account::{
+	code_list, copy_codes, keep_username_clean, password_checklist, redraw_on_change, save_codes,
+};
 use crate::ui::{card, field, muted};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -45,21 +49,29 @@ pub enum AuthEvent {
 #[derive(Debug, Clone, PartialEq)]
 enum Step {
 	Create,
-	/// The recovery key of a new account, shown once.
-	Saved(SharedString),
+	/// The backup codes of a new account, shown once.
+	Saved(Vec<String>),
 	SignIn,
 	Recover,
 }
 
 pub struct AuthView {
 	step: Step,
+	/// The username of a new account.
 	username: Entity<InputState>,
+	/// The username or e-mail of a sign-in.
+	identity: Entity<InputState>,
 	email: Entity<InputState>,
 	password: Entity<InputState>,
 	confirmation: Entity<InputState>,
-	recovery_key: Entity<InputState>,
+	backup_code: Entity<InputState>,
+	/// The person says the new codes are kept somewhere safe.
+	codes_saved: bool,
+	/// What became of "Save as file".
+	notice: Option<SharedString>,
 	busy: bool,
 	error: Option<SharedString>,
+	_subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<AuthEvent> for AuthView {}
@@ -70,22 +82,34 @@ impl AuthView {
 			cx.new(|cx| InputState::new(window, cx).placeholder(hint).masked(secret))
 		};
 		let username = input(window, cx, "Username", false);
+		let identity = input(window, cx, "Username or email", false);
+		let password = input(window, cx, "Password", true);
+		let confirmation = input(window, cx, "Password again", true);
 		let step = if account.state == AccountStatus::None {
 			Step::Create
 		} else {
-			username.update(cx, |state, cx| state.set_value(account.username.clone(), window, cx));
+			identity.update(cx, |state, cx| state.set_value(account.username.clone(), window, cx));
 			Step::SignIn
 		};
+		let subscriptions = vec![
+			keep_username_clean(&username, window, cx),
+			redraw_on_change(&password, window, cx),
+			redraw_on_change(&confirmation, window, cx),
+		];
 
 		let view = Self {
 			step,
 			username,
+			identity,
 			email: input(window, cx, "Email", false),
-			password: input(window, cx, "Password", true),
-			confirmation: input(window, cx, "Password again", true),
-			recovery_key: input(window, cx, "Recovery key", false),
+			password,
+			confirmation,
+			backup_code: input(window, cx, "XXXXX-XXXXX-XXXXX-XXXXX", false),
+			codes_saved: false,
+			notice: None,
 			busy: false,
 			error: None,
+			_subscriptions: subscriptions,
 		};
 
 		#[cfg(debug_assertions)]
@@ -143,17 +167,15 @@ impl AuthView {
 			Step::SignIn => self.login(cx),
 			Step::Create => self.create(cx),
 			Step::Recover => self.recover(cx),
-			Step::Saved(_) => {
-				self.step = Step::SignIn;
-				self.login(cx);
-			}
+			// Leaving the codes takes a click on "Continue", after the box is ticked.
+			Step::Saved(_) => self.busy = false,
 		}
 
 		cx.notify();
 	}
 
 	fn login(&mut self, cx: &mut Context<Self>) {
-		let body = json!({"identity": Self::text(&self.username, cx), "password": Self::text(&self.password, cx)});
+		let body = json!({"identity": Self::text(&self.identity, cx), "password": Self::text(&self.password, cx)});
 
 		load::call(
 			cx,
@@ -165,7 +187,7 @@ impl AuthView {
 	fn create(&mut self, cx: &mut Context<Self>) {
 		#[derive(Deserialize)]
 		struct Created {
-			recovery_key: String,
+			backup_codes: Vec<String>,
 		}
 
 		let body = json!({
@@ -181,7 +203,7 @@ impl AuthView {
 			|view, result, _| {
 				view.busy = false;
 				match result {
-					Ok(created) => view.step = Step::Saved(created.recovery_key.into()),
+					Ok(created) => view.step = Step::Saved(created.backup_codes),
 					Err(error) => view.error = Some(explain(&error)),
 				}
 			},
@@ -190,7 +212,7 @@ impl AuthView {
 
 	fn recover(&mut self, cx: &mut Context<Self>) {
 		let body = json!({
-			"recovery_key": Self::text(&self.recovery_key, cx),
+			"backup_code": Self::text(&self.backup_code, cx),
 			"password": Self::text(&self.password, cx),
 			"confirmation": Self::text(&self.confirmation, cx),
 		});
@@ -213,6 +235,60 @@ impl AuthView {
 		}
 
 		cx.notify();
+	}
+
+	/// The codes are kept: on to the sign-in, with the name of the new account filled in.
+	fn finish_codes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		let username = Self::text(&self.username, cx);
+		self.identity
+			.update(cx, |state, cx| state.set_value(username, window, cx));
+
+		for secret in [&self.password, &self.confirmation] {
+			secret.update(cx, |state, cx| state.set_value("", window, cx));
+		}
+
+		self.go(Step::SignIn, cx);
+	}
+
+	fn codes_view(&self, codes: &[String], cx: &mut Context<Self>) -> gpui_kit::Div {
+		let copied = codes.to_vec();
+		let saved = codes.to_vec();
+
+		v_flex()
+			.gap_3()
+			.child(code_list(codes, cx))
+			.child(
+				h_flex()
+					.gap_2()
+					.child(
+						Button::new("copy-codes")
+							.outline()
+							.label("Copy all")
+							.on_click(move |_, _, cx| copy_codes(&copied, cx)),
+					)
+					.child(
+						Button::new("save-codes")
+							.outline()
+							.label("Save as file")
+							.on_click(cx.listener(move |_, _, _, cx| {
+								save_codes(&saved, cx, |view, result, _| match result {
+									Ok(Some(path)) => view.notice = Some(format!("Saved to {}", path.display()).into()),
+									Ok(None) => {}
+									Err(error) => view.error = Some(error.into()),
+								});
+							})),
+					),
+			)
+			.children(self.notice.clone().map(|notice| muted(notice, cx)))
+			.child(
+				Checkbox::new("codes-saved")
+					.checked(self.codes_saved)
+					.label("I saved these codes somewhere safe")
+					.on_click(cx.listener(|view, checked: &bool, _, cx| {
+						view.codes_saved = *checked;
+						cx.notify();
+					})),
+			)
 	}
 
 	fn go(&mut self, step: Step, cx: &mut Context<Self>) {
@@ -245,6 +321,10 @@ fn explain(error: &ApiError) -> SharedString {
 	format!("{error}{fields}").into()
 }
 
+/// The create form is a quarter narrower than the others (design 19).
+const CREATE_WIDTH: f32 = 330.;
+const CARD_WIDTH: f32 = 440.;
+
 impl Render for AuthView {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let p = palette(cx);
@@ -255,47 +335,45 @@ impl Render for AuthView {
 				"Create account",
 			),
 			Step::Saved(_) => (
-				"Keep your recovery key",
-				"It is shown only now. It is the only way back in if you forget the password.",
-				"I saved it, sign in",
+				"Save your backup codes",
+				"These codes are shown only now. Each one lets you set a new password once, if you forget yours.",
+				"Continue to sign in",
 			),
 			Step::SignIn => ("Sign in", "Your password opens the studio on this computer.", "Sign in"),
 			Step::Recover => (
-				"Recover your account",
-				"Use the recovery key to choose a new password.",
+				"Reset your password",
+				"Type one of your backup codes and choose a new password. That code stops working.",
 				"Set new password",
 			),
 		};
+		let creating = self.step == Step::Create;
 
 		let secret = |label, state: &Entity<InputState>| field(label, Input::new(state).mask_toggle(), cx);
 		let plain = |label, state: &Entity<InputState>| field(label, Input::new(state), cx);
+		let checklist = || password_checklist(&self.password.read(cx).value(), &self.confirmation.read(cx).value(), cx);
 
 		let fields = match &self.step {
 			Step::Create => v_flex()
 				.gap_3()
-				.child(plain("Username", &self.username))
+				.child(plain("Username (4 to 16 lowercase letters)", &self.username))
 				.child(plain("Email", &self.email))
 				.child(secret("Password", &self.password))
-				.child(secret("Password again", &self.confirmation)),
-			Step::Saved(key) => v_flex().child(
-				div()
-					.p_3()
-					.rounded(px(6.))
-					.border_1()
-					.border_color(p.warning)
-					.bg(p.warning_soft)
-					.font_family(MONO)
-					.child(key.clone()),
-			),
+				.child(secret("Password again", &self.confirmation))
+				.child(checklist()),
+			Step::Saved(codes) => {
+				let codes = codes.clone();
+				self.codes_view(&codes, cx)
+			}
 			Step::SignIn => v_flex()
 				.gap_3()
-				.child(plain("Username or email", &self.username))
+				.child(plain("Username or email", &self.identity))
 				.child(secret("Password", &self.password)),
 			Step::Recover => v_flex()
 				.gap_3()
-				.child(plain("Recovery key", &self.recovery_key))
+				.child(plain("Backup code", &self.backup_code))
 				.child(secret("New password", &self.password))
-				.child(secret("New password again", &self.confirmation)),
+				.child(secret("New password again", &self.confirmation))
+				.child(checklist()),
 		};
 
 		let other = match self.step {
@@ -303,10 +381,36 @@ impl Render for AuthView {
 			Step::Recover => Some(("Back to sign in", Step::SignIn)),
 			Step::Create | Step::Saved(_) => None,
 		};
+		let saved_step = matches!(self.step, Step::Saved(_));
+		let submit = Button::new("submit")
+			.primary()
+			.label(action)
+			.loading(self.busy)
+			.disabled(self.busy || (saved_step && !self.codes_saved))
+			.on_click(cx.listener(move |view, _, window, cx| {
+				if saved_step {
+					view.finish_codes(window, cx);
+				} else {
+					view.submit(cx);
+				}
+			}));
+		let footer = h_flex()
+			.when(creating, |this| this.justify_center())
+			.when(!creating, |this| this.justify_between())
+			.when(!creating, |this| {
+				this.child(h_flex().children(other.map(|(label, step)| {
+					Button::new("other")
+						.link()
+						.label(label)
+						.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
+				})))
+			})
+			.child(submit);
 
 		v_flex()
 			.id("auth")
 			.size_full()
+			.overflow_y_scroll()
 			.items_center()
 			.justify_center()
 			.on_key_down(cx.listener(|view, event: &gpui_kit::KeyDownEvent, _, cx| {
@@ -316,35 +420,25 @@ impl Render for AuthView {
 			}))
 			.child(
 				card(cx)
-					.w(px(400.))
-					.p(px(24.))
+					.flex_shrink_0()
+					.w(px(if creating { CREATE_WIDTH } else { CARD_WIDTH }))
+					.p(px(20.))
 					.gap(px(14.))
-					.child(div().text_size(px(20.)).font_bold().child(title))
-					.child(muted(note, cx))
+					.child(
+						div()
+							.text_size(px(20.))
+							.font_bold()
+							.when(creating, |this| this.text_center())
+							.child(title),
+					)
+					.child(muted(note, cx).when(creating, |this| this.text_center()))
 					.child(fields)
 					.children(
 						self.error
 							.clone()
 							.map(|error| div().text_size(px(12.)).text_color(p.danger).child(error)),
 					)
-					.child(
-						h_flex()
-							.justify_between()
-							.child(h_flex().children(other.map(|(label, step)| {
-								Button::new("other")
-									.link()
-									.label(label)
-									.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
-							})))
-							.child(
-								Button::new("submit")
-									.primary()
-									.label(action)
-									.loading(self.busy)
-									.disabled(self.busy)
-									.on_click(cx.listener(|view, _, _, cx| view.submit(cx))),
-							),
-					),
+					.child(footer),
 			)
 	}
 }

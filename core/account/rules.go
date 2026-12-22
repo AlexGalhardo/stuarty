@@ -14,7 +14,7 @@ const (
 	MaxUsername = 16
 	MinEmail    = 12
 	MaxEmail    = 48
-	MinPassword = 8
+	MinPassword = 6
 	MaxPassword = 32
 	// MaxIdleMinutes is the longest idle lock a person may set: one day. Zero turns it off.
 	MaxIdleMinutes = 1440
@@ -165,7 +165,7 @@ func isASCIIAlnum(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 }
 
-// Password checks a password: 8 to 32 characters, no space and no control
+// Password checks a password: 6 to 32 characters, no space and no control
 // character, with at least one uppercase letter, one lowercase letter, one digit
 // and one special character. Every missing class is reported.
 func Password(s string) []Problem {

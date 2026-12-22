@@ -35,6 +35,8 @@ pub struct DocumentHeader {
 #[derive(Default)]
 pub struct AppState {
 	client: Option<Client>,
+	/// The person signed in.
+	pub username: SharedString,
 	pub agent: AgentStatus,
 	/// The next thing the person can do, shown at the right of the status bar.
 	pub next_step: Option<SharedString>,

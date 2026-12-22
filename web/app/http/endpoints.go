@@ -1349,19 +1349,23 @@ var Endpoints = []Endpoint{
 	},
 	{
 		ID: "account.recover", Method: http.MethodPost, Path: "/auth/account/recover", Root: true, Status: 200,
-		Summary: "Set a new password with the recovery key and unlock the studio (local mode)",
+		Summary: "Set a new password with a backup code and unlock the studio (local mode)",
 	},
 	{
 		ID: "account.password", Method: http.MethodPost, Path: "/auth/account/password", Root: true, Status: 200,
 		Summary: "Change the password (a person only; local mode)",
 	},
 	{
-		ID:      "account.recovery_key",
+		ID:      "account.backup_codes",
 		Method:  http.MethodPost,
-		Path:    "/auth/account/recovery-key",
+		Path:    "/auth/account/backup-codes",
 		Root:    true,
 		Status:  200,
-		Summary: "Make another recovery key with the password; the old one stops working (a person only; local mode)",
+		Summary: "Make 5 new backup codes with the password; the old ones stop working (a person only; local mode)",
+	},
+	{
+		ID: "account.username", Method: http.MethodPost, Path: "/auth/account/username", Root: true, Status: 200,
+		Summary: "Change the username with the password (a person only; local mode)",
 	},
 	{
 		ID: "account.settings", Method: http.MethodPut, Path: "/auth/account/settings", Root: true, Status: 200,
@@ -1369,7 +1373,7 @@ var Endpoints = []Endpoint{
 	},
 	{
 		ID: "account.settings.get", Method: http.MethodGet, Path: "/auth/account/settings", Root: true, Status: 200,
-		Summary: "Read the idle lock (a person only; local mode)",
+		Summary: "Read the idle lock, the e-mail and the backup codes left (a person only; local mode)",
 	},
 	// The image documents of SDD-021.
 	{

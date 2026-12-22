@@ -1,0 +1,181 @@
+//! What the sign-in screens and the Account screen share: the username filter, the password checklist and the
+//! backup codes. The checks here only show the person where they stand; the server decides (core/account).
+
+use std::path::PathBuf;
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, ClipboardItem, Context, Div, Entity, Subscription, Window, div, px};
+
+use crate::theme::{MONO, palette};
+
+const MAX_USERNAME: usize = 16;
+
+/// A username is 4 to 16 lowercase letters a to z: what is typed is lowercased and anything else is left out.
+pub fn clean_username(text: &str) -> String {
+	text.chars()
+		.map(|c| c.to_ascii_lowercase())
+		.filter(char::is_ascii_lowercase)
+		.take(MAX_USERNAME)
+		.collect()
+}
+
+/// Applies [`clean_username`] to the field as the person types.
+pub fn keep_username_clean<V: 'static>(
+	input: &Entity<InputState>,
+	window: &mut Window,
+	cx: &mut Context<V>,
+) -> Subscription {
+	cx.subscribe_in(input, window, |_, input, event: &InputEvent, window, cx| {
+		if matches!(event, InputEvent::Change) {
+			let typed = input.read(cx).value();
+			let cleaned = clean_username(&typed);
+
+			if cleaned != typed.as_ref() {
+				input.update(cx, |state, cx| state.replace_all(cleaned, window, cx));
+			}
+		}
+	})
+}
+
+/// Redraws the view on every keystroke in `input`, so that the checklist follows the typing.
+pub fn redraw_on_change<V: 'static>(
+	input: &Entity<InputState>,
+	window: &mut Window,
+	cx: &mut Context<V>,
+) -> Subscription {
+	cx.subscribe_in(input, window, |_, _, event: &InputEvent, _, cx| {
+		if matches!(event, InputEvent::Change) {
+			cx.notify();
+		}
+	})
+}
+
+/// The requirements of a password, in the order they are listed.
+fn requirements(password: &str, confirmation: &str) -> [(&'static str, bool); 6] {
+	let length = password.chars().count();
+	let printable = |c: &char| !c.is_whitespace() && !c.is_control();
+
+	[
+		("6 to 32 characters", (6..=32).contains(&length)),
+		("1 lowercase letter", password.chars().any(char::is_lowercase)),
+		("1 uppercase letter", password.chars().any(char::is_uppercase)),
+		("1 number", password.chars().any(|c| c.is_ascii_digit())),
+		(
+			"1 special character",
+			password.chars().filter(printable).any(|c| !c.is_alphanumeric()),
+		),
+		("Both passwords match", !password.is_empty() && password == confirmation),
+	]
+}
+
+pub fn password_checklist(password: &str, confirmation: &str, cx: &App) -> Div {
+	let p = palette(cx);
+	let item = |(label, met): &(&'static str, bool)| {
+		let color = if *met { p.success } else { p.muted };
+
+		h_flex()
+			.gap(px(7.))
+			.text_size(px(11.5))
+			.child(div().text_color(color).child(if *met { "✓" } else { "○" }))
+			.child(div().text_color(if *met { p.text } else { p.muted }).child(*label))
+	};
+	let all = requirements(password, confirmation);
+	let (left, right) = all.split_at(3);
+
+	v_flex()
+		.gap_1()
+		.child(
+			h_flex()
+				.items_start()
+				.gap_2()
+				.child(v_flex().flex_1().gap(px(5.)).children(left.iter().map(item)))
+				.child(v_flex().flex_1().gap(px(5.)).children(right.iter().map(item))),
+		)
+		.when(password.chars().any(char::is_whitespace), |this| {
+			this.child(
+				div()
+					.text_size(px(11.5))
+					.text_color(p.danger)
+					.child("A password has no spaces."),
+			)
+		})
+}
+
+pub fn code_list(codes: &[String], cx: &App) -> Div {
+	let p = palette(cx);
+
+	v_flex()
+		.gap(px(6.))
+		.children(codes.iter().enumerate().map(|(index, code)| {
+			h_flex()
+				.gap(px(10.))
+				.px(px(12.))
+				.py(px(8.))
+				.rounded(px(6.))
+				.border_1()
+				.border_color(p.border)
+				.bg(p.raised)
+				.font_family(MONO)
+				.child(div().text_color(p.muted).child(format!("{}.", index + 1)))
+				.child(code.clone())
+		}))
+}
+
+pub fn copy_codes(codes: &[String], cx: &mut App) {
+	cx.write_to_clipboard(ClipboardItem::new_string(codes.join("\n")));
+}
+
+/// Asks where to save the codes and writes them there. `done` gets the path, `None` when the person gave up.
+pub fn save_codes<V: 'static>(
+	codes: &[String],
+	cx: &mut Context<V>,
+	done: impl FnOnce(&mut V, Result<Option<PathBuf>, String>, &mut Context<V>) + 'static,
+) {
+	let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+		.map(PathBuf::from)
+		.unwrap_or_default();
+	let text = format!(
+		"Stuarty backup codes. Each one sets a new password once.\n\n{}\n",
+		codes.join("\n")
+	);
+	let chosen = cx.prompt_for_new_path(&home, Some("stuarty-backup-codes.txt"));
+
+	cx.spawn(async move |view, cx| {
+		let saved = match chosen.await {
+			Ok(Ok(Some(path))) => std::fs::write(&path, text)
+				.map(|()| Some(path))
+				.map_err(|error| error.to_string()),
+			Ok(Ok(None)) | Err(_) => Ok(None),
+			Ok(Err(error)) => Err(error.to_string()),
+		};
+
+		// The view that asked may be gone by the time the dialog closes.
+		let _ = view.update(cx, |view, cx| {
+			done(view, saved, cx);
+			cx.notify();
+		});
+	})
+	.detach();
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_username_keeps_only_lowercase_letters() {
+		assert_eq!(clean_username("Alex Galhardo_99!é"), "alexgalhardo");
+		assert_eq!(clean_username(&"a".repeat(20)), "a".repeat(16));
+	}
+
+	#[test]
+	fn each_requirement_of_a_password_is_told_apart() {
+		let met = |password: &str, again: &str| requirements(password, again).map(|(_, met)| met);
+
+		assert_eq!(met("Ab1!xy", "Ab1!xy"), [true; 6]);
+		assert_eq!(met("abc", ""), [false, true, false, false, false, false]);
+		assert_eq!(met("ABCDE 1", "ABCDE 2"), [true, false, true, true, false, false]);
+	}
+}

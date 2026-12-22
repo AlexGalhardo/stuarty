@@ -41,6 +41,16 @@ pub fn navigate(route: Route, window: &mut Window, cx: &mut App) {
 	});
 }
 
+/// Goes back to the password, after the person signed out. Safe to call from any view.
+pub fn lock_studio(window: &mut Window, cx: &mut App) {
+	let studio = cx.global::<Navigator>().0.clone();
+
+	window.defer(cx, move |window, cx| {
+		// A window that is closing has nothing left to lock.
+		let _ = studio.update(cx, |studio, cx| studio.lock(window, cx));
+	});
+}
+
 /// Toggles the agent chat dock, from a screen that offers it.
 pub fn toggle_chat(window: &mut Window, cx: &mut App) {
 	window.dispatch_action(Box::new(ToggleChat), cx);
@@ -79,7 +89,6 @@ pub struct Studio {
 	screen: Option<AnyView>,
 	chat: Option<Entity<ChatDock>>,
 	pub chat_open: bool,
-	pub username: SharedString,
 	start: Route,
 	last_input: Instant,
 }
@@ -108,7 +117,6 @@ impl Studio {
 			screen: None,
 			chat: None,
 			chat_open: false,
-			username: SharedString::default(),
 			start,
 			last_input: Instant::now(),
 		};
@@ -152,7 +160,8 @@ impl Studio {
 
 		cx.subscribe_in(&view, window, |studio, _, event: &AuthEvent, window, cx| {
 			let AuthEvent::SignedIn { username } = event;
-			studio.username = username.clone().into();
+			let username: SharedString = username.clone().into();
+			state::update(cx, |state| state.username = username);
 			studio.gate = Gate::Ready;
 			studio.last_input = Instant::now();
 
@@ -180,7 +189,7 @@ impl Studio {
 		self.chat = None;
 		self.chat_open = false;
 		window.close_all_dialogs(cx);
-		self.sign_in(AccountState::locked(self.username.to_string()), window, cx);
+		self.sign_in(AccountState::locked(state::read(cx).username.to_string()), window, cx);
 	}
 
 	pub fn open(&mut self, route: Route, window: &mut Window, cx: &mut Context<Self>) {
@@ -337,7 +346,7 @@ impl Render for Studio {
 			.child(title_bar)
 			.child(body)
 			.when(matches!(self.gate, Gate::Ready), |this| {
-				this.child(shell::status_bar(self, cx))
+				this.child(shell::status_bar(cx))
 			})
 	}
 }
