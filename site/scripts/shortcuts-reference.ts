@@ -5,7 +5,7 @@
 // names lands in "More shortcuts". Called by generate-reference.ts. Bun runs the TypeScript directly.
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import * as keymapModule from "./shortcuts-keymap.ts";
 import { code, esc, page, table } from "./reference-md.ts";
 
 type Shortcut = { id: string; keys: string; classic?: string; aliases?: string; action: string; fixed?: true };
@@ -26,7 +26,7 @@ const GROUPS: { title: string; ids: string[] }[] = [
 ];
 
 export async function readKeymap(root: string): Promise<{ keymap: Keymap; labels: Record<string, string> }> {
-	const keymap = (await import(pathToFileURL(path.join(root, "web", "resources", "js", "editor", "commands", "keymap.ts")).href)) as Keymap;
+	const keymap: Keymap = keymapModule;
 	const lang = JSON.parse(fs.readFileSync(path.join(root, "web", "resources", "lang", "en.json"), "utf8")) as {
 		ui: { editor: { shortcuts: { rows: Record<string, string> } } };
 	};
