@@ -1,0 +1,44 @@
+[package]
+name = "stuarty-desktop"
+version = "0.66.0"
+edition = "2024"
+license = "MIT"
+description = "Stuarty native desktop studio (GPUI Kit), a thin client of the local Stuarty server."
+publish = false
+
+[lib]
+name = "stuarty_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "stuarty-desktop"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = "=1.1.0"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
+
+[dev-dependencies]
+gpui-kit = { version = "=1.1.0", features = ["test-support"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace]
