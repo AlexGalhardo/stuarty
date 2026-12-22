@@ -81,7 +81,7 @@ export const screens = {
 	},
 	trail: {
 		src: "/landing/project-trail",
-		alt: "The path of a video project, from briefing to publication: each step says who does it, with which tool and what it costs.",
+		alt: "The path of a video project, from briefing to publication: each step says who does it, with which skill and tool, and the project shows its estimated cost.",
 		width: 1600,
 		height: 1000,
 	},
@@ -99,7 +99,7 @@ export const screens = {
 	},
 	videoAssets: {
 		src: "/landing/video-assets",
-		alt: "Videos: the footage of the workspace, with where each file came from, its tags and when it was added.",
+		alt: "The Media Library: the footage, pictures, music and voice-overs of the workspace, with the details and tags of the one selected.",
 		width: 1600,
 		height: 1000,
 	},
@@ -111,7 +111,7 @@ export const screens = {
 	},
 	agentChat: {
 		src: "/landing/agent-chat",
-		alt: "The agent chat beside a project: the agents Stuarty knows, Claude Code, Codex, OpenCode and Gemini CLI, and how to connect the one you use.",
+		alt: "The agent chat docked beside a project: no agent connected yet, and how to add one found on this computer.",
 		width: 1600,
 		height: 1000,
 	},

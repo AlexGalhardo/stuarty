@@ -1,15 +1,17 @@
-// Captures the product images of the landing page (epic 95) from a real `stuarty serve`, so that they can be made again.
+// Captures the product images of the landing page from the desktop app over a real `stuarty serve`, so that they can
+// be made again. Windows only: capture-window.ps1 photographs the app's own window.
 //
-//   bun scripts/capture-landing.ts --bin <stuarty binary> --work <empty folder> [--port 9751]
-//                                  [--phase all|seed|shoot|encode] [--only <screen>,<screen>]
+//   bun scripts/capture-landing.ts --bin <stuarty binary> --app <stuarty-desktop debug binary> --work <empty folder>
+//                                  [--port 9751] [--phase all|seed|shoot|encode] [--only <screen>,<screen>]
 //
 // It starts the server on a throwaway workspace inside --work (never ~/.stuarty), seeds the demo of the landing with the
 // CLI and the HTTP API of the product (the user Alex, the video project "Reels 5 filming mistakes", the text project
 // "Post natural light at home", the image project and its thumbnail, their media, a blog folder, a pending voice-over,
-// some posts on the calendar, a skill, a prompt and a memory note), takes
-// the screens in both themes with headless Chromium and encodes them to site/public/landing as .webp and .avif at 1600 and
-// 960 px with the pinned LGPL FFmpeg. Nothing is drawn: every picture is a screenshot of the UI. The invented content
-// names no real person, brand or number. Playwright is the one of web/ (run `bun install` there first).
+// some posts on the calendar, a skill, a prompt and a memory note), opens the app on each screen in both themes and
+// encodes the pictures to site/public/landing as .webp and .avif at 1600 and 960 px with the pinned LGPL FFmpeg. Nothing
+// is drawn: every picture is the app's window. The invented content names no real person, brand or number. --app must be
+// a debug build: only that one signs in from STUARTY_DESKTOP_LOGIN. --work shows up in some screens, so name a folder
+// whose path holds no personal name.
 //
 // Environment: STUARTY_FFMPEG and STUARTY_FFPROBE name the FFmpeg of the demo media and of the encoding. Every other
 // STUARTY_* and VUKEM_VIDEO_* variable of the caller is dropped, so the CLI can never reach the user's own workspace or
@@ -17,19 +19,12 @@
 // --work instead of an item of the operating system keychain.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, join, parse, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const webDir = resolve(here, "../../web");
 const publicLanding = resolve(here, "../public/landing");
-const require = createRequire(join(webDir, "package.json"));
-const { chromium } = require("@playwright/test") as typeof import("@playwright/test");
-type Page = import("@playwright/test").Page;
-type BrowserContext = import("@playwright/test").BrowserContext;
-
 function arg(name: string, fallback?: string): string {
 	const i = process.argv.indexOf(`--${name}`);
 	const value = i >= 0 ? process.argv[i + 1] : fallback;
@@ -38,6 +33,7 @@ function arg(name: string, fallback?: string): string {
 }
 
 const bin = resolve(arg("bin"));
+const app = resolve(arg("app"));
 const work = resolve(arg("work"));
 const port = Number(arg("port", "9751"));
 const phase = arg("phase", "all");
@@ -101,6 +97,31 @@ function newId(prefix: string): string {
 	return `${prefix}_${out}`;
 }
 
+type Reply = { ok: () => boolean; json: () => Promise<unknown>; text: () => Promise<string> };
+type Options = { headers?: Record<string, string>; data?: unknown };
+type Api = Record<"get" | "post" | "put", (path: string, options?: Options) => Promise<Reply>>;
+
+// A client that keeps the session cookies and never follows a redirect, as the sign-in of the product needs.
+function session(): Api {
+	const cookies = new Map<string, string>();
+	const send = async (method: string, path: string, options: Options = {}): Promise<Reply> => {
+		const res = await fetch(`${base}${path}`, {
+			method,
+			redirect: "manual",
+			headers: { ...options.headers, Cookie: [...cookies].map(([k, v]) => `${k}=${v}`).join("; ") },
+			body: options.data === undefined ? undefined : JSON.stringify(options.data),
+		});
+		for (const line of res.headers.getSetCookie()) {
+			const [pair = ""] = line.split(";");
+			const at = pair.indexOf("=");
+			cookies.set(pair.slice(0, at), pair.slice(at + 1));
+		}
+		const body = await res.text();
+		return { ok: () => res.ok, json: async () => JSON.parse(body) as unknown, text: async () => body };
+	};
+	return { get: (p, o) => send("GET", p, o), post: (p, o) => send("POST", p, o), put: (p, o) => send("PUT", p, o) };
+}
+
 let server: ChildProcess | undefined;
 
 async function startServer(): Promise<void> {
@@ -144,13 +165,12 @@ function makeMedia(): void {
 	still("thumbnail-background", "1280x720", "0x3D2150", "0xE8795A");
 }
 
-async function seed(context: BrowserContext): Promise<{ video: string; text: string; trailText: string }> {
-	const api = context.request;
+async function seed(api: Api): Promise<Ids> {
 	// The account of the demo: the user Alex, made the way the product makes it (a launch code, then the account).
 	const token = readFileSync(join(home, "token"), "utf8").trim();
 	const launch = await api.post("/api/v1/system/launch", { headers: { ...JSON_HEADERS, Authorization: `Bearer ${token}` } });
 	const { code } = (await launch.json()) as { code: string };
-	await api.get(`/auth/launch?code=${code}`, { headers: { "Sec-Fetch-Site": "none" }, maxRedirects: 0 });
+	await api.get(`/auth/launch?code=${code}`, { headers: { "Sec-Fetch-Site": "none" } });
 	const created = await api.post("/auth/account/create", {
 		headers: { ...JSON_HEADERS, "Sec-Fetch-Site": "same-origin" },
 		data: { username: "alex", email: "alex@example.test", password: PASSWORD, confirmation: PASSWORD },
@@ -288,101 +308,58 @@ async function seed(context: BrowserContext): Promise<{ video: string; text: str
 
 	// The home continues the project touched last: the video, whose path is the one of the design.
 	cli(["project:update", video, "--description", "A 45 second vertical Reel for people who film with a phone and want to look professional. Light and sound matter more than the camera, so it shows both."]);
-	return { video, text, trailText: text, image };
+	return { video, text, image };
 }
 
 type Ids = { video: string; text: string; image: string };
-type Shot = { name: string; path: (ids: Ids) => string; viewport?: { width: number; height: number }; prepare?: (page: Page) => Promise<void>; atTop?: boolean };
+// `clicks` are "x,y" or "x,y,text to type" in pixels of the 1600 x 1000 window, applied in order; `open` opens the chat.
+type Shot = { name: string; route: (ids: Ids) => string; clicks?: string[]; open?: "chat" };
 
 const SHOTS: Shot[] = [
-	{ name: "dashboard", path: () => "/" },
+	{ name: "dashboard", route: () => "home" },
 	{
 		name: "project-brief",
-		path: () => "/projects",
-		prepare: async (page) => {
-			await page.getByRole("button", { name: "New project" }).first().click();
-			await page.getByText("A video, from the script to the export.").click();
-			await page.getByRole("button", { name: "Continue to the briefing" }).click();
-			const answers: [string, string][] = [
-				["Name", "Reels 5 filming mistakes"],
-				["Description", "A 45 second vertical Reel for people who film with a phone and want to look professional. Light and sound matter more than the camera."],
-				["Specific", "Publish a 45 second Reel about five filming mistakes"],
-				["Measurable", "A thousand views in a week"],
-				["Achievable", "The script is ready and the footage is shot"],
-				["Relevant", "It brings followers to the channel"],
-			];
-			for (const [label, value] of answers) await page.getByLabel(label, { exact: true }).fill(value);
-		},
+		route: () => "projects",
+		// "New project", then each field of the dialog from the top.
+		clicks: [
+			"1516,79",
+			"800,236,Reels 5 filming mistakes",
+			"800,309,A 45 second vertical Reel for people who film with a phone and want to look professional. Light and sound matter more than the camera.",
+			"800,445,Publish a 45 second Reel about five filming mistakes",
+			"800,531,A thousand views in a week",
+			"800,617,The script is ready and the footage is shot",
+			"800,703,It brings followers to the channel",
+		],
 	},
-	{ name: "approvals", path: () => "/approvals" },
-	{ name: "publish-calendar", path: () => "/publish" },
-	{ name: "project-trail", path: (ids) => `/projects/${ids.video}` },
-	{ name: "text-trail", path: (ids) => `/projects/${ids.text}` },
-	{
-		name: "video-editor",
-		path: (ids) => `/editor/${ids.video}`,
-		prepare: async (page) => {
-			const skip = page.getByRole("button", { name: "Skip tour" });
-			if (await skip.isVisible().catch(() => false)) await skip.click();
-			await page.getByText("Mistake 1", { exact: true }).first().click();
-		},
-	},
-	// The steps of the path of the landing that the screens above do not show (author change after the review).
-	{ name: "projects", path: () => "/projects" },
-	{
-		name: "writing",
-		path: () => "/write",
-		// Opening the text scrolls the page to it; the picture starts at the top of the page.
-		atTop: true,
-		prepare: async (page) => {
-			await clickIfShown(page, page.getByText("Script", { exact: true }).filter({ visible: true }).first());
-			await page.locator("textarea").first().waitFor({ state: "visible", timeout: 15_000 });
-		},
-	},
-	{ name: "video-assets", path: () => "/video-assets" },
-	{ name: "visual-assets", path: () => "/visual-assets" },
-	{ name: "image-editor", path: (ids) => `/edit-image/${ids.image}`, prepare: async (page) => {
-		await clickIfShown(page, page.getByText("Title", { exact: true }).first());
-		await clickIfShown(page, page.getByRole("button", { name: "History" }));
-	} },
-	{ name: "agent-chat", path: (ids) => `/projects/${ids.video}`, prepare: (page) => clickIfShown(page, page.getByRole("button", { name: "Open chat" }).first()) },
-	{ name: "skills", path: () => "/skills", prepare: (page) => clickIfShown(page, page.getByText("captions-for-shorts").first()) },
-	{ name: "prompts", path: () => "/prompts", prepare: (page) => clickIfShown(page, page.getByText("five-hooks").first()) },
-	{ name: "memory", path: () => "/memory", prepare: (page) => clickIfShown(page, page.getByText("Alex films at home", { exact: false }).first()) },
-	{ name: "connections", path: () => "/connections" },
+	{ name: "approvals", route: () => "approvals" },
+	{ name: "publish-calendar", route: () => "publishing" },
+	{ name: "project-trail", route: (ids) => `projects:${ids.video}` },
+	{ name: "text-trail", route: (ids) => `projects:${ids.text}` },
+	{ name: "video-editor", route: (ids) => `video:${ids.video}`, clicks: ["425,838"] },
+	{ name: "projects", route: () => "projects" },
+	{ name: "writing", route: () => "writing", clicks: ["275,600"] },
+	{ name: "video-assets", route: () => "assets" },
+	{ name: "visual-assets", route: () => "assets", clicks: ["918,75"] },
+	{ name: "image-editor", route: (ids) => `image:${ids.image}`, clicks: ["125,135"] },
+	{ name: "agent-chat", route: (ids) => `projects:${ids.video}`, open: "chat" },
+	{ name: "skills", route: () => "skills", clicks: ["300,328"] },
+	{ name: "prompts", route: () => "skills", clicks: ["320,100"] },
+	{ name: "memory", route: () => "memory" },
+	{ name: "connections", route: () => "connections" },
 ];
 
-// A screen that already shows what the step needs has nothing to click; a click that fails would hide a changed screen,
-// so the script stops instead of taking a picture of the wrong one.
-async function clickIfShown(page: Page, target: import("@playwright/test").Locator): Promise<void> {
-	await target.waitFor({ state: "visible", timeout: 15_000 });
-	await target.click();
-}
-
-async function shoot(browser: import("@playwright/test").Browser, ids: Ids): Promise<void> {
+function shoot(ids: Ids): void {
 	mkdirSync(shots, { recursive: true });
 	for (const theme of ["dark", "light"] as const) {
 		for (const shot of SHOTS.filter((x) => only.length === 0 || only.includes(x.name))) {
-			const mobile = shot.viewport !== undefined;
-			const context = await browser.newContext({ viewport: shot.viewport ?? { width: 1600, height: 1000 }, deviceScaleFactor: mobile ? 1600 / 390 : 1, baseURL: base, timezoneId: "UTC" });
-			await context.addInitScript((t: string) => localStorage.setItem("theme", t), theme);
-			const login = await context.request.post("/auth/account/login", { headers: JSON_HEADERS, data: { identity: "alex", password: PASSWORD } });
-			if (!login.ok()) throw new Error(`login: ${await login.text()}`);
-			const page = await context.newPage();
-			// The home greets by the hour of the browser: the captures are taken at half past nine, in the morning, in the UTC of their context.
-			await page.clock.setFixedTime(new Date(`${day(0)}T09:30:00Z`));
-			await page.goto(shot.path(ids), { waitUntil: "networkidle" });
-			await shot.prepare?.(page);
-			await page.waitForTimeout(1500);
-			if (shot.atTop) {
-				await page.evaluate(() => {
-					(document.activeElement as HTMLElement | null)?.blur();
-					for (const el of [document.scrollingElement, ...document.querySelectorAll("*")]) if (el && el.scrollTop > 0) el.scrollTop = 0;
-				});
-				await page.waitForTimeout(300);
-			}
-			await page.screenshot({ path: join(shots, `${shot.name}${theme === "light" ? "-light" : ""}.png`) });
-			await context.close();
+			const out = join(shots, `${shot.name}${theme === "light" ? "-light" : ""}.png`);
+			const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "capture-window.ps1"), "-Exe", app, "-Out", out, "-Route", shot.route(ids)];
+			if (theme === "light") args.push("-Light");
+			if (shot.clicks?.length) args.push("-Clicks", shot.clicks.join(";"));
+			execFileSync("powershell", args, {
+				env: { ...env, STUARTY_BIN: bin, STUARTY_DESKTOP_LOGIN: `alex:${PASSWORD}`, STUARTY_DESKTOP_OPEN: shot.open },
+				stdio: "inherit",
+			});
 		}
 	}
 }
@@ -401,7 +378,6 @@ function encode(): void {
 
 async function main(): Promise<void> {
 	checkWork();
-	const browser = await chromium.launch();
 	try {
 		const ids = join(work, "ids.json");
 		if (phase === "all" || phase === "seed") {
@@ -410,17 +386,14 @@ async function main(): Promise<void> {
 			writeFileSync(join(work, MARKER), "A throwaway folder of site/scripts/capture-landing.ts; the seed phase empties it.\n");
 			makeMedia();
 			await startServer();
-			const context = await browser.newContext({ baseURL: base });
-			writeFileSync(ids, JSON.stringify(await seed(context)));
-			await context.close();
+			writeFileSync(ids, JSON.stringify(await seed(session())));
 		}
 		if (phase === "all" || phase === "shoot") {
 			if (phase === "shoot") await startServerKeep();
-			await shoot(browser, JSON.parse(readFileSync(ids, "utf8")) as Ids);
+			shoot(JSON.parse(readFileSync(ids, "utf8")) as Ids);
 		}
 		if (phase === "all" || phase === "encode") encode();
 	} finally {
-		await browser.close();
 		stopServer();
 	}
 }

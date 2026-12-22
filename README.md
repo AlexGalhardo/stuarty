@@ -97,7 +97,7 @@ Import footage, music and voice-overs once and reuse them in any project. The li
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/public/landing/video-assets-960.webp">
-    <img src="site/public/landing/video-assets-light-960.webp" alt="Videos: the footage, music and voice-overs of the workspace, ready to reuse in any project." width="860">
+    <img src="site/public/landing/video-assets-light-960.webp" alt="The Media Library: the footage, pictures, music and voice-overs of the workspace, ready to reuse in any project." width="860">
   </picture>
 </p>
 
@@ -136,7 +136,7 @@ Claude Code, Codex, OpenCode or Gemini CLI, signed in with your own account, or 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/public/landing/agent-chat-960.webp">
-    <img src="site/public/landing/agent-chat-light-960.webp" alt="The agent chat panel beside a project: the agents Stuarty knows, Claude Code, Codex, OpenCode and Gemini CLI, connected with your own sign-in." width="860">
+    <img src="site/public/landing/agent-chat-light-960.webp" alt="The agent chat docked beside a project: no agent connected yet, and how to add one found on this computer." width="860">
   </picture>
 </p>
 

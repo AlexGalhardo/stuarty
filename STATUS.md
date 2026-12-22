@@ -12,7 +12,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 
 ### Falta
 
-- **Imagens do site e do `README.md`: não trocadas**, ainda mostram a UI web antiga. Para refazer: `site/scripts/capture-landing.ts` reaproveita os dados de demonstração e a codificação (`.webp`/`.avif`), mas fotografa com o Playwright de `web/`, que não existe mais. Falta trocar essa parte por capturas da janela do app em 1600×1000 (`--route`, `--light`, `STUARTY_DESKTOP_LOGIN` em build de debug) e atualizar `site/public/landing/CREDITS.txt`, `site/README.md` e os textos alternativos.
+- Imagens do site e do `README.md` refeitas em 2026-12-22 a partir da janela do app (`site/scripts/capture-landing.ts` + `capture-window.ps1`, só Windows). O chat aparece sem agente conectado; cliques por posição de pixel, conferir ao mudar o layout.
 - Conferência visual interativa das telas após integração; cliques, janelas nativas de arquivo, IA paga, publicação real, Linux e macOS não verificados manualmente.
 - Editores: playback de vídeo a poucos quadros por segundo e sem som (o GPUI não tem áudio); o som abre no player do sistema. Sem pincel, borracha e AI retouch na imagem.
 - O login OAuth de redes e de IA não tem página de retorno no servidor (404); o app pede para colar o endereço do navegador.
@@ -69,7 +69,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
   - [x] Account, Create Account, Backup Codes e Recover (designs 18–21)
 - [x] Atualizar `AGENTS.md` (mapa e comandos do `desktop/app/`)
 - [x] Abrir só a janela do app, sem terminal, em qualquer build
-- [ ] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
+- [x] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
 - [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
 - [ ] CI verde na PR #211 (em verificação após correções)

@@ -46,7 +46,7 @@ export const shots = {
 	},
 	agentChat: {
 		src: "/landing/agent-chat",
-		alt: "The agent chat panel beside a project: it lists the agents Stuarty knows, Claude Code, Codex, OpenCode and Gemini CLI, and connects the one you already use, with your own sign-in.",
+		alt: "The agent chat docked beside a project: no agent connected yet, and how to add one found on this computer.",
 		width: 1600,
 		height: 1000,
 	},
@@ -76,13 +76,13 @@ export const shots = {
 	},
 	visualAssets: {
 		src: "/landing/visual-assets",
-		alt: "Images: the pictures of the workspace with where each came from, filters by origin and tag.",
+		alt: "The Media Library filtered to images: the pictures of the workspace, with their sizes and tags.",
 		width: 1600,
 		height: 1000,
 	},
 	videoAssets: {
 		src: "/landing/video-assets",
-		alt: "Videos: the footage of the workspace with where each file came from, ready to reuse in any project.",
+		alt: "The Media Library: the footage, pictures, music and voice-overs of the workspace, ready to reuse in any project.",
 		width: 1600,
 		height: 1000,
 	},
