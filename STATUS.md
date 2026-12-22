@@ -1,6 +1,6 @@
 # Stuarty — Status do Desenvolvimento (Desktop GPUI Kit)
 
-> **Última atualização:** 2026-12-21  
+> **Última atualização:** 2026-12-22  
 > **Branch de release ativa:** `release/v0.66.0-gpui` (PR `v0.66.0` contra `main` — foco 100% desktop nativo com [`gpui-kit`](https://gpui-kit.com/))  
 > **Branch de preservação legada:** `legacy-web` (snapshot exato da `main` v0.65.0 antes da remoção da versão web browser)
 
@@ -13,13 +13,13 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library
 ### Falta
 
 - **Screen Recorder (design 05): não foi feito**, a tela mostra "Not built yet".
-- Trocar as imagens do site e do `README.md` por capturas da UI nova.
+- **Imagens do site e do `README.md`: não trocadas**, ainda mostram a UI web antiga. Para refazer: `site/scripts/capture-landing.ts` reaproveita os dados de demonstração e a codificação (`.webp`/`.avif`), mas fotografa com o Playwright de `web/`, que não existe mais. Falta trocar essa parte por capturas da janela do app em 1600×1000 (`--route`, `--light`, `STUARTY_DESKTOP_LOGIN` em build de debug) e atualizar `site/public/landing/CREDITS.txt`, `site/README.md` e os textos alternativos.
 - Só as telas de plataforma passaram por revisão do `specialist`; conteúdo, editores e conta ainda não.
 - Telas não conferidas visualmente depois da integração; cliques, janelas nativas de arquivo, IA paga, publicação real, Linux e macOS não verificados.
 - Editores: playback de vídeo a poucos quadros por segundo e sem som (o GPUI não tem áudio); o som abre no player do sistema. Sem pincel, borracha e AI retouch na imagem.
 - Skills e Memory descartam texto não salvo ao trocar de item; outros itens menores da revisão continuam abertos.
 - O login OAuth de redes e de IA não tem página de retorno no servidor (404); o app pede para colar o endereço do navegador.
-- CI: a PR já falhava antes deste trabalho (páginas web removidas: testes Go, `threatcheck`, `Notices`, lint Go e Markdown, testes de GPU no Ubuntu).
+- CI da PR #211 vermelho (parcial em 2026-12-22, com jobs ainda rodando): `Conventional commits`, `Lint (Go)`, `Lint (Markdown)`, `Notices`, `Threat coverage`, `Release build (snapshot)`, `Rust & GPUI Kit Checks (ubuntu-24.04)`, `Upgrade (windows-latest)`, `Dependency review` e `build`. A PR já falhava antes deste trabalho (páginas web removidas). `Dependency review` passava antes e passou a falhar; a causa dele e do `build` não foi investigada.
 
 ### A confirmar pelo autor
 
@@ -57,17 +57,20 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library
 - [x] Conectar a UI GPUI à API local do servidor Go (login, sessão, chamadas em segundo plano)
 - [x] Agent Chat acoplado e Command Palette (`Ctrl+K`)
 - [ ] Implementar as telas de `design/` (pedido no `TODO.md`):
-  - [ ] Home, Projects & Production Trail
-  - [ ] Writing Studio, Brand Kit & Media Library
-  - [ ] Video Editor (preview + Timeline multi-track + Inspector + diálogo de Export)
-  - [ ] Image Editor (Canvas + Layers + Smart Guides + Inspector)
-  - [ ] Sound Editor (Waveforms + FX Rack + EQ 6 bandas + Loudness)
+  - [x] Home, Projects & Production Trail
+  - [x] Writing Studio, Brand Kit & Media Library
+  - [x] Video Editor (preview + Timeline multi-track + Inspector + diálogo de Export)
+  - [x] Image Editor (Canvas + Layers + Smart Guides + Inspector)
+  - [x] Sound Editor (Waveforms + FX Rack + EQ 6 bandas + Loudness)
   - [ ] Screen & Studio Recorder + Teleprompter nativo
-  - [ ] Agent Studio (Skills, Prompts, Memory), Approvals, Publishing Calendar, Connections/Webhooks, Activity History, Settings
+  - [x] Agent Studio (Skills, Prompts, Memory), Approvals, Publishing Calendar, Connections/Webhooks, Activity History, Settings
+  - [x] Account, Create Account, Backup Codes e Recover (designs 18–21)
 - [x] Atualizar `AGENTS.md` (mapa e comandos do `desktop/app/`)
 - [x] Abrir só a janela do app, sem terminal, em qualquer build
 - [ ] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
-- [ ] Revisar o diff Rust com `rust-review`, fazer push e conferir o CI
+- [x] Push para a PR #211
+- [ ] Revisar com `rust-review` o diff das telas de conteúdo, editores e conta
+- [ ] CI verde na PR #211
 
 ---
 
@@ -93,3 +96,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library
 | 15 | Activity History & Undo Audit | `design/dark/15-activity-history-dark.png` | `design/light/15-activity-history-light.png` |
 | 16 | Desktop Settings | `design/dark/16-settings-dark.png` | `design/light/16-settings-light.png` |
 | 17 | Command Palette (`Ctrl+K`) & Export Dialog | `design/dark/17-command-palette-export-dark.png` | `design/light/17-command-palette-export-light.png` |
+| 18 | Account | `design/dark/18-account-dark.png` | `design/light/18-account-light.png` |
+| 19 | Create Account | `design/dark/19-create-account-dark.png` | `design/light/19-create-account-light.png` |
+| 20 | Backup Codes | `design/dark/20-backup-codes-dark.png` | `design/light/20-backup-codes-light.png` |
+| 21 | Recover | `design/dark/21-recover-dark.png` | `design/light/21-recover-light.png` |
