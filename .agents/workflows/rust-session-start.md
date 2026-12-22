@@ -23,5 +23,6 @@ Run this checklist at the beginning of **every** development or review session i
      - `cargo clippy --all-targets -- -D warnings`
      - `cargo test`
      - `cargo deny check` (when `deny.toml` is present)
-5. **Update `STATUS.md`**:
+5. **Update `STATUS.md` and keep release PR overview synced**:
    - Record completed tasks, next milestones, and verification results in `STATUS.md` before ending the session.
+   - After pushing commits to any release pull request (`release/vX.Y.Z*`), always refresh the PR description (overview) so it matches the exact GitHub Release changelog format: run `bash scripts/release-pr-body.sh vX.Y.Z` (also synced automatically on GitHub by `.github/workflows/release-pr-description.yml`).

@@ -114,7 +114,7 @@ The author confirms before: a push or a merge to `main` outside the release trai
 
 ## 8. Git and shell
 
-- The integration branch is the open release branch, `release/vX.Y.Z`, with its pull request against `main` (`bash .agents/skills/release-pr/scripts/release-train.sh status`); it is linear and every approved commit is saved there. Each epic is a branch from it, in its own worktree outside the repository folder (`.agents/rules/git-and-branches.md`). The orchestrator integrates and pushes after each approved epic and cuts the release at about 90 commits; nobody else pushes, and nothing else is pushed. The former integration branch `release/0.30.0` (draft pull request #106) is a frozen backup.
+- The integration branch is the open release branch, `release/vX.Y.Z`, with its pull request against `main` (`bash .agents/skills/release-pr/scripts/release-train.sh status`); it is linear and every approved commit is saved there. Each epic is a branch from it, in its own worktree outside the repository folder (`.agents/rules/git-and-branches.md`). The orchestrator integrates and pushes after each approved epic, always keeping the release PR description (overview) synchronized verbatim with the GitHub Release changelog format (`bash scripts/release-pr-body.sh vX.Y.Z` and `.github/workflows/release-pr-description.yml`), and cuts the release at about 90 commits; nobody else pushes, and nothing else is pushed. The former integration branch `release/0.30.0` (draft pull request #106) is a frozen backup.
 - Conventional Commits, one small self-contained commit per task of the epic, with `Refs: epic NN task N`.
 - Never `git stash`, `git checkout -- .`, `git reset --hard`, or a force push.
 - Chain with `&&`; never `;` before a push.
