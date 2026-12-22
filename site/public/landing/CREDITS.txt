@@ -1,10 +1,10 @@
-Screenshots of Stuarty, captured on 2026-11-25 with a headless Chromium from a local `stuarty serve` of the repository
-(release branch v0.56.0, whose build reports v0.55.0 in the sidebar), on a throwaway demo workspace made for the capture.
-Every image below is made again by site/scripts/capture-landing.ts, which seeds the demo with the CLI and the HTTP API
-of the product, takes the screens in both themes and encodes them (epic 95); the landing page and its alternative pages
-use the same files.
+Screenshots of Stuarty, captured on 2026-12-22 from the window of the native desktop app (GPUI Kit, v0.66.0) on Windows,
+over a local `stuarty serve` and a throwaway demo workspace made for the capture. Every image below is made again by
+site/scripts/capture-landing.ts, which seeds the demo with the CLI and the HTTP API of the product, photographs the app
+window on each screen in both themes (capture-window.ps1) and encodes the pictures; the landing page and its alternative
+pages use the same files.
 
-Every image is a capture of the user interface at 1600 x 1000 px, in the dark theme (name.*) and in the light theme (name-light.*), as .webp and .avif at
+Every image is a capture of the app window at 1600 x 1000 px, in the dark theme (name.*) and in the light theme (name-light.*), as .webp and .avif at
 1600 px and, with the suffix -960, at 960 px. The 960 px files are the 1600 px capture scaled down. Nothing is drawn or
 composed: no design file, render or mock-up. The files were encoded from the PNG captures with the repository's pinned
 LGPL FFmpeg, carry no metadata, and are part of this repository under its MIT licence (LICENSE.md).
@@ -13,26 +13,26 @@ Media shown inside the screenshots: none from outside the repository. The clips,
 workspace were generated for the capture (gradients and sine tones made with the project's own FFmpeg). The demo
 content is invented: the user alex, a Reel on five filming mistakes, its thumbnail, a blog post on natural light at
 home, four posts on a local blog folder, a skill, a prompt and a memory note. It names no real person, brand or number, and it
-holds no logo, testimonial or metric. The agent profiles and the home folder shown are the defaults of the machine that
+holds no logo, testimonial or metric. The tool versions shown are those of the machine that
 captured them; no account, key or token of any user appears.
 
-Image                Screen                              Route                                    Captured
-dashboard            Home, a project in progress         /                                        2026-11-25
-projects             Projects                            /projects                                2026-11-25
-project-brief        Briefing of a new project           /projects, New project, video, Continue  2026-11-25
-writing              Writing, a script selected          /write                                   2026-11-25
-video-editor         Video editor, a clip selected       /editor/<project>                        2026-11-25
-image-editor         Image editor, a layer selected      /edit-image/<image>                      2026-11-25
-publish-calendar     Publish, month calendar with posts  /publish                                 2026-11-25
-agent-chat           Agent chat panel on a project       /projects/<project>, Open chat           2026-11-25
-visual-assets        Images                              /visual-assets                           2026-11-25
-video-assets         Videos                              /video-assets                            2026-11-25
-skills               Skills, one selected                /skills                                  2026-11-25
-prompts              Prompts, one selected               /prompts                                 2026-11-25
-memory               Memory, one note selected           /memory                                  2026-11-25
-connections          Connections                         /connections                             2026-11-25
-approvals            Approvals, requests waiting         /approvals                               2026-11-25
-project-trail        Path of a video project             /projects/<project>                      2026-11-25
-text-trail           Path of a text project              /projects/<project>                      2026-11-25
+Image                Screen                                  Route                                    Captured
+dashboard            Home, a project in progress             home                                     2026-12-22
+projects             Projects                                projects                                 2026-12-22
+project-brief        Dialog of a new project, filled         projects, New project                    2026-12-22
+writing              Writing, the script open                writing, Script                          2026-12-22
+video-editor         Video editor, a clip selected           video:<project>                          2026-12-22
+image-editor         Image editor, a layer selected          image:<image>                            2026-12-22
+publish-calendar     Publishing, month calendar with posts   publishing                               2026-12-22
+agent-chat           Agent chat dock on a project            projects:<project>, chat open            2026-12-22
+visual-assets        Media Library, images                   assets, Images                           2026-12-22
+video-assets         Media Library                           assets                                   2026-12-22
+skills               Skills, one selected                    skills                                   2026-12-22
+prompts              Prompts, one selected                   skills, Prompts                          2026-12-22
+memory               Memory, one note                        memory                                   2026-12-22
+connections          Connections                             connections                              2026-12-22
+approvals            Approvals, requests waiting             approvals                                2026-12-22
+project-trail        Path of a video project                 projects:<project>                       2026-12-22
+text-trail           Path of a text project                  projects:<project>                       2026-12-22
 
 Nothing from outside the repository is used by the landing page: no external fonts, images, scripts or trackers.
