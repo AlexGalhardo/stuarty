@@ -7,7 +7,7 @@ mod model;
 mod new_text;
 mod panels;
 mod save;
-mod teleprompter;
+pub(crate) mod teleprompter;
 mod text;
 
 use std::collections::HashMap;

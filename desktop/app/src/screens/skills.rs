@@ -148,6 +148,30 @@ impl SkillsScreen {
 	}
 
 	fn choose_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+		let target = match index {
+			0 => Some(Tab::Skills),
+			1 => Some(Tab::Prompts),
+			2 => Some(Tab::Agents),
+			_ => None,
+		};
+		if target == Some(self.tab) {
+			return;
+		}
+		if self.editor.is_dirty(self.tab, cx) {
+			confirm(
+				window,
+				cx,
+				"Discard unsaved changes?",
+				"Your edits to this entry have not been saved yet.",
+				"Discard",
+				move |screen, window, cx| screen.apply_tab(index, window, cx),
+			);
+			return;
+		}
+		self.apply_tab(index, window, cx);
+	}
+
+	fn apply_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
 		let tab = match index {
 			0 => Tab::Skills,
 			1 => Tab::Prompts,
@@ -173,6 +197,39 @@ impl SkillsScreen {
 		}
 
 		cx.notify();
+	}
+
+	fn request_open(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+		if self.editor.name() == Some(name.as_str()) {
+			return;
+		}
+		if self.editor.is_dirty(self.tab, cx) {
+			confirm(
+				window,
+				cx,
+				"Discard unsaved changes?",
+				"Your edits to this entry have not been saved yet.",
+				"Discard",
+				move |screen, window, cx| screen.open(name.clone(), window, cx),
+			);
+			return;
+		}
+		self.open(name, window, cx);
+	}
+
+	fn request_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if self.editor.is_dirty(self.tab, cx) {
+			confirm(
+				window,
+				cx,
+				"Discard unsaved changes?",
+				"Your edits to this entry have not been saved yet.",
+				"Discard",
+				|screen, window, cx| screen.start_new(window, cx),
+			);
+			return;
+		}
+		self.start_new(window, cx);
 	}
 
 	fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -275,7 +332,7 @@ impl SkillsScreen {
 			.when(self.tab == Tab::Skills || !entry.error.is_empty(), |this| {
 				this.child(badge(tone, verdict, cx))
 			})
-			.on_click(cx.listener(move |screen, _, window, cx| screen.open(name.clone(), window, cx)))
+			.on_click(cx.listener(move |screen, _, window, cx| screen.request_open(name.clone(), window, cx)))
 	}
 
 	fn list_column(&self, cx: &mut Context<Self>) -> Div {
@@ -297,7 +354,7 @@ impl SkillsScreen {
 			.label(new_label)
 			.on_click(cx.listener(|screen, _, window, cx| match screen.tab {
 				Tab::Agents => screen.new_agent(window, cx),
-				Tab::Skills | Tab::Prompts => screen.start_new(window, cx),
+				Tab::Skills | Tab::Prompts => screen.request_new(window, cx),
 			}));
 		let filter = (self.tab != Tab::Agents).then_some(&self.filter);
 		let header = studio_header(selected, choose, new, filter, cx);

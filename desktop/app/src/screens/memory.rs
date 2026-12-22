@@ -124,6 +124,64 @@ impl MemoryScreen {
 		);
 	}
 
+	fn is_dirty(&self, cx: &App) -> bool {
+		match &self.open {
+			Open::Nothing => false,
+			Open::New => {
+				!text(&self.description, cx).is_empty()
+					|| !text(&self.tags, cx).is_empty()
+					|| !body(&self.body, cx).is_empty()
+					|| self.scope != WORKSPACE
+			}
+			Open::Note {
+				note: Load::Ready(note),
+				..
+			} => {
+				let saved_scope = Some(note.entry.scope.as_str())
+					.filter(|s| !s.is_empty())
+					.unwrap_or(WORKSPACE);
+				text(&self.description, cx) != note.entry.description
+					|| text(&self.tags, cx) != note.entry.tags.join(", ")
+					|| body(&self.body, cx) != note.body
+					|| self.scope != saved_scope
+			}
+			Open::Note { .. } => false,
+		}
+	}
+
+	fn request_show(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+		if matches!(&self.open, Open::Note { name: open, .. } if *open == name) {
+			return;
+		}
+		if self.is_dirty(cx) {
+			confirm(
+				window,
+				cx,
+				"Discard unsaved note changes?",
+				"Your edits to this note have not been saved yet.",
+				"Discard",
+				move |screen, window, cx| screen.show(name.clone(), window, cx),
+			);
+			return;
+		}
+		self.show(name, window, cx);
+	}
+
+	fn request_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if self.is_dirty(cx) {
+			confirm(
+				window,
+				cx,
+				"Discard unsaved note changes?",
+				"Your edits to this note have not been saved yet.",
+				"Discard",
+				|screen, window, cx| screen.start_new(window, cx),
+			);
+			return;
+		}
+		self.start_new(window, cx);
+	}
+
 	fn show(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
 		self.open = Open::Note {
 			name: name.clone(),
@@ -266,22 +324,37 @@ impl MemoryScreen {
 			.when(!note.kept, |this| {
 				this.child(h_flex().child(badge(Tone::Warning, "Not kept yet", cx)))
 			})
-			.on_click(cx.listener(move |screen, _, window, cx| screen.show(name.clone(), window, cx)))
+			.on_click(cx.listener(move |screen, _, window, cx| screen.request_show(name.clone(), window, cx)))
 	}
 
 	fn list_column(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
 		let p = palette(cx);
-		let choose = |index: usize, window: &mut Window, cx: &mut App| {
-			if index != 3 {
-				navigate(Route::Skills, window, cx);
+		let view = cx.entity();
+		let choose = move |index: usize, window: &mut Window, cx: &mut App| {
+			if index == 3 {
+				return;
 			}
+			view.update(cx, |screen, cx| {
+				if screen.is_dirty(cx) {
+					confirm(
+						window,
+						cx,
+						"Discard unsaved note changes?",
+						"Your edits to this note have not been saved yet.",
+						"Discard",
+						|_, window, cx| navigate(Route::Skills, window, cx),
+					);
+				} else {
+					navigate(Route::Skills, window, cx);
+				}
+			});
 		};
 		let new = Button::new("studio-new")
 			.small()
 			.primary()
 			.icon(IconName::Plus)
 			.label("New")
-			.on_click(cx.listener(|screen, _, window, cx| screen.start_new(window, cx)));
+			.on_click(cx.listener(|screen, _, window, cx| screen.request_new(window, cx)));
 		let header = studio_header(3, choose, new, Some(&self.filter), cx);
 		let list: AnyElement = match &self.notes {
 			Load::Loading => loading(cx).into_any_element(),
