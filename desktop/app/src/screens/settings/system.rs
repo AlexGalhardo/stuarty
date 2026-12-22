@@ -77,6 +77,8 @@ pub struct System {
 	pub tools: Load<Tools>,
 	/// An install is being followed.
 	pub following: bool,
+	/// The last answer said that an install runs.
+	pub installing: bool,
 }
 
 /// `8.1 MB`.
@@ -125,7 +127,14 @@ impl SettingsScreen {
 				let running = result
 					.as_ref()
 					.is_ok_and(|tools| !matches!(tools.state.as_str(), "" | "idle" | "failed" | "done"));
+				let ended = !running && std::mem::take(&mut screen.system.installing);
 				screen.system.tools = Load::from(result);
+				screen.system.installing |= running;
+
+				// What was missing may be there now.
+				if ended {
+					screen.reload_report(cx);
+				}
 
 				if running && !screen.system.following {
 					screen.follow_install(cx);
@@ -133,8 +142,9 @@ impl SettingsScreen {
 			},
 		);
 
-		// The sizes and the state of FFmpeg and Whisper are in the doctor report.
-		if self.system.report.ready().is_none() {
+		// The state of FFmpeg and Whisper is in the doctor report. One being read is not asked for again: this runs
+		// each second during an install, and the checks are slow.
+		if matches!(self.system.report, Load::Failed(_)) && !self.system.installing {
 			self.reload_report(cx);
 		}
 	}
@@ -168,7 +178,6 @@ impl SettingsScreen {
 					Err(error) => failed(window, cx, &error),
 				}
 
-				screen.system.report = Load::Loading;
 				screen.reload_tools(cx);
 			},
 		);
