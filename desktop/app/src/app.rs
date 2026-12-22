@@ -158,6 +158,14 @@ impl Studio {
 
 			let route = studio.start.clone();
 			studio.open(route, window, cx);
+
+			// For screenshots of debug builds: the dock and the palette open without a click.
+			#[cfg(debug_assertions)]
+			match std::env::var("STUARTY_DESKTOP_OPEN").as_deref() {
+				Ok("chat") => studio.toggle_chat_dock(window, cx),
+				Ok("palette") => studio.open_palette(window, cx),
+				_ => {}
+			}
 		})
 		.detach();
 
