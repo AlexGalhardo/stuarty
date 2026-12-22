@@ -16,7 +16,6 @@ use super::model::{Data, kind_name, read_redirect};
 use crate::api::ApiError;
 use crate::load;
 use crate::screens::approvals::common::{done, error_line, input, secret_input, segmented, set_text, text};
-use crate::theme::palette;
 use crate::ui::{card, field, muted};
 
 const BLOG_KINDS: [&str; 5] = [
@@ -69,7 +68,7 @@ pub struct AddForm {
 }
 
 fn invalid(message: &str) -> ApiError {
-	ApiError::Decode(message.to_owned())
+	ApiError::Local(message.to_owned())
 }
 
 impl ConnectionsScreen {
@@ -97,6 +96,11 @@ impl ConnectionsScreen {
 		let found = self.data.ready().and_then(|data| data.provider(&id)).cloned();
 		let Some(form) = &mut self.add else { return };
 
+		// A key typed for one provider must not be sent to another.
+		if form.provider != id {
+			set_text(&form.secret, "", window, cx);
+		}
+
 		if let Some(provider) = found {
 			let (endpoint, label) = (provider.default_endpoint, provider.name);
 			set_text(&form.endpoint, &endpoint, window, cx);
@@ -105,6 +109,33 @@ impl ConnectionsScreen {
 
 		form.provider = id;
 		form.images = false;
+		cx.notify();
+	}
+
+	/// Each network has its own developer app, so what was typed for another is dropped.
+	fn choose_network(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+		if let Some(form) = &mut self.add
+			&& form.network != id
+		{
+			set_text(&form.secret, "", window, cx);
+			set_text(&form.account, "", window, cx);
+			form.network = id;
+		}
+
+		cx.notify();
+	}
+
+	/// A password of one destination must not become the secret of another.
+	pub(super) fn choose_blog(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+		if let Some(form) = &mut self.add
+			&& let Some(kind) = BLOG_KINDS.iter().find(|kind| **kind == id)
+			&& form.blog != *kind
+		{
+			set_text(&form.secret, "", window, cx);
+			set_text(&form.account, "", window, cx);
+			form.blog = kind;
+		}
+
 		cx.notify();
 	}
 
@@ -150,12 +181,12 @@ impl ConnectionsScreen {
 		let mut endpoint = text(&form.endpoint, cx);
 
 		if label.is_empty() {
-			return Err(invalid("give the connection a name"));
+			return Err(invalid("Give the connection a name."));
 		}
 
 		if form.way == Way::Key {
 			if secret.is_empty() {
-				return Err(invalid("paste the API key"));
+				return Err(invalid("Paste the API key."));
 			}
 
 			let accepts = if form.images {
@@ -172,7 +203,7 @@ impl ConnectionsScreen {
 		let settings = match form.blog {
 			"blog_files" => {
 				if account.is_empty() {
-					return Err(invalid("choose the folder of the blog"));
+					return Err(invalid("Choose the folder of the blog."));
 				}
 				json!({"folder": account})
 			}
@@ -373,7 +404,7 @@ impl ConnectionsScreen {
 		let Some(form) = &mut self.add else { return };
 		let Some(consent) = form.consent.clone() else { return };
 		let Some(redirect) = read_redirect(&text(&form.address, cx)) else {
-			form.problem = Some(invalid("that address carries no answer of a sign-in"));
+			form.problem = Some(invalid("That address carries no answer of a sign-in."));
 			cx.notify();
 			return;
 		};
@@ -540,12 +571,7 @@ impl ConnectionsScreen {
 							"add-network",
 							data.network_name(&form.network).to_owned(),
 							networks,
-							|screen, id, _, cx| {
-								if let Some(form) = &mut screen.add {
-									form.network = id;
-								}
-								cx.notify();
-							},
+							|screen, id, window, cx| screen.choose_network(id, window, cx),
 							cx,
 						),
 						cx,
@@ -588,14 +614,7 @@ impl ConnectionsScreen {
 							"add-blog",
 							kind_name(form.blog).to_owned(),
 							kinds,
-							|screen, id, _, cx| {
-								if let Some(form) = &mut screen.add
-									&& let Some(kind) = BLOG_KINDS.iter().find(|kind| **kind == id)
-								{
-									form.blog = kind;
-								}
-								cx.notify();
-							},
+							|screen, id, window, cx| screen.choose_blog(&id, window, cx),
 							cx,
 						),
 						cx,
@@ -633,7 +652,6 @@ impl ConnectionsScreen {
 			return muted("Reading what can be connected…", cx).into_any_element();
 		};
 		let data = data.clone();
-		let p = palette(cx);
 		let view = cx.entity().downgrade();
 		let selected = WAYS.iter().position(|(way, _)| *way == form.way).unwrap_or_default();
 		let choose = move |index: usize, window: &mut Window, cx: &mut App| {
@@ -683,10 +701,7 @@ impl ConnectionsScreen {
 		let way = form.way;
 
 		panel
-			.children(form.problem.as_ref().map(|problem| match problem {
-				ApiError::Decode(message) => div().text_size(px(12.)).text_color(p.danger).child(message.clone()),
-				other => error_line(other, cx),
-			}))
+			.children(form.problem.as_ref().map(|problem| error_line(problem, cx)))
 			.child(
 				h_flex().justify_end().child(
 					Button::new(primary.0)

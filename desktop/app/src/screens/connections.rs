@@ -273,7 +273,7 @@ impl ConnectionsScreen {
 		let (path, body, put) = match &pricing {
 			Pricing::Post { connection } => {
 				let (Some(post), Some(link)) = (first, second) else {
-					failed(window, cx, &ApiError::Decode("write both prices as amounts".to_owned()));
+					failed(window, cx, &ApiError::Local("Write both prices as amounts.".to_owned()));
 					return;
 				};
 
@@ -293,14 +293,14 @@ impl ConnectionsScreen {
 
 					if unit.is_empty() {
 						let (Some(input), Some(output)) = (first, second) else {
-							failed(window, cx, &ApiError::Decode("write both prices as amounts".to_owned()));
+							failed(window, cx, &ApiError::Local("Write both prices as amounts.".to_owned()));
 							return;
 						};
 						body["input_micros_per_mtok"] = input.into();
 						body["output_micros_per_mtok"] = output.into();
 					} else {
 						let Some(price) = first else {
-							failed(window, cx, &ApiError::Decode("write the price as an amount".to_owned()));
+							failed(window, cx, &ApiError::Local("Write the price as an amount.".to_owned()));
 							return;
 						};
 						body["unit"] = unit.into();

@@ -76,7 +76,7 @@ impl SettingsScreen {
 		}
 
 		let Ok(days) = text(&self.key_days, cx).parse::<u32>() else {
-			failed(window, cx, &ApiError::Decode("write the days as a number".to_owned()));
+			failed(window, cx, &ApiError::Local("Write the days as a number.".to_owned()));
 			return;
 		};
 		let body = json!({

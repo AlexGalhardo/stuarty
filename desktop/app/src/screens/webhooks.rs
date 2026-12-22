@@ -214,8 +214,8 @@ impl WebhooksScreen {
 					_ => failed(
 						window,
 						cx,
-						&ApiError::Decode(format!(
-							"the test was not delivered: {}",
+						&ApiError::Local(format!(
+							"The test was not delivered: {}",
 							answer["last_error"]
 								.as_str()
 								.unwrap_or("the receiver did not accept it")
