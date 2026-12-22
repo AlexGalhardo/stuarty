@@ -148,7 +148,7 @@ func TestSecurity_T117_ARecoveryEndsTheOtherSessions(t *testing.T) {
 	stolen, _ := a.signIn(accPassword)
 
 	body, err := json.Marshal(map[string]string{
-		"recovery_key": recovery, "password": accOther, "confirmation": accOther,
+		"backup_code": recovery, "password": accOther, "confirmation": accOther,
 	})
 	if err != nil {
 		t.Fatal(err)

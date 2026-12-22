@@ -38,6 +38,7 @@ fn icon_of(route: &Route) -> IconName {
 		Route::Connections => IconName::Plug,
 		Route::Webhooks => IconName::Webhook,
 		Route::Settings => IconName::Settings,
+		Route::Account => IconName::CircleUserRound,
 	}
 }
 
@@ -233,6 +234,7 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 				.border_color(p.border)
 				.p_2()
 				.gap_2()
+				.child(user_entry(current, cx))
 				.child(item(&Route::Settings))
 				.child(
 					h_flex()
@@ -245,11 +247,58 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 		)
 }
 
-pub fn status_bar(studio: &Studio, cx: &mut Context<Studio>) -> Div {
+/// Who is signed in, at the foot of the sidebar; it opens the account (design 18).
+fn user_entry(current: &Route, cx: &App) -> impl IntoElement + use<> {
+	let p = palette(cx);
+	let username = state::read(cx).username.clone();
+	let initial: String = username.chars().take(1).flat_map(char::to_uppercase).collect();
+	let selected = *current == Route::Account;
+
+	h_flex()
+		.id("nav-account")
+		.cursor_pointer()
+		.gap(px(9.))
+		.p_2()
+		.rounded(px(6.))
+		.border_1()
+		.border_color(if selected { p.accent } else { p.border })
+		.when(selected, |this| this.bg(p.selected))
+		.when(!selected, |this| this.hover(|style| style.bg(p.hover)))
+		.child(
+			div()
+				.flex()
+				.items_center()
+				.justify_center()
+				.flex_shrink_0()
+				.size(px(28.))
+				.rounded_full()
+				.bg(p.accent_soft)
+				.text_color(p.accent_text)
+				.font_bold()
+				.child(initial),
+		)
+		.child(
+			v_flex()
+				.flex_1()
+				.min_w_0()
+				.child(div().truncate().font_semibold().child(username))
+				.child(
+					div()
+						.text_size(px(10.5))
+						.text_color(p.muted)
+						.child("Account & security"),
+				),
+		)
+		.child(Icon::new(IconName::ChevronRight).size_3().text_color(p.muted))
+		.on_click(|_, window, cx| navigate(Route::Account, window, cx))
+}
+
+pub fn status_bar(cx: &mut Context<Studio>) -> Div {
 	let p = palette(cx);
 	let state = state::read(cx);
 	let agent = state.agent.clone();
 	let next = state.next_step.clone();
+	let username = state.username.clone();
 	let separator = || div().w(px(1.)).h(px(12.)).bg(p.border);
 
 	h_flex()
@@ -280,11 +329,7 @@ pub fn status_bar(studio: &Studio, cx: &mut Context<Studio>) -> Div {
 				.child(separator())
 				.child(format!("Tool: {}", agent.tool.as_deref().unwrap_or("none in use"))),
 		)
-		.child(
-			div()
-				.truncate()
-				.child(format!("Local · Signed in as {}", studio.username)),
-		)
+		.child(div().truncate().child(format!("Local · Signed in as {username}")))
 		.child(
 			h_flex()
 				.gap_3()

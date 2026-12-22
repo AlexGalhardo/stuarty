@@ -267,10 +267,10 @@ func (m *Manager) VaultKey() ([]byte, error) {
 
 // Create makes the account. It checks the input with the rules of core/account, makes the keys, runs apply
 // (the migration of what the workspace holds) and leaves the account locked: the person signs in next. It
-// returns the recovery key, to be shown once.
-func (m *Manager) Create(ctx context.Context, in rules.Input, apply Apply) (string, error) {
+// returns the backup codes, to be shown once.
+func (m *Manager) Create(ctx context.Context, in rules.Input, apply Apply) ([]string, error) {
 	if problems := rules.Validate(in); len(problems) > 0 {
-		return "", &ValidationError{Problems: problems}
+		return nil, &ValidationError{Problems: problems}
 	}
 
 	// The check is under the derive lock: a second request that waited for the first must see its account.
@@ -278,14 +278,14 @@ func (m *Manager) Create(ctx context.Context, in rules.Input, apply Apply) (stri
 	defer m.derive.Unlock()
 
 	if err := m.beginCreate(); err != nil {
-		return "", err
+		return nil, err
 	}
 
 	defer m.endCreate()
 
-	rec, keys, recovery, err := seal(in.Username, strings.TrimSpace(in.Email), in.Password, m.params)
+	rec, keys, codes, err := seal(in.Username, strings.TrimSpace(in.Email), in.Password, m.params)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	defer keys.Wipe()
@@ -295,7 +295,7 @@ func (m *Manager) Create(ctx context.Context, in rules.Input, apply Apply) (stri
 
 	fields, err := NewKeySealer(keys.Data)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	defer fields.Close()
@@ -312,17 +312,17 @@ func (m *Manager) Create(ctx context.Context, in rules.Input, apply Apply) (stri
 	if err != nil {
 		// The state must follow the table: with the row there, a state of none would write clear text.
 		if lerr := m.Load(done); lerr != nil {
-			return "", errors.Join(err, lerr)
+			return nil, errors.Join(err, lerr)
 		}
 
-		return "", err
+		return nil, err
 	}
 
 	m.mu.Lock()
 	m.state, m.username, m.email, m.idleLock = StateLocked, rec.Username, rec.Email, rec.IdleLockMinutes
 	m.mu.Unlock()
 
-	return recovery, nil
+	return codes, nil
 }
 
 // beginCreate closes the studio for the creation of the account.
@@ -402,8 +402,8 @@ func sameIdentity(rec Record, identity string) bool {
 	return identity != "" && (identity == rec.Username || strings.EqualFold(identity, rec.Email))
 }
 
-// Recover opens the account with the recovery key, sets a new password and signs in.
-func (m *Manager) Recover(ctx context.Context, recoveryKey, newPassword, confirmation string) error {
+// Recover opens the account with a backup code, spends it, sets a new password and signs in.
+func (m *Manager) Recover(ctx context.Context, code, newPassword, confirmation string) error {
 	problems := append(rules.Password(newPassword), rules.Confirmation(newPassword, confirmation)...)
 	if len(problems) > 0 {
 		return &ValidationError{Problems: problems}
@@ -418,23 +418,24 @@ func (m *Manager) Recover(ctx context.Context, recoveryKey, newPassword, confirm
 
 	rec, err := m.store.Get(ctx)
 	if errors.Is(err, ErrNoAccount) {
-		return ErrWrongRecoveryKey
+		return ErrWrongBackupCode
 	}
 
 	if err != nil {
 		return err
 	}
 
-	keys, err := OpenWithRecoveryKey(rec, recoveryKey)
+	keys, spent, err := OpenWithBackupCode(rec, code)
 	if err != nil {
-		if errors.Is(err, ErrWrongRecoveryKey) {
+		if errors.Is(err, ErrWrongBackupCode) {
 			m.fail()
 		}
 
 		return err
 	}
 
-	next, err := rewrap(rec, keys.Data, newPassword, m.params)
+	// The code is spent in the same write that sets the password.
+	next, err := rewrap(spent, keys.Data, newPassword, m.params)
 	if err != nil {
 		keys.Wipe()
 
@@ -501,29 +502,76 @@ func (m *Manager) ChangePassword(ctx context.Context, current, newPassword, conf
 	return m.store.Update(ctx, next)
 }
 
-// NewRecoveryKey makes another recovery key for a signed-in account and returns it, to be shown once (VV-382). The
-// answer that carried the first one can be lost, and the key exists nowhere else. The password is asked again, as for
-// a change of it; the data key is re-wrapped under the new key, so the old key opens nothing any more, and nothing
-// is re-encrypted.
-func (m *Manager) NewRecoveryKey(ctx context.Context, password string) (string, error) {
+// NewBackupCodes replaces the backup codes of a signed-in account and returns the new ones, to be shown once
+// (VV-382): the codes of before, and the recovery key of an older account, open nothing any more. The password is
+// asked again, and nothing is re-encrypted.
+func (m *Manager) NewBackupCodes(ctx context.Context, password string) ([]string, error) {
+	var codes []string
+
+	err := m.changeWithPassword(ctx, password, func(rec *Record, dataKey []byte) (err error) {
+		rec.KeyByRecovery, codes, err = newBackupCodes(dataKey)
+
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return codes, nil
+}
+
+// ChangeUsername renames a signed-in account. The password is asked again, as for any change of how it opens.
+func (m *Manager) ChangeUsername(ctx context.Context, password, username string) error {
+	if problems := rules.Username(username); len(problems) > 0 {
+		return &ValidationError{Problems: problems}
+	}
+
+	err := m.changeWithPassword(ctx, password, func(rec *Record, _ []byte) error {
+		rec.Username = username
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	m.username = username
+	m.mu.Unlock()
+
+	return nil
+}
+
+// BackupCodesLeft is how many unused backup codes the account has.
+func (m *Manager) BackupCodesLeft(ctx context.Context) (int, error) {
+	rec, err := m.store.Get(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	return BackupCodesLeft(rec), nil
+}
+
+// changeWithPassword opens the record of a signed-in account with its password, lets change edit it and stores it.
+func (m *Manager) changeWithPassword(ctx context.Context, password string, change func(*Record, []byte) error) error {
 	if err := m.Check(); err != nil {
-		return "", err
+		return err
 	}
 
 	if m.State() != StateUnlocked {
-		return "", ErrNoAccount
+		return ErrNoAccount
 	}
 
 	m.derive.Lock()
 	defer m.derive.Unlock()
 
 	if err := m.throttle(); err != nil {
-		return "", err
+		return err
 	}
 
 	rec, err := m.store.Get(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	keys, err := OpenWithPassword(rec, password)
@@ -532,23 +580,18 @@ func (m *Manager) NewRecoveryKey(ctx context.Context, password string) (string, 
 			m.fail()
 		}
 
-		return "", err
+		return err
 	}
 
 	defer keys.Wipe()
 
-	next, recovery, err := rewrapRecovery(rec, keys.Data)
-	if err != nil {
-		return "", err
+	if err := change(&rec, keys.Data); err != nil {
+		return err
 	}
 
-	next.UpdatedMs = m.now().UnixMilli()
+	rec.UpdatedMs = m.now().UnixMilli()
 
-	if err := m.store.Update(ctx, next); err != nil {
-		return "", err
-	}
-
-	return recovery, nil
+	return m.store.Update(ctx, rec)
 }
 
 // SetIdleLock stores the idle lock, in minutes (0 turns it off).

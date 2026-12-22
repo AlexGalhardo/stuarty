@@ -25,6 +25,7 @@ fn every_screen_renders_without_a_server(cx: &mut TestAppContext) {
 
 	let routes = NAVIGATION.iter().flat_map(|(_, routes)| routes.iter().cloned()).chain([
 		Route::Settings,
+		Route::Account,
 		Route::Project("p1".to_owned()),
 		Route::Video(Some("p1".to_owned())),
 		Route::Image(Some("i1".to_owned())),

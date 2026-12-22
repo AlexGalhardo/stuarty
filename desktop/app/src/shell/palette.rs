@@ -57,7 +57,7 @@ impl CommandPalette {
 		let screens = NAVIGATION
 			.iter()
 			.flat_map(|(_, routes)| routes.iter())
-			.chain([&Route::Settings])
+			.chain([&Route::Settings, &Route::Account])
 			.map(|route| Target::Go(route.clone(), format!("Go to {}", route.title())))
 			.chain([Target::Theme, Target::Chat])
 			.collect();

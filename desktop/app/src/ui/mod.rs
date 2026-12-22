@@ -1,6 +1,7 @@
 //! The building blocks every screen shares, drawn as in `design/*/00-design-system-*.png`. Screens use these
 //! instead of styling their own cards, badges and headers, so the two themes stay consistent.
 
+pub mod account;
 mod trail;
 
 use gpui_kit::assets::IconName;

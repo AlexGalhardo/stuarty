@@ -124,7 +124,7 @@ func TestSecurity_T305_AKeyGetsWhatTheTokenGetsWhileTheStudioIsLocked(t *testing
 	// wrong password and a wrong recovery key gets the answer that anyone gets, and the studio stays locked.
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodPost, "/auth/account/login", `{"identity":"stuart","password":"` + accOther + `"}`},
-		{http.MethodPost, "/auth/account/recover", `{"recovery_key":"x","password":"` + accOther + `","confirmation":"` + accOther + `"}`},
+		{http.MethodPost, "/auth/account/recover", `{"backup_code":"x","password":"` + accOther + `","confirmation":"` + accOther + `"}`},
 	} {
 		res := a.do(req{method: c.method, path: c.path, body: c.body, noAuth: true, headers: map[string]string{
 			"Authorization": "Bearer " + k.Secret, "Origin": a.srv.URL, "Sec-Fetch-Site": "same-origin",

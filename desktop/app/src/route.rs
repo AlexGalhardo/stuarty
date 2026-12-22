@@ -19,6 +19,7 @@ pub enum Route {
 	Connections,
 	Webhooks,
 	Settings,
+	Account,
 }
 
 /// The groups of the sidebar, in the order of the design.
@@ -62,6 +63,7 @@ impl Route {
 			Self::Connections => "Connections",
 			Self::Webhooks => "Webhooks",
 			Self::Settings => "Settings",
+			Self::Account => "Account",
 		}
 	}
 
@@ -98,6 +100,7 @@ impl Route {
 			"connections" => Self::Connections,
 			"webhooks" => Self::Webhooks,
 			"settings" => Self::Settings,
+			"account" => Self::Account,
 			_ => return None,
 		})
 	}

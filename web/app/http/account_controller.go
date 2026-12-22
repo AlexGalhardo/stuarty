@@ -16,7 +16,7 @@ import (
 )
 
 // accountPaths are the routes of the local account that answer with no credential: the state, the sign-in and
-// the recovery by key (SDD-007 section 3.9 item 7). The creation, the logout and the settings need a caller.
+// the recovery by backup code (SDD-007 section 3.9 item 7). The creation, the logout and the settings need a caller.
 var accountPaths = map[string]string{
 	BasePathAuth + "/account":         http.MethodGet,
 	BasePathAuth + "/account/login":   http.MethodPost,
@@ -37,6 +37,9 @@ type accountStateOut struct {
 	Username string `json:"username,omitempty"`
 	// IdleLockMinutes is the idle lock, 0 meaning off; shown to a person only.
 	IdleLockMinutes *int `json:"idle_lock_minutes,omitempty"`
+	// Email and BackupCodesLeft come with the settings, which only a person reads.
+	Email           string `json:"email,omitempty"`
+	BackupCodesLeft *int   `json:"backup_codes_left,omitempty"`
 }
 
 type accountCreateIn struct {
@@ -47,7 +50,7 @@ type accountCreateIn struct {
 }
 
 type accountCreateOut struct {
-	RecoveryKey string `json:"recovery_key" doc:"Shown once. It is not stored and cannot be shown again."`
+	BackupCodes []string `json:"backup_codes" doc:"Shown once. They are not stored and cannot be shown again."`
 	// FormerFolder names the folder of the former workspace that an adoption by copy left in clear text outside
 	// the workspace; Stuarty does not delete it, so the page tells the person (VV-379).
 	FormerFolder string `json:"former_folder,omitempty" doc:"A folder with a copy of the workspace in clear text, when the adoption left one."`
@@ -59,7 +62,7 @@ type accountLoginIn struct {
 }
 
 type accountRecoverIn struct {
-	RecoveryKey  string `json:"recovery_key"`
+	BackupCode   string `json:"backup_code"    doc:"One of the backup codes, or the recovery key of an older account."`
 	Password     string `json:"password"`
 	Confirmation string `json:"confirmation"`
 }
@@ -70,12 +73,17 @@ type accountPasswordIn struct {
 	Confirmation string `json:"confirmation"`
 }
 
-type accountRecoveryKeyIn struct {
+type accountBackupCodesIn struct {
 	Password string `json:"password"`
 }
 
-type accountRecoveryKeyOut struct {
-	RecoveryKey string `json:"recovery_key" doc:"Shown once. It replaces the earlier key, which opens nothing any more."`
+type accountBackupCodesOut struct {
+	BackupCodes []string `json:"backup_codes" doc:"Shown once. They replace the earlier codes, which open nothing any more."`
+}
+
+type accountUsernameIn struct {
+	Password string `json:"password"`
+	Username string `json:"username" doc:"4 to 16 lowercase letters a to z."`
 }
 
 type accountSettingsIn struct {
@@ -150,7 +158,7 @@ func (h *apiHandler) accountCreate(c *web.Ctx, in accountCreateIn) (accountCreat
 	_ = rc.SetReadDeadline(time.Time{})
 	_ = rc.SetWriteDeadline(time.Time{})
 
-	recovery, err := m.Create(c.Context(), rules.Input{
+	codes, err := m.Create(c.Context(), rules.Input{
 		Username: in.Username, Email: in.Email, Password: in.Password, Confirmation: in.Confirmation,
 	}, h.AccountApply)
 	if err != nil {
@@ -159,7 +167,7 @@ func (h *apiHandler) accountCreate(c *web.Ctx, in accountCreateIn) (accountCreat
 
 	c.SetHeader("Cache-Control", "no-store")
 
-	return accountCreateOut{RecoveryKey: recovery, FormerFolder: h.Workspace.FormerCopy()}, nil
+	return accountCreateOut{BackupCodes: codes, FormerFolder: h.Workspace.FormerCopy()}, nil
 }
 
 func (h *apiHandler) accountLogin(c *web.Ctx, in accountLoginIn) (accountStateOut, error) {
@@ -189,7 +197,7 @@ func (h *apiHandler) accountRecover(c *web.Ctx, in accountRecoverIn) (accountSta
 		return accountStateOut{}, err
 	}
 
-	if err := m.Recover(c.Context(), in.RecoveryKey, in.Password, in.Confirmation); err != nil {
+	if err := m.Recover(c.Context(), in.BackupCode, in.Password, in.Confirmation); err != nil {
 		return accountStateOut{}, accountError(err)
 	}
 
@@ -254,26 +262,43 @@ func (h *apiHandler) accountPassword(c *web.Ctx, in accountPasswordIn) (accountS
 	return accountStateOut{State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes}, nil
 }
 
-// accountRecoveryKey makes another recovery key with the password, for a person who lost the one the creation
-// showed (VV-382). The key is in this answer only.
-func (h *apiHandler) accountRecoveryKey(c *web.Ctx, in accountRecoveryKeyIn) (accountRecoveryKeyOut, error) {
+// accountBackupCodes replaces the backup codes, for a person who spent, lost or exposed them (VV-382). The codes
+// are in this answer only.
+func (h *apiHandler) accountBackupCodes(c *web.Ctx, in accountBackupCodesIn) (accountBackupCodesOut, error) {
 	m, err := h.accountOr()
 	if err != nil {
-		return accountRecoveryKeyOut{}, err
+		return accountBackupCodesOut{}, err
 	}
 
 	if err := person(c); err != nil {
-		return accountRecoveryKeyOut{}, err
+		return accountBackupCodesOut{}, err
 	}
 
-	recovery, err := m.NewRecoveryKey(c.Context(), in.Password)
+	codes, err := m.NewBackupCodes(c.Context(), in.Password)
 	if err != nil {
-		return accountRecoveryKeyOut{}, accountError(err)
+		return accountBackupCodesOut{}, accountError(err)
 	}
 
 	c.SetHeader("Cache-Control", "no-store")
 
-	return accountRecoveryKeyOut{RecoveryKey: recovery}, nil
+	return accountBackupCodesOut{BackupCodes: codes}, nil
+}
+
+func (h *apiHandler) accountUsername(c *web.Ctx, in accountUsernameIn) (accountStateOut, error) {
+	m, err := h.accountOr()
+	if err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := person(c); err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := m.ChangeUsername(c.Context(), in.Password, in.Username); err != nil {
+		return accountStateOut{}, accountError(err)
+	}
+
+	return accountStateOut{State: string(m.State()), Username: m.Username()}, nil
 }
 
 func (h *apiHandler) accountSettingsGet(c *web.Ctx, _ noIn) (accountStateOut, error) {
@@ -288,7 +313,15 @@ func (h *apiHandler) accountSettingsGet(c *web.Ctx, _ noIn) (accountStateOut, er
 
 	minutes := m.IdleLockMinutes()
 
-	return accountStateOut{State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes}, nil
+	left, err := m.BackupCodesLeft(c.Context())
+	if err != nil {
+		return accountStateOut{}, accountError(err)
+	}
+
+	return accountStateOut{
+		State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes,
+		Email: m.Email(), BackupCodesLeft: &left,
+	}, nil
 }
 
 func (h *apiHandler) accountSettings(c *web.Ctx, in accountSettingsIn) (accountStateOut, error) {
@@ -350,8 +383,8 @@ func accountError(err error) error {
 	switch {
 	case errors.Is(err, account.ErrWrongPassword):
 		return &service.Error{Code: service.CodeUnauthorized, Message: "the username or the password is not right."}
-	case errors.Is(err, account.ErrWrongRecoveryKey):
-		return &service.Error{Code: service.CodeUnauthorized, Message: "the recovery key is not right."}
+	case errors.Is(err, account.ErrWrongBackupCode):
+		return &service.Error{Code: service.CodeUnauthorized, Message: "the backup code is not right."}
 	case errors.Is(err, account.ErrExists):
 		return &service.Error{
 			Code: command.CodeInvalidState, Message: "an account exists already.", Hint: "sign in with it",

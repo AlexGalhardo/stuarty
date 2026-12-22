@@ -94,8 +94,16 @@ impl Client {
 	}
 
 	pub fn auth_post<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T, ApiError> {
+		self.auth_send("POST", path, body)
+	}
+
+	pub fn auth_put<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T, ApiError> {
+		self.auth_send("PUT", path, body)
+	}
+
+	fn auth_send<T: DeserializeOwned>(&self, method: &str, path: &str, body: &impl Serialize) -> Result<T, ApiError> {
 		let body = serde_json::to_vec(body)?;
-		let response = self.exchange("POST", &format!("/auth{path}"), Some(&body), None)?;
+		let response = self.exchange(method, &format!("/auth{path}"), Some(&body), None)?;
 
 		decode(&response.body)
 	}

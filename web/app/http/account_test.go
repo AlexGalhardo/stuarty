@@ -115,7 +115,7 @@ const createBody = `{"username":"stuart","email":"stuart@example.com","password"
 	`","confirmation":"` + accPassword + `"}`
 
 // create makes the account the way the person does, from the browser that `stuarty open` or the desktop shell
-// opened, and returns the recovery key.
+// opened, and returns the first backup code.
 func (a *accountHarness) create() string {
 	a.t.Helper()
 
@@ -124,9 +124,14 @@ func (a *accountHarness) create() string {
 		a.t.Fatalf("create = %d %s", res.status, res.body)
 	}
 
-	key, _ := res.json(a.t)["recovery_key"].(string)
+	codes, _ := res.json(a.t)["backup_codes"].([]any)
+	if len(codes) != account.BackupCodes {
+		a.t.Fatalf("create answered %d backup codes", len(codes))
+	}
 
-	return key
+	code, _ := codes[0].(string)
+
+	return code
 }
 
 // createFrom is the create-account call of a browser that holds the given cookie.
@@ -201,8 +206,8 @@ func TestAccountFirstRunCreateAndSignIn(t *testing.T) {
 	}
 
 	key := a.create()
-	if len(strings.Split(key, "-")) != 13 {
-		t.Fatalf("recovery key %q", key)
+	if len(strings.Split(key, "-")) != 4 {
+		t.Fatalf("backup code %q", key)
 	}
 
 	if again := a.createFrom(opened, createBody); again.status != http.StatusConflict ||
@@ -309,22 +314,22 @@ func TestAccountRecoveryPasswordAndSettings(t *testing.T) {
 	a := newAccountHarness(t)
 	key := a.create()
 
-	// A wrong recovery key.
+	// A wrong backup code.
 	res := a.browser(http.MethodPost, "/auth/account/recover",
-		`{"recovery_key":"AAAA-BBBB","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "")
+		`{"backup_code":"AAAA-BBBB","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "")
 	if res.status != http.StatusUnauthorized {
-		t.Fatalf("a wrong recovery key = %d %s", res.status, res.body)
+		t.Fatalf("a wrong backup code = %d %s", res.status, res.body)
 	}
 
 	// A weak new password.
 	res = a.browser(http.MethodPost, "/auth/account/recover",
-		`{"recovery_key":"`+key+`","password":"weak","confirmation":"weak"}`, "")
+		`{"backup_code":"`+key+`","password":"weak","confirmation":"weak"}`, "")
 	if res.status != http.StatusBadRequest || res.json(t)["code"] != "E_VALIDATION" {
 		t.Fatalf("a weak password = %d %s", res.status, res.body)
 	}
 
 	res = a.browser(http.MethodPost, "/auth/account/recover",
-		`{"recovery_key":"`+key+`","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "")
+		`{"backup_code":"`+key+`","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "")
 	cookie, _, _ := strings.Cut(res.header.Get("Set-Cookie"), ";")
 
 	if res.status != http.StatusOK || cookie == "" || a.acc.State() != account.StateUnlocked {
@@ -462,7 +467,7 @@ func TestSecurity_T117_OnlyThePasswordMakesAPerson(t *testing.T) {
 
 // VV-382: if the answer of the creation is lost, the person makes another recovery key in Settings with the
 // password. Only a person does; the old key stops working; nothing else changes.
-func TestAccountNewRecoveryKey(t *testing.T) {
+func TestAccountNewBackupCodes(t *testing.T) {
 	t.Parallel()
 
 	a := newAccountHarness(t)
@@ -472,19 +477,19 @@ func TestAccountNewRecoveryKey(t *testing.T) {
 	body := `{"password":"` + accPassword + `"}`
 
 	// The token and a launch session are not a person.
-	if res := a.do(req{method: http.MethodPost, path: "/auth/account/recovery-key", body: body}); res.status !=
+	if res := a.do(req{method: http.MethodPost, path: "/auth/account/backup-codes", body: body}); res.status !=
 		http.StatusForbidden || res.json(t)["code"] != "E_PRIVILEGED_SESSION" {
 		t.Fatalf("with the token = %d %s", res.status, res.body)
 	}
 
-	if res := a.browser(http.MethodPost, "/auth/account/recovery-key", body, a.sessionWith(t, "")); res.status !=
+	if res := a.browser(http.MethodPost, "/auth/account/backup-codes", body, a.sessionWith(t, "")); res.status !=
 		http.StatusForbidden && res.status != http.StatusLocked {
 		t.Fatalf("with a launch session = %d %s", res.status, res.body)
 	}
 
 	if res := a.browser(
 		http.MethodPost,
-		"/auth/account/recovery-key",
+		"/auth/account/backup-codes",
 		`{"password":"`+accOther+`"}`,
 		cookie,
 	); res.status !=
@@ -492,15 +497,17 @@ func TestAccountNewRecoveryKey(t *testing.T) {
 		t.Fatalf("with a wrong password = %d %s", res.status, res.body)
 	}
 
-	res := a.browser(http.MethodPost, "/auth/account/recovery-key", body, cookie)
+	res := a.browser(http.MethodPost, "/auth/account/backup-codes", body, cookie)
 	if res.status != http.StatusOK || res.header.Get("Cache-Control") != "no-store" {
-		t.Fatalf("new recovery key = %d %v %s", res.status, res.header, res.body)
+		t.Fatalf("new backup codes = %d %v %s", res.status, res.header, res.body)
 	}
 
-	second, _ := res.json(t)["recovery_key"].(string)
-	if len(strings.Split(second, "-")) != 13 || second == first {
-		t.Fatalf("the new key = %q", second)
+	codes, _ := res.json(t)["backup_codes"].([]any)
+	if len(codes) != account.BackupCodes || codes[0] == first {
+		t.Fatalf("the new codes = %v", codes)
 	}
+
+	second, _ := codes[0].(string)
 
 	// The session that asked stays signed in.
 	if res := a.browser(http.MethodGet, "/api/v1/projects", "", cookie); res.status != http.StatusOK {
@@ -511,7 +518,7 @@ func TestAccountNewRecoveryKey(t *testing.T) {
 
 	recoverWith := func(key string) int {
 		return a.browser(http.MethodPost, "/auth/account/recover",
-			`{"recovery_key":"`+key+`","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "").status
+			`{"backup_code":"`+key+`","password":"`+accOther+`","confirmation":"`+accOther+`"}`, "").status
 	}
 
 	if got := recoverWith(first); got != http.StatusUnauthorized {

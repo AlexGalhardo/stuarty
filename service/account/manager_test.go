@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -104,12 +105,12 @@ func created(t *testing.T) (*Manager, *memStore, *clock, string) {
 
 	m, st, clk := newManager(t)
 
-	recovery, err := m.Create(context.Background(), goodInput(), nil)
+	codes, err := m.Create(context.Background(), goodInput(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return m, st, clk, recovery
+	return m, st, clk, codes[0]
 }
 
 func TestNewWorkspaceHasNoAccountAndWorksAsBefore(t *testing.T) {
@@ -129,8 +130,13 @@ func TestNewWorkspaceHasNoAccountAndWorksAsBefore(t *testing.T) {
 	}
 }
 
-func TestCreateLeavesTheAccountLockedAndShowsTheRecoveryKeyOnce(t *testing.T) {
-	m, _, _, recovery := created(t)
+func TestCreateLeavesTheAccountLockedAndShowsTheBackupCodesOnce(t *testing.T) {
+	m, st, _ := newManager(t)
+
+	codes, err := m.Create(context.Background(), goodInput(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if m.State() != StateLocked {
 		t.Fatalf("state %s", m.State())
@@ -144,9 +150,20 @@ func TestCreateLeavesTheAccountLockedAndShowsTheRecoveryKeyOnce(t *testing.T) {
 		t.Fatalf("the vault key is available while locked: %v", err)
 	}
 
-	groups := strings.Split(recovery, "-")
-	if len(groups) != 13 || len(groups[0]) != 4 || len(groups[12]) != 4 {
-		t.Fatalf("recovery key shape %q", recovery)
+	shape := regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$`)
+	seen := map[string]bool{}
+
+	for _, code := range codes {
+		if !shape.MatchString(code) || seen[code] {
+			t.Fatalf("backup code %q: wrong shape or repeated", code)
+		}
+
+		seen[code] = true
+	}
+
+	rec, err := st.Get(context.Background())
+	if err != nil || len(codes) != BackupCodes || BackupCodesLeft(rec) != BackupCodes {
+		t.Fatalf("%d codes shown, %d stored (%v)", len(codes), BackupCodesLeft(rec), err)
 	}
 
 	if _, err := m.Create(context.Background(), goodInput(), nil); !errors.Is(err, ErrExists) {
@@ -173,7 +190,7 @@ func TestCreateRefusesWhatTheRulesRefuse(t *testing.T) {
 	}
 }
 
-func TestPasswordAndRecoveryKeyEachUnlockAndAWrongOneDoesNot(t *testing.T) {
+func TestPasswordAndBackupCodeEachUnlockAndAWrongOneDoesNot(t *testing.T) {
 	ctx := context.Background()
 	m, _, _, recovery := created(t)
 
@@ -205,8 +222,8 @@ func TestPasswordAndRecoveryKeyEachUnlockAndAWrongOneDoesNot(t *testing.T) {
 
 	m.Lock()
 
-	// The recovery key sets a new password and signs in.
-	if err := m.Recover(ctx, "AAAA-BBBB", otherPass, otherPass); !errors.Is(err, ErrWrongRecoveryKey) {
+	// A backup code sets a new password and signs in.
+	if err := m.Recover(ctx, "AAAA-BBBB", otherPass, otherPass); !errors.Is(err, ErrWrongBackupCode) {
 		t.Fatalf("a bad recovery key: %v", err)
 	}
 
@@ -244,7 +261,7 @@ func TestTheRecoveryKeyParsesWhatAPersonTypes(t *testing.T) {
 	}
 
 	for _, bad := range []string{"", "ABCD", text + "A", strings.Replace(text, text[:1], "U", 1)} {
-		if _, err := ParseRecoveryKey(bad); !errors.Is(err, ErrWrongRecoveryKey) {
+		if _, err := ParseRecoveryKey(bad); !errors.Is(err, ErrWrongBackupCode) {
 			t.Fatalf("%q was accepted", bad)
 		}
 	}
@@ -410,10 +427,12 @@ func TestSecurity_T103_TheRecordHoldsNoPasswordNoRecoveryKeyNoClearKey(t *testin
 	ctx := context.Background()
 	m, st, _ := newManager(t)
 
-	recovery, err := m.Create(ctx, goodInput(), nil)
+	codes, err := m.Create(ctx, goodInput(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	recovery := codes[0]
 
 	if err := m.Login(ctx, "stuart", goodPassword); err != nil {
 		t.Fatal(err)
@@ -424,8 +443,6 @@ func TestSecurity_T103_TheRecordHoldsNoPasswordNoRecoveryKeyNoClearKey(t *testin
 	vaultKey := slices.Clone(m.keys.Vault)
 	m.mu.Unlock()
 
-	raw, _ := ParseRecoveryKey(recovery)
-
 	rec, _ := st.Get(ctx)
 	haystack := bytes.Join([][]byte{
 		[]byte(rec.Username), []byte(rec.Email), rec.KDF.Salt, rec.Verifier, rec.KeyByPassword, rec.KeyByRecovery,
@@ -433,8 +450,9 @@ func TestSecurity_T103_TheRecordHoldsNoPasswordNoRecoveryKeyNoClearKey(t *testin
 	}, []byte{0})
 
 	for name, needle := range map[string][]byte{
-		"password": []byte(goodPassword), "recovery key": raw, "recovery text": []byte(recovery),
-		"data key": dataKey, "vault key": vaultKey,
+		"password": []byte(goodPassword), "backup code": []byte(strings.ReplaceAll(recovery, "-", "")),
+		"code text": []byte(recovery),
+		"data key":  dataKey, "vault key": vaultKey,
 	} {
 		if bytes.Contains(haystack, needle) {
 			t.Errorf("the record holds the %s in clear", name)
@@ -459,7 +477,7 @@ func TestSecurity_T103_TheRecordHoldsNoPasswordNoRecoveryKeyNoClearKey(t *testin
 	}
 }
 
-func TestSecurity_T103_AWrongPasswordAndAWrongRecoveryKeyOpenNothing(t *testing.T) {
+func TestSecurity_T103_AWrongPasswordAndAWrongBackupCodeOpenNothing(t *testing.T) {
 	ctx := context.Background()
 	m, st, _, _ := created(t)
 	rec, _ := st.Get(ctx)
@@ -468,9 +486,9 @@ func TestSecurity_T103_AWrongPasswordAndAWrongRecoveryKeyOpenNothing(t *testing.
 		t.Fatalf("a wrong password gave %v %v", keys, err)
 	}
 
-	other := FormatRecoveryKey(bytes.Repeat([]byte{7}, KeySize))
-	if keys, err := OpenWithRecoveryKey(rec, other); !errors.Is(err, ErrWrongRecoveryKey) || keys.Data != nil {
-		t.Fatalf("a wrong recovery key gave %v %v", keys, err)
+	other := FormatBackupCode(strings.Repeat("7", backupCodeLength))
+	if keys, _, err := OpenWithBackupCode(rec, other); !errors.Is(err, ErrWrongBackupCode) || keys.Data != nil {
+		t.Fatalf("a wrong backup code gave %v %v", keys, err)
 	}
 
 	// A record whose verifier was forged still cannot unwrap the data key: the wrapping is authenticated.

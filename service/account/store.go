@@ -12,7 +12,8 @@ var ErrNoAccount = errors.New("account: no account exists in this workspace")
 var ErrExists = errors.New("account: an account exists already")
 
 // Record is the one row of the table accounts (SDD-005 section 5.17). Every secret in it is wrapped or derived:
-// there is no password, no recovery key and no clear key.
+// there is no password, no backup code and no clear key. KeyByRecovery holds the data key wrapped by each unused
+// backup code, or by the recovery key of an older account (codes.go).
 type Record struct {
 	Username        string
 	Email           string
