@@ -110,7 +110,8 @@ pub struct Cost {
 }
 
 impl Cost {
-	/// What was spent on the days that start with `prefix`: a whole date for today, a year and month for the month.
+	/// What was spent on the days that start with `prefix`: a whole date for today, nothing for
+	/// all the server keeps, which is the last 30 days.
 	pub fn spent(&self, prefix: &str, currency: &str) -> i64 {
 		self.days
 			.iter()
@@ -384,7 +385,7 @@ mod tests {
 	}
 
 	#[test]
-	fn spend_is_counted_by_day_and_month_of_one_currency() {
+	fn spend_is_counted_by_day_and_in_all_of_one_currency() {
 		let spent = |day: &str, currency: &str, micros| Spent {
 			day: day.to_owned(),
 			currency: currency.to_owned(),
@@ -401,7 +402,7 @@ mod tests {
 		};
 
 		assert_eq!(cost.spent("2026-12-22", "USD"), 10);
-		assert_eq!(cost.spent("2026-12", "USD"), 15);
+		assert_eq!(cost.spent("", "USD"), 115);
 	}
 
 	#[test]

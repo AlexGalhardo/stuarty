@@ -215,7 +215,6 @@ impl ApprovalsScreen {
 
 	pub(super) fn ceilings_card(&self, data: &Data, cx: &mut Context<Self>) -> Div {
 		let p = palette(cx);
-		let month = data.cost.day.get(..7).unwrap_or_default().to_owned();
 		let mut card = card(cx).child(
 			h_flex()
 				.justify_between()
@@ -266,8 +265,8 @@ impl ApprovalsScreen {
 					currency,
 				))
 				.child(spent(
-					"Spent this month",
-					data.cost.spent(&month, currency),
+					"Spent in the last 30 days",
+					data.cost.spent("", currency),
 					None,
 					currency,
 				))
