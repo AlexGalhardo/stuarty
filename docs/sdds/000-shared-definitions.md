@@ -319,7 +319,7 @@ Kinds: `ingest`, `transcribe`, `face_track` (SDD-024 §6: the faces of an asset 
 | `audit` | append-only record of actions outside a document batch (trash, restore, emptying, imports, jobs, keys), with their actor | SDD-005 |
 | `api_keys` | maps a `key_` identifier to its vukem token, owner and optional project. The owner of a key of network mode is a user id; the owner of a key of local mode is the fixed text `installation` (`service.InstallationKeyOwner`), which no user id can equal, and each mode reads only its own owners (SDD-007 §3.11) | SDD-005, SDD-007 |
 | `queue_jobs`, `queue_failed_jobs` | vukem's queue | vukem |
-| `accounts` | local mode: the one local account (ADR-0052): username, e-mail, the Argon2id parameters and salt, the verifier of the password, the data key wrapped by the password and by the recovery key, the vault master key wrapped by the data key, the idle lock in minutes; no password, no recovery key, no clear key | SDD-005 §5.17, SDD-007 §3.9 |
+| `accounts` | local mode: the one local account (ADR-0052): username, e-mail, the Argon2id parameters and salt, the verifier of the password, the data key wrapped by the password and by each unused backup code, the vault master key wrapped by the data key, the idle lock in minutes; no password, no backup code, no clear key | SDD-005 §5.17, SDD-007 §3.9 |
 | `users` | network mode: email, argon2id password hash, role (`admin` or `member`), session version | SDD-007 |
 | `brand_kits` | the brand kit: logo, named colours and fonts, one row per owner  | SDD-005 §5.11 |
 | `font_owners` | which user imported or brought each stored font file, network mode  | SDD-005 §5.11, SDD-007 §7.7 |
