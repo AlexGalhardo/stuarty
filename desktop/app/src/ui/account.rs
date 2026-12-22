@@ -1,7 +1,9 @@
 //! What the sign-in screens and the Account screen share: the username filter, the password checklist and the
 //! backup codes. The checks here only show the person where they stand; the server decides (core/account).
 
-use std::path::PathBuf;
+use std::fs::OpenOptions;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -144,7 +146,7 @@ pub fn save_codes<V: 'static>(
 
 	cx.spawn(async move |view, cx| {
 		let saved = match chosen.await {
-			Ok(Ok(Some(path))) => std::fs::write(&path, text)
+			Ok(Ok(Some(path))) => write_private(&path, &text)
 				.map(|()| Some(path))
 				.map_err(|error| error.to_string()),
 			Ok(Ok(None)) | Err(_) => Ok(None),
@@ -160,6 +162,26 @@ pub fn save_codes<V: 'static>(
 	.detach();
 }
 
+/// Writes a file only its owner can read: the codes open the account. On Windows the folder of the person already
+/// keeps others out; elsewhere the file would take the default mode, which lets them read it.
+fn write_private(path: &Path, text: &str) -> io::Result<()> {
+	let mut options = OpenOptions::new();
+	options.write(true).create(true).truncate(true);
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::OpenOptionsExt;
+		options.mode(0o600);
+	}
+	let mut file = options.open(path)?;
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		// The mode above applies only to a new file; this one may replace an older one.
+		file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+	}
+	file.write_all(text.as_bytes())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -168,6 +190,22 @@ mod tests {
 	fn a_username_keeps_only_lowercase_letters() {
 		assert_eq!(clean_username("Alex Galhardo_99!é"), "alexgalhardo");
 		assert_eq!(clean_username(&"a".repeat(20)), "a".repeat(16));
+	}
+
+	#[test]
+	fn saved_codes_replace_the_file_and_stay_private() -> io::Result<()> {
+		let path = std::env::temp_dir().join(format!("stuarty-codes-{}.txt", std::process::id()));
+		std::fs::write(&path, "older and much longer content")?;
+		write_private(&path, "codes")?;
+
+		assert_eq!(std::fs::read_to_string(&path)?, "codes");
+		#[cfg(unix)]
+		{
+			use std::os::unix::fs::PermissionsExt;
+			assert_eq!(std::fs::metadata(&path)?.permissions().mode() & 0o777, 0o600);
+		}
+
+		std::fs::remove_file(&path)
 	}
 
 	#[test]
