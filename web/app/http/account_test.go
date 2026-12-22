@@ -39,10 +39,10 @@ type accountHarness struct {
 	acc *account.Manager
 }
 
-func newAccountHarness(tb testing.TB, extra ...vukem.Option) *accountHarness {
+func newAccountHarness(tb testing.TB) *accountHarness {
 	tb.Helper()
 
-	return newAccountHarnessWith(tb, nil, extra...)
+	return newAccountHarnessWith(tb, nil)
 }
 
 // newAccountHarnessWith is the harness with the registry of the session tokens of hosted agents.

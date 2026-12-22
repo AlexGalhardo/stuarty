@@ -82,10 +82,10 @@ func newHarness(tb testing.TB) *harness {
 	return newHarnessWith(tb, events.Options{})
 }
 
-func newHarnessWith(tb testing.TB, eo events.Options, extra ...vukem.Option) *harness {
+func newHarnessWith(tb testing.TB, eo events.Options) *harness {
 	tb.Helper()
 
-	return newHarnessWrapped(tb, eo, nil, extra...)
+	return newHarnessWrapped(tb, eo, nil)
 }
 
 // newHarnessWrapped serves the API over wrap(service), for tests that need a
