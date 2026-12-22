@@ -17,6 +17,10 @@ use crate::load;
 use crate::theme::palette;
 use crate::ui::{field, muted};
 
+#[cfg(test)]
+#[path = "templates_live.rs"]
+pub(super) mod live;
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Slot {

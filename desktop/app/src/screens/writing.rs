@@ -1,6 +1,8 @@
 //! The writing studio (design 04): the texts of every project, their editor and their revisions.
 
 mod editor;
+#[cfg(test)]
+mod live;
 mod model;
 mod new_text;
 mod panels;
@@ -160,6 +162,10 @@ impl WritingScreen {
 		});
 	}
 
+	fn shows(&self, item: &str) -> bool {
+		self.selected.as_ref().is_some_and(|(_, shown)| shown == item)
+	}
+
 	fn reload_list(&mut self, cx: &mut Context<Self>) {
 		load::call(cx, model::list, |screen, result, _| screen.docs = result.into());
 	}
@@ -284,12 +290,19 @@ impl WritingScreen {
 
 	fn ask_estimate(&mut self, cx: &mut Context<Self>) {
 		let text = self.body.read(cx).value().to_string();
+		let asked = self.edits;
+		let item = self.selected.as_ref().map(|(_, item)| item.clone());
 
 		load::call(
 			cx,
 			move |client| client.post::<Estimate>("/scripts/estimate", &json!({"text": text})),
 			// The measure is extra: without it the panel shows the reading time of the last save.
-			|screen, result, _| screen.estimate = result.ok(),
+			move |screen, result, _| {
+				// Only the answer about the text as it is now.
+				if screen.edits == asked && screen.selected.as_ref().map(|(_, item)| item) == item.as_ref() {
+					screen.estimate = result.ok();
+				}
+			},
 		);
 	}
 
@@ -300,8 +313,15 @@ impl WritingScreen {
 
 		load::call(
 			cx,
-			move |client| model::post_issues(client, &project, &item),
-			|screen, result, _| screen.issues = result.unwrap_or_default(),
+			{
+				let item = item.clone();
+				move |client| model::post_issues(client, &project, &item)
+			},
+			move |screen, result, _| {
+				if screen.shows(&item) {
+					screen.issues = result.unwrap_or_default();
+				}
+			},
 		);
 	}
 
@@ -325,8 +345,12 @@ impl WritingScreen {
 
 		load::call(
 			cx,
-			move |client| model::diff(client, &project, &item, from, to),
-			|screen, result, _| match result {
+			{
+				let item = item.clone();
+				move |client| model::diff(client, &project, &item, from, to)
+			},
+			move |screen, result, _| match result {
+				_ if !screen.shows(&item) => {}
 				Ok(hunks) => screen.diff = Some(hunks),
 				Err(error) => screen.error = Some(explain(&error)),
 			},
@@ -347,8 +371,12 @@ impl WritingScreen {
 
 		load::call(
 			cx,
-			move |client| model::revision_body(client, &project, &item, revision),
+			{
+				let item = item.clone();
+				move |client| model::revision_body(client, &project, &item, revision)
+			},
 			move |screen, result, _| match result {
+				_ if !screen.shows(&item) => {}
 				Ok(body) => screen.old = Some(Old { revision, body }),
 				Err(error) => screen.error = Some(explain(&error)),
 			},
@@ -361,6 +389,7 @@ impl WritingScreen {
 		path: String,
 		body: Value,
 		method: fn(&crate::api::Client, &str, &Value) -> Result<Value, crate::api::ApiError>,
+		sent: (String, String),
 		window: &mut Window,
 		cx: &mut Context<Self>,
 	) {
@@ -377,20 +406,59 @@ impl WritingScreen {
 			cx,
 			move |client| method(client, &path, &body),
 			move |screen, result, window, cx| {
-				screen.busy = false;
+				let here = screen.selected.as_ref().is_some_and(|(_, shown)| *shown == item);
 
 				match result {
-					Ok(_) => {
-						cx.default_global::<Drafts>().0.remove(&item);
-						screen.open = None;
-						screen.select(&project, &item, window, cx);
+					Ok(answer) => {
+						let revision = answer.pointer("/item/revision").and_then(Value::as_i64);
+						screen.saved_as(&item, &sent, revision.unwrap_or_default(), here, cx);
+
+						if here {
+							screen.open = None;
+							screen.select(&project, &item, window, cx);
+						}
+
 						screen.reload_list(cx);
 						window.push_notification(Notification::success("Revision saved."), cx);
 					}
-					Err(error) => screen.error = Some(explain(&error)),
+					Err(error) if here => {
+						screen.busy = false;
+						screen.error = Some(explain(&error));
+					}
+					Err(error) => window.push_notification(Notification::error(explain(&error)), cx),
 				}
 			},
 		);
+	}
+
+	/// What was typed after `sent` left stays as an unsaved change on top of the new revision.
+	fn saved_as(&mut self, item: &str, sent: &(String, String), revision: i64, here: bool, cx: &mut Context<Self>) {
+		let typed = if here {
+			Some((
+				self.title.read(cx).value().to_string(),
+				self.body.read(cx).value().to_string(),
+			))
+		} else {
+			cx.default_global::<Drafts>()
+				.0
+				.get(item)
+				.map(|unsaved| (unsaved.title.clone(), unsaved.body.clone()))
+		};
+		let drafts = &mut cx.default_global::<Drafts>().0;
+
+		match typed.filter(|typed| typed != sent) {
+			Some((title, body)) => {
+				let unsaved = Unsaved {
+					title,
+					body,
+					base: revision,
+				};
+				drafts.insert(item.to_owned(), unsaved);
+			}
+			None => {
+				drafts.remove(item);
+			}
+		}
 	}
 
 	fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -400,23 +468,34 @@ impl WritingScreen {
 
 		let Some(Load::Ready(open)) = &self.open else { return };
 		let path = model::text_path(&open.doc.project_id, &open.doc.id);
-		let body = json!({
-			"base_revision": open.doc.revision,
-			"title": self.title.read(cx).value().to_string(),
-			"text": self.body.read(cx).value().to_string(),
-		});
+		let sent = (
+			self.title.read(cx).value().to_string(),
+			self.body.read(cx).value().to_string(),
+		);
+		let body = json!({"base_revision": open.doc.revision, "title": sent.0, "text": sent.1});
 
-		self.write(path, body, |client, path, body| client.put(path, body), window, cx);
+		self.write(
+			path,
+			body,
+			|client, path, body| client.put(path, body),
+			sent,
+			window,
+			cx,
+		);
 	}
 
 	fn revert(&mut self, revision: i64, window: &mut Window, cx: &mut Context<Self>) {
 		let Some(Load::Ready(open)) = &self.open else { return };
 		let path = format!("{}/revert", model::text_path(&open.doc.project_id, &open.doc.id));
 
+		// The button is off while something is unsaved, so the fields hold what the server does.
+		let shown = self.saved.clone();
+
 		self.write(
 			path,
 			json!({"revision": revision}),
 			|client, path, body| client.post(path, body),
+			shown,
 			window,
 			cx,
 		);

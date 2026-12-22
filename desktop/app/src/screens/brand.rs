@@ -2,6 +2,8 @@
 
 mod dialogs;
 mod kit;
+#[cfg(test)]
+mod live;
 
 use std::path::PathBuf;
 
@@ -50,12 +52,21 @@ fn read(client: &Client) -> Result<Data, ApiError> {
 	})
 }
 
+/// Applies `edit` to the kit the server holds now, not to the copy on screen: an agent or an earlier change may
+/// have moved it, and a save replaces all of it.
+fn change_kit(client: &Client, edit: impl FnOnce(&mut Kit)) -> Result<(), ApiError> {
+	let mut kit: Kit = client.get("/brand-kit")?;
+	edit(&mut kit);
+
+	client.put::<Value>("/brand-kit", &kit).map(drop)
+}
+
 /// Imports an image into the library and makes it the logo.
-fn upload_logo(client: &Client, mut kit: Kit, path: &str) -> Result<(), ApiError> {
+fn upload_logo(client: &Client, path: &str) -> Result<(), ApiError> {
 	let imported: Value = client.post("/assets/import", &json!({"paths": [path], "wait_ms": 20_000}))?;
 	let asset = imported.pointer("/assets/0");
 
-	kit.logo = asset
+	let logo = asset
 		.and_then(|a| a.get("hash"))
 		.and_then(Value::as_str)
 		.ok_or_else(|| {
@@ -67,7 +78,7 @@ fn upload_logo(client: &Client, mut kit: Kit, path: &str) -> Result<(), ApiError
 		})?
 		.to_owned();
 
-	client.put::<Value>("/brand-kit", &kit).map(drop)
+	change_kit(client, |kit| kit.logo = logo)
 }
 
 pub struct BrandScreen {
@@ -87,6 +98,11 @@ impl BrandScreen {
 
 	fn reload(&mut self, cx: &mut Context<Self>) {
 		load::call(cx, read, |screen, result, cx| {
+			// A failed refresh keeps the kit already on screen.
+			if result.is_err() && screen.data.ready().is_some() {
+				return;
+			}
+
 			screen.data = result.into();
 			screen.load_logo(cx);
 
@@ -127,11 +143,11 @@ impl BrandScreen {
 		self.data.ready().map(|d| d.kit.clone()).unwrap_or_default()
 	}
 
-	fn save(&mut self, kit: Kit, window: &mut Window, cx: &mut Context<Self>) {
+	fn save(&mut self, edit: impl FnOnce(&mut Kit) + Send + 'static, window: &mut Window, cx: &mut Context<Self>) {
 		load::call_in(
 			window,
 			cx,
-			move |client| client.put::<Value>("/brand-kit", &kit),
+			move |client| change_kit(client, edit),
 			|screen, result, window, cx| {
 				if let Err(error) = result {
 					window.push_notification(Notification::error(explain(&error)), cx);
@@ -164,13 +180,11 @@ impl BrandScreen {
 			};
 
 			// The screen may be gone by the time the file window closes.
-			let _ = screen.update_in(cx, |screen, window, cx| {
-				let kit = screen.kit();
-
+			let _ = screen.update_in(cx, |_, window, cx| {
 				load::call_in(
 					window,
 					cx,
-					move |client| upload_logo(client, kit, &path),
+					move |client| upload_logo(client, &path),
 					|screen, result, window, cx| {
 						if let Err(error) = result {
 							window.push_notification(Notification::error(explain(&error)), cx);
@@ -274,9 +288,14 @@ impl BrandScreen {
 							.xsmall()
 							.label("Remove")
 							.on_click(cx.listener(move |screen, _, window, cx| {
-								let mut kit = screen.kit();
-								kit.colors.remove(&remove);
-								screen.save(kit, window, cx);
+								let name = remove.clone();
+								screen.save(
+									move |kit| {
+										kit.colors.remove(&name);
+									},
+									window,
+									cx,
+								);
 							})),
 					),
 			)
@@ -403,9 +422,14 @@ impl BrandScreen {
 							.small()
 							.label("Remove")
 							.on_click(cx.listener(move |screen, _, window, cx| {
-								let mut kit = screen.kit();
-								kit.fonts.remove(&removed);
-								screen.save(kit, window, cx);
+								let family = removed.clone();
+								screen.save(
+									move |kit| {
+										kit.fonts.remove(&family);
+									},
+									window,
+									cx,
+								);
 							})),
 					)
 			})
@@ -422,9 +446,9 @@ impl BrandScreen {
 							.small()
 							.icon(IconName::Plus)
 							.label("Add font")
-							.on_click(cx.listener(|screen, _, window, cx| {
+							.on_click(cx.listener(|_, _, window, cx| {
 								let refresh = Self::refresher(cx);
-								dialogs::open_font(screen.kit(), window, cx, refresh);
+								dialogs::open_font(window, cx, refresh);
 							})),
 					),
 			)
@@ -469,9 +493,7 @@ impl BrandScreen {
 							.when(has_logo, |this| {
 								this.child(Button::new("remove-logo").ghost().small().label("Remove").on_click(
 									cx.listener(|screen, _, window, cx| {
-										let mut kit = screen.kit();
-										kit.logo.clear();
-										screen.save(kit, window, cx);
+										screen.save(|kit| kit.logo.clear(), window, cx);
 									}),
 								))
 							})
