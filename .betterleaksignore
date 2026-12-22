@@ -1,0 +1,6 @@
+# False positives: the fixed test passwords (accPassword, accOther) of the account tests, on lines renamed from
+# recovery_key to backup_code.
+30c404e3152f4942932c36c07cc4dcc7525dafe1:web/app/http/account_test.go:generic-password:319
+30c404e3152f4942932c36c07cc4dcc7525dafe1:web/app/http/account_test.go:generic-password:332
+30c404e3152f4942932c36c07cc4dcc7525dafe1:web/app/http/account_test.go:generic-password:521
+30c404e3152f4942932c36c07cc4dcc7525dafe1:web/app/http/keys_local_lifecycle_test.go:generic-password:127
