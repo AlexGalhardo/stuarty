@@ -818,7 +818,7 @@ func (s *svc) stopSession(ctx context.Context, id string, sess *recSession, reas
 	}
 
 	_, err := s.updateRecording(ctx, id, func(r *recordings.Row) error {
-		if r.State == string(recording.Finishing) {
+		if r.State == string(recording.Finishing) || recording.State(r.State).Final() {
 			return nil
 		}
 
