@@ -1,18 +1,34 @@
+//! The Sound Editor (design 08): a picker without an id, the multi-track editor of one sound with it.
+
+mod editor;
+mod export;
+mod model;
+mod picker;
+mod rack;
+mod waves;
+
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window};
+use gpui_kit::{AnyView, Context, Window};
 
-use crate::ui::{page, page_header};
+use crate::screens::video::shared::picker::Picker;
 
-pub struct SoundScreen;
+pub struct SoundScreen {
+	view: AnyView,
+}
 
 impl SoundScreen {
-	pub fn new(_id: Option<String>, _window: &mut Window, _cx: &mut Context<Self>) -> Self {
-		Self
+	pub fn new(id: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+		let view = match id {
+			Some(id) => cx.new(|cx| editor::Editor::new(id, window, cx)).into(),
+			None => cx.new(|cx| Picker::new(&picker::SPEC, window, cx)).into(),
+		};
+
+		Self { view }
 	}
 }
 
 impl Render for SoundScreen {
-	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		page("sound").child(page_header("Sound Editor", "Not built yet.", gpui_kit::div(), cx))
+	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		self.view.clone()
 	}
 }
