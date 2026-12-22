@@ -10,6 +10,7 @@ pub(super) mod dialog;
 pub(super) mod focus;
 pub(super) mod form;
 pub(super) mod format;
+pub(super) mod generate;
 pub(super) mod model;
 pub(super) mod steps;
 pub(super) mod templates;
