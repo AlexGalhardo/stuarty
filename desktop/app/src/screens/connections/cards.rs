@@ -36,9 +36,9 @@ fn price_line(price: &Price) -> String {
 
 fn account_state(state: &str) -> (Tone, &str) {
 	match state {
-		"ready" | "connected" | "signed_in" | "ok" => (Tone::Success, "Connected"),
-		"needs_selection" | "choose" => (Tone::Warning, "Choose an account"),
-		"expired" | "needs_sign_in" | "signed_out" => (Tone::Danger, "Sign in again"),
+		"ready" => (Tone::Success, "Connected"),
+		"needs_account" => (Tone::Warning, "Choose an account"),
+		"needs_sign_in" => (Tone::Danger, "Sign in again"),
 		other => (Tone::Neutral, other),
 	}
 }
@@ -217,10 +217,8 @@ impl ConnectionsScreen {
 		let p = palette(cx);
 		let sign_in = data.sign_ins.iter().find(|s| s.connection_id == connection.id);
 		let (tone, status) = match sign_in {
-			Some(sign_in) if sign_in.state == "signed_in" || sign_in.state == "ready" => {
-				(Tone::Success, "Connected · signed in".to_owned())
-			}
-			Some(sign_in) => (Tone::Warning, format!("Sign-in {}", sign_in.state.replace('_', " "))),
+			Some(sign_in) if sign_in.state == "ready" => (Tone::Success, "Connected · signed in".to_owned()),
+			Some(_) => (Tone::Danger, "Sign in again".to_owned()),
 			None => (Tone::Success, "Connected · API key".to_owned()),
 		};
 		let used = connection.last_used_at.as_ref().map_or_else(
@@ -524,5 +522,18 @@ impl ConnectionsScreen {
 					cx,
 				))
 			})
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// The three states of SDD-020 for a social account.
+	#[test]
+	fn every_state_of_an_account_reads_as_words() {
+		assert_eq!(account_state("ready").1, "Connected");
+		assert_eq!(account_state("needs_account").1, "Choose an account");
+		assert_eq!(account_state("needs_sign_in").1, "Sign in again");
 	}
 }
