@@ -1,140 +1,24 @@
 //! The first screen (design 01): where the current production stands, the studio and what waits for the person.
 
+mod data;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Global, SharedString, Stateful, Window, div, px};
-use serde::Deserialize;
+use gpui_kit::{AnyElement, App, Context, Div, SharedString, Stateful, Window, div, px};
 use serde_json::Value;
 
+use self::data::{Data, Tools, read, tools_of};
 use super::projects::format::{money, plural};
-use super::projects::model::{
-	Cost, ProjectDetail, ProjectSummary, kind_label, list_projects, project_detail, step_title, trail_steps,
-};
+use super::projects::model::{ProjectDetail, ProjectSummary, kind_label, step_title, trail_steps};
 use super::projects::{card::kind_icon, form, steps};
-use crate::api::{ApiError, Client};
 use crate::app::navigate;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
 use crate::theme::palette;
 use crate::ui::{Tone, badge, card, empty, failure, icon_tile, loading, mono, muted, page, row, section_title, trail};
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-struct Approval {
-	id: String,
-	kind: String,
-	summary: String,
-	project_id: Option<String>,
-	estimate: Option<Cost>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Approvals {
-	requests: Vec<Approval>,
-	total: usize,
-}
-
-struct Data {
-	username: String,
-	projects: Vec<ProjectSummary>,
-	current: Option<ProjectDetail>,
-	approvals: Approvals,
-	texts: String,
-	images: String,
-	sounds: String,
-	skills: String,
-	agent_ready: bool,
-}
-
-/// The local tools found by the diagnostic report, which takes seconds: it is asked once per run.
-#[derive(Debug, Clone, Default)]
-struct Tools(Vec<(Tone, SharedString)>);
-
-impl Global for Tools {}
-
-/// `12 docs`, or `100+ docs` when the first page is not the whole list.
-fn counted(client: &Client, path: &str, member: &str, noun: &str) -> Result<String, ApiError> {
-	let answer: Value = client.get(path)?;
-	let count = answer.get(member).and_then(Value::as_array).map_or(0, Vec::len);
-
-	Ok(match answer.get("next_cursor").and_then(Value::as_str) {
-		Some(cursor) if !cursor.is_empty() => format!("{count}+ {noun}s"),
-		_ => plural(count, noun),
-	})
-}
-
-fn read(client: &Client) -> Result<Data, ApiError> {
-	let account: Value = client.auth_get("/account")?;
-	let projects = list_projects(client, "active")?;
-	let current = projects
-		.iter()
-		.find(|p| !p.current_step.is_empty())
-		.map(|p| project_detail(client, &p.id))
-		.transpose()?;
-	let agents: Value = client.get("/agents/profiles")?;
-	let agent_ready = agents.get("available").and_then(Value::as_bool) == Some(true)
-		&& agents
-			.get("profiles")
-			.and_then(Value::as_array)
-			.is_some_and(|p| !p.is_empty());
-
-	Ok(Data {
-		username: account
-			.get("username")
-			.and_then(Value::as_str)
-			.unwrap_or_default()
-			.to_owned(),
-		current,
-		approvals: client.get("/approvals?state=pending&limit=3")?,
-		texts: counted(client, "/texts?limit=100", "texts", "doc")?,
-		images: counted(client, "/images?templates=none&limit=100", "images", "image")?,
-		sounds: counted(client, "/audio-docs?limit=100", "sounds", "sound")?,
-		skills: counted(client, "/library/skills", "entries", "skill")?,
-		agent_ready,
-		projects,
-	})
-}
-
-/// The chips of the local tools, from the checks of `/system?full=true`.
-fn tools_of(report: &Value) -> Tools {
-	let checks = report.get("checks").and_then(Value::as_array);
-	let check = |name: &str| {
-		checks?
-			.iter()
-			.find(|c| c.get("name").and_then(Value::as_str) == Some(name))
-	};
-	let ok = |name: &str| check(name).and_then(|c| c.get("ok")).and_then(Value::as_bool) == Some(true);
-	let mut tools = Vec::new();
-
-	if let Some(binary) = check("ffmpeg.binary") {
-		let version = binary
-			.get("detail")
-			.and_then(Value::as_str)
-			.and_then(|d| d.split(", ").nth(1))
-			.and_then(|v| v.split('-').next())
-			.unwrap_or_default();
-		let (tone, state) = if ok("ffmpeg.binary") {
-			(Tone::Success, "OK")
-		} else {
-			(Tone::Danger, "missing")
-		};
-		tools.push((tone, format!("FFmpeg {version} {state}").into()));
-	}
-
-	if check("transcribe.model").is_some() {
-		tools.push(if ok("transcribe.helper") && ok("transcribe.model") {
-			(Tone::Agent, "Whisper local ready".into())
-		} else {
-			(Tone::Neutral, "Whisper not installed".into())
-		});
-	}
-
-	Tools(tools)
-}
 
 pub struct HomeScreen {
 	data: Load<Data>,
@@ -570,24 +454,5 @@ impl Render for HomeScreen {
 		};
 
 		page("home").child(body)
-	}
-}
-
-#[cfg(test)]
-mod tests {
-	use super::*;
-	use serde_json::json;
-
-	#[test]
-	fn reads_the_tools_of_the_report() {
-		let report = json!({"checks": [
-			{"name": "ffmpeg.binary", "ok": true, "detail": "path, 9.0.2-full_build, ffprobe"},
-			{"name": "transcribe.helper", "ok": false},
-			{"name": "transcribe.model", "ok": false},
-		]});
-		let labels: Vec<String> = tools_of(&report).0.into_iter().map(|(_, l)| l.to_string()).collect();
-
-		assert_eq!(labels, ["FFmpeg 9.0.2 OK", "Whisper not installed"]);
-		assert!(tools_of(&json!({})).0.is_empty());
 	}
 }
