@@ -2,6 +2,8 @@
 
 mod briefing;
 mod items;
+#[cfg(test)]
+mod live;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};

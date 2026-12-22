@@ -18,6 +18,10 @@ use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::{field, muted};
 
+#[cfg(test)]
+#[path = "items_live.rs"]
+pub(super) mod live;
+
 type Done = Rc<dyn Fn(&Value, &mut Window, &mut App)>;
 
 const TEXT_KINDS: [(&str, &str); 4] = [

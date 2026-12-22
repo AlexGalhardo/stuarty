@@ -2,6 +2,8 @@
 
 mod details;
 mod dialogs;
+#[cfg(test)]
+mod live;
 mod model;
 
 use std::time::Duration;

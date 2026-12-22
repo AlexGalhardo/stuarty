@@ -13,6 +13,11 @@ pub(super) mod steps;
 pub(super) mod templates;
 pub(super) mod thumbs;
 
+#[cfg(test)]
+mod live;
+#[cfg(test)]
+pub(super) mod testkit;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};

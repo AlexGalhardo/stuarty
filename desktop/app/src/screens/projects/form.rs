@@ -18,6 +18,10 @@ use crate::load;
 use crate::theme::palette;
 use crate::ui::{field, muted, overline};
 
+#[cfg(test)]
+#[path = "form_live.rs"]
+pub(super) mod live;
+
 const KINDS: [&str; 4] = ["video", "image", "text", "undecided"];
 
 type Saved = Rc<dyn Fn(&str, &mut Window, &mut App)>;

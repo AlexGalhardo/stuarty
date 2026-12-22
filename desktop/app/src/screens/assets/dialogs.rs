@@ -15,6 +15,10 @@ use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::field;
 
+#[cfg(test)]
+#[path = "dialogs_live.rs"]
+pub(super) mod live;
+
 type Saved = Rc<dyn Fn(&mut App)>;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

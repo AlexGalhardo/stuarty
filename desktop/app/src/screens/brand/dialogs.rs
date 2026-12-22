@@ -11,12 +11,17 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, PathPromptOptions, Window, div, px};
 use serde_json::{Value, json};
 
+use super::change_kit;
 use super::kit::{FontFile, Kit, title, token};
 use crate::load;
 use crate::screens::projects::dialog::{self, Submit};
 use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::{field, muted};
+
+#[cfg(test)]
+#[path = "dialogs_live.rs"]
+pub(super) mod live;
 
 type Saved = Rc<dyn Fn(&mut App)>;
 
@@ -81,24 +86,28 @@ impl Submit for Colour {
 			return;
 		}
 
-		let mut kit = self.kit.clone();
-
-		if let Some(current) = &self.current {
-			kit.colors.remove(current);
-		} else if kit.colors.contains_key(&name) {
+		if self.current.is_none() && self.kit.colors.contains_key(&name) {
 			self.error = Some(format!("There is already a colour called {}.", title(&name)));
 			cx.notify();
 			return;
 		}
 
-		kit.colors.insert(name, hex);
+		let current = self.current.clone();
 		self.busy = true;
 		self.error = None;
 
 		load::call_in(
 			window,
 			cx,
-			move |client| client.put::<Value>("/brand-kit", &kit),
+			move |client| {
+				change_kit(client, |kit| {
+					if let Some(current) = current {
+						kit.colors.remove(&current);
+					}
+
+					kit.colors.insert(name, hex);
+				})
+			},
 			|view, result, window, cx| {
 				view.busy = false;
 
@@ -141,7 +150,6 @@ impl Render for Colour {
 const WEIGHTS: [u16; 6] = [300, 400, 500, 600, 700, 800];
 
 struct FontForm {
-	kit: Kit,
 	family: Entity<InputState>,
 	weight: usize,
 	path: Option<String>,
@@ -150,9 +158,8 @@ struct FontForm {
 	saved: Saved,
 }
 
-pub fn open_font(kit: Kit, window: &mut Window, cx: &mut App, saved: impl Fn(&mut App) + 'static) {
+pub fn open_font(window: &mut Window, cx: &mut App, saved: impl Fn(&mut App) + 'static) {
 	let view = cx.new(|cx| FontForm {
-		kit,
 		family: cx.new(|cx| InputState::new(window, cx).placeholder("Brand Sans")),
 		weight: 1,
 		path: None,
@@ -200,8 +207,6 @@ impl Submit for FontForm {
 			return;
 		};
 		let weight = WEIGHTS.get(self.weight).copied().unwrap_or(400);
-		let mut kit = self.kit.clone();
-
 		self.busy = true;
 		self.error = None;
 
@@ -215,9 +220,8 @@ impl Submit for FontForm {
 					.and_then(Value::as_str)
 					.unwrap_or_default()
 					.to_owned();
-				kit.add_font(&family, FontFile { weight, hash });
 
-				client.put::<Value>("/brand-kit", &kit)
+				change_kit(client, |kit| kit.add_font(&family, FontFile { weight, hash }))
 			},
 			|view, result, window, cx| {
 				view.busy = false;

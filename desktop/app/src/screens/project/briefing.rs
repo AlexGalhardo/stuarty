@@ -18,6 +18,10 @@ use crate::screens::projects::format::{explain, field_errors};
 use crate::theme::palette;
 use crate::ui::{field, loading, muted};
 
+#[cfg(test)]
+#[path = "briefing_live.rs"]
+pub(super) mod live;
+
 type Saved = Rc<dyn Fn(&mut Window, &mut App)>;
 
 #[derive(Debug, Clone, Default, Deserialize)]
