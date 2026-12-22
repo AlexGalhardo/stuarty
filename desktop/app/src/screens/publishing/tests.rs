@@ -118,3 +118,49 @@ fn a_person_marks_days_keeps_slots_and_exports(cx: &mut TestAppContext) {
 	click(cx, "period-next");
 	click(cx, "period-today");
 }
+
+#[gpui_kit::test]
+#[ignore = "drives a real server"]
+fn a_quiet_day_asks_the_person_before_scheduling(cx: &mut TestAppContext) {
+	use gpui_kit::component::WindowExt;
+
+	let (screen, client, cx) = open(cx, PublishingScreen::new);
+	let found: Value = client.get("/publications?limit=500").unwrap_or_default();
+	let source = found["publications"][0]["id"].as_str().unwrap_or_default().to_owned();
+	let day = format!("2027-05-{:02}", crate::screens::history::clock::now() % 28 + 1);
+	let at = serde_json::json!({"at": format!("{day}T10:00"), "zone": "UTC"});
+	let copy: Value = client
+		.post(&format!("/publications/{source}/duplicate"), &at)
+		.unwrap_or_default();
+	let id = copy["id"].as_str().unwrap_or_default().to_owned();
+	assert!(!id.is_empty(), "nothing to copy: {found}");
+	let quiet = serde_json::json!({"quiet": true, "zone": "UTC"});
+	let _: Value = client
+		.put(&format!("/calendar/quiet/{day}"), &quiet)
+		.unwrap_or_default();
+	let state = || -> Value {
+		client
+			.get::<Value>(&format!("/publications/{id}"))
+			.map(|p| p["targets"][0]["state"].clone())
+			.unwrap_or_default()
+	};
+
+	screen.update_in(cx, |screen, window, cx| {
+		screen.ask(id.clone(), "schedule", serde_json::json!({"zone": "UTC"}), window, cx)
+	});
+	cx.run_until_parked();
+	cx.update(|window, cx| assert!(window.has_active_dialog(cx), "no question about the quiet day"));
+	assert_eq!(state(), "draft");
+
+	let yes = serde_json::json!({"zone": "UTC", "confirm_quiet_day": true});
+	screen.update_in(cx, |screen, window, cx| {
+		screen.ask(id.clone(), "schedule", yes, window, cx)
+	});
+	cx.run_until_parked();
+	assert_eq!(state(), "waiting_approval");
+
+	let quiet = serde_json::json!({"quiet": false, "zone": "UTC"});
+	let _: Value = client
+		.put(&format!("/calendar/quiet/{day}"), &quiet)
+		.unwrap_or_default();
+}
