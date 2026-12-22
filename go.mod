@@ -1,6 +1,6 @@
 module github.com/AlexGalhardo/stuarty
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/AlexGalhardo/vukem v0.49.0

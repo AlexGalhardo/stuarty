@@ -32,8 +32,13 @@ jobs:
         with:
           persist-credentials: false
       # rustup installs the toolchain and components of rust-toolchain.toml on the first cargo call.
+      - name: Install software Vulkan adapter (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
       - name: Check renderer crate
         working-directory: renderer
+        env:
+          STUARTY_TEST_GPU_ADAPTER: ${{ runner.os == 'Linux' && 'software' || '' }}
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
