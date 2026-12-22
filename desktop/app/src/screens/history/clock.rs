@@ -1,13 +1,11 @@
 //! Local time without a date crate of our own: the name of the zone comes from the system, and its offsets from the
 //! time zone database that `gpui-component` already carries for its calendar.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::base::CalendarState;
 use gpui_kit::{AppContext, Context, Window};
-
-use crate::load;
 
 const DAY: i64 = 86_400;
 const MONTHS: [&str; 12] = [
@@ -207,22 +205,25 @@ impl Default for Clock {
 }
 
 impl Clock {
-	/// Asks the system for its zone in the background and hands the view a clock of it. Until then, and when the
-	/// system does not say, times are UTC and labelled so.
+	/// Hands the view, once it is built, a clock of the zone of this computer, or of UTC when the system does not say.
 	pub fn load<V: 'static>(
 		window: &mut Window,
 		cx: &mut Context<V>,
 		apply: impl FnOnce(&mut V, Self, &mut Window, &mut Context<V>) + 'static,
 	) {
-		load::call_in(
-			window,
-			cx,
-			|_| Ok(local_zone().to_owned()),
-			|view, zone, window, cx| {
-				let clock = zone.ok().and_then(|zone| Self::of_zone(zone, window, cx));
-				apply(view, clock.unwrap_or_default(), window, cx);
-			},
-		);
+		cx.defer_in(window, |view, window, cx| {
+			let clock = Self::of_system(window, cx).unwrap_or_default();
+			apply(view, clock, window, cx);
+			cx.notify();
+		});
+	}
+
+	fn of_system<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Option<Self> {
+		let today = cx.new(|cx| CalendarState::new(window, cx)).read(cx).today();
+		let local = now_like(&today.in_tz("UTC").ok()?)?;
+		let zone = zone_name(local.time_zone().iana_name()?)?;
+
+		Self::of_zone(zone, window, cx)
 	}
 
 	/// `None` when the database does not know the zone.
@@ -287,44 +288,10 @@ fn describe(wall: Wall, today: Day) -> String {
 	format!("{day}, {}", wall.time())
 }
 
-/// The IANA name of the zone of this computer, or `UTC` when the system does not say. Blocks on the first call.
-pub fn local_zone() -> &'static str {
-	static ZONE: OnceLock<String> = OnceLock::new();
-
-	ZONE.get_or_init(|| system_zone().unwrap_or_else(|| "UTC".to_owned()))
-}
-
-#[cfg(windows)]
-fn system_zone() -> Option<String> {
-	use std::os::windows::process::CommandExt;
-	use std::process::Command;
-
-	// Windows names its zones in its own way; its globalization API answers the IANA name of the current one.
-	const SCRIPT: &str = "[Windows.Globalization.Calendar,Windows.Globalization,ContentType=WindowsRuntime] | \
-	                      Out-Null; (New-Object Windows.Globalization.Calendar).GetTimeZone()";
-	// CREATE_NO_WINDOW: a console program started by a window app would otherwise flash a console.
-	const NO_WINDOW: u32 = 0x0800_0000;
-
-	let answer = Command::new("powershell")
-		.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-		.creation_flags(NO_WINDOW)
-		.output()
-		.ok()?;
-
-	zone_name(&String::from_utf8_lossy(&answer.stdout))
-}
-
-#[cfg(not(windows))]
-fn system_zone() -> Option<String> {
-	std::env::var("TZ")
-		.ok()
-		.and_then(|zone| zone_name(zone.trim_start_matches(':')))
-		.or_else(|| {
-			let target = std::fs::read_link("/etc/localtime").ok()?;
-			let target = target.to_str()?;
-
-			zone_name(target.split_once("zoneinfo/")?.1)
-		})
+/// The present in the type of `sample`, in the zone of this computer. The calendar hands out values of the time zone
+/// library, which is no dependency of ours, so its type is inferred and never named. No other program is run.
+fn now_like<T: TryFrom<SystemTime>>(_sample: &T) -> Option<T> {
+	T::try_from(SystemTime::now()).ok()
 }
 
 fn zone_name(text: &str) -> Option<String> {
@@ -403,6 +370,16 @@ mod tests {
 		fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
 			Empty
 		}
+	}
+
+	#[cfg(windows)]
+	#[gpui_kit::test]
+	fn the_system_says_its_zone(cx: &mut TestAppContext) {
+		let (view, cx) = cx.add_window_view(|_, _| Nothing);
+
+		view.update_in(cx, |_, window, cx| {
+			assert!(Clock::of_system(window, cx).is_some_and(|clock| !clock.zone.is_empty()));
+		});
 	}
 
 	#[gpui_kit::test]
