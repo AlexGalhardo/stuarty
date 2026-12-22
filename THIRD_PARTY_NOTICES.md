@@ -18,8 +18,6 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | github.com/dustin/go-humanize | v1.1.0 | MIT | Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net> | [LICENSE](<licenses/go-modules/github.com/dustin/go-humanize@v1.1.0/LICENSE>) | - |
 | github.com/go-logr/logr | v1.4.4 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/go-logr/logr@v1.4.4/LICENSE>) | - |
 | github.com/go-logr/stdr | v1.2.2 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/go-logr/stdr@v1.2.2/LICENSE>) | - |
-| github.com/go-ole/go-ole | v1.3.0 | MIT | Copyright © 2013-2017 Yasuhiro Matsumoto, <mattn.jp@gmail.com> | [LICENSE](<licenses/go-modules/github.com/go-ole/go-ole@v1.3.0/LICENSE>) | - |
-| github.com/godbus/dbus/v5 | v5.2.2 | BSD-2-Clause | Copyright (c) 2013, Georg Reinke (\<guelfey at gmail dot com\>), Google | [LICENSE](<licenses/go-modules/github.com/godbus/dbus/v5@v5.2.2/LICENSE>) | - |
 | github.com/google/jsonschema-go | v0.4.3 | MIT | Copyright (c) 2025 JSON Schema Go Project Authors | [LICENSE](<licenses/go-modules/github.com/google/jsonschema-go@v0.4.3/LICENSE>) | - |
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause | Copyright (c) 2009,2014 Google Inc. All rights reserved. | [LICENSE](<licenses/go-modules/github.com/google/uuid@v1.6.0/LICENSE>) | - |
 | github.com/grpc-ecosystem/grpc-gateway/v2 | v2.30.0 | BSD-3-Clause | Copyright (c) 2015, Gengo, Inc. | [LICENSE](<licenses/go-modules/github.com/grpc-ecosystem/grpc-gateway/v2@v2.30.0/LICENSE>) | - |
@@ -31,7 +29,6 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | github.com/segmentio/asm | v1.1.3 | MIT | Copyright (c) 2021 Segment | [LICENSE](<licenses/go-modules/github.com/segmentio/asm@v1.1.3/LICENSE>) | - |
 | github.com/segmentio/encoding | v0.5.4 | MIT | Copyright (c) 2019 Segment.io, Inc. | [LICENSE](<licenses/go-modules/github.com/segmentio/encoding@v0.5.4/LICENSE>) | - |
 | github.com/tetratelabs/wazero | v1.12.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/tetratelabs/wazero@v1.12.0/LICENSE>), [NOTICE](<licenses/go-modules/github.com/tetratelabs/wazero@v1.12.0/NOTICE>) | - |
-| github.com/wailsapp/wails/v3 | v3.1.0 | MIT | Copyright (c) 2018-Present Lea Anthony | [LICENSE](<licenses/go-modules/github.com/wailsapp/wails/v3@v3.1.0/LICENSE>) | - |
 | github.com/yosida95/uritemplate/v3 | v3.0.2 | BSD-3-Clause | Copyright (C) 2016, Kohei YOSHIDA <<https://yosida95.com/>>. All rights reserved. | [LICENSE](<licenses/go-modules/github.com/yosida95/uritemplate/v3@v3.0.2/LICENSE>) | - |
 | go.opentelemetry.io/auto/sdk | v1.2.1 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/go.opentelemetry.io/auto/sdk@v1.2.1/LICENSE>) | - |
 | go.opentelemetry.io/otel | v1.47.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/go.opentelemetry.io/otel@v1.47.0/LICENSE>) | - |
@@ -50,7 +47,6 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | golang.org/x/oauth2 | v0.36.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/oauth2@v0.36.0/LICENSE>) | - |
 | golang.org/x/sync | v0.25.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/sync@v0.25.0/LICENSE>) | - |
 | golang.org/x/sys | v0.50.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/sys@v0.50.0/LICENSE>) | - |
-| golang.org/x/term | v0.46.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/term@v0.46.0/LICENSE>) | - |
 | golang.org/x/text | v0.44.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/text@v0.44.0/LICENSE>) | - |
 | golang.org/x/time | v0.15.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/time@v0.15.0/LICENSE>) | - |
 | google.golang.org/genproto/googleapis/api | v0.0.0-20260928230214-8a89bd6388cc | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/google.golang.org/genproto/googleapis/api@v0.0.0-20260928230214-8a89bd6388cc/LICENSE>) | - |
@@ -61,52 +57,6 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | modernc.org/mathutil | v1.7.1 | BSD-3-Clause | Copyright (c) 2014 The mathutil Authors. All rights reserved. | [LICENSE](<licenses/go-modules/modernc.org/mathutil@v1.7.1/LICENSE>) | - |
 | modernc.org/memory | v1.12.1 | BSD-3-Clause | Copyright (c) 2017 The Memory Authors. All rights reserved. | [LICENSE](<licenses/go-modules/modernc.org/memory@v1.12.1/LICENSE>), [LICENSE-GO](<licenses/go-modules/modernc.org/memory@v1.12.1/LICENSE-GO>), [LICENSE-LOGO](<licenses/go-modules/modernc.org/memory@v1.12.1/LICENSE-LOGO>), [LICENSE-MMAP-GO](<licenses/go-modules/modernc.org/memory@v1.12.1/LICENSE-MMAP-GO>) | - |
 | modernc.org/sqlite | v1.61.0 | BSD-3-Clause AND MIT AND blessing | Copyright (c) 2017 The Sqlite Authors. All rights reserved. | [LICENSE](<licenses/go-modules/modernc.org/sqlite@v1.61.0/LICENSE>), [LICENSE-3RD-PARTY.md](<licenses/go-modules/modernc.org/sqlite@v1.61.0/LICENSE-3RD-PARTY.md>), [LICENSE-SQLITE](<licenses/go-modules/modernc.org/sqlite@v1.61.0/LICENSE-SQLITE>), [LICENSE-SQLITE_VEC](<licenses/go-modules/modernc.org/sqlite@v1.61.0/LICENSE-SQLITE_VEC>) | - |
-
-## npm packages
-
-The production dependency closure of `web/package.json` (`dependencies`, transitively).
-
-| Name | Version | Licence | Copyright | Licence text | Notes |
-| --- | --- | --- | --- | --- | --- |
-| @babel/runtime | 8.1.2 | MIT | Copyright (c) 2014-present Sebastian McKenzie and other contributors | [LICENSE](<licenses/npm/@babel/runtime@8.1.2/LICENSE>) | - |
-| @base-ui/react | 1.9.0 | MIT | Copyright (c) 2019 Material-UI SAS | [LICENSE](<licenses/npm/@base-ui/react@1.9.0/LICENSE>) | - |
-| @base-ui/utils | 0.5.0 | MIT | Copyright (c) 2019 Material-UI SAS | [LICENSE](<licenses/npm/@base-ui/utils@0.5.0/LICENSE>) | - |
-| @floating-ui/core | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors | [LICENSE](<licenses/npm/@floating-ui/core@1.8.0/LICENSE>) | - |
-| @floating-ui/dom | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors | [LICENSE](<licenses/npm/@floating-ui/dom@1.8.0/LICENSE>) | - |
-| @floating-ui/react-dom | 2.1.9 | MIT | Copyright (c) 2021-present Floating UI contributors | [LICENSE](<licenses/npm/@floating-ui/react-dom@2.1.9/LICENSE>) | - |
-| @floating-ui/utils | 0.2.12 | MIT | Copyright (c) 2021-present Floating UI contributors | [LICENSE](<licenses/npm/@floating-ui/utils@0.2.12/LICENSE>) | - |
-| @fontsource-variable/inter | 5.3.0 | OFL-1.1 | Copyright 2016 The Inter Project Authors (<https://github.com/rsms/inter>) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (<https://github.…> | [LICENSE](<licenses/npm/@fontsource-variable/inter@5.3.0/LICENSE>) | - |
-| @inertiajs/core | 3.9.1 | MIT | Copyright (c) Jonathan Reinink <jonathan@reinink.ca> | [LICENSE](<licenses/npm/@inertiajs/core@3.9.1/LICENSE>) | - |
-| @inertiajs/react | 3.9.1 | MIT | Copyright (c) Jonathan Reinink <jonathan@reinink.ca> | [LICENSE](<licenses/npm/@inertiajs/react@3.9.1/LICENSE>) | - |
-| @jridgewell/resolve-uri | 3.1.2 | MIT | Copyright 2019 Justin Ridgewell <jridgewell@google.com> | [LICENSE](<licenses/npm/@jridgewell/resolve-uri@3.1.2/LICENSE>) | - |
-| @jridgewell/sourcemap-codec | 1.6.0 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> | [LICENSE](<licenses/npm/@jridgewell/sourcemap-codec@1.6.0/LICENSE>) | - |
-| @jridgewell/trace-mapping | 0.3.31 | MIT | Copyright 2024 Justin Ridgewell <justin@ridgewell.name> | [LICENSE](<licenses/npm/@jridgewell/trace-mapping@0.3.31/LICENSE>) | - |
-| @types/earcut | 3.0.0 | MIT | Copyright (c) Microsoft Corporation. | [LICENSE](<licenses/npm/@types/earcut@3.0.0/LICENSE>) | - |
-| @webgpu/types | 0.1.74 | BSD-3-Clause | Copyright 2022 WebGPU Developers | [LICENSE](<licenses/npm/@webgpu/types@0.1.74/LICENSE>) | - |
-| @xmldom/xmldom | 0.8.15 | MIT | Copyright 2019 - present Christopher J. Brody and other contributors, as listed in: <https://github.com/xmldom/xmldom/graphs/contributors> | [LICENSE](<licenses/npm/@xmldom/xmldom@0.8.15/LICENSE>) | - |
-| class-variance-authority | 0.7.1 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/npm/class-variance-authority@0.7.1/LICENSE>) | - |
-| clsx | 2.1.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) | [license](<licenses/npm/clsx@2.1.1/license>) | - |
-| colord | 2.13.0 | MIT | Copyright (c) 2020 Vlad Shilov <omgovich@ya.ru> | [LICENSE.md](<licenses/npm/colord@2.13.0/LICENSE.md>) | - |
-| earcut | 3.2.4 | ISC | Copyright (c) 2026, Mapbox | [LICENSE](<licenses/npm/earcut@3.2.4/LICENSE>) | - |
-| es-toolkit | 1.53.1 | MIT | Copyright (c) 2024 Viva Republica, Inc. | [LICENSE](<licenses/npm/es-toolkit@1.53.1/LICENSE>), [NOTICE](<licenses/npm/es-toolkit@1.53.1/NOTICE>) | - |
-| eventemitter3 | 5.0.4 | MIT | Copyright (c) 2014 Arnout Kazemier | [LICENSE](<licenses/npm/eventemitter3@5.0.4/LICENSE>) | - |
-| gifuct-js | 2.1.2 | MIT | Copyright (c) 2015 Matt Way | [LICENSE](<licenses/npm/gifuct-js@2.1.2/LICENSE>) | - |
-| ismobilejs | 1.1.1 | MIT | Copyright (c) 2019 Kai Mallea | [LICENSE](<licenses/npm/ismobilejs@1.1.1/LICENSE>) | - |
-| js-binary-schema-parser | 2.0.3 | MIT | Copyright (c) 2015 Matt Way | [LICENSE](<licenses/npm/js-binary-schema-parser@2.0.3/LICENSE>) | - |
-| laravel-precognition | 2.1.1 | MIT | Copyright (c) Taylor Otwell | [LICENSE.md](<licenses/npm/laravel-precognition@2.1.1/LICENSE.md>) | - |
-| lucide-react | 1.68.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors | [LICENSE](<licenses/npm/lucide-react@1.68.0/LICENSE>) | - |
-| parse-svg-path | 0.2.0 | MIT | Copyright (c) 2013 Jake Rosoman <jkroso@gmail.com> | [LICENSE](<licenses/npm/parse-svg-path@0.2.0/LICENSE>) | - |
-| pixi.js | 8.23.0 | MIT | Copyright (c) 2013-2023 Mathew Groves, Chad Engler | [LICENSE](<licenses/npm/pixi.js@8.23.0/LICENSE>) | - |
-| react | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | [LICENSE](<licenses/npm/react@19.3.1/LICENSE>) | - |
-| react-dom | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | [LICENSE](<licenses/npm/react-dom@19.3.1/LICENSE>) | - |
-| reselect | 5.3.0 | MIT | Copyright (c) 2015-2018 Reselect Contributors | [LICENSE](<licenses/npm/reselect@5.3.0/LICENSE>) | - |
-| scheduler | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | [LICENSE](<licenses/npm/scheduler@0.28.0/LICENSE>) | - |
-| tailwind-merge | 3.7.0 | MIT | Copyright (c) 2021 Dany Castillo | [LICENSE.md](<licenses/npm/tailwind-merge@3.7.0/LICENSE.md>) | - |
-| tiny-lru | 11.4.7 | BSD-3-Clause | Copyright (c) 2026, Jason Mulligan | [LICENSE](<licenses/npm/tiny-lru@11.4.7/LICENSE>) | - |
-| tw-animate-css | 1.4.0 | MIT | Copyright (c) 2025 Wombosvideo | [LICENSE](<licenses/npm/tw-animate-css@1.4.0/LICENSE>) | - |
-| use-sync-external-store | 1.7.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | [LICENSE](<licenses/npm/use-sync-external-store@1.7.0/LICENSE>) | - |
-| zod | 4.6.7 | MIT | Copyright (c) 2025 Colin McDonnell | [LICENSE](<licenses/npm/zod@4.6.7/LICENSE>) | - |
-| zustand | 5.1.0 | MIT | Copyright (c) 2019 Paul Henschel | [LICENSE](<licenses/npm/zustand@5.1.0/LICENSE>) | - |
 
 ## Rust crates
 

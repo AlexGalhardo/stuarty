@@ -30,9 +30,14 @@ func build(ctx context.Context, run Runner, root string) (map[string][]byte, err
 		return nil, err
 	}
 
-	npm, err := npmPackages(root)
-	if err != nil {
-		return nil, err
+	var npm []Component
+	if _, statErr := os.Stat(filepath.Join(root, "web", "package.json")); statErr == nil {
+		npm, err = npmPackages(root)
+		if err != nil {
+			return nil, err
+		}
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return nil, statErr
 	}
 
 	crates, err := rustCrates(ctx, run, root)
