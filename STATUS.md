@@ -21,6 +21,8 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 
 - Licenças novas trazidas pelo `gpui-kit` (`MPL-2.0`, `Unicode-3.0`, `CC0-1.0`, `BSL-1.0`, e `NCSA` de dev-dependency no lockfile), liberadas em `desktop/app/deny.toml` e alinhadas no job `Dependency review` do CI.
 - Atualização de patch do Go em `go.mod` (`1.27.4` → `1.27.5`) para corrigir as 6 vulnerabilidades da stdlib reportadas pelo `govulncheck` no CI (`GO-2026-7037`–`GO-2026-7039` e afins).
+- `Dependency review`: exceção de licença só para `golang.org/x/crypto` e `golang.org/x/net` (BSD-3 + licença de patente do Google, que o GitHub não casa com a allow-list).
+- CI, falhas intermitentes que já vinham de antes desta PR: `export-1` (benchmark em 1,44x contra o mínimo de 1,5x em runner lento) e `export-3` (estouro dos 17 min). Passaram em um run anterior da branch; não foram corrigidas.
 - `.betterleaksignore`: 4 falsos positivos (senhas fixas de teste).
 
 ---
@@ -72,7 +74,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - [x] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
 - [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
-- [ ] CI verde na PR #211 (em verificação após correções)
+- [ ] CI verde na PR #211 (2026-12-22: corrigidos `Dependency review` e o teste de pidfile no Windows; jobs macOS dependem de runner do GitHub)
 
 ---
 
