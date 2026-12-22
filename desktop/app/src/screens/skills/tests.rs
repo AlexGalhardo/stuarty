@@ -87,3 +87,34 @@ fn a_person_writes_and_renders_a_prompt_and_an_agent(cx: &mut TestAppContext) {
 	let profiles: Value = client.get("/agents/profiles").unwrap_or_default();
 	assert!(!profiles.to_string().contains(&format!("\"{name}\"")), "{profiles}");
 }
+
+#[gpui_kit::test]
+#[ignore = "drives a real server"]
+fn a_person_imports_a_skill_and_is_asked_before_replacing_one(cx: &mut TestAppContext) {
+	use gpui_kit::component::WindowExt;
+
+	let (screen, client, cx) = open(cx, SkillsScreen::new);
+	let name = format!("e2e-import-{}", crate::screens::history::clock::now());
+	let folder = std::env::temp_dir().join(&name);
+	let text = format!("---\nname: {name}\ndescription: Imported by the end to end test.\n---\n\n# Imported\n");
+
+	assert!(std::fs::create_dir_all(&folder).is_ok());
+	assert!(std::fs::write(folder.join("SKILL.md"), text).is_ok());
+	let path = folder.display().to_string();
+
+	screen.update_in(cx, |screen, window, cx| {
+		screen.import_path(path.clone(), false, window, cx)
+	});
+	cx.run_until_parked();
+	let skill: Value = client.get(&format!("/library/skills/{name}")).unwrap_or_default();
+	assert_eq!(skill["entry"]["reviewed"], false, "{skill}");
+
+	screen.update_in(cx, |screen, window, cx| {
+		screen.import_path(path.clone(), false, window, cx)
+	});
+	cx.run_until_parked();
+	cx.update(|window, cx| assert!(window.has_active_dialog(cx), "no question before replacing"));
+
+	// A test leaves nothing behind; a folder that stays is harmless.
+	let _ = std::fs::remove_dir_all(folder);
+}
