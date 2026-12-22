@@ -34,7 +34,8 @@ the repository (remote AlexGalhardo/stuarty)
 ├── aihelper/                       the local AI helper: faces over ONNX Runtime (Rust, ADR-0050)
 ├── service/                        the Service interface and its implementation
 ├── web/                            the Go local API server (vukem), MCP server, CLI, SQLite store, embedded skills/templates/lang (browser UI retired to legacy-web)
-├── desktop/                        native desktop integration, background service, packaging, signed updater, and upcoming GPUI Kit app
+├── desktop/                        native desktop integration, background service, packaging, signed updater
+│   └── app/                        the GPUI Kit app (Rust, crate stuarty-desktop): a thin client of the local HTTP API
 ├── site/                           the documentation site
 ├── internal/, scripts/, licenses/  build tools, scripts, third-party licences
 └── spikes/                         disposable experiments, never promoted to product code
@@ -132,6 +133,7 @@ The author confirms before: a push or a merge to `main` outside the release trai
 | `go test -run TestSecurity_ ./...` | the security suite |
 | `bash .agents/skills/verify/scripts/verify.sh --quick --base release/vX.Y.Z` | the checks of what changed against the open release branch, before a commit |
 | `bash scripts/build-renderer.sh` | builds the Rust renderer reproducibly |
+| `cargo run --manifest-path desktop/app/Cargo.toml` | runs the desktop app; it starts the server binary of `STUARTY_BIN`, beside it or on `PATH` (a development build needs `STUARTY_HOME`) |
 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` | the mandatory Rust gate for GPUI Kit desktop, `renderer/`, `capture/`, and `aihelper/` (rule `.agents/rules/rust.md` + BeautifulRust skills) |
 | `task ci`, `task gate -- <tag>`, `verify.sh --full` | the full gates |
 
