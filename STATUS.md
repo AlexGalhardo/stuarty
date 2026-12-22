@@ -6,59 +6,25 @@
 
 ## Estado Atual
 
-**Fase 2 em andamento: a fundação do app desktop GPUI Kit está pronta; as telas ainda não foram implementadas** (sessão de 2026-12-21 encerrada pelo autor).
+**Fase 2: telas integradas na PR #211, com pendências** (2026-12-22).
 
-O app está em [`desktop/app/`](desktop/app/) (crate `stuarty-desktop`, `gpui-kit` 1.1.0), como cliente fino da API HTTP local:
+Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library, Brand Kit, editores de vídeo, imagem e som, Agent Studio, Memory, Approvals, Publishing, Connections, Webhooks, History, Settings, Account (nome, senha, 5 backup codes, bloqueio), Agent Chat e paleta. Gate local no Windows: `cargo fmt`, `clippy -D warnings` e 109 testes passam.
 
-- **Conexão:** encontra ou inicia o servidor (`stuarty open`), valida o handshake HMAC, abre a sessão por launch code.
-- **Conta:** criar, entrar e recuperar. Só o login por senha cria a sessão de uma pessoa (ADR-0052), então aprovar, publicar e conversar com agentes dependem dele. Essas telas não existem em `design/`.
-- **Chrome:** `TitleBar`, `Sidebar`, `StatusBar` (agente, skill e tool), temas Ink e Paper, fontes Inter e JetBrains Mono.
-- **Agent Chat** (`Ctrl+J`): perfis, projeto, transcrição, pedidos de permissão. **Paleta de comandos** (`Ctrl+K`).
-- **17 telas:** cada rota existe e abre, mas mostra "Not built yet".
+### Falta
 
-Commits **locais, ainda sem push** (a PR #211 não mudou): `78f69eec7` (fundação), `69f4facdf` (CI do desktop), `a62be840c` (atalho de debug para capturas) e o commit deste status.
+- **Screen Recorder (design 05): não foi feito**, a tela mostra "Not built yet".
+- Trocar as imagens do site e do `README.md` por capturas da UI nova.
+- Só as telas de plataforma passaram por revisão do `specialist`; conteúdo, editores e conta ainda não.
+- Telas não conferidas visualmente depois da integração; cliques, janelas nativas de arquivo, IA paga, publicação real, Linux e macOS não verificados.
+- Editores: playback de vídeo a poucos quadros por segundo e sem som (o GPUI não tem áudio); o som abre no player do sistema. Sem pincel, borracha e AI retouch na imagem.
+- Skills e Memory descartam texto não salvo ao trocar de item; outros itens menores da revisão continuam abertos.
+- O login OAuth de redes e de IA não tem página de retorno no servidor (404); o app pede para colar o endereço do navegador.
+- CI: a PR já falhava antes deste trabalho (páginas web removidas: testes Go, `threatcheck`, `Notices`, lint Go e Markdown, testes de GPU no Ubuntu).
 
-### Verificação (Windows, 2026-12-21)
+### A confirmar pelo autor
 
-- `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (12 testes) e `cargo deny check` passam em `desktop/app`.
-- Conferido em capturas do app real: criar conta e entrar, chrome nos temas escuro e claro, chat detectando Claude Code, OpenCode e Gemini CLI.
-- **Não verificado:** a paleta de comandos na tela, uma conversa real com um agente, o bloqueio por inatividade, build em Linux e macOS, e o CI (nada foi enviado).
-
-### Trabalho parcial dos agentes (não revisado, sem commit, nunca compilado)
-
-Três agentes sênior foram interrompidos no começo. Os arquivos ficaram nas worktrees em `C:\dev\stuarty-worktrees\`; como nenhum `mod` os declara, não entram em build nenhum.
-
-| Worktree (branch) | Telas do agente | O que ficou em `desktop/app/src/screens/` |
-| --- | --- | --- |
-| `desktop-content` (`epic/desktop-content`) | Home, Projects, Project, Writing, Assets, Brand Kit | `projects/` (model, form, format, thumbs, dialog) |
-| `desktop-editors` (`epic/desktop-editors`) | Video, Image, Sound, Record | nada |
-| `desktop-platform` (`epic/desktop-platform`) | Skills, Memory, Approvals, Publishing, Connections, Webhooks, History, Settings | `approvals/common.rs`, `history/clock.rs` |
-
-As pastas `target-content`, `target-editors` e `target-platform` ao lado das worktrees são só cache de build e podem ser apagadas.
-
----
-
-## Como rodar
-
-```powershell
-go build -o desktop/app/target/debug/stuarty.exe ./web/cmd/app   # o servidor, ao lado do app
-$env:STUARTY_HOME = "$env:TEMP\stuarty-dev"                       # build de dev nao usa ~/.stuarty
-cargo run --manifest-path desktop/app/Cargo.toml                  # opcoes: -- --route projects --light
-```
-
-Só em builds de debug: `STUARTY_DESKTOP_LOGIN=usuario:senha` (workspace descartável) entra sozinho e `STUARTY_DESKTOP_OPEN=chat|palette` abre o dock ou a paleta. `STUARTY_BIN` aponta para outro binário do servidor.
-
-**Problema na máquina do autor:** o toolchain `go1.27.4` em `%USERPROFILE%\go\pkg\mod\golang.org\` está incompleto (só tem `bin/`), e o build falha com `package flag is not in std`. Apagar essa pasta faz o Go baixá-la de novo. Também foi preciso definir `GOPROXY=https://proxy.golang.org,direct`.
-
----
-
-## Decisões e pendências do autor
-
-- **Aprovado em 2026-12-21:** dependências `serde`, `serde_json` e `sha2`; até 3 agentes em paralelo com worktrees nesta tarefa.
-- **A confirmar:** `gpui-kit` traz crates com MPL-2.0, Unicode-3.0, CC0-1.0 e BSL-1.0. Foram liberados um a um em `desktop/app/deny.toml`; `THIRD_PARTY_NOTICES.md` ainda não os cobre.
-- **A decidir:** o GPUI não toca áudio. O playback nos editores de vídeo e som exige uma dependência nova (por exemplo `cpal`) ou fica de fora.
-- **A UI nova está só em inglês** (a web antiga tinha `pt-BR`).
-- **CI da PR #211 já falhava antes deste trabalho:** testes Go e de segurança, lint Go e Markdown, `Notices` (procura o `web/package.json` removido), testes de GPU do `renderer` no Ubuntu, entre outros. O `Workflow pins` tem correção no commit local do CI.
+- Licenças novas trazidas pelo `gpui-kit` (MPL-2.0, Unicode-3.0, CC0-1.0, BSL-1.0), liberadas uma a uma em `desktop/app/deny.toml`.
+- `.betterleaksignore`: 4 falsos positivos (senhas fixas de teste).
 
 ---
 
