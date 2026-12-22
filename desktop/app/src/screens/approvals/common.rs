@@ -1,8 +1,6 @@
 //! What the platform screens share beyond `crate::ui`: form inputs, money, feedback after a write and the
 //! confirmation of a destructive action.
 
-#![allow(dead_code, reason = "shared with the screens built after the first one")]
-
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants};
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::notification::Notification;

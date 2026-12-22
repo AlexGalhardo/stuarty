@@ -1,8 +1,6 @@
 //! Local time without a date crate of our own: the name of the zone comes from the system, and its offsets from the
 //! time zone database that `gpui-component` already carries for its calendar.
 
-#![allow(dead_code, reason = "shared with the screens built after the first one")]
-
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
