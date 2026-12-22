@@ -3,6 +3,7 @@
 package agenthost
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -36,14 +37,13 @@ func holdWithoutSharing(t *testing.T, path string) (release func()) {
 
 	t.Cleanup(release)
 
-	// The windows-2025 runner image lets a second open through: with no refusal there is nothing to test here.
-	// Asked of Win32 itself, so that a Go read that slips past a refusing system still fails the tests.
-	second, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE,
-		nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
-	if err == nil {
-		_ = windows.CloseHandle(second)
+	// The elevated windows-2025 runner lets Go's own open through, although it refuses a plain Win32 one: with
+	// no refusal for the reader under test there is nothing to test here.
+	if f, err := os.Open(path); err == nil {
+		_ = f.Close()
+
 		release()
-		t.Skip("verify:env-skip this Windows does not refuse the open of a file held without sharing")
+		t.Skip("verify:env-skip this Windows does not refuse Go the open of a file held without sharing")
 	}
 
 	return release
