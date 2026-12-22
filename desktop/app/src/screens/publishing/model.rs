@@ -10,17 +10,6 @@ const PAGE: usize = 500;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct Fields {
-	pub title: String,
-	pub description: String,
-	pub tags: Vec<String>,
-	pub visibility: String,
-	pub made_for_kids: Option<bool>,
-	pub ai_disclosure: bool,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
 pub struct Failure {
 	pub message: String,
 	pub hint: String,
@@ -37,7 +26,8 @@ pub struct Target {
 	pub published_at: Option<String>,
 	pub url: String,
 	pub error: Option<Failure>,
-	pub fields: Fields,
+	/// What the network was told about the post. Kept whole: an update replaces every field at once.
+	pub fields: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Target {

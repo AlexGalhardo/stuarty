@@ -33,7 +33,7 @@ fn weekday_name(id: &str) -> &str {
 impl PublishingScreen {
 	pub(super) fn add_slot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		let Some(time) = read_time(&text(&self.slot_time, cx)) else {
-			failed(window, cx, &ApiError::Decode("write the time as HH:MM".to_owned()));
+			failed(window, cx, &ApiError::Local("Write the time as HH:MM.".to_owned()));
 			return;
 		};
 		let body = json!({
@@ -46,7 +46,6 @@ impl PublishingScreen {
 		self.write(window, cx, "Slot added.", move |client| {
 			client.put("/calendar/slots", &body)
 		});
-		self.side = Side::Slots;
 	}
 
 	pub(super) fn remove_slot(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -110,7 +109,6 @@ impl PublishingScreen {
 							.disabled(self.busy)
 							.on_click(cx.listener(move |screen, _, window, cx| {
 								screen.remove_slot(&id, window, cx);
-								screen.side = Side::Slots;
 							})),
 					),
 			);
