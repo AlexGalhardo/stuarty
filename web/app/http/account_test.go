@@ -46,7 +46,7 @@ func newAccountHarness(tb testing.TB) *accountHarness {
 }
 
 // newAccountHarnessWith is the harness with the registry of the session tokens of hosted agents.
-func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens, extra ...vukem.Option) *accountHarness {
+func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens) *accountHarness {
 	tb.Helper()
 
 	dir, err := workspace.Resolve(func(string) string { return filepath.Join(testfs.TempDir(tb), "ws") })
@@ -96,7 +96,7 @@ func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens, extra ...vuke
 	}
 
 	h.app = vukemtest.New(tb, func(opts ...vukem.Option) (*vukem.App, error) {
-		app, err := bootstrap.NewWith(deps, append(opts, extra...)...)
+		app, err := bootstrap.NewWith(deps, opts...)
 		h.vapp = app
 
 		return app, err
