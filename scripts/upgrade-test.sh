@@ -126,7 +126,16 @@ for version in "${versions[@]}"; do
 	[ "$(sha256_of "$dl/$archive")" = "$want" ] || die "$version: the SHA-256 of $archive differs from checksums.txt"
 
 	if [ "$ext" = zip ]; then
-		unzip -q -o "$dl/$archive" -d "$dl/unpacked"
+		mkdir -p "$dl/unpacked"
+		if command -v unzip >/dev/null 2>&1; then
+			unzip -q -o "$dl/$archive" -d "$dl/unpacked"
+		elif command -v bsdtar >/dev/null 2>&1; then
+			bsdtar -xf "$dl/$archive" -C "$dl/unpacked"
+		elif command -v tar >/dev/null 2>&1 && tar -xf "$dl/$archive" -C "$dl/unpacked" 2>/dev/null; then
+			:
+		else
+			powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(cygpath -w "$dl/$archive")' -DestinationPath '$(cygpath -w "$dl/unpacked")' -Force"
+		fi
 	else
 		mkdir -p "$dl/unpacked"
 		tar -xzf "$dl/$archive" -C "$dl/unpacked"
