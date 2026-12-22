@@ -1593,7 +1593,8 @@ CREATE TABLE accounts (
   kdf                 TEXT    NOT NULL,   -- JSON: algorithm, time, memory_kib, threads, salt (base64)
   verifier            BLOB    NOT NULL,   -- 32 bytes, HKDF of the Argon2id output; never the password
   key_by_password     BLOB    NOT NULL,   -- nonce || AES-256-GCM of the data key
-  key_by_recovery     BLOB    NOT NULL,
+  key_by_recovery     BLOB    NOT NULL,   -- the byte 2 and one wrapping of the data key per unused backup code;
+                                          -- 60 bytes alone: the wrapping by the recovery key of an older account
   vault_key           BLOB    NOT NULL,   -- the vault master key sealed by the data key
   idle_lock_minutes   INTEGER NOT NULL DEFAULT 0 CHECK (idle_lock_minutes BETWEEN 0 AND 1440),
   created_ms          INTEGER NOT NULL,

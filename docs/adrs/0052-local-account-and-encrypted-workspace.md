@@ -1,6 +1,6 @@
 # ADR-0052: A local account with a password opens the studio, and its key encrypts the user's content
 
-- Status: Accepted (2026-11-20); consequences 2 and 3 and item 7 amended by ADR-0053
+- Status: Accepted (2026-11-20); consequences 2 and 3 and item 7 amended by ADR-0053; item 2 amended on 2026-12-22 (backup codes)
 - Deciders: author
 - Amends: ADR-0032 item 4 (what makes a session a person), ADR-0033 items 2 and 4 (where the vault key lives, and what a lost key loses), ADR-0034 items 1 and 3 (local mode has a sign-in, and Google sign-in is removed), ADR-0019 item 1 (local mode has no login)
 - Links: author decisions D-120, D-117; ADR-0019, ADR-0032, ADR-0033, ADR-0034, ADR-0040; SDD-005, SDD-007, SDD-012; epic 57
@@ -21,6 +21,10 @@ The store is SQLite through `modernc.org/sqlite`, which cannot encrypt the whole
 6. **Google sign-in is removed.** Network mode keeps its password sign-in (ADR-0019 item 3 stands for it). The YouTube connection stays (ADR-0035). Network mode is not part of the encrypted workspace: it is run by an operator on a server, with several users and unattended starts; its data stays protected by the vault master key of ADR-0033 and the operator's disk.
 7. **An existing workspace is migrated at the account's creation.** The server copies the database and the vault first, encrypts the existing fields, reads every encrypted field back, and only then deletes the copies, together with the older copies of the database that the schema migrations kept in clear; on any failure it restores them and reports.
 8. **While no account exists, the workspace behaves as before** (clear fields, the vault key from its provider), and the interface sends the person to create the account before anything else. A fresh `STUARTY_MASTER_KEY_FILE` is read only to migrate an existing vault.
+
+## Amendment of 2026-12-22 (author decision): backup codes, and a username that can change
+
+Item 2: the recovery key is replaced by **5 backup codes**, shown once at the creation. Each is 100 random bits and wraps the data key on its own, and each works once. A signed-in person can make 5 new codes with the password; the old ones stop working. An account made before keeps its recovery key until then. A signed-in person can also change the username with the password, and the shortest password is 6 characters instead of 8, with the same classes: a shorter password is weaker against a copy of the workspace, which the author accepts.
 
 ## Alternatives
 
