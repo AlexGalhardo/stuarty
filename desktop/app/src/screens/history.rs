@@ -67,11 +67,16 @@ impl HistoryScreen {
 
 	fn reload(&self, cx: &mut Context<Self>) {
 		let actors = ACTORS.get(self.actors).map_or("all", |(id, _)| id);
+		let filter = self.actors;
 
 		load::call(
 			cx,
 			move |client| model::page(client, actors, None),
-			|screen, result, cx| {
+			move |screen, result, cx| {
+				if screen.actors != filter {
+					return;
+				}
+
 				screen.log = Load::from(result.map(|page| Log {
 					entries: page.entries,
 					next: page.next_cursor,
@@ -95,19 +100,31 @@ impl HistoryScreen {
 		);
 	}
 
-	fn older(&mut self, cx: &mut Context<Self>) {
+	fn older(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		let Some(cursor) = self.log.ready().and_then(|log| log.next.clone()) else {
 			return;
 		};
 		let actors = ACTORS.get(self.actors).map_or("all", |(id, _)| id);
+		let (filter, asked) = (self.actors, cursor.clone());
 
-		load::call(
+		load::call_in(
+			window,
 			cx,
 			move |client| model::page(client, actors, Some(&cursor)),
-			|screen, result, _| {
-				if let (Load::Ready(log), Ok(page)) = (&mut screen.log, result) {
-					log.entries.extend(page.entries);
-					log.next = page.next_cursor;
+			move |screen, result, window, cx| {
+				let Load::Ready(log) = &mut screen.log else { return };
+
+				// Another filter, or a second press, may have replaced the page this one follows.
+				if screen.actors != filter || log.next.as_ref() != Some(&asked) {
+					return;
+				}
+
+				match result {
+					Ok(page) => {
+						log.entries.extend(page.entries);
+						log.next = page.next_cursor;
+					}
+					Err(error) => failed(window, cx, &error),
 				}
 			},
 		);
@@ -346,7 +363,7 @@ impl HistoryScreen {
 									.small()
 									.outline()
 									.label("Older entries")
-									.on_click(cx.listener(|screen, _, _, cx| screen.older(cx))),
+									.on_click(cx.listener(|screen, _, window, cx| screen.older(window, cx))),
 							)
 						})
 						.into_any_element()

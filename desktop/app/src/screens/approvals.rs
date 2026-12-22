@@ -82,7 +82,12 @@ impl ApprovalsScreen {
 		load::call(
 			cx,
 			move |client| model::fetch(client, all),
-			|screen, result, cx| {
+			move |screen, result, cx| {
+				// The other queue may have been chosen meanwhile.
+				if (screen.queue == Queue::All) != all {
+					return;
+				}
+
 				if let Ok(data) = &result {
 					let pending = data.pending;
 
