@@ -59,7 +59,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends libfontconfig-dev libwayland-dev libx11-xcb-dev \
             libxkbcommon-x11-dev libzstd-dev
       - name: Check GPUI Kit desktop app
-        working-directory: desktop/gpui
+        working-directory: desktop/app
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
