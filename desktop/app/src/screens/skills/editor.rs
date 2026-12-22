@@ -94,6 +94,43 @@ impl Editor {
 			Open::Nothing | Open::New => None,
 		}
 	}
+
+	/// Reports whether the person has typed unsaved edits in the open skill or prompt.
+	pub fn is_dirty(&self, tab: Tab, cx: &gpui_kit::App) -> bool {
+		match &self.open {
+			Open::Nothing => false,
+			Open::New => {
+				let default_body = if tab == Tab::Prompts { "" } else { TEMPLATE };
+				!text(&self.name, cx).is_empty()
+					|| !text(&self.description, cx).is_empty()
+					|| !text(&self.extra, cx).is_empty()
+					|| body(&self.body, cx) != default_body
+					|| (tab == Tab::Prompts && !body(&self.defaults, cx).is_empty())
+			}
+			Open::Existing {
+				doc: Load::Ready(doc), ..
+			} => match doc.as_ref() {
+				Document::Skill(skill) => {
+					text(&self.description, cx) != skill.entry.description
+						|| text(&self.extra, cx) != skill.allowed_tools
+						|| body(&self.body, cx) != skill.body
+				}
+				Document::Prompt(prompt) => {
+					let defaults = prompt
+						.defaults
+						.iter()
+						.map(|(k, v)| format!("{k}={v}"))
+						.collect::<Vec<_>>()
+						.join("\n");
+					text(&self.description, cx) != prompt.entry.description
+						|| text(&self.extra, cx) != prompt.entry.tags.join(", ")
+						|| body(&self.body, cx) != prompt.body
+						|| body(&self.defaults, cx) != defaults
+				}
+			},
+			Open::Existing { .. } => false,
+		}
+	}
 }
 
 impl SkillsScreen {
