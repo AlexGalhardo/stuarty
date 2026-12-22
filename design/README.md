@@ -32,6 +32,10 @@ Protótipos completos das telas da nova interface nativa desktop do **Stuarty** 
 | 15 | **Activity History & Audit** | [`15-activity-history-dark.png`](dark/15-activity-history-dark.png) | [`15-activity-history-light.png`](light/15-activity-history-light.png) | Log cronológico assinado (Você vs Agentes) + Painel lateral de Diff e Revert seguro |
 | 16 | **Desktop Settings** | [`16-settings-dark.png`](dark/16-settings-dark.png) | [`16-settings-light.png`](light/16-settings-light.png) | Categorias nativas, Seletor de tema Ink/Paper/System, Backend GPUI DX12, FFmpeg/Whisper |
 | 17 | **Command Palette (`Ctrl+K`) & Export Dialog** | [`17-command-palette-export-dark.png`](dark/17-command-palette-export-dark.png) | [`17-command-palette-export-light.png`](light/17-command-palette-export-light.png) | Modais nativos GPUI (`CommandPalette` com atalhos + `Dialog` de Export com preflight checks) |
+| 18 | **Account** (usuário na sidebar) | [`18-account-dark.png`](dark/18-account-dark.png) | [`18-account-light.png`](light/18-account-light.png) | Trocar usuário e senha, backup codes, sessão; entrada da conta no rodapé da `Sidebar` |
+| 19 | **Create Account** | [`19-create-account-dark.png`](dark/19-create-account-dark.png) | [`19-create-account-light.png`](light/19-create-account-light.png) | Usuário só com letras minúsculas, checklist da senha |
+| 20 | **Backup Codes** | [`20-backup-codes-dark.png`](dark/20-backup-codes-dark.png) | [`20-backup-codes-light.png`](light/20-backup-codes-light.png) | 5 códigos mostrados uma única vez, copiar e salvar |
+| 21 | **Recover With Backup Code** | [`21-recover-dark.png`](dark/21-recover-dark.png) | [`21-recover-light.png`](light/21-recover-light.png) | Nova senha com um backup code, na tela de login |
 
 ## Princípios de Design Aplicados
 
