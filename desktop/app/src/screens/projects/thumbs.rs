@@ -40,11 +40,6 @@ impl Thumbs {
 			}
 		});
 	}
-
-	/// Forgets one picture, so that the next request reads it again.
-	pub fn forget(&mut self, key: &str) {
-		self.images.remove(key);
-	}
 }
 
 /// The image of `bytes`, by its magic number.
