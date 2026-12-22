@@ -1,0 +1,66 @@
+# The licence allowlist is the one of internal/tools/notices (SDD-009 section 12.2), minus the
+# licences that must not link into the renderer (rule .agents/rules/rust.md 3). A Go test of
+# internal/tools/notices keeps the two lists consistent: never add a licence to one without the other.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
+
+[licenses]
+allow = [
+	"MIT",
+	"Apache-2.0",
+	"BSD-2-Clause",
+	"BSD-3-Clause",
+	"ISC",
+	"Zlib",
+	"0BSD",
+]
+confidence-threshold = 0.93
+unused-allowed-license = "allow"
+
+# Crates that gpui-kit brings with a licence outside the allow-list: MPL-2.0 (file-level copyleft, nothing of theirs
+# is modified), Unicode-3.0 (ICU4X data), CC0-1.0 and BSL-1.0 (permissive). Limited to these crates, for the author
+# to confirm; a new one fails the check.
+exceptions = [
+	{ allow = ["MPL-2.0"], crate = "cbindgen" },
+	{ allow = ["MPL-2.0"], crate = "dwrote" },
+	{ allow = ["MPL-2.0"], crate = "option-ext" },
+	{ allow = ["Unicode-3.0"], crate = "icu_collections" },
+	{ allow = ["Unicode-3.0"], crate = "icu_locale_core" },
+	{ allow = ["Unicode-3.0"], crate = "icu_locale_fallback" },
+	{ allow = ["Unicode-3.0"], crate = "icu_locale_fallback_data" },
+	{ allow = ["Unicode-3.0"], crate = "icu_normalizer" },
+	{ allow = ["Unicode-3.0"], crate = "icu_normalizer_data" },
+	{ allow = ["Unicode-3.0"], crate = "icu_properties" },
+	{ allow = ["Unicode-3.0"], crate = "icu_properties_data" },
+	{ allow = ["Unicode-3.0"], crate = "icu_provider" },
+	{ allow = ["Unicode-3.0"], crate = "icu_segmenter" },
+	{ allow = ["Unicode-3.0"], crate = "icu_segmenter_data" },
+	{ allow = ["Unicode-3.0"], crate = "litemap" },
+	{ allow = ["Unicode-3.0"], crate = "potential_utf" },
+	{ allow = ["Unicode-3.0"], crate = "tinystr" },
+	{ allow = ["Unicode-3.0"], crate = "unicode-ident" },
+	{ allow = ["Unicode-3.0"], crate = "writeable" },
+	{ allow = ["Unicode-3.0"], crate = "yoke" },
+	{ allow = ["Unicode-3.0"], crate = "yoke-derive" },
+	{ allow = ["Unicode-3.0"], crate = "zerofrom" },
+	{ allow = ["Unicode-3.0"], crate = "zerofrom-derive" },
+	{ allow = ["Unicode-3.0"], crate = "zerotrie" },
+	{ allow = ["Unicode-3.0"], crate = "zerovec" },
+	{ allow = ["Unicode-3.0"], crate = "zerovec-derive" },
+	{ allow = ["CC0-1.0"], crate = "notify" },
+	{ allow = ["CC0-1.0"], crate = "tiny-keccak" },
+	{ allow = ["BSL-1.0"], crate = "xxhash-rust" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[advisories]
+unmaintained = "workspace"

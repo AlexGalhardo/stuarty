@@ -70,3 +70,4 @@ spikes/**/models/
 /renderer/dist/
 /capture/target/
 /capture/dist/
+/desktop/app/target/
