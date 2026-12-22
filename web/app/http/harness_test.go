@@ -94,11 +94,10 @@ func newHarnessWrapped(
 	tb testing.TB,
 	eo events.Options,
 	wrap func(service.Service) service.Service,
-	extra ...vukem.Option,
 ) *harness {
 	tb.Helper()
 
-	return newHarnessLimited(tb, eo, wrap, httpapi.RateLimits{}, extra...)
+	return newHarnessLimited(tb, eo, wrap, httpapi.RateLimits{})
 }
 
 // newHarnessLimited is newHarnessWrapped with the rate limits of the API, for a
@@ -108,11 +107,10 @@ func newHarnessLimited(
 	eo events.Options,
 	wrap func(service.Service) service.Service,
 	rate httpapi.RateLimits,
-	extra ...vukem.Option,
 ) *harness {
 	tb.Helper()
 
-	return newHarnessBuilt(tb, eo, wrap, rate, nil, extra...)
+	return newHarnessBuilt(tb, eo, wrap, rate, nil)
 }
 
 // newHarnessBuilt is newHarnessLimited with the chance to complete the options of the service (the media
@@ -123,7 +121,6 @@ func newHarnessBuilt(
 	wrap func(service.Service) service.Service,
 	rate httpapi.RateLimits,
 	mutate func(dir workspace.Dir, o *service.Options),
-	extra ...vukem.Option,
 ) *harness {
 	tb.Helper()
 
@@ -201,7 +198,7 @@ func newHarnessBuilt(
 	}
 
 	h.app = vukemtest.New(tb, func(opts ...vukem.Option) (*vukem.App, error) {
-		app, err := bootstrap.NewWith(deps, append(opts, extra...)...)
+		app, err := bootstrap.NewWith(deps, opts...)
 		h.vapp = app
 
 		return app, err
