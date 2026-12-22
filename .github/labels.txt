@@ -70,3 +70,5 @@ area:upgrade|c5def5|upgrade
 area:servicetest|c5def5|servicetest
 area:auth|c5def5|auth
 area:secrets|c5def5|secrets
+area:agents|c5def5|agents
+area:design|c5def5|design
