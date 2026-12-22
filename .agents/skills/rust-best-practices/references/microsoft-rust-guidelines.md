@@ -1,6 +1,6 @@
 # Microsoft Pragmatic Rust Guidelines (digest)
 
-Source: https://microsoft.github.io/rust-guidelines/ (version 2026.6, MIT licensed).
+Source: <https://microsoft.github.io/rust-guidelines/> (version 2026.6, MIT licensed).
 Ninety guidelines with `M-` codes, written for teams shipping Rust at scale, with a
 chapter aimed at AI coding agents. Read this for error struct design, panic policy,
 unsafe policy, async, workspace layout, performance, and what makes code easy for an

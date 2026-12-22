@@ -1,7 +1,7 @@
 # Effective Rust (digest)
 
 Source: *Effective Rust* by David Drysdale (O'Reilly, 2024), free online at
-https://www.lurklurk.org/effective-rust/ . Thirty-five items on writing Rust well.
+<https://www.lurklurk.org/effective-rust/> . Thirty-five items on writing Rust well.
 Read this when weighing alternatives: generics vs trait objects, `Result` vs panic,
 iterators vs loops, how to get past the borrow checker, dependency and CI policy.
 The book targets Rust 1.70 to 1.76; anything it calls "upcoming" has long since landed.

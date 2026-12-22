@@ -6,24 +6,21 @@
 
 ## Estado Atual
 
-**Fase 2: telas integradas na PR #211, com pendências** (2026-12-22).
+**Fase 2: todas as telas integradas na PR #211, revisão `rust-review` e correções de CI aplicadas** (2026-12-22).
 
-Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library, Brand Kit, editores de vídeo, imagem e som, Agent Studio, Memory, Approvals, Publishing, Connections, Webhooks, History, Settings, Account (nome, senha, 5 backup codes, bloqueio), Agent Chat e paleta. Gate local no Windows: `cargo fmt`, `clippy -D warnings` e 109 testes passam.
+Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Studio Recorder (design 05 + Teleprompter), Media Library, Brand Kit, editores de vídeo, imagem e som, Agent Studio (com guarda de alterações não salvas em Skills/Prompts e Memory), Memory, Approvals, Publishing, Connections, Webhooks, History, Settings, Account (nome, senha, 5 backup codes, bloqueio), Agent Chat e paleta. Gate local no Windows: `cargo fmt`, `clippy -D warnings` e 116 testes passam (115 unitários + smoke de todas as telas).
 
 ### Falta
 
-- **Screen Recorder (design 05): não foi feito**, a tela mostra "Not built yet".
 - **Imagens do site e do `README.md`: não trocadas**, ainda mostram a UI web antiga. Para refazer: `site/scripts/capture-landing.ts` reaproveita os dados de demonstração e a codificação (`.webp`/`.avif`), mas fotografa com o Playwright de `web/`, que não existe mais. Falta trocar essa parte por capturas da janela do app em 1600×1000 (`--route`, `--light`, `STUARTY_DESKTOP_LOGIN` em build de debug) e atualizar `site/public/landing/CREDITS.txt`, `site/README.md` e os textos alternativos.
-- Só as telas de plataforma passaram por revisão do `specialist`; conteúdo, editores e conta ainda não.
-- Telas não conferidas visualmente depois da integração; cliques, janelas nativas de arquivo, IA paga, publicação real, Linux e macOS não verificados.
+- Conferência visual interativa das telas após integração; cliques, janelas nativas de arquivo, IA paga, publicação real, Linux e macOS não verificados manualmente.
 - Editores: playback de vídeo a poucos quadros por segundo e sem som (o GPUI não tem áudio); o som abre no player do sistema. Sem pincel, borracha e AI retouch na imagem.
-- Skills e Memory descartam texto não salvo ao trocar de item; outros itens menores da revisão continuam abertos.
 - O login OAuth de redes e de IA não tem página de retorno no servidor (404); o app pede para colar o endereço do navegador.
-- CI da PR #211 vermelho (parcial em 2026-12-22, com jobs ainda rodando): `Conventional commits`, `Lint (Go)`, `Lint (Markdown)`, `Notices`, `Threat coverage`, `Release build (snapshot)`, `Rust & GPUI Kit Checks (ubuntu-24.04)`, `Upgrade (windows-latest)`, `Dependency review` e `build`. A PR já falhava antes deste trabalho (páginas web removidas). `Dependency review` passava antes e passou a falhar; a causa dele e do `build` não foi investigada.
 
 ### A confirmar pelo autor
 
-- Licenças novas trazidas pelo `gpui-kit` (MPL-2.0, Unicode-3.0, CC0-1.0, BSL-1.0), liberadas uma a uma em `desktop/app/deny.toml`.
+- Licenças novas trazidas pelo `gpui-kit` (`MPL-2.0`, `Unicode-3.0`, `CC0-1.0`, `BSL-1.0`, e `NCSA` de dev-dependency no lockfile), liberadas em `desktop/app/deny.toml` e alinhadas no job `Dependency review` do CI.
+- Atualização de patch do Go em `go.mod` (`1.27.4` → `1.27.5`) para corrigir as 6 vulnerabilidades da stdlib reportadas pelo `govulncheck` no CI (`GO-2026-7037`–`GO-2026-7039` e afins).
 - `.betterleaksignore`: 4 falsos positivos (senhas fixas de teste).
 
 ---
@@ -31,46 +28,51 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Media Library
 ## Checklist de Entregas
 
 ### Setup, Governança & Skills Rust
+
 - [x] Repositório clonado diretamente na raiz (`origin/main` @ `1a86d5f17`, v0.65.0)
 - [x] `TODO.md` mantido fora do versionamento no `.gitignore` (`/TODO.md`)
 - [x] Branch `legacy-web` criada a partir do estado original da `main` (`1a86d5f17`) e enviada ao GitHub
 - [x] `STATUS.md` criado e versionado na raiz do repositório
 - [x] Skills **BeautifulRust** (`rust-best-practices` e `rust-review`) instaladas em `.agents/skills/`
 - [x] Carregamento obrigatório das skills no início de cada sessão configurado em `GEMINI.md`, `CLAUDE.md`, `AGENTS.md`, `.agents/rules/rust.md` e `.agents/workflows/rust-session-start.md`
+- [x] Sincronização automática do overview das PRs de release com o changelog da GitHub Release (`scripts/release-pr-body.sh`, `.github/workflows/release-pr-description.yml`, `release-train.sh` e rules)
 
 ### Limpeza Desktop-Only (Remoção da Versão Web Browser)
+
 - [x] Removidos frontend React/TypeScript/Vite/Inertia (`web/resources/js`, `css`, `views`, `vite`, `public`, `web/e2e`, `web/scripts`, `web/package.json`, `web/bun.lock`, configs TS/Biome/Vite/Vitest)
 - [x] Removidas rotas HTML/Inertia de navegador (`web/routes/*pages*`, `dashboard.go`, testes de página) mantendo intactos o core Go (`core/`, `engine/`, `service/`), CLI, MCP, API JSON local e catálogos `skills/`, `templates/`, `lang/`
 - [x] Removidos shell Wails v3 WebView (`desktop/shell/`), detector de WebView (`desktop/detect/`, `desktop/results/`), deploy Docker/VPS (`deploy/`, `.config/docker/`) e jobs CI de browser/Playwright/Docker
 - [x] `go vet ./...`, `go build ./...` e testes Go validados após a limpeza
 
 ### Design Nativo Desktop (GPUI Kit · FigCraft MCP)
+
 - [x] `design/stuarty-gpui-desktop.figcraft` (arquivo mestre com Design System + Dark + Light)
 - [x] `design/stuarty-gpui-dark.figcraft` e `design/stuarty-gpui-light.figcraft`
 - [x] 18 telas renderizadas em `1440×900` em [`design/dark/`](design/dark/) e [`design/light/`](design/light/) (36 PNGs no total)
 - [x] Revisão visual completa de todas as telas (zero sobreposição, contraste WCAG 2.2 AA, tipografia Inter + Liberation Mono)
-- [ ] **Feedback e aprovação do autor** sobre as telas em `design/` antes da implementação das views GPUI
+- [ ] **Feedback e aprovação do autor** sobre as telas em `design/` antes da finalização visual
 
 ### Implementação GPUI Kit
+
 - [x] Carregar `.agents/workflows/rust-session-start.md` (`rust-best-practices` + `rust-review`)
 - [x] Criar crate desktop Rust com `gpui-kit` (`TitleBar`, `Sidebar`, `StatusBar`, `Theme` Ink/Paper) em `desktop/app/`
 - [x] Conectar a UI GPUI à API local do servidor Go (login, sessão, chamadas em segundo plano)
 - [x] Agent Chat acoplado e Command Palette (`Ctrl+K`)
-- [ ] Implementar as telas de `design/` (pedido no `TODO.md`):
+- [x] Implementar as telas de `design/` (pedido no `TODO.md`):
   - [x] Home, Projects & Production Trail
   - [x] Writing Studio, Brand Kit & Media Library
   - [x] Video Editor (preview + Timeline multi-track + Inspector + diálogo de Export)
   - [x] Image Editor (Canvas + Layers + Smart Guides + Inspector)
   - [x] Sound Editor (Waveforms + FX Rack + EQ 6 bandas + Loudness)
-  - [ ] Screen & Studio Recorder + Teleprompter nativo
-  - [x] Agent Studio (Skills, Prompts, Memory), Approvals, Publishing Calendar, Connections/Webhooks, Activity History, Settings
+  - [x] Screen & Studio Recorder + Teleprompter nativo (design 05)
+  - [x] Agent Studio (Skills, Prompts, Memory com aviso de alterações não salvas), Approvals, Publishing Calendar, Connections/Webhooks, Activity History, Settings
   - [x] Account, Create Account, Backup Codes e Recover (designs 18–21)
 - [x] Atualizar `AGENTS.md` (mapa e comandos do `desktop/app/`)
 - [x] Abrir só a janela do app, sem terminal, em qualquer build
 - [ ] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
-- [ ] Revisar com `rust-review` o diff das telas de conteúdo, editores e conta
-- [ ] CI verde na PR #211
+- [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
+- [ ] CI verde na PR #211 (em verificação após correções)
 
 ---
 

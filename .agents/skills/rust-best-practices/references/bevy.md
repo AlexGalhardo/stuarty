@@ -1,8 +1,8 @@
 # Bevy (digest)
 
-Sources: the Bevy 0.20 API docs (https://docs.rs/bevy/0.20.0 and
-https://docs.rs/bevy_ecs/0.20.0), Bevy's own lint configuration in its published
-`Cargo.toml`, and the migration guides at https://bevy.org/learn/migration-guides/.
+Sources: the Bevy 0.20 API docs (<https://docs.rs/bevy/0.20.0> and
+<https://docs.rs/bevy_ecs/0.20.0>), Bevy's own lint configuration in its published
+`Cargo.toml`, and the migration guides at <https://bevy.org/learn/migration-guides/>.
 Checked against bevy 0.20.0 (October 2026); every behavior below was confirmed with a
 test on that version. Read this when `Cargo.toml` depends on `bevy` or `bevy_ecs`.
 
