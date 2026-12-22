@@ -96,6 +96,14 @@ fn field_op(layer: &Layer, field: Field, typed: &str) -> Option<(&'static str, V
 	})
 }
 
+fn nearest_weight(weights: &[i64], wanted: i64) -> i64 {
+	weights
+		.iter()
+		.copied()
+		.min_by_key(|weight| (weight - wanted).abs())
+		.unwrap_or(wanted)
+}
+
 /// The colour of `#RRGGBB` (or with alpha), for a swatch.
 fn swatch(color: &str) -> Option<u32> {
 	let hex = color.strip_prefix('#')?;
@@ -457,7 +465,11 @@ impl Editor {
 			.iter()
 			.find(|font| font.family == family)
 			.map_or_else(|| vec![400, 700], |font| font.weights.clone());
-		let families: Vec<String> = self.fonts.iter().map(|font| font.family.clone()).collect();
+		let families: Vec<(String, i64)> = self
+			.fonts
+			.iter()
+			.map(|font| (font.family.clone(), nearest_weight(&font.weights, weight)))
+			.collect();
 		let entity = cx.entity();
 		let family_button =
 			Button::new("family")
@@ -465,10 +477,11 @@ impl Editor {
 				.outline()
 				.label(family)
 				.dropdown_menu(move |mut menu, _, _| {
-					for family in &families {
-						let (entity, family) = (entity.clone(), family.clone());
+					for (family, weight) in &families {
+						// The core refuses a weight the family lacks, so both change together.
+						let (entity, name, weight) = (entity.clone(), family.clone(), *weight);
 						menu = menu.item(PopupMenuItem::new(family.clone()).on_click(move |_, window, cx| {
-							let args = json!({"style": {"font_family": family}});
+							let args = json!({"style": {"font_family": name, "font_weight": weight}});
 							entity.update(cx, |editor, cx| editor.layer_op("layer.set_text", args, window, cx));
 						}));
 					}
@@ -881,6 +894,13 @@ mod tests {
 			field_op(&Layer::default(), Field::Color, "#000000").map(|(op, _)| op),
 			Some("layer.set_shape")
 		);
+	}
+
+	#[test]
+	fn picks_a_weight_the_family_has() {
+		assert_eq!(nearest_weight(&[400], 700), 400);
+		assert_eq!(nearest_weight(&[400, 600, 800], 700), 600);
+		assert_eq!(nearest_weight(&[], 500), 500);
 	}
 
 	#[test]
