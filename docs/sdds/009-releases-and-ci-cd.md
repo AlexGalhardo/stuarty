@@ -2092,7 +2092,7 @@ What `docs/sdds/012-ui-architecture.md` section 3.1 says the editor reuses, plus
 | Path | Status |
 | --- | --- |
 | `web/resources/js/components/ui/` (shared primitives, Base UI and UI SDK) | kept (Biome-excluded) |
-| `web/resources/js/lib/cn.ts`, `web/resources/js/hooks/use-mobile.ts` | kept as is |
+| `web/resources/js/lib/cn.ts` | kept as is |
 | `web/resources/css/app.css` | kept (tokens extended, SDD-012 section 17) |
 | `web/resources/vite/vukem.js`, `web/resources/vite/vukem.d.ts` | kept as is |
 | `web/resources/resources.go` | kept as is |

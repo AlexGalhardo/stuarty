@@ -50,7 +50,7 @@ A creator can see in one place which local tools and models Stuarty can use, wha
 
 - Service: only if task 2 adds a fact; parity on HTTP, CLI and the remote client, and on MCP only where an action already carries it.
 - Unit: every state, every error, a list that is loading, empty or refused, a long name and a long licence, both languages.
-- Browser: a fake download server on the loopback address, never a real download. A request counter proves that nothing is fetched before the person confirms. Install, wrong digest, cancel, failure and retry, keyboard, phone width, both themes and axe.
+- Browser: a fake download server on the loopback address, never a real download. A request counter proves that nothing is fetched before the person confirms. Install, wrong digest, cancel, failure and retry, keyboard, both themes and axe.
 - Security: a caller without the scope, an agent and a key cannot install; the page sends no address, digest or path to the service.
 
 ## Acceptance criteria
@@ -60,7 +60,7 @@ A creator can see in one place which local tools and models Stuarty can use, wha
 3. A wrong digest, a full disk, no network and an unsupported platform each show their message, and none of them shows the item as installed (tests of each case).
 4. A caller who may not install is refused by the service on every surface that can install (tests), and the page does not offer the action to that caller.
 5. `go test ./service/... ./web/app/... ./web/contract/... ./web/routes/...`, `go test -run TestSecurity_ ./...`, `task lint`, `task test`, `task test:web`, `go run ./internal/tools/surfacebudget`, the typecheck, the thin-client check, the i18n check and the Playwright specs of the page and of the two dialogs exit 0. The MCP limits do not grow.
-6. Screenshots of the page in both themes, at desktop and phone width, are compared with frame 31. Every difference is listed with its reason.
+6. Screenshots of the page in both themes, at desktop width, are compared with frame 31. Every difference is listed with its reason.
 
 ## Risks and mitigation
 

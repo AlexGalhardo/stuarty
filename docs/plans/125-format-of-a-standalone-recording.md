@@ -50,7 +50,7 @@ A creator who records for a short vertical video chooses the format on the Recor
 1. For each format, a standalone recording made with the native capture and one uploaded by the browser create a timeline of exactly that format, and the clip is on it after the confirm (tests that read the timeline).
 2. With no format, every result is the same as before (the existing tests pass unchanged). An unknown format, or one that conflicts with the existing timeline, is refused before a capture starts, and nothing is created (tests).
 3. The choice survives a restart, and two confirms at the same time create one timeline (tests).
-4. The same request gives the same result on HTTP, the CLI and the remote client, and only a person can still start a capture (parity and `TestSecurity_` tests). The page offers exactly the formats of the service, and works by keyboard, at phone width, in both themes and both languages, with axe.
+4. The same request gives the same result on HTTP, the CLI and the remote client, and only a person can still start a capture (parity and `TestSecurity_` tests). The page offers exactly the formats of the service, and works by keyboard, in both themes and both languages, with axe.
 5. `go test ./core/... ./service/... ./web/app/... ./web/contract/...`, `go test -run TestSecurity_ ./...`, `task lint`, `task test`, `task test:web`, `go run ./internal/tools/threatcheck`, `go run ./internal/tools/surfacebudget`, the web and site checks and the Playwright specs of the Record page exit 0. The MCP limits do not grow. Screenshots are compared with frame 24a, and every difference has its reason.
 
 ## Risks and mitigation

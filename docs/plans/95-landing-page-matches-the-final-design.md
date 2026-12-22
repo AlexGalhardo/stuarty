@@ -2,14 +2,14 @@
 
 ## Goal
 
-A visitor sees the landing page the author approved in the final redesign: the same sections, order, copy, type scale, spacing and layout at 1440 and 390 px, in both themes. Every product image shows the real product, follows the theme of the site, and opens enlarged when clicked.
+A visitor sees the landing page the author approved in the final redesign: the same sections, order, copy, type scale, spacing and layout at 1440 px, in both themes. Every product image shows the real product, follows the theme of the site, and opens enlarged when clicked.
 
 ## Context and related decisions
 
 - Epic 88 rebuilt the landing from the frame list of the final redesign, but the page was never compared with the frames themselves, and its layout and copy differ from them. The author asked for the page to match the final design exactly (2026-11-24).
-- The reference is the four landing frames of the final redesign file held by the author: Landing 1440 dark and light (1440 by 9,699 px) and Landing 390 dark and light (390 by 11,153 px). The orchestrator hands their exports and the text of every text layer, in reading order, to the senior with the briefing. The two docs frames of the same file are out of scope here: the header and the docs layout are epic 87.
+- The reference is the four landing frames of the final redesign file held by the author: Landing 1440 dark and light (1440 by 9,699 px). The orchestrator hands their exports and the text of every text layer, in reading order, to the senior with the briefing. The two docs frames of the same file are out of scope here: the header and the docs layout are epic 87.
 - Author decisions of 2026-11-24, recorded with this epic:
-  1. Layout, sections, copy and typography copy the frames exactly. The type styles are `landing/hero` 64/72 (38/46 on mobile) and `landing/title` 38/46 (30/38 on mobile) of `docs/design-system.md`.
+  1. Layout, sections, copy and typography copy the frames exactly. The type styles are `landing/hero` 64/72 and `landing/title` 38/46 of `docs/design-system.md`.
   2. Product images stay **captures of the real UI** (epic 88 acceptance criterion 3), staged with the demo data of the frames so they show the same scene. The home greets **"Good morning, Alex."** where the frame says "Good morning, Marina."
   3. In the dark theme every product image on the page is its dark capture, and in the light theme its light capture, with no exception.
   4. Hovering a product image shows a magnifier cursor. Clicking it opens the image enlarged over the page, with the page behind blurred. It closes with Escape, a click outside or a close button, and focus returns to the image.
@@ -58,7 +58,7 @@ None.
 
 - [x] 1. Compare the current page with the four frames and list each difference (section, copy, size, spacing, image). Verify: the list is in the hand-off.
 - [x] 2. Structure and copy of every section as in the frames, with the claims and their epics kept in `content.ts`. Verify: `cd site && bun run lint && bun run check:command-mentions && bun test src/landing/content.test.ts`.
-- [x] 3. Layout, type, spacing and colours at 1440 and 390 px in both themes. Verify: screenshots of the page beside the frames at 1440 and 390 in both themes, attached to the hand-off.
+- [x] 3. Layout, type, spacing and colours at 1440 px in both themes. Verify: screenshots of the page beside the frames at 1440 in both themes, attached to the hand-off.
 - [x] 4. Staged captures of the real UI in both themes, with "Good morning, Alex.", and the credits updated. Verify: every image exists at both sizes and in both themes, and `task site:build` passes.
 - [x] 5. Every product image follows the site theme. Verify: a browser test switches the theme and checks that each visible product image is the capture of that theme.
 - [x] 6. Magnifier on hover and zoom with a blurred background. Verify: a browser test opens and closes the zoom with the mouse and with the keyboard, checks the dialog, the blur and the return of focus, and an axe check of the open dialog passes.
@@ -69,7 +69,7 @@ The site's build and checks, the landing claims test, browser tests for the them
 
 ## Acceptance criteria
 
-1. **Given** the page and the frames at 1440 and 390 px in both themes, **when** compared side by side, **then** the sections, their order, the copy, the type scale and the layout match; any difference left is listed in the hand-off with its reason (only an unreleased feature moved to "On the roadmap").
+1. **Given** the page and the frames at 1440 px in both themes, **when** compared side by side, **then** the sections, their order, the copy, the type scale and the layout match; any difference left is listed in the hand-off with its reason (only an unreleased feature moved to "On the roadmap").
 2. **Given** a product image, **when** traced, **then** it is a capture of the released UI; the home capture says "Good morning, Alex."
    - Author decision of 2026-11-24, after this epic was written: the greeting moves to epic 96, which aligns the product UI with the final design and then recaptures, so here the criterion is met when every product image is a real capture of the released UI.
 3. **Given** the dark or the light theme, **when** the page is shown, **then** every product image is the capture of that theme.

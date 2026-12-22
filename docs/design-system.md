@@ -459,7 +459,7 @@ Web, editor (from SDD-012 §6.3):
 
 Height below 600 px is allowed: regions get smaller and panels scroll.
 
-Web, Inertia pages (projects, settings, login, error): responsive from 360 px wide. Below 768 px (`MOBILE_BREAKPOINT` of `hooks/use-mobile.ts`) the sidebar becomes a sheet; content is one column. The project grid uses `repeat(auto-fill, minmax(240px, 1fr))`.
+Web, Inertia pages (projects, settings, login, error): for desktop windows. The project grid uses `repeat(auto-fill, minmax(240px, 1fr))`.
 
 Desktop window (ADR-0023):
 
@@ -626,7 +626,7 @@ States of an item: rest `--muted-foreground` text; hover `--muted` fill and `--f
 
 The bottom block, under a rule, holds in this order: a link to Settings, Sign out, the account name (the email in network mode, "Local" in local mode), the language select, the theme toggle and the collapse button. Their contrast pairs are `muted-foreground` on `background` and on `muted`, and `foreground` on `background`, all in section 2.6 and `check:contrast`.
 
-**Decision of this document.** The dashboard has its own small sidebar instead of the shadcn `Sidebar` of section 4.2: the kept component stores its state in a cookie and carries a mobile sheet the dashboard does not need. The row of section 4.2 is amended: the shadcn `Sidebar` stays unused until a page needs it.
+**Decision of this document.** The dashboard has its own small sidebar instead of the shadcn `Sidebar` of section 4.2: the kept component stores its state in a cookie the dashboard does not need. The row of section 4.2 is amended: the shadcn `Sidebar` stays unused until a page needs it.
 
 ## 4. Components
 
@@ -652,15 +652,15 @@ The files in `components/ui/` (SDD-012 §3.1). Dialogs, popovers, tooltips, tabs
 
 | Component | Variants and sizes used | States and keyboard | Product rules |
 | --- | --- | --- | --- |
-| `Button` | variants `default` (the accent: primary, one per view), `secondary` (raised surface and a border), `outline` (strong border), `ghost` (toolbars, icon buttons), `destructive` (a solid `--color-danger`, with `--color-text-on-danger`), `link` (inline), `brand` (section 11.6). Sizes `default` 32 px, `sm` 28 px, `xs` 24 px, `lg` 40 px, `icon` 32 px, `icon-sm` 28 px, `icon-xs` 24 px, `icon-lg` 40 px. On the dashboard the compact sizes (`sm`, `xs`, `icon-sm`, `icon-xs`) are 32 px, and at phone width (below 768 px) every size is 44 px | all of 4.1; `Enter` and `Space` activate; icon-only buttons have `aria-label` from `t()` and a `Tooltip` with the shortcut | one `default` per view; `destructive` only after a confirmation when the action cannot be undone |
+| `Button` | variants `default` (the accent: primary, one per view), `secondary` (raised surface and a border), `outline` (strong border), `ghost` (toolbars, icon buttons), `destructive` (a solid `--color-danger`, with `--color-text-on-danger`), `link` (inline), `brand` (section 11.6). Sizes `default` 32 px, `sm` 28 px, `xs` 24 px, `lg` 40 px, `icon` 32 px, `icon-sm` 28 px, `icon-xs` 24 px, `icon-lg` 40 px. On the dashboard the compact sizes (`sm`, `xs`, `icon-sm`, `icon-xs`) are 32 px | all of 4.1; `Enter` and `Space` activate; icon-only buttons have `aria-label` from `t()` and a `Tooltip` with the shortcut | one `default` per view; `destructive` only after a confirmation when the action cannot be undone |
 | `Badge` | `default` (accent), `secondary` (raised surface, border), `destructive` (`danger-soft` and `danger-text`), `outline`, `ghost`, `link`; a state with an icon and a word is a `StatusBadge` (section 4.4) | not focusable unless it is a link | always text, optionally an icon; never colour alone |
 | `Card` | default | | project cards on `/projects`, settings groups; not used inside the editor (panels are flat) |
-| `Input` | default (`--color-surface-sunken` fill, `--color-border-strong` boundary, 32 px; 44 px at phone width); `font-mono` for paths | 4.1; error state through `aria-invalid` | always with a `Label` or an `aria-label`; placeholder is an example, never the label |
+| `Input` | default (`--color-surface-sunken` fill, `--color-border-strong` boundary, 32 px); `font-mono` for paths | 4.1; error state through `aria-invalid` | always with a `Label` or an `aria-label`; placeholder is an example, never the label |
 | `Textarea` | default | 4.1 | caption and text content; `Ctrl+Enter` commits (SDD-012 §12.3) |
 | `Label` | default | | `text-xs font-medium text-text-muted` in the inspector, `text-sm` on pages |
 | `Select` | default trigger `h-8`; `sm` in toolbars | UI SDK: `Space` and `Enter` open, arrows move, typing selects, `Esc` closes | used for enums (preset, fit, font family, track); options rendered with `UntrustedText` when they show user content |
 | `Separator` | horizontal and vertical | decorative (`role="none"`) unless it separates toolbar groups (`role="separator"`) | |
-| `Sheet` | `left` (library drawer), `right` (inspector drawer) | focus trap, `Esc` closes, focus returns to the opener | only at 1024 to 1279 px (section 3.2) and in the mobile Inertia sidebar |
+| `Sheet` | `left` (library drawer), `right` (inspector drawer) | focus trap, `Esc` closes, focus returns to the opener | only at 1024 to 1279 px (section 3.2) |
 | `Sidebar` | `collapsible="icon"`, 16 rem / 3 rem | `Ctrl+B` toggles (kept) | kept in `components/ui/` but unused; the dashboard sidebar of section 3.5 is its own component |
 | `Skeleton` | default | `aria-hidden`; the region has `aria-busy` | first load of the project list and of the document; never longer than the request; static, no pulse and no shimmer (`LoadingState`, section 4.4) |
 | `Tabs` | default | Base UI: arrows move, `Home` and `End`, automatic activation | the vertical tab rail of the library and the tab strip of the inspector (section 3.4, SDD-012 §6.4); inside one inspector tab the sections stack and scroll, with no further level of tabs |
@@ -860,7 +860,7 @@ Data-free components under `web/resources/js/components/`, built on the tokens o
 
 | Component | Anatomy | Accessible name and states |
 | --- | --- | --- |
-| `PageHeader` | the one `h1` (30/38), a sentence, the page actions on the right. The one primary action of the page is `PageHeaderAction`: a `Button` of size `lg`, 40 px high (44 px on a phone), with an icon when it has one | named by its `h1`; wraps below 768 px |
+| `PageHeader` | the one `h1` (30/38), a sentence, the page actions on the right. The one primary action of the page is `PageHeaderAction`: a `Button` of size `lg`, 40 px high, with an icon when it has one | named by its `h1`; wraps below 768 px |
 | `SectionTitle` | `h2` (24/32) or `h3` (18/26) by `level`, a sentence, actions | the level keeps the outline of the page right |
 | `EmptyState` | an icon in an accent-soft disc, a title, one sentence, optional `steps` (up to three numbered first steps, `{ title, description? }`), the actions as children | a region named by its title (`aria-labelledby`); the icon is `aria-hidden`; a dashed strong border |
 | `GuideStrip` | a title and the steps (`NumberedStep`) as an ordered list, three columns from `sm` | a region named by its title (`aria-label`) |
@@ -1035,7 +1035,7 @@ In Windows high-contrast mode (`forced-colors: active`) the system replaces colo
 
 ### 7.8 Target sizes
 
-At least 24 by 24 CSS px for every target (WCAG 2.5.8); the design minimum is 32 px on desktop and 44 px at phone width (below 768 px), met by the shared controls (the compact sizes grow on the dashboard through the `dashboard` variant, section 2.14). Timeline handles: 8 px visual, 24 px hit area; preview handles: 8 px visual, 24 px hit area. Adjacent small targets keep at least 24 px between centres.
+At least 24 by 24 CSS px for every target (WCAG 2.5.8); the design minimum is 32 px on desktop, met by the shared controls (the compact sizes grow on the dashboard through the `dashboard` variant, section 2.14). Timeline handles: 8 px visual, 24 px hit area; preview handles: 8 px visual, 24 px hit area. Adjacent small targets keep at least 24 px between centres.
 
 ### 7.9 Accessibility of each component
 
@@ -1130,7 +1130,7 @@ Copy into the pull request description and tick each line that applies.
 - [ ] Both themes checked; `bun run check:contrast` passes; new text and background pairs are added to the script and to section 2.6.
 - [ ] Every interactive element shows the focus outline and works with the keyboard alone; the composite widget pattern (one tab stop, arrows inside) is used where section 4 says so.
 - [ ] Every icon-only control has an `aria-label` from `t()` and a tooltip with its shortcut.
-- [ ] Targets are at least 32 px on desktop and 44 px at phone width (24 by 24 CSS px at the very least).
+- [ ] Targets are at least 32 px (24 by 24 CSS px at the very least).
 - [ ] Text is at least 14 px on the dashboard and 12 px in the editors; the focus ring is the global `--color-focus` outline, with no halo of the component.
 - [ ] Nothing is conveyed by colour alone.
 - [ ] Durations from the motion tokens, never a literal time; no `transition`, `animation` or `@keyframes` in an editor component besides `.ed-motion` and `.ed-highlight` (D-013); no spinner; reduced motion respected.

@@ -69,7 +69,6 @@ A tool that handles people's footage, holds the keys to their social accounts an
 | A hosted service, a public demo instance, an official OAuth client run by the project | Stuarty is self-hosted (author decisions D-003, D-015, D-051) |
 | Telemetry, crash reporting services | Author decision D-016 |
 | Bundling a GPL FFmpeg or x264 | Author decision D-006 |
-| Mobile applications | Not requested |
 | Package manager distribution (Homebrew, winget, apt) | Later |
 | Versioned documentation snapshots | Later |
 | Paid code signing | Author decision D-033, until the author decides otherwise |

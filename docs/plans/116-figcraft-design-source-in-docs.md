@@ -32,7 +32,7 @@ The canonical FigCraft design source (`stuarty-redesign-final-trilha.figcraft`),
 ## Technical design
 
 1. **Canonical versioned layout (`docs/design/final/`)**:
-   - `docs/design/final/stuarty-redesign-final-trilha.figcraft` — the single editable FigCraft source of truth containing `01 Design System`, all desktop/mobile product screens (including frames 24a–24f for Screen Recording), states, and landing frames.
+   - `docs/design/final/stuarty-redesign-final-trilha.figcraft` — the single editable FigCraft source of truth containing `01 Design System`, all desktop product screens (including frames 24a–24f for Screen Recording), states, and landing frames.
    - `docs/design/final/tokens-tailwind-final.css` — the canonical Tailwind CSS v4 design tokens matching `web/resources/css/app.css`.
    - `docs/design/final/README.md` — concise English guide listing the FigCraft pages, frame inventory, token parity check against `web/resources/css/app.css`, and the workflow for adding/updating frames in future UI epics.
 2. **Documentation linkage**:
