@@ -31,33 +31,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      # rustup installs the toolchain and components of rust-toolchain.toml on the first cargo call.
       - name: Check renderer crate
         working-directory: renderer
         run: |
           cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo test
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
       - name: Check capture crate (Windows)
         if: runner.os == 'Windows'
         working-directory: capture
         run: |
           cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo test
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
       - name: Check aihelper crate
         working-directory: aihelper
         run: |
           cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo test
-      - name: Check GPUI Kit desktop app (when present)
-        shell: bash
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      # The window, text and keyboard libraries GPUI links against on Linux.
+      - name: Install GPUI system libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
-          if [ -f desktop/gpui/Cargo.toml ]; then
-            (cd desktop/gpui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
-          else
-            echo "desktop/gpui crate not bootstrapped yet (designs in design/)"
-          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig-dev libwayland-dev libx11-xcb-dev \
+            libxkbcommon-x11-dev libzstd-dev
+      - name: Check GPUI Kit desktop app
+        working-directory: desktop/gpui
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
