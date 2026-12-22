@@ -98,7 +98,9 @@ Só em builds de debug: `STUARTY_DESKTOP_LOGIN=usuario:senha` (workspace descart
   - [ ] Sound Editor (Waveforms + FX Rack + EQ 6 bandas + Loudness)
   - [ ] Screen & Studio Recorder + Teleprompter nativo
   - [ ] Agent Studio (Skills, Prompts, Memory), Approvals, Publishing Calendar, Connections/Webhooks, Activity History, Settings
-- [ ] Atualizar `AGENTS.md` (mapa e comandos do `desktop/app/`)
+- [x] Atualizar `AGENTS.md` (mapa e comandos do `desktop/app/`)
+- [x] Abrir só a janela do app, sem terminal, em qualquer build
+- [ ] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [ ] Revisar o diff Rust com `rust-review`, fazer push e conferir o CI
 
 ---
