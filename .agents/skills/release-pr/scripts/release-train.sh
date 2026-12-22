@@ -124,15 +124,7 @@ stamp_version() {
 
 pr_body() { # $1 version, $2 file to write
 	local v=$1
-	{
-		echo "Release **v$v**: $(count) commits, linear (no merge commit), rebase-merged by the release train (ADR-0048)."
-		echo
-		echo "Approved work is added here as it is finished; the release is cut, rebase-merged and the next release pull request opened when it holds about 90 commits."
-		echo
-		# awk stops at the next section; reading from a process substitution keeps the early exit from
-		# killing git show with SIGPIPE, which pipefail and set -e turned into a silent stop of the cut.
-		awk -v v="$v" 'index($0, "## [" v "]") == 1 { on = 1; print; next } on && /^## \[/ { exit } on' <(git show HEAD:CHANGELOG.md)
-	} >"$2"
+	bash scripts/release-pr-body.sh "v$v" --branch "$(branch)" --stdout >"$2"
 }
 
 cut_release() {
@@ -190,15 +182,22 @@ publish_notes() {
 	gh workflow run site.yml --ref main || echo "release-train: the site workflow was not dispatched" >&2
 }
 
-# Opens the pull request of the release branch when it has commits and none is open.
+# Opens the pull request of the release branch when it has commits and none is open,
+# and always synchronizes its description (overview) with the release changelog.
 ensure_pr() {
-	local b v body
+	local b v pr body
 	b=$(branch)
 	v=$(version_of "$b")
-	[ "$(count)" -gt 0 ] && [ -z "$(pr_of "$b")" ] || return 0
+	[ "$(count)" -gt 0 ] || return 0
+	pr=$(pr_of "$b")
 	body=$(mktemp)
 	pr_body "$v" "$body"
-	echo "opened $(gh pr create --base main --head "$b" --title "chore(release): v$v" --body-file "$body")"
+	if [ -z "$pr" ]; then
+		echo "opened $(gh pr create --base main --head "$b" --title "chore(release): v$v" --body-file "$body")"
+	else
+		gh pr edit "$pr" --body-file "$body" >/dev/null ||
+			echo "release-train: the body of #$pr was not updated" >&2
+	fi
 	rm -f "$body"
 }
 

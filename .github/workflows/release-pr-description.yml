@@ -1,0 +1,45 @@
+name: Release PR description
+
+# Keeps the overview (description) of every open release pull request (release/vX.Y.Z*)
+# synchronized with the exact GitHub Release changelog format (Keep a Changelog 1.1.0,
+# generated from CHANGELOG.md or Conventional Commits via scripts/release-pr-body.sh).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync-description:
+    name: Sync release PR changelog
+    if: >-
+      startsWith(github.head_ref, 'release/v') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Update release PR overview with changelog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          ver="$(printf '%s\n' "$HEAD_REF" | sed -n 's#^release/\(v[0-9]*\.[0-9]*\.[0-9]*\).*#\1#p')"
+          if [ -z "$ver" ]; then
+            echo "release-pr-description: head ref '$HEAD_REF' does not match release/vX.Y.Z*; skipping"
+            exit 0
+          fi
+          bash scripts/release-pr-body.sh "$ver" --branch "$HEAD_REF" --pr "$PR_NUMBER"
