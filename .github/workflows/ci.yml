@@ -249,7 +249,15 @@ jobs:
               go test -count=1 -timeout=17m $cover_flags -run "^(${names})"'$' ./engine/export/
               exit
               ;;
-            engine) pkgs="$(go list ./engine/... | grep -vE '/engine/export$')" ;;
+            engine)
+              # Like export-*, engine DSP/FFmpeg/ingest tests run without -race (the race scope of the
+              # project is core, service and web/app, task test:race); -covermode=atomic keeps the profile
+              # mergeable with the race shards while keeping engine/audio inside the 17m budget on Linux.
+              pkgs="$(go list ./engine/... | grep -vE '/engine/export$')"
+              # shellcheck disable=SC2086
+              go test -count=1 -timeout=17m $cover_flags $pkgs
+              exit
+              ;;
             service-* | contract-* | web-http-* | web-owner-* | core-cmd-*)
               # The five packages that dominate `rest`, `web-app` and `core-service`: every test builds a store with
               # every migration, web/contract starts real servers, web/app/http took 801 s on ubuntu-latest
