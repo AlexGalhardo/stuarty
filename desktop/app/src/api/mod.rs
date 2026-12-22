@@ -67,7 +67,8 @@ impl Client {
 
 	/// The raw bytes of a route: a rendered frame, a thumbnail, a waveform, a file.
 	pub fn get_bytes(&self, path: &str) -> Result<Vec<u8>, ApiError> {
-		Ok(self.exchange("GET", &format!("{BASE}{path}"), None, None)?.body)
+		// Asked for JSON, a picture route answers with its description instead (SDD-003 section 6.5).
+		Ok(self.send("*/*", "GET", &format!("{BASE}{path}"), None, None)?.body)
 	}
 
 	pub fn post<T: DeserializeOwned>(&self, path: &str, body: &impl Serialize) -> Result<T, ApiError> {
@@ -121,9 +122,20 @@ impl Client {
 		body: Option<&[u8]>,
 		bearer: Option<&str>,
 	) -> Result<http::Response, ApiError> {
+		self.send("application/json", method, target, body, bearer)
+	}
+
+	fn send(
+		&self,
+		accept: &str,
+		method: &str,
+		target: &str,
+		body: Option<&[u8]>,
+		bearer: Option<&str>,
+	) -> Result<http::Response, ApiError> {
 		let origin = self.origin();
 		let cookie = self.cookie();
-		let mut headers = vec![("Accept", "application/json"), ("Origin", origin.as_str())];
+		let mut headers = vec![("Accept", accept), ("Origin", origin.as_str())];
 
 		if body.is_some() {
 			headers.push(("Content-Type", "application/json"));
