@@ -129,7 +129,12 @@ impl PublishingScreen {
 			window,
 			cx,
 			move |client| model::fetch(client, from, until, &zone),
-			|screen, result, window, cx| {
+			move |screen, result, window, cx| {
+				// The person may have moved to another month meanwhile.
+				if screen.range() != (from, until) {
+					return;
+				}
+
 				screen.data = Load::from(result);
 				screen.fill_note(window, cx);
 			},

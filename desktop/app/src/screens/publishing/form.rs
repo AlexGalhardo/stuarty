@@ -17,7 +17,7 @@ use super::model::{Data, Destination, Publication, has_gone_out};
 use super::{PublishingScreen, Side};
 use crate::api::{ApiError, encode};
 use crate::load::{self, Load};
-use crate::screens::approvals::common::{body, money, set_body, set_text, text};
+use crate::screens::approvals::common::{body, done, failed, money, set_body, set_text, text};
 use crate::screens::history::clock::Day;
 use crate::theme::palette;
 use crate::ui::{card, field, loading, muted};
@@ -75,6 +75,25 @@ impl Content {
 pub struct Choice {
 	pub visibility: String,
 	pub made_for_kids: Option<bool>,
+	/// The fields the target already has, which the form does not show and must not drop.
+	pub kept: serde_json::Map<String, Value>,
+}
+
+impl Choice {
+	/// Every field of the target, as an update replaces them all.
+	fn fields(&self) -> serde_json::Map<String, Value> {
+		let mut fields = self.kept.clone();
+
+		if !self.visibility.is_empty() {
+			fields.insert("visibility".to_owned(), self.visibility.clone().into());
+		}
+
+		if let Some(kids) = self.made_for_kids {
+			fields.insert("made_for_kids".to_owned(), kids.into());
+		}
+
+		fields
+	}
 }
 
 #[derive(Default)]
@@ -87,6 +106,8 @@ pub struct Form {
 	pub content: Option<Content>,
 	/// The chosen connections and what their network asks.
 	pub chosen: BTreeMap<String, Choice>,
+	/// The time the form opened with: left alone, each target keeps its own.
+	pub opened_at: Option<String>,
 	pub problem: Option<SharedString>,
 }
 
@@ -138,7 +159,10 @@ impl PublishingScreen {
 		set_text(&self.title, &publication.title, window, cx);
 		set_body(&self.caption, &publication.text, window, cx);
 
-		if let Some(at) = publication.targets.iter().find_map(|t| t.at()) {
+		let first_time = publication.targets.iter().find_map(|t| t.at());
+		let timed = first_time.is_some();
+
+		if let Some(at) = first_time {
 			let wall = self.clock.wall(at);
 			set_text(&self.when_date, &wall.day.iso(), window, cx);
 			set_text(&self.when_time, &wall.time(), window, cx);
@@ -150,8 +174,14 @@ impl PublishingScreen {
 			.filter(|t| t.state != "cancelled")
 			.map(|t| {
 				let choice = Choice {
-					visibility: t.fields.visibility.clone(),
-					made_for_kids: t.fields.made_for_kids,
+					visibility: t
+						.fields
+						.get("visibility")
+						.and_then(Value::as_str)
+						.unwrap_or_default()
+						.to_owned(),
+					made_for_kids: t.fields.get("made_for_kids").and_then(Value::as_bool),
+					kept: t.fields.clone(),
 				};
 
 				(t.connection_id.clone(), choice)
@@ -169,10 +199,12 @@ impl PublishingScreen {
 			}
 		};
 
+		let opened_at = timed.then(|| self.typed_time(cx)).flatten();
 		self.side = Side::Post(Box::new(Form {
 			existing: Some(publication),
 			content: Some(content),
 			chosen,
+			opened_at,
 			..Form::default()
 		}));
 		cx.notify();
@@ -262,7 +294,7 @@ impl PublishingScreen {
 				id.to_owned(),
 				Choice {
 					visibility: public.unwrap_or_default(),
-					made_for_kids: None,
+					..Choice::default()
 				},
 			);
 		}
@@ -296,17 +328,13 @@ impl PublishingScreen {
 		let mut targets = Vec::new();
 
 		for (connection, choice) in &form.chosen {
-			let mut fields = serde_json::Map::new();
+			let mut target = json!({"fields": choice.fields()});
+			let known = existing.iter().any(|(c, _, _)| c == connection);
 
-			if !choice.visibility.is_empty() {
-				fields.insert("visibility".to_owned(), choice.visibility.clone().into());
+			if !known || form.opened_at.as_ref() != Some(&at) {
+				target["at"] = at.clone().into();
+				target["zone"] = self.clock.zone.clone().into();
 			}
-
-			if let Some(kids) = choice.made_for_kids {
-				fields.insert("made_for_kids".to_owned(), kids.into());
-			}
-
-			let mut target = json!({"at": at, "zone": self.clock.zone, "fields": fields});
 
 			match existing.iter().find(|(c, _, _)| c == connection) {
 				// What went out is history; the server refuses to change it.
@@ -371,31 +399,38 @@ impl PublishingScreen {
 			self.selected = day;
 		}
 
-		let message = if ask {
-			"Saved. It waits for your approval."
-		} else {
-			"Saved as a draft."
-		};
+		self.busy = true;
+		cx.notify();
 
-		self.write(window, cx, message, move |client| {
-			let saved: Value = match &existing {
-				Some(id) => client.put(&format!("/publications/{}", encode(id)), &request)?,
-				None => client.post("/publications", &request)?,
-			};
+		load::call_in(
+			window,
+			cx,
+			move |client| match &existing {
+				Some(id) => client.put::<Value>(&format!("/publications/{}", encode(id)), &request),
+				None => client.post::<Value>("/publications", &request),
+			},
+			move |screen, result: Result<Value, ApiError>, window, cx| {
+				screen.busy = false;
 
-			if ask {
-				let id = saved["id"]
-					.as_str()
-					.ok_or_else(|| ApiError::Decode("the saved post has no id".to_owned()))?;
+				match result {
+					Ok(saved) => {
+						// The form closes as soon as the post exists: a refused schedule must not leave it open to be
+						// saved a second time.
+						screen.side = Side::Day;
 
-				return client.post(
-					&format!("/publications/{}/schedule", encode(id)),
-					&json!({"zone": zone}),
-				);
-			}
+						if let (true, Some(id)) = (ask, saved["id"].as_str()) {
+							screen.ask(id.to_owned(), "schedule", json!({"zone": zone}), window, cx);
+							return;
+						}
 
-			Ok(saved)
-		});
+						done(window, cx, "Saved as a draft.");
+					}
+					Err(error) => failed(window, cx, &error),
+				}
+
+				screen.reload(window, cx);
+			},
+		);
 	}
 
 	fn destination_rows(&self, data: &Data, form: &Form, cx: &mut Context<Self>) -> Div {
@@ -636,5 +671,26 @@ impl PublishingScreen {
 					),
 			)
 			.into_any_element()
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// The server replaces the fields of a target as a whole.
+	#[test]
+	fn an_edit_keeps_the_fields_the_form_does_not_show() {
+		let kept = json!({"ai_disclosure": true, "tags": ["light"], "visibility": "public"});
+		let choice = Choice {
+			visibility: "private".to_owned(),
+			made_for_kids: Some(false),
+			kept: kept.as_object().cloned().unwrap_or_default(),
+		};
+
+		assert_eq!(
+			Value::Object(choice.fields()),
+			json!({"ai_disclosure": true, "tags": ["light"], "visibility": "private", "made_for_kids": false})
+		);
 	}
 }

@@ -18,6 +18,19 @@ fn needs_quiet_yes(error: &ApiError) -> bool {
 	matches!(error, ApiError::Problem(problem) if problem.path == "confirm_quiet_day")
 }
 
+/// What asking to publish came to. A rule the person wrote may approve at once, and then nothing waits.
+fn asked_message(publication: &Value) -> &'static str {
+	let waits = publication["targets"]
+		.as_array()
+		.is_some_and(|targets| targets.iter().any(|target| target["state"] == "waiting_approval"));
+
+	if waits {
+		"It waits for your approval."
+	} else {
+		"Accepted. One of your rules approved it."
+	}
+}
+
 /// `HH:MM` of a 24 hour clock, padded.
 pub fn read_time(text: &str) -> Option<String> {
 	let (hour, minute) = text.trim().split_once(':')?;
@@ -53,7 +66,6 @@ impl PublishingScreen {
 			match result {
 				Ok(_) => {
 					screen.duplicating = None;
-					screen.side = super::Side::Day;
 					done(window, cx, message);
 				}
 				Err(error) => failed(window, cx, &error),
@@ -104,7 +116,7 @@ impl PublishingScreen {
 				screen.busy = false;
 
 				match result {
-					Ok(_) => done(window, cx, "It waits for your approval."),
+					Ok(asked) => done(window, cx, asked_message(&asked)),
 					Err(error) if needs_quiet_yes(&error) && body.get("confirm_quiet_day").is_none() => {
 						let mut again = body.clone();
 						again["confirm_quiet_day"] = true.into();
@@ -147,7 +159,7 @@ impl PublishingScreen {
 			failed(
 				window,
 				cx,
-				&ApiError::Decode("write the day as YYYY-MM-DD and the time as HH:MM".to_owned()),
+				&ApiError::Local("Write the day as YYYY-MM-DD and the time as HH:MM.".to_owned()),
 			);
 			return;
 		};
@@ -210,7 +222,8 @@ impl PublishingScreen {
 			cx,
 			move |client| {
 				let calendar = client.get_bytes(&query)?;
-				std::fs::write(&path, calendar)?;
+				std::fs::write(&path, calendar)
+					.map_err(|error| ApiError::Local(format!("Cannot write {}: {error}", path.display())))?;
 
 				Ok(path.display().to_string())
 			},
@@ -225,6 +238,20 @@ impl PublishingScreen {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_post_a_rule_approved_is_not_said_to_wait() {
+		let answer = |state: &str| json!({"targets": [{"state": "published"}, {"state": state}]});
+
+		assert_eq!(
+			asked_message(&answer("waiting_approval")),
+			"It waits for your approval."
+		);
+		assert_eq!(
+			asked_message(&answer("scheduled")),
+			"Accepted. One of your rules approved it."
+		);
+	}
 
 	#[test]
 	fn reads_a_time_of_day() {
