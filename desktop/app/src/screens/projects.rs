@@ -1,8 +1,5 @@
 //! Projects and templates (design 02).
 
-// Removed once every screen that reads these modules is in.
-#![allow(dead_code)]
-
 // Read by the other content screens, which live beside this one.
 pub(super) mod bundle;
 pub(super) mod card;
