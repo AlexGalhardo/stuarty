@@ -271,7 +271,10 @@ impl SkillsScreen {
 					)
 					.child(muted(note, cx).truncate()),
 			)
-			.child(badge(tone, verdict, cx))
+			// Only a skill is reviewed: a prompt would read as unread for ever.
+			.when(self.tab == Tab::Skills || !entry.error.is_empty(), |this| {
+				this.child(badge(tone, verdict, cx))
+			})
 			.on_click(cx.listener(move |screen, _, window, cx| screen.open(name.clone(), window, cx)))
 	}
 
