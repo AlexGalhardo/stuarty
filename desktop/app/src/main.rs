@@ -1,5 +1,5 @@
-// A release build opens no console window on Windows.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Every build is a window program on Windows: a debug build would otherwise bring a console window with it.
+#![windows_subsystem = "windows"]
 
 use std::process::ExitCode;
 
