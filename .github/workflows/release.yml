@@ -310,8 +310,8 @@ jobs:
   # The supply-chain audit of what was published (SDD-009 section 20 item 20): licences, notices in every
   # installer, archive size. It reads the release back from GitHub, so it also proves the uploaded files.
   audit:
-    needs: [goreleaser, image]
-    if: ${{ !cancelled() && needs.goreleaser.result == 'success' && needs.image.result != 'failure' }}
+    needs: [goreleaser]
+    if: ${{ !cancelled() && needs.goreleaser.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

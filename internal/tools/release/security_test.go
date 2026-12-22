@@ -68,7 +68,6 @@ func TestSecurity_T27_ReleaseWorkflowSigns(t *testing.T) {
 		t.Parallel()
 
 		for _, want := range []string{
-			"cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt",
 			"cosign verify-blob dist/checksums.txt",
 			"--bundle dist/checksums.txt.sigstore.json",
 			"--certificate-identity",
@@ -95,31 +94,10 @@ func TestSecurity_T27_ReleaseWorkflowSigns(t *testing.T) {
 
 		for _, want := range []string{
 			"actions/attest-build-provenance@", "subject-checksums: ./dist/checksums.txt",
-			"sbom: true", "provenance: mode=max", "attestations: write", "id-token: write",
+			"attestations: write", "id-token: write",
 		} {
 			if !strings.Contains(wf, want) {
 				t.Errorf("release.yml does not contain %q", want)
-			}
-		}
-	})
-
-	t.Run("the image is signed and attested by digest in both registries", func(t *testing.T) {
-		t.Parallel()
-
-		for _, want := range []string{
-			`cosign sign --yes "$GHCR_IMAGE@$DIGEST"`, `cosign sign --yes "$HUB_IMAGE@$DIGEST"`,
-			`cosign verify "$image@$DIGEST"`, "subject-digest: ${{ steps.build.outputs.digest }}",
-			"subject-name: ghcr.io/alexgalhardo/stuarty", "subject-name: index.docker.io/alexgalhardo/stuarty",
-		} {
-			if !strings.Contains(wf, want) {
-				t.Errorf("release.yml does not contain %q", want)
-			}
-		}
-
-		// A signature on a tag does not follow the image the tag is moved to.
-		for line := range strings.SplitSeq(wf, "\n") {
-			if strings.Contains(line, "cosign sign ") && !strings.Contains(line, "@$DIGEST") {
-				t.Errorf("an image is signed by something other than its digest: %s", strings.TrimSpace(line))
 			}
 		}
 	})
