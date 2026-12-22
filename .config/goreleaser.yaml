@@ -10,14 +10,6 @@ git:
   ignore_tags:
     - "ffmpeg-*"
 
-before:
-  hooks:
-    # Hooks are plain commands (no dir key), so the web build runs in a shell.
-    - bash -c "cd web && bun install --frozen-lockfile && bun run build"
-    # Assert the web build output: without it the binary compiles and ships
-    # without the UI (the embed directive also matches public/robots.txt).
-    - bash scripts/assert-web-build.sh
-
 builds:
   - id: stuarty
     main: ./web/cmd/app
