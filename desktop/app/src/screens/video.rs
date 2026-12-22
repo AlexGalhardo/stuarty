@@ -1,18 +1,38 @@
+//! The Video Editor (design 06): a picker without an id, the editor of one project's timeline with it.
+
+mod data;
+mod editor;
+mod export;
+mod inspector;
+mod model;
+mod panels;
+mod picker;
+mod player;
+pub(super) mod shared;
+mod timeline;
+
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window};
+use gpui_kit::{AnyView, Context, Window};
 
-use crate::ui::{page, page_header};
-
-pub struct VideoScreen;
+pub struct VideoScreen {
+	view: AnyView,
+}
 
 impl VideoScreen {
-	pub fn new(_id: Option<String>, _window: &mut Window, _cx: &mut Context<Self>) -> Self {
-		Self
+	pub fn new(id: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+		let view = match id {
+			Some(id) => cx.new(|cx| editor::Editor::new(id, window, cx)).into(),
+			None => cx
+				.new(|cx| shared::picker::Picker::new(&picker::SPEC, window, cx))
+				.into(),
+		};
+
+		Self { view }
 	}
 }
 
 impl Render for VideoScreen {
-	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		page("video").child(page_header("Video Editor", "Not built yet.", gpui_kit::div(), cx))
+	fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+		self.view.clone()
 	}
 }
