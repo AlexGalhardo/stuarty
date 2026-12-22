@@ -62,7 +62,7 @@ type accountLoginIn struct {
 }
 
 type accountRecoverIn struct {
-	BackupCode   string `json:"backup_code"    doc:"One of the backup codes, or the recovery key of an older account."`
+	BackupCode   string `json:"backup_code" doc:"One of the backup codes, or the recovery key of an older account."`
 	Password     string `json:"password"`
 	Confirmation string `json:"confirmation"`
 }

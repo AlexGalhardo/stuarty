@@ -192,7 +192,8 @@ func TestSecurity_T303_NoOtherRouteTakesAKey(t *testing.T) {
 		}
 	}
 
-	if checked < 60 {
+	// After retiring the legacy browser HTML page routes, 15 non-API routes remain (45 requests across 3 methods).
+	if checked < 40 {
 		t.Errorf("only %d requests were checked", checked)
 	}
 }

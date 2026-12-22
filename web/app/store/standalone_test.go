@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/project"
 	"github.com/AlexGalhardo/stuarty/service"
@@ -182,6 +183,7 @@ func TestStandaloneServiceLifecycle(t *testing.T) {
 	}
 
 	// Promote converts the standalone session into a full project.
+	futureDue := time.Now().UTC().AddDate(0, 1, 0).Format("2006-01-02")
 	promoted, err := svc.StandalonePromote(localCtx, service.StandalonePromoteRequest{
 		ProjectID:   created.ProjectID,
 		Name:        "Launch Video",
@@ -192,7 +194,7 @@ func TestStandaloneServiceLifecycle(t *testing.T) {
 			Achievable: "All footage is already edited in the standalone timeline.",
 			Relevant:   "Drives creator onboarding for the new release.",
 			TimeBound:  "Export and schedule within three days.",
-			Due:        "2026-12-20",
+			Due:        futureDue,
 		},
 	})
 	if err != nil {
@@ -223,7 +225,7 @@ func TestStandaloneServiceLifecycle(t *testing.T) {
 			Achievable: "All footage is already edited in the standalone timeline.",
 			Relevant:   "Drives creator onboarding for the new release.",
 			TimeBound:  "Export and schedule within three days.",
-			Due:        "2026-12-20",
+			Due:        futureDue,
 		},
 	}); err == nil {
 		t.Fatal("expected E_INVALID_STATE on second promote")
