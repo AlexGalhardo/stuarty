@@ -1,3 +1,5 @@
+pub mod clock;
+
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window};
 
