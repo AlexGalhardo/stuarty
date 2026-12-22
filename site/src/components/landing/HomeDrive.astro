@@ -16,7 +16,6 @@ const { idPrefix } = Astro.props;
 // What Claude Code prints before each kind of line: the shell prompt, its own prompt, a tool call and its result.
 const SYMBOLS: Record<string, string> = { cmd: "$", prompt: ">", tool: "●", out: "⎿", more: "" };
 const notice = homeDemo.notice;
-// The phone layout of the design shows the first five lines of the session.
 const PHONE_LINES = 5;
 ---
 
@@ -66,7 +65,7 @@ const PHONE_LINES = 5;
 					</div>
 					{tab.id === "agent" ? (
 						<div class="l-permission">
-							<h3 class="l-h3 l-desktop-only">{agents.permissionTitle}</h3>
+							<h3 class="l-h3">{agents.permissionTitle}</h3>
 							<div class="l-notice" role="group" aria-label={`${notice.agent}: ${notice.title}`}>
 								<div class="l-notice-head">
 									<span class="l-notice-agent" aria-hidden="true">
@@ -83,7 +82,7 @@ const PHONE_LINES = 5;
 								</div>
 								<p class="l-notice-title">{notice.title}</p>
 								<p class="l-notice-why">
-									<span class="l-desktop-only">{notice.why}</span><span class="l-mobile-only">{notice.whyMobile}</span>
+									{notice.why}
 								</p>
 								<dl class="l-notice-rows">
 									{notice.rows.map(([key, value]) => (

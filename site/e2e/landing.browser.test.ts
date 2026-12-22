@@ -76,7 +76,7 @@ async function shownCaptures(page: Page): Promise<{ shown: number; files: string
 
 describe("the product images follow the theme", () => {
 	// Fifteen images on a wide window (the hero, the twelve steps of the path, the trail of a video project and of a text
-	// project), and the same fifteen on a phone, where the hero shows the phone home.
+	// project), and the same fifteen in a narrow window.
 	for (const width of [1440, 390]) {
 		for (const theme of ["dark", "light"] as const) {
 			test(`${theme} at ${width} px: each shown image is its ${theme} capture`, async () => {
@@ -252,25 +252,6 @@ describe("the path of a project", () => {
 			await context.close();
 		}
 	});
-});
-
-describe("the copy of the phone layout", () => {
-	// The 390 px frames leave out the lead of the path and the title over the permission card, and shorten its reason.
-	const visibleText = (page: Page, selector: string): Promise<string[]> =>
-		page.locator(selector).evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => (e as HTMLElement).innerText.trim()));
-	for (const [width, lead, title, why] of [
-		[1440, true, true, "One item is added. You can undo it from the history."],
-		[390, false, false, "One item is added. You can undo it."],
-	] as const) {
-		test(`at ${width} px`, async () => {
-			const { context, page } = await open("dark", width);
-			const leads = await visibleText(page, "#path .l-head .l-lead");
-			expect(leads.includes("Stuarty always shows where you are and what comes next, so you can learn it by using it.")).toBe(lead);
-			expect((await visibleText(page, ".l-permission > h3")).includes("Every tool call asks first")).toBe(title);
-			expect(await visibleText(page, ".l-notice-why")).toEqual([why]);
-			await context.close();
-		});
-	}
 });
 
 // The changes the author asked for after the review of epic 95 (2026-11-24).

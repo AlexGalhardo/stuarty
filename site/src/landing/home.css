@@ -93,23 +93,6 @@ main[data-page="home"] p {
 	margin: 0;
 }
 
-/* Phone or desktop copy and picture: the design draws a shorter hero on a phone. */
-.l-mobile-only,
-.l-shot .shot-zoom.l-mobile-only {
-	display: none;
-}
-@media (max-width: 47.99rem) {
-	.l-desktop-only {
-		display: none !important;
-	}
-	span.l-mobile-only {
-		display: inline;
-	}
-	.l-shot .shot-zoom.l-mobile-only {
-		display: block;
-	}
-}
-
 /* Layout: the column of the navbar, so the edges of the content and of the header line up at every width (an author
    change after the review of epic 95). The landing header is the .site-container zoomed by landing.css: 1440 px wide at
    most with 30 px inside it from 640 px up, and 15 px inside it on a narrower phone. */
@@ -334,11 +317,6 @@ main[data-page="home"] p {
 .shot-zoom:focus-visible {
 	outline-offset: -3px;
 }
-.l-shot-hero .shot-zoom.l-mobile-only {
-	width: 300px;
-	margin-inline: auto;
-}
-
 /* The theme decides which capture shows; a hidden lazy image is not fetched. */
 .shot-zoom .shot-light {
 	display: none;
@@ -934,12 +912,6 @@ html:has(.zoom-dialog[open]) {
 		background: none;
 		box-shadow: none;
 		overflow: visible;
-	}
-	.l-shot-hero .shot-zoom.l-mobile-only {
-		overflow: hidden;
-		border: 1px solid var(--l-border-strong);
-		border-radius: 16px;
-		box-shadow: var(--l-shadow);
 	}
 	.l-steps {
 		gap: 24px;
