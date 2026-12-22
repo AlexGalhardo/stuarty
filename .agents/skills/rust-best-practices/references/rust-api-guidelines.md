@@ -1,6 +1,6 @@
 # Rust API Guidelines (digest)
 
-Source: https://rust-lang.github.io/api-guidelines/ (official rust-lang project).
+Source: <https://rust-lang.github.io/api-guidelines/> (official rust-lang project).
 Read this when designing or reviewing a public API or publishing a crate. All 54
 checklist items are covered, grouped as in the original.
 

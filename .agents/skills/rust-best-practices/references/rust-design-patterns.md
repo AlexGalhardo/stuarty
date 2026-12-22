@@ -1,6 +1,6 @@
 # Rust Design Patterns (digest)
 
-Source: https://rust-unofficial.github.io/patterns/ (community book, last updated
+Source: <https://rust-unofficial.github.io/patterns/> (community book, last updated
 September 2026). Idioms, design patterns, and anti-patterns with code. Read this when you
 need a concrete pattern (builder, RAII guard, newtype, visitor, `mem::take`) or want to
 check whether something is a known anti-pattern.

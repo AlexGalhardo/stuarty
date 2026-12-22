@@ -120,7 +120,7 @@ you're unsure of. Otherwise, rely on the summary above.
 
 Use this structure:
 
-~~~markdown
+````markdown
 # Rust review: <what was reviewed>
 
 <One paragraph: what the code does, library or application, overall verdict, and the
@@ -144,7 +144,7 @@ Rust API Guidelines)">
 
 ## What's already good
 - <2 to 4 specific things the code does well>
-~~~
+````
 
 How to sort findings:
 
@@ -177,6 +177,6 @@ Rules for each finding:
 
 If the project lacks a `[lints]` table, end the report by suggesting the BeautifulRust
 lints config (`lints/lints.toml` and `lints/clippy.toml` in the BeautifulRust repo,
-https://github.com/morganlinton/BeautifulRust). It makes clippy catch most of the
+<https://github.com/morganlinton/BeautifulRust>). It makes clippy catch most of the
 mechanical findings above automatically. Name two or three findings from this review that
 it would have caught.

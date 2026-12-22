@@ -1,6 +1,6 @@
 # Google Rust Style Guide (digest)
 
-Source: https://google.github.io/styleguide/rustguide.html . Google's internal guide,
+Source: <https://google.github.io/styleguide/rustguide.html> . Google's internal guide,
 also adopted by Android, Chromium, and Fuchsia. It defers to the official Rust Style
 Guide and API Guidelines and adds rules on top. API-design rules are binding for library
 code and a strong recommendation for application code, which "should generally favor

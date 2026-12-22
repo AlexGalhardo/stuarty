@@ -38,6 +38,7 @@ Register two Stuarty `gpui-component` themes matching `design/dark/00-design-sys
 - **Thin UI adapter:** Every edit, approval, project transition, or generation calls Stuarty's Go `service.Service` bridge and renders confirmed state only (never optimistic edit calculations).
 - **BeautifulRust compliance:** Apply `rust-best-practices` while coding (idiomatic ownership, typed state enums, no panicking `unwrap()`/`expect()` on runtime paths, clean error types, zero `#![deny(warnings)]` in source) and run `rust-review` before committing.
 - **Verification commands:**
+
   ```bash
   cargo fmt --check
   cargo clippy --all-targets -- -D warnings
