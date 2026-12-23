@@ -49,7 +49,7 @@ export STUARTY_E2E_HOME="${TEMP:-${TMPDIR:-/tmp}}/gate-e2e-$tag"
 export STUARTY_E2E_PORT=3471
 step sec go test -run TestSecurity_ ./... -count=1
 step web bash -c "cd web && bun run lint && bun run typecheck && bun run check:i18n && bun run check:thin-client && bun run test && bun run check:contrast && bun run check:hooks"
-step md bunx markdownlint-cli2@0.24.1 "**/*.md"
+step md bunx --bun markdownlint-cli2@0.24.1 "**/*.md"
 if command -v betterleaks >/dev/null; then
 	step leaks betterleaks git --log-opts="origin/main..HEAD"
 else

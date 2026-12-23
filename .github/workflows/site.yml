@@ -63,11 +63,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
-      # Node only for scripts/api-reference.test.ts, whose syntax check needs node --check (Bun has none).
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
+          bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       # Tests that import the site's own modules need its dependencies;
       # test:scripts stays dependency-free for the Last updated job.
@@ -113,7 +109,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - run: bun run test:scripts
       - run: bun run check:last-updated
 

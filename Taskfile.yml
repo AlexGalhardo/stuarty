@@ -58,7 +58,7 @@ tasks:
   lint:md:
     desc: Run markdownlint-cli2 at the pinned version
     cmds:
-      - bunx markdownlint-cli2@{{.MARKDOWNLINT_VERSION}} "**/*.md"
+      - bunx --bun markdownlint-cli2@{{.MARKDOWNLINT_VERSION}} "**/*.md"
 
   lint:site:
     desc: Lint the documentation site and check its build (skipped while site/ does not exist)

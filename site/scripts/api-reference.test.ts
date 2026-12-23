@@ -1,4 +1,3 @@
-// Runs under `node --test`, not `bun test`: the "valid modules" check needs `node --check`, which Bun has no equivalent of.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -51,16 +50,10 @@ function run(command: string, args: string[]): { status: number | null; found: b
 }
 
 test("the JavaScript samples are valid modules", () => {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "samples-"));
-	try {
-		for (const [i, request] of [post, get].entries()) {
-			const file = path.join(dir, `s${i}.mjs`);
-			fs.writeFileSync(file, samples(request)[2].code);
-			assert.equal(run(process.execPath, ["--check", file]).status, 0);
-		}
-	} finally {
-		fs.rmSync(dir, { recursive: true, force: true });
-	}
+	// The transpiler parses without running: the samples would send real requests.
+	const parser = new Bun.Transpiler({ loader: "js" });
+	assert.throws(() => parser.transformSync("const broken = ;"));
+	for (const request of [post, get]) assert.doesNotThrow(() => parser.transformSync(samples(request)[2].code));
 });
 
 test("the Python and Go samples parse when the tools are installed", (t) => {
@@ -70,8 +63,10 @@ test("the Python and Go samples parse when the tools are installed", (t) => {
 			const [, py, , go] = samples(request);
 			const pyFile = path.join(dir, `s${i}.py`);
 			fs.writeFileSync(pyFile, py.code);
-			const python = ["python3", "python"].map((c) => ({ c, r: run(c, ["-m", "py_compile", pyFile]) })).find((x) => x.r.found && x.r.status !== null);
-			if (python) assert.equal(python.r.status, 0, "python");
+			// Windows ships a `python3` that only opens the Store: take the first one that answers.
+			const command = ["python3", "python"].find((c) => run(c, ["--version"]).status === 0);
+			const python = command === undefined ? undefined : run(command, ["-m", "py_compile", pyFile]);
+			if (python) assert.equal(python.status, 0, "python");
 			else t.diagnostic("python is not installed");
 
 			const goFile = path.join(dir, `s${i}.go`);
