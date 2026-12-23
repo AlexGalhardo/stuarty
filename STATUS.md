@@ -17,6 +17,12 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - Editores: playback de vídeo a poucos quadros por segundo e sem som (o GPUI não tem áudio); o som abre no player do sistema. Sem pincel, borracha e AI retouch na imagem.
 - O login OAuth de redes e de IA não tem página de retorno no servidor (404); o app pede para colar o endereço do navegador.
 
+### Achado pelo RPA e não corrigido
+
+- A mensagem de captura indisponível do Record ainda fala em web e Docker.
+- Importar um PNG inválido responde `500` (`E_INGEST_FAILED`) em vez de erro 4xx.
+- Sem o helper de `capture/`, a gravação de tela não é testada.
+
 ### A confirmar pelo autor
 
 - Licenças novas trazidas pelo `gpui-kit` (`MPL-2.0`, `Unicode-3.0`, `CC0-1.0`, `BSL-1.0`, e `NCSA` de dev-dependency no lockfile), liberadas em `desktop/app/deny.toml` e alinhadas no job `Dependency review` do CI.
@@ -74,7 +80,9 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - [x] Abrir só a janela do app, sem terminal, em qualquer build
 - [x] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
-- [ ] RPA de QA end-to-end em `rpa/` (Windows, rodado só pelo autor), com pelo menos um teste completo por tela
+- [ ] RPA de QA end-to-end em `rpa/` (Windows, rodado só pelo autor): 24 cenários escritos, cobrindo todas as telas. Em segundo plano, 23 passaram em uma suíte completa e o que falhou (Record) passou depois de corrigido. Com mouse real, a rodada parou no 18º: 15 passaram, Agent Studio, Memory e Agent Chat falharam, 6 não rodaram. A janela do robô, o mini-HUD e o `rpa/run.ps1` nunca foram executados
+- [x] Nomes acessíveis em todos os elementos clicáveis do app (o robô e leitores de tela os encontram)
+- [x] Corrigidos os bugs achados pelo RPA: barra do editor de som com botões duplicados (o debug fechava) e teleprompter do Record que nunca carregava o roteiro
 - [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
 - [x] PR #211 mesclada na `main` (2026-12-23), com `export-1 (ubuntu)` intermitente e os jobs macOS sem runner
 
