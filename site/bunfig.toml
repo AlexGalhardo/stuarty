@@ -1,0 +1,3 @@
+# A script with a Node shebang runs on Bun too: Node is only a fallback where Bun has no support.
+[run]
+bun = true
