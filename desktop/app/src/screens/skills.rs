@@ -25,6 +25,7 @@ use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
 use crate::theme::{MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{badge, empty, failure, loading, muted};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -303,6 +304,7 @@ impl SkillsScreen {
 
 		h_flex()
 			.id(SharedString::from(format!("entry-{}", entry.name)))
+			.named(entry.name.clone())
 			.cursor_pointer()
 			.flex_shrink_0()
 			.gap_2()

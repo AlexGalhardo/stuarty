@@ -12,6 +12,7 @@ use super::editor::Editor;
 use super::model::Row;
 use crate::screens::video::shared::widgets::{divider, panel};
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, muted, overline, section_title};
 
 const WIDTH: f32 = 236.;
@@ -89,6 +90,7 @@ impl Editor {
 
 		h_flex()
 			.id(("layer", index))
+			.named(format!("Layer {}", layer.title()))
 			.flex_shrink_0()
 			.cursor_pointer()
 			.ml(px(row.depth as f32 * 12.))

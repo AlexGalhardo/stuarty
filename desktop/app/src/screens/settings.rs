@@ -18,6 +18,7 @@ use super::approvals::common::{column, input};
 use super::history::clock::Clock;
 use crate::state;
 use crate::theme::{self, MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, muted, row};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,6 +130,7 @@ impl SettingsScreen {
 
 				h_flex()
 					.id(SharedString::from(format!("section-{title}")))
+					.named(title)
 					.cursor_pointer()
 					.h(px(34.))
 					.px_3()
@@ -158,6 +160,7 @@ impl SettingsScreen {
 
 				v_flex()
 					.id(id)
+					.named(title)
 					.cursor_pointer()
 					.flex_1()
 					.p_3()

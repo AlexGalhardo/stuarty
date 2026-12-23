@@ -150,6 +150,7 @@ impl WebhooksScreen {
 			.child(
 				h_flex().justify_between().child(muted("Receives events", cx)).child(
 					Switch::new("webhook-enabled")
+						.accessibility_label("Webhook enabled")
 						.checked(self.enabled)
 						.on_click(cx.listener(|screen, checked: &bool, _, cx| {
 							screen.enabled = *checked;

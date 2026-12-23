@@ -18,6 +18,7 @@ use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, empty, failure, icon_tile, loading, mono, muted, page, row, section_title, trail};
 
 pub struct HomeScreen {
@@ -184,6 +185,7 @@ impl HomeScreen {
 
 		card(cx)
 			.id(SharedString::from(title))
+			.named(title)
 			.flex_row()
 			.items_center()
 			.cursor_pointer()
@@ -314,6 +316,7 @@ impl HomeScreen {
 
 				row(cx)
 					.id(SharedString::from(format!("approval-{}", request.id)))
+					.named(summary.clone())
 					.cursor_pointer()
 					.justify_between()
 					.child(Icon::new(IconName::Sparkle).size_4().text_color(p.warning))
@@ -393,6 +396,7 @@ impl HomeScreen {
 
 					row(cx)
 						.id(SharedString::from(format!("other-{id}")))
+						.named(project.name.clone())
 						.cursor_pointer()
 						.hover(|style| style.bg(p.hover))
 						.child(Icon::new(kind_icon(&project.kind)).size_4().text_color(p.muted))

@@ -9,12 +9,22 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Div, ElementId, Hsla, SharedString, Stateful, Window, div, px};
+use gpui_kit::{AnyElement, App, ClickEvent, Div, ElementId, Hsla, Role, SharedString, Stateful, Window, div, px};
 
 use crate::api::ApiError;
 use crate::theme::{MONO, Palette, palette};
 
 pub use trail::{Step, StepState, trail};
+
+/// Names a clickable element that is not a component, so that assistive technology (and the QA robot of `rpa/`) finds
+/// it by what it says. The element needs an `id` first.
+pub trait Named: StatefulInteractiveElement + Sized {
+	fn named(self, name: impl Into<SharedString>) -> Self {
+		self.role(Role::Button).aria_label(name.into())
+	}
+}
+
+impl<T: StatefulInteractiveElement> Named for T {}
 
 /// The meaning of a colour, never decoration: amber waits for the person, teal is the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

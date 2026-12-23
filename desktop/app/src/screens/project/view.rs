@@ -49,6 +49,7 @@ impl ProjectScreen {
 			}))
 			.child(
 				Button::new("project-menu")
+					.tooltip("More actions")
 					.outline()
 					.icon(IconName::Ellipsis)
 					.dropdown_menu(move |menu, _, _| {

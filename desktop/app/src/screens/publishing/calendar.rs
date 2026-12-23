@@ -8,6 +8,7 @@ use super::model::{Data, Publication, Target, short_name, state_of};
 use super::{PublishingScreen, View, state_badge};
 use crate::screens::history::clock::{Day, Wall};
 use crate::theme::{MONO, Palette, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, muted};
 
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -120,6 +121,7 @@ impl PublishingScreen {
 
 		v_flex()
 			.id(SharedString::from(format!("day-{date}")))
+			.named(format!("Day {date}"))
 			.cursor_pointer()
 			.flex_1()
 			.min_w_0()
@@ -217,6 +219,7 @@ impl PublishingScreen {
 
 		h_flex()
 			.id(SharedString::from(format!("row-{}", placed.target.id)))
+			.named(placed.publication.title.clone())
 			.cursor_pointer()
 			.gap_3()
 			.p(px(10.))

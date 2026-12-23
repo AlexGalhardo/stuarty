@@ -354,11 +354,14 @@ impl Editor {
 					.child(
 						h_flex()
 							.gap_1()
-							.child(Switch::new(("fx", index)).checked(fx.enabled).on_click(cx.listener(
-								move |editor, on: &bool, window, cx| {
-									editor.op("fx.set", json!({"fx_id": toggle, "enabled": on}), window, cx);
-								},
-							)))
+							.child(
+								Switch::new(("fx", index))
+									.accessibility_label("Effect enabled")
+									.checked(fx.enabled)
+									.on_click(cx.listener(move |editor, on: &bool, window, cx| {
+										editor.op("fx.set", json!({"fx_id": toggle, "enabled": on}), window, cx);
+									})),
+							)
 							.child(
 								Button::new(("fx-remove", index))
 									.xsmall()

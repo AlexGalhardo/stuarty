@@ -271,11 +271,14 @@ impl PublishingScreen {
 				h_flex()
 					.justify_between()
 					.child(muted("Quiet day: no posts", cx))
-					.child(Switch::new("day-quiet").checked(quiet).on_click(cx.listener(
-						|screen, checked: &bool, window, cx| {
-							screen.mark_quiet(*checked, window, cx);
-						},
-					))),
+					.child(
+						Switch::new("day-quiet")
+							.accessibility_label("Quiet day")
+							.checked(quiet)
+							.on_click(cx.listener(|screen, checked: &bool, window, cx| {
+								screen.mark_quiet(*checked, window, cx);
+							})),
+					),
 			)
 	}
 

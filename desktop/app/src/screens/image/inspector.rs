@@ -15,6 +15,7 @@ use super::model::Layer;
 use crate::screens::video::shared::session::Change;
 use crate::screens::video::shared::widgets::{divider, panel, prop};
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, muted, overline, section_title};
 
 const WIDTH: f32 = 292.;
@@ -415,6 +416,7 @@ impl Editor {
 				Some(
 					div()
 						.id(("brand", index))
+						.named(format!("{name} {color}"))
 						.cursor_pointer()
 						.size(px(20.))
 						.rounded(px(4.))

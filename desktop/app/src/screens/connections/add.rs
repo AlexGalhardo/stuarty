@@ -675,6 +675,7 @@ impl ConnectionsScreen {
 					.child(div().font_semibold().child("Add connection"))
 					.child(
 						Button::new("add-close")
+							.tooltip("Close")
 							.xsmall()
 							.ghost()
 							.icon(IconName::Close)

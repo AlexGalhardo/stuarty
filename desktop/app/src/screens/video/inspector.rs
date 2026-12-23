@@ -501,6 +501,7 @@ impl Editor {
 		tab = tab.child(prop(
 			"Flip horizontal",
 			Switch::new("flip")
+				.accessibility_label("Flip horizontal")
 				.checked(flip)
 				.on_click(cx.listener(move |editor, on: &bool, window, cx| {
 					editor.op(
@@ -524,6 +525,7 @@ impl Editor {
 			tab = tab.child(prop(
 				label,
 				Switch::new("stabilize")
+					.accessibility_label("Auto-stabilize")
 					.checked(on)
 					.disabled(busy)
 					.on_click(cx.listener(move |editor, on: &bool, window, cx| {
@@ -588,16 +590,17 @@ impl Editor {
 			.when(is_clip, |this| {
 				this.child(prop(
 					"Mute this clip",
-					Switch::new("mute-item").checked(item.audio_muted).on_click(cx.listener(
-						move |editor, on: &bool, window, cx| {
+					Switch::new("mute-item")
+						.accessibility_label("Mute the clip")
+						.checked(item.audio_muted)
+						.on_click(cx.listener(move |editor, on: &bool, window, cx| {
 							editor.op(
 								"item.set_audio",
 								json!({"item_id": muted_id, "audio_muted": on}),
 								window,
 								cx,
 							);
-						},
-					)),
+						})),
 					cx,
 				))
 			})
@@ -629,11 +632,12 @@ impl Editor {
 			.child(self.chips("speed", choices, cx))
 			.child(prop(
 				"Play backwards",
-				Switch::new("reverse").checked(item.reverse).on_click(cx.listener(
-					move |editor, on: &bool, window, cx| {
+				Switch::new("reverse")
+					.accessibility_label("Reverse")
+					.checked(item.reverse)
+					.on_click(cx.listener(move |editor, on: &bool, window, cx| {
 						editor.op("clip.set_speed", json!({"item_id": id, "reverse": on}), window, cx);
-					},
-				)),
+					})),
 				cx,
 			))
 			.into_any_element()

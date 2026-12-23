@@ -15,6 +15,7 @@ use crate::app::navigate;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{card, empty, failure, loading, page, page_header, row, section_title};
 
 #[derive(Debug, Clone)]
@@ -141,6 +142,7 @@ impl Render for Picker {
 
 							row(cx)
 								.id(SharedString::from(format!("open-{s}-{i}")))
+								.named(entry.title.clone())
 								.cursor_pointer()
 								.hover(|style| style.bg(p.hover))
 								.justify_between()

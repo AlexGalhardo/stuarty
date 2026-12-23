@@ -19,6 +19,7 @@ use crate::api::{ApiError, encode};
 use crate::load::{self, Load};
 use crate::state;
 use crate::theme::{MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, empty, failure, loading, muted};
 
 const ACTORS: [(&str, &str); 3] = [("all", "All actors"), ("human", "You"), ("agent", "Agents only")];
@@ -250,6 +251,7 @@ impl HistoryScreen {
 
 		h_flex()
 			.id(SharedString::from(format!("entry-{}", entry.id)))
+			.named(entry.title())
 			.cursor_pointer()
 			.flex_shrink_0()
 			.gap_3()

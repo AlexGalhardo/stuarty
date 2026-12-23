@@ -30,6 +30,7 @@ use crate::api::{ApiError, Client};
 use crate::load::{self, Load};
 use crate::state;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, empty, failure, icon_tile, loading, mono, page_header};
 
 /// `""` is every kind.
@@ -373,6 +374,7 @@ impl AssetsScreen {
 
 		v_flex()
 			.id(SharedString::from(format!("asset-{}", asset.hash)))
+			.named(asset.name.clone())
 			.cursor_pointer()
 			.min_w_0()
 			.gap_2()
