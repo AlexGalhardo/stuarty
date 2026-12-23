@@ -1,0 +1,27 @@
+[package]
+name = "stuarty-rpa"
+version = "0.1.0"
+edition = "2024"
+description = "End-to-end QA robot for the Stuarty desktop app (Windows)"
+license = "MIT"
+publish = false
+
+# A tool of its own: not part of any other workspace, never built by CI.
+[workspace]
+
+[dependencies]
+anyhow = "=1.0.105"
+clap = { version = "=4.6.10", features = ["derive"] }
+eframe = { version = "=0.38.1", default-features = false, features = ["glow"] }
+enigo = { version = "=0.6.1", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+uiautomation = { version = "=0.26.0", default-features = false, features = ["control", "input", "pattern"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

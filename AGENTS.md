@@ -37,6 +37,7 @@ the repository (remote AlexGalhardo/stuarty)
 ├── desktop/                        native desktop integration, background service, packaging, signed updater
 │   └── app/                        the GPUI Kit app (Rust, crate stuarty-desktop): a thin client of the local HTTP API
 ├── site/                           the documentation site
+├── rpa/                            the QA robot: drives the desktop app like a person (Windows, run by hand, never in CI)
 ├── internal/, scripts/, licenses/  build tools, scripts, third-party licences
 └── spikes/                         disposable experiments, never promoted to product code
 ```
@@ -133,6 +134,7 @@ The author confirms before: a push or a merge to `main` outside the release trai
 | `go test -run TestSecurity_ ./...` | the security suite |
 | `bash .agents/skills/verify/scripts/verify.sh --quick --base release/vX.Y.Z` | the checks of what changed against the open release branch, before a commit |
 | `bash scripts/build-renderer.sh` | builds the Rust renderer reproducibly |
+| `.\rpa\run.ps1` | builds the app and opens the QA robot (`rpa/README.md`); only the author runs it |
 | `cargo run --manifest-path desktop/app/Cargo.toml` | runs the desktop app; it starts the server binary of `STUARTY_BIN`, beside it or on `PATH` (a development build needs `STUARTY_HOME`) |
 | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check` | the mandatory Rust gate for GPUI Kit desktop, `renderer/`, `capture/`, and `aihelper/` (rule `.agents/rules/rust.md` + BeautifulRust skills) |
 | `task ci`, `task gate -- <tag>`, `verify.sh --full` | the full gates |
