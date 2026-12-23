@@ -1,7 +1,7 @@
 # Stuarty — Status do Desenvolvimento (Desktop GPUI Kit)
 
 > **Última atualização:** 2026-12-23  
-> **Branch de release ativa:** `release/v0.66.0-gpui` (PR `v0.66.0` contra `main` — foco 100% desktop nativo com [`gpui-kit`](https://gpui-kit.com/))  
+> **Branch de release ativa:** `release/v0.67.0` (a PR #211, `v0.66.0`, foi mesclada na `main` em 2026-12-23)  
 > **Branch de preservação legada:** `legacy-web` (snapshot exato da `main` v0.65.0 antes da remoção da versão web browser)
 
 ## Estado Atual
@@ -53,7 +53,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - [x] `design/stuarty-gpui-dark.figcraft` e `design/stuarty-gpui-light.figcraft`
 - [x] 18 telas renderizadas em `1440×900` em [`design/dark/`](design/dark/) e [`design/light/`](design/light/) (36 PNGs no total)
 - [x] Revisão visual completa de todas as telas (zero sobreposição, contraste WCAG 2.2 AA, tipografia Inter + Liberation Mono)
-- [ ] **Feedback e aprovação do autor** sobre as telas em `design/` antes da finalização visual
+- [x] Telas em `design/` aprovadas pelo autor (2026-12-23)
 
 ### Implementação GPUI Kit
 
@@ -74,8 +74,9 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - [x] Abrir só a janela do app, sem terminal, em qualquer build
 - [x] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
+- [ ] RPA de QA end-to-end em `rpa/` (Windows, rodado só pelo autor), com pelo menos um teste completo por tela
 - [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
-- [ ] CI verde na PR #211 (2026-12-23: Linux e Windows passam, menos `export-3 (ubuntu)`, intermitente desde antes; os jobs macOS não conseguiram runner do GitHub e não rodaram)
+- [x] PR #211 mesclada na `main` (2026-12-23), com `export-1 (ubuntu)` intermitente e os jobs macOS sem runner
 
 ---
 
