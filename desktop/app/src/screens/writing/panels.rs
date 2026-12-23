@@ -14,6 +14,7 @@ use crate::load::Load;
 use crate::screens::projects::format::{ago, clock, now_seconds};
 use crate::screens::projects::model::{step_state, step_title, text_kind_label};
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, empty, failure, loading, mono, muted};
 
 pub fn matches(doc: &Doc, kind: &str, query: &str) -> bool {
@@ -31,6 +32,7 @@ impl WritingScreen {
 
 		v_flex()
 			.id(SharedString::from(format!("doc-{}", doc.id)))
+			.named(doc.title.clone())
 			.cursor_pointer()
 			.gap_1()
 			.p(px(12.))
@@ -179,6 +181,7 @@ impl WritingScreen {
 
 				v_flex()
 					.id(SharedString::from(format!("revision-{number}")))
+					.named(title.clone())
 					.cursor_pointer()
 					.p(px(10.))
 					.rounded(px(6.))

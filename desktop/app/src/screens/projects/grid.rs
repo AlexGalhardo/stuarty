@@ -16,6 +16,7 @@ use super::{Data, KINDS, ProjectsScreen, VIEWS, View, bundle, card, focus, match
 use crate::app::navigate;
 use crate::route::Route;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{self, Tone, badge, card as panel, empty, muted};
 
 impl ProjectsScreen {
@@ -80,6 +81,7 @@ impl ProjectsScreen {
 							)
 							.child(
 								button("more")
+									.tooltip("More actions")
 									.ghost()
 									.icon(IconName::Ellipsis)
 									.dropdown_menu(move |menu, _, _| {
@@ -149,6 +151,7 @@ impl ProjectsScreen {
 
 				ui::row(cx)
 					.id(SharedString::from(format!("starter-{}", template.template_id)))
+					.named(template.name.clone())
 					.cursor_pointer()
 					.hover(|style| style.bg(p.hover))
 					.justify_between()

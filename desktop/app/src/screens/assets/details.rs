@@ -15,6 +15,7 @@ use super::model::{Asset, asset_path};
 use crate::app::navigate;
 use crate::route::Route;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, muted};
 
 impl AssetsScreen {
@@ -77,6 +78,7 @@ impl AssetsScreen {
 				badge(Tone::Neutral, tag.clone(), cx)
 					.child(Icon::new(IconName::Close).size_3())
 					.id(SharedString::from(format!("tag-{tag}")))
+					.named(format!("Remove tag {tag}"))
 					.cursor_pointer()
 					.on_click(cx.listener(move |screen, _, window, cx| {
 						let path = format!("{}/tags", asset_path(&hash));
@@ -121,6 +123,7 @@ impl AssetsScreen {
 
 				crate::ui::row(cx)
 					.id(SharedString::from(format!("use-{index}")))
+					.named(format!("Used in {title}"))
 					.cursor_pointer()
 					.child(Icon::new(IconName::Folder).size_4().text_color(p.accent_text))
 					.child(
@@ -195,11 +198,14 @@ impl AssetsScreen {
 				h_flex()
 					.justify_between()
 					.child(muted("Reuse in other projects", cx))
-					.child(Switch::new("reusable").checked(reusable).on_click(cx.listener(
-						move |screen, checked: &bool, window, cx| {
-							screen.put(asset_path(&hash), json!({"reusable": checked}), window, cx);
-						},
-					))),
+					.child(
+						Switch::new("reusable")
+							.accessibility_label("Reuse in other projects")
+							.checked(reusable)
+							.on_click(cx.listener(move |screen, checked: &bool, window, cx| {
+								screen.put(asset_path(&hash), json!({"reusable": checked}), window, cx);
+							})),
+					),
 			)
 			.child(self.tags(asset, cx))
 			.child(Self::uses(asset, cx))

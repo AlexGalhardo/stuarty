@@ -556,6 +556,7 @@ impl PublishingScreen {
 				}))
 				.child(
 					Button::new("post-close")
+						.tooltip("Close")
 						.xsmall()
 						.ghost()
 						.icon(IconName::Close)

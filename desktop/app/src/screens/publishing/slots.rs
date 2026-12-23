@@ -69,6 +69,7 @@ impl PublishingScreen {
 					.child(div().font_semibold().child("Weekly slots"))
 					.child(
 						Button::new("slots-close")
+							.tooltip("Close")
 							.xsmall()
 							.ghost()
 							.icon(IconName::Close)

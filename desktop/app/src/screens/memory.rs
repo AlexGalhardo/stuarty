@@ -23,6 +23,7 @@ use crate::app::navigate;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, empty, failure, field, loading, muted};
 
 const WORKSPACE: &str = "workspace";
@@ -311,6 +312,7 @@ impl MemoryScreen {
 
 		v_flex()
 			.id(SharedString::from(format!("note-{}", note.name)))
+			.named(note.description.clone())
 			.cursor_pointer()
 			.flex_shrink_0()
 			.p(px(11.))

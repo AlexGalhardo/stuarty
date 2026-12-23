@@ -735,6 +735,7 @@ impl Render for ChatDock {
 					.child(div().font_semibold().text_color(p.agent).child("Agent Chat"))
 					.child(
 						Button::new("chat-close")
+							.tooltip("Close the chat")
 							.ghost()
 							.small()
 							.icon(IconName::Close)

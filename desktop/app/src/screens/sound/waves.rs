@@ -15,6 +15,7 @@ use super::editor::Editor;
 use super::model::{Clip, Track, decibels};
 use crate::screens::video::shared::format::clock;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, muted, section_title};
 
 const HEADER_WIDTH: f32 = 204.;
@@ -233,6 +234,7 @@ impl Editor {
 
 		v_flex()
 			.id(("track-header", index))
+			.named(format!("Track {}", track.name))
 			.h(px(ROW_HEIGHT))
 			.px_3()
 			.py_1()
@@ -471,6 +473,7 @@ impl Editor {
 				.child(
 					div()
 						.id(("marker", index))
+						.named(format!("Remove marker {}", index + 1))
 						.cursor_pointer()
 						.child(badge(
 							Tone::Accent,

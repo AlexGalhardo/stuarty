@@ -19,6 +19,7 @@ use super::shared::jobs::{self, Job};
 use super::shared::widgets::{divider, panel};
 use crate::load;
 use crate::theme::palette;
+use crate::ui::Named as _;
 use crate::ui::{muted, overline, section_title};
 
 const WIDTH: f32 = 240.;
@@ -328,6 +329,7 @@ impl Editor {
 
 				h_flex()
 					.id((key, index))
+					.named(document.label(item))
 					.flex_shrink_0()
 					.cursor_pointer()
 					.gap_2()
@@ -616,6 +618,7 @@ impl Editor {
 
 							div()
 								.id(("timeline", index))
+								.named(title.clone())
 								.cursor_pointer()
 								.px_2()
 								.py_1()

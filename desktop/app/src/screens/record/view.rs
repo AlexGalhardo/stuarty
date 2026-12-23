@@ -81,6 +81,7 @@ impl RecordScreen {
 					.child(div().text_size(px(14.5)).font_semibold().child("Capture Sources"))
 					.child(
 						Button::new("refresh-sources")
+							.tooltip("Refresh the sources")
 							.ghost()
 							.small()
 							.icon(IconName::Undo2)
@@ -184,6 +185,7 @@ impl RecordScreen {
 					.child(muted("System audio", cx))
 					.child(
 						Switch::new("system-audio-toggle")
+							.accessibility_label("System audio")
 							.checked(self.system_audio && system_audio_supported)
 							.disabled(!system_audio_supported || live)
 							.on_click(cx.listener(|screen, checked: &bool, _, cx| {
@@ -199,6 +201,7 @@ impl RecordScreen {
 					.child(muted("Pointer clicks (never keys)", cx))
 					.child(
 						Switch::new("pointer-events-toggle")
+							.accessibility_label("Record pointer events")
 							.checked(self.record_events)
 							.disabled(live)
 							.on_click(cx.listener(|screen, checked: &bool, _, cx| {
@@ -916,6 +919,7 @@ impl RecordScreen {
 							.items_center()
 							.child(
 								Button::new("prompter-slower")
+									.tooltip("Slower")
 									.outline()
 									.small()
 									.icon(IconName::Minus)
@@ -926,6 +930,7 @@ impl RecordScreen {
 							)
 							.child(
 								Button::new("prompter-faster")
+									.tooltip("Faster")
 									.outline()
 									.small()
 									.icon(IconName::Plus)

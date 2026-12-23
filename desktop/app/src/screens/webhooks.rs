@@ -20,6 +20,7 @@ use crate::app::navigate;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::theme::{MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, empty, failure, loading, muted};
 
 /// What the right side holds.
@@ -287,6 +288,7 @@ impl WebhooksScreen {
 
 		h_flex()
 			.id(SharedString::from(format!("webhook-{}", webhook.id)))
+			.named(webhook.name.clone())
 			.cursor_pointer()
 			.flex_shrink_0()
 			.gap_2()

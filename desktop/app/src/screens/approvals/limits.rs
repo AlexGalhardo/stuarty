@@ -371,6 +371,7 @@ impl ApprovalsScreen {
 			)
 			.child(
 				Switch::new(SharedString::from(format!("rule-on-{}", rule.id)))
+					.accessibility_label("Rule enabled")
 					.checked(rule.enabled)
 					.on_click(cx.listener(move |screen, checked: &bool, window, cx| {
 						screen.switch_rule(&toggled, *checked, window, cx);

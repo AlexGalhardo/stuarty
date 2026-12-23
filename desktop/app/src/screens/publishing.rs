@@ -23,6 +23,7 @@ use crate::app::navigate;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, failure, loading, muted};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -287,6 +288,7 @@ impl PublishingScreen {
 					.gap_2()
 					.child(
 						Button::new("period-back")
+							.tooltip("Previous period")
 							.small()
 							.outline()
 							.icon(IconName::ArrowLeft)
@@ -301,6 +303,7 @@ impl PublishingScreen {
 					)
 					.child(
 						Button::new("period-next")
+							.tooltip("Next period")
 							.small()
 							.outline()
 							.icon(IconName::ArrowRight)
@@ -320,6 +323,7 @@ impl PublishingScreen {
 						this.child(
 							div()
 								.id("waiting")
+								.named("Waiting for approval")
 								.cursor_pointer()
 								.child(badge(Tone::Warning, format!("{waiting} waiting for approval"), cx))
 								.on_click(|_, window, cx| navigate(Route::Approvals, window, cx)),

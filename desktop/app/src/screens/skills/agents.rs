@@ -18,6 +18,7 @@ use crate::screens::approvals::common::{
 	body, column, confirm, done, failed, input, lines, set_body, set_text, text, textarea,
 };
 use crate::theme::{MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, card, empty, failure, field, loading, muted};
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -211,6 +212,7 @@ impl SkillsScreen {
 
 						v_flex()
 							.id(SharedString::from(format!("agent-{}", profile.name)))
+							.named(profile.name.clone())
 							.cursor_pointer()
 							.flex_shrink_0()
 							.p(px(11.))

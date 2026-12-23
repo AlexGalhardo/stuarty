@@ -12,6 +12,7 @@ use gpui_kit::{App, Context, Div, FontWeight, SharedString, Window, div, px};
 use crate::app::{Gate, Studio, navigate};
 use crate::route::{NAVIGATION, Route};
 use crate::theme::{self, MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::{Tone, badge, mono, overline};
 use crate::{app, state};
 
@@ -93,6 +94,7 @@ pub fn title_bar(studio: &Studio, _: &mut Window, cx: &mut Context<Studio>) -> i
 		this.child(
 			h_flex()
 				.id("search")
+				.named("Search commands")
 				.occlude()
 				.cursor_pointer()
 				.w(px(330.))
@@ -177,6 +179,7 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 
 		h_flex()
 			.id(SharedString::from(format!("nav-{}", route.title())))
+			.named(route.title())
 			.cursor_pointer()
 			.h(px(30.))
 			.px_2()
@@ -256,6 +259,7 @@ fn user_entry(current: &Route, cx: &App) -> impl IntoElement + use<> {
 
 	h_flex()
 		.id("nav-account")
+		.named("Account")
 		.cursor_pointer()
 		.gap(px(9.))
 		.p_2()
@@ -338,6 +342,7 @@ pub fn status_bar(cx: &mut Context<Studio>) -> Div {
 				.child(
 					div()
 						.id("status-chat")
+						.named("Open chat")
 						.cursor_pointer()
 						.text_color(p.accent_text)
 						.child(format!("Open Chat {MODIFIER}+J"))

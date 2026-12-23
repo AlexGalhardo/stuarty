@@ -86,6 +86,7 @@ impl Render for Teleprompter {
 			Button::new(id)
 				.outline()
 				.icon(icon)
+				.tooltip(if change < 0 { "Slower" } else { "Faster" })
 				.on_click(cx.listener(move |view, _, _, cx| {
 					view.speed = view.speed.saturating_add_signed(change).min(SPEEDS.len() - 1);
 					cx.notify();
