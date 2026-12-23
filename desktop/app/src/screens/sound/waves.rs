@@ -369,25 +369,8 @@ impl Editor {
 						.on_click(cx.listener(|editor, _, window, cx| editor.split(window, cx))),
 					)
 					.child(
-						action("duplicate", IconName::Copy, "Duplicate the clip", clip).on_click(
-							cx.listener(|editor, _, window, cx| {
-								editor.clip_op("clip.duplicate", json!({}), window, cx)
-							}),
-						),
-					)
-					.child(
-						action("delete", IconName::Trash, "Delete the clip (Del)", clip).on_click(
-							cx.listener(|editor, _, window, cx| editor.clip_op("clip.delete", json!({}), window, cx)),
-						),
-					)
-					.child(
-						action(
-							"ripple",
-							IconName::ListCollapse,
-							"Delete and close the gap (Shift+Del)",
-							clip,
-						)
-						.on_click(cx.listener(|editor, _, window, cx| editor.duplicate(window, cx))),
+						action("duplicate", IconName::Copy, "Duplicate the clip", clip)
+							.on_click(cx.listener(|editor, _, window, cx| editor.duplicate(window, cx))),
 					)
 					.child(
 						action("delete", IconName::Trash, "Delete the clip (Del)", clip).on_click(

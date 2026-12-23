@@ -129,7 +129,7 @@ impl RecordScreen {
 		load::call_in(
 			window,
 			cx,
-			|client| client.get::<TextsResponse>("/texts?kind=script"),
+			|client| client.get::<TextsResponse>("/texts?text_kind=script"),
 			|screen, result, window, cx| {
 				screen.scripts = result.map(|r| r.texts).unwrap_or_default();
 				if screen.selected_script_id.is_none()
@@ -451,7 +451,10 @@ impl RecordScreen {
 		self.prompter_playing = false;
 		cx.notify();
 
-		let path = format!("/texts/{}", encode(&id));
+		let Some(script) = self.scripts.iter().find(|s| s.id == id) else {
+			return;
+		};
+		let path = format!("/projects/{}/texts/{}", encode(&script.project_id), encode(&id));
 		load::call_in(
 			window,
 			cx,
