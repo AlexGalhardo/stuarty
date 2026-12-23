@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-23
+
+### Added
+
+- **design:** Add GPUI Kit Light and Dark desktop screens via FigCraft MCP ([f0c4e22](https://github.com/AlexGalhardo/stuarty/commit/f0c4e2296fa6aec2e4880bb46d5877af7b910188))
+- **desktop:** Add the GPUI Kit app shell, API client, sign-in and agent chat ([78f69ee](https://github.com/AlexGalhardo/stuarty/commit/78f69eec7eb98a9b3ba9919f3061274829fd08b4))
+- **desktop:** Design the account screens, the sidebar user entry and backup codes ([9d89384](https://github.com/AlexGalhardo/stuarty/commit/9d8938464a1f06cd1dc33ee9166c34fc3c87a298))
+- **desktop:** Offer fixed idle lock choices in the account design ([b9a8e8e](https://github.com/AlexGalhardo/stuarty/commit/b9a8e8e36967e4aa8389054df92b3a61b70f94d2))
+- **desktop:** Narrow and centre the create account card in the design ([997436c](https://github.com/AlexGalhardo/stuarty/commit/997436c580b125c055b33ca541aa08a1a9598dd7))
+- **desktop:** Add the account screen, backup codes and username changes ([30c404e](https://github.com/AlexGalhardo/stuarty/commit/30c404e3152f4942932c36c07cc4dcc7525dafe1))
+- **desktop:** Add the approvals queue, cost ceilings and approval rules ([ed567c8](https://github.com/AlexGalhardo/stuarty/commit/ed567c8ab01f5d03fb45c750937a836cdd86f26e))
+- **desktop:** Add Agent Studio for skills, prompts and agent profiles ([8e6797c](https://github.com/AlexGalhardo/stuarty/commit/8e6797c8fb69b73e9f7a287e380d0e83faafffdf))
+- **desktop:** Add the memory notes screen ([352f3cf](https://github.com/AlexGalhardo/stuarty/commit/352f3cff2b2ccfc7321bcbf2566c668050e47cea))
+- **desktop:** Add the publishing calendar ([2d7a7f5](https://github.com/AlexGalhardo/stuarty/commit/2d7a7f5c74959ab042aaf90a32308cdcba03a20a))
+- **desktop:** Add the connections screen for providers, social accounts and blogs ([bbc994b](https://github.com/AlexGalhardo/stuarty/commit/bbc994bac5f333cd42ede2324fc5c4bb71f97844))
+- **desktop:** Add the outbound webhooks screen ([440d7da](https://github.com/AlexGalhardo/stuarty/commit/440d7da8fbd22e6e22f4c6cef542a09ccf2bd23b))
+- **desktop:** Add the activity history with diffs, checkpoints and revert ([de84943](https://github.com/AlexGalhardo/stuarty/commit/de8494394f1dbeeca1f323ee51b20c70651ab41a))
+- **desktop:** Add settings for theme, api keys, tools, checks and trash ([c880e99](https://github.com/AlexGalhardo/stuarty/commit/c880e99f3880b67521185612a51d1a4b77d0dc7f))
+- **desktop:** Build the projects and templates screen ([4c66b6b](https://github.com/AlexGalhardo/stuarty/commit/4c66b6bf1aaea1a429920d212cd3c9f01f811dc2))
+- **desktop:** Build the home screen ([57eb163](https://github.com/AlexGalhardo/stuarty/commit/57eb163a34b5522d48bd4d25189f1f3cf531a5d3))
+- **desktop:** Build the project production trail screen ([3fc96bc](https://github.com/AlexGalhardo/stuarty/commit/3fc96bc896b8532d3abbd39a1d32cd3cc33d4b7c))
+- **desktop:** Build the writing studio ([c8787a6](https://github.com/AlexGalhardo/stuarty/commit/c8787a6e25598008485a6b6738eb3a5088bb15d5))
+- **desktop:** Build the media library screen ([5d200e5](https://github.com/AlexGalhardo/stuarty/commit/5d200e52aa1bb60cae87e2d5b1962bb01d92091a))
+- **desktop:** Build the brand kit screen ([e3857e6](https://github.com/AlexGalhardo/stuarty/commit/e3857e6d42860dd15059542f80b31d429ddc37d6))
+- **desktop:** Add the video editor with timeline, preview, inspector and export ([68039ca](https://github.com/AlexGalhardo/stuarty/commit/68039cacf2b35fd318bfc5a87afb99e84e678e47))
+- **desktop:** Add the image editor with layers, canvas, inspector and export ([f199642](https://github.com/AlexGalhardo/stuarty/commit/f199642f58b8ca16d8a7450372437c9f9fe44f35))
+- **desktop:** Add the sound editor with waveforms, fx rack, loudness monitor and export ([b840af9](https://github.com/AlexGalhardo/stuarty/commit/b840af9247f216b5686850f2b4e72fd397f01780))
+- **desktop:** Add screen recorder studio with teleprompter and unsaved guards ([54159e9](https://github.com/AlexGalhardo/stuarty/commit/54159e90b566404de6bc0c146c1a763eff5bf2cb))
+
+### Fixed
+
+- **desktop:** Open no console window beside the app in any build ([0228966](https://github.com/AlexGalhardo/stuarty/commit/02289660ca2fe4ebd4d7498d6c9bcf1b87e68b3a))
+- **desktop:** Write saved backup codes to an owner-only file ([d5e31bc](https://github.com/AlexGalhardo/stuarty/commit/d5e31bcb544a1a5d97a7aac9a3b1901ca578a89b))
+- **desktop:** Keep text typed during a save and edit the live brand kit ([93095b8](https://github.com/AlexGalhardo/stuarty/commit/93095b87ac8ad2a4cc6f194396d938db4d2a98f2))
+- **desktop:** Accept any type on byte routes so frames arrive as pictures ([5ace9a0](https://github.com/AlexGalhardo/stuarty/commit/5ace9a00102852f26de5bbf89abafe332e5f17c5))
+- **desktop:** Change font family and weight together in the image editor ([acd91e1](https://github.com/AlexGalhardo/stuarty/commit/acd91e1c8f7b3ad25e49e389efc4e41044354c09))
+- **desktop:** Read the time zone without running PowerShell ([2992e9d](https://github.com/AlexGalhardo/stuarty/commit/2992e9d63a69740819c24ab20314388629298b1a))
+- **desktop:** Stop blaming the server for input errors ([b7bb4fc](https://github.com/AlexGalhardo/stuarty/commit/b7bb4fce101a72cca0528614fd0d0818d15bdd03))
+- **desktop:** Keep the fields, times and single draft of an edited post ([b7b08bc](https://github.com/AlexGalhardo/stuarty/commit/b7b08bc4a3d77d4590614b84d5c36b1e10686031))
+- **desktop:** Ignore stale answers and show the spend of the last 30 days ([8868716](https://github.com/AlexGalhardo/stuarty/commit/8868716b6b2fdd7ac7172736626161d5770e9345))
+- **desktop:** Stop repeating the system checks during an install ([7f7ce6a](https://github.com/AlexGalhardo/stuarty/commit/7f7ce6a2aa2a718ebd7d55cffa7ab754b08e7bb5))
+- **desktop:** Stop calling every prompt unread ([8c5b334](https://github.com/AlexGalhardo/stuarty/commit/8c5b3344381fea93a2a94e7402401154630f0d64))
+- **service:** Avoid recording stop race when helper finishes first ([e8e382b](https://github.com/AlexGalhardo/stuarty/commit/e8e382bd5be5ab3e33ab80655272f176eda88508))
+- **http:** Resolve go lint and desktop-only route count in tests ([25a08fa](https://github.com/AlexGalhardo/stuarty/commit/25a08fa2e1b5861190d7e7d11029e1861ffecd86))
+- **notices:** Skip retired web npm closure and refresh third-party notices ([76a217c](https://github.com/AlexGalhardo/stuarty/commit/76a217c0c547e0a065048a6c3bcfdeb9d1ffd5be))
+- **site:** Read editor shortcuts from site keymap module ([895ec72](https://github.com/AlexGalhardo/stuarty/commit/895ec724c03ef9ff3bd1e3069386fa046e62f49a))
+- **ci:** Fix desktop linux gpu tests, windows upgrade unzip, go patch and scopes ([7d54fb3](https://github.com/AlexGalhardo/stuarty/commit/7d54fb36753a62c0058d6c9c7b13cc91bcaf82d9))
+- **deps:** Upgrade golang.org/x/net to v0.64.0 and refresh notices ([58c5cb0](https://github.com/AlexGalhardo/stuarty/commit/58c5cb056ec4b40a3314199fbbd1154a6a8e6de1))
+- **http:** Format struct tags and drop remaining unused test harness option ([d0093da](https://github.com/AlexGalhardo/stuarty/commit/d0093da3bb091d71a0eb745c2c60b0e242ffda6a))
+- **ci:** Sync scope labels with sdd-009, update threat count and engine shard ([7ecd40b](https://github.com/AlexGalhardo/stuarty/commit/7ecd40bb5830442804986df5c341d4f8f260af63))
+
+### Security
+
+- **security:** Update threat model and release signing tests for desktop-only ([5736f21](https://github.com/AlexGalhardo/stuarty/commit/5736f219488c2968d0ae4450a283e0cf5053de0d))
+
 ## [0.65.0] - 2026-11-29
 
 ### Added
@@ -3143,7 +3198,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.65.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.66.0...HEAD
+[0.66.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...v0.64.0
 [0.63.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.62.0...v0.63.0
