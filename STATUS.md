@@ -1,6 +1,6 @@
 # Stuarty — Status do Desenvolvimento (Desktop GPUI Kit)
 
-> **Última atualização:** 2026-12-22  
+> **Última atualização:** 2026-12-23  
 > **Branch de release ativa:** `release/v0.66.0-gpui` (PR `v0.66.0` contra `main` — foco 100% desktop nativo com [`gpui-kit`](https://gpui-kit.com/))  
 > **Branch de preservação legada:** `legacy-web` (snapshot exato da `main` v0.65.0 antes da remoção da versão web browser)
 
@@ -23,6 +23,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - Atualização de patch do Go em `go.mod` (`1.27.4` → `1.27.5`) para corrigir as 6 vulnerabilidades da stdlib reportadas pelo `govulncheck` no CI (`GO-2026-7037`–`GO-2026-7039` e afins).
 - `Dependency review`: exceção de licença só para `golang.org/x/crypto` e `golang.org/x/net` (BSD-3 + licença de patente do Google, que o GitHub não casa com a allow-list).
 - CI, falhas intermitentes que já vinham de antes desta PR: `export-1` (benchmark em 1,44x contra o mínimo de 1,5x em runner lento) e `export-3` (estouro dos 17 min). Passaram em um run anterior da branch; não foram corrigidas.
+- Os textos do site (`site/content/docs/`) ainda descrevem a UI web e a instalação por Docker/servidor; precisam ser reescritos para o app desktop.
 - `.betterleaksignore`: 4 falsos positivos (senhas fixas de teste).
 
 ---
@@ -74,7 +75,7 @@ Prontas em `desktop/app/`: Home, Projects, Project trail, Writing, Screen & Stud
 - [x] Depois de todas as telas prontas: trocar as imagens do site (`site/public/landing/`) e do `README.md` por capturas reais da UI nova
 - [x] Push para a PR #211
 - [x] Revisar com `rust-review` o diff das telas de conteúdo, editores, conta e gravação (zero `unsafe`/`unwrap`/`expect`/`panic!` em produção)
-- [ ] CI verde na PR #211 (2026-12-22: corrigidos `Dependency review` e o teste de pidfile no Windows; jobs macOS dependem de runner do GitHub)
+- [ ] CI verde na PR #211 (2026-12-23: Linux e Windows passam, menos `export-3 (ubuntu)`, intermitente desde antes; os jobs macOS não conseguiram runner do GitHub e não rodaram)
 
 ---
 

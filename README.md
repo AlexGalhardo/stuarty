@@ -200,7 +200,16 @@ Everything you do in the UI, an agent can do through the [CLI](https://stuarty.c
 
 ## Install
 
-Stuarty is in alpha and currently transitioning to its native **GPUI Kit** desktop interface: expect rough edges. Follow progress in [`STATUS.md`](STATUS.md) and review the desktop UI designs in [`design/`](design/README.md).
+Stuarty is in alpha: expect rough edges. The native desktop app has no installer yet. To run it from source you need Go (see `go.mod`), the Rust toolchain pinned in `rust-toolchain.toml` and an LGPL FFmpeg on your `PATH`. In a POSIX shell (Git Bash on Windows):
+
+```sh
+go build -o "stuarty$(go env GOEXE)" ./web/cmd/app
+export STUARTY_BIN="$PWD/stuarty$(go env GOEXE)"
+export STUARTY_HOME="$HOME/.stuarty-dev"
+cargo run --manifest-path desktop/app/Cargo.toml
+```
+
+The app starts the server by itself and asks you to create a local account. Follow progress in [`STATUS.md`](STATUS.md).
 
 ## Stability
 
