@@ -383,7 +383,7 @@ func (s *svc) runVideoAnalysis(ctx context.Context, job *JobRow, pw *progress) (
 	var runDir *ffmpeg.RunDir
 
 	if s.media.Runner != nil {
-		if runDir, err = s.media.Runner.NewRunDir("videoanalysis-" + job.ID); err != nil {
+		if runDir, err = s.media.Runner.NewJobRunDir("videoanalysis-" + job.ID); err != nil {
 			return nil, err
 		}
 
