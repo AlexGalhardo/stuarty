@@ -1,19 +1,19 @@
 ---
 title: "Verify a release"
-description: "Check the signature, the checksums, the provenance and the image digests of a published release."
+description: "Check the signature, the checksums and the build provenance of a published desktop release."
 ---
 
 ## You will learn
 
 - what is signed and attested in a release;
-- the commands that verify the archive and the image;
+- the commands that verify the desktop installers and archives;
 - what a failure means.
 
 ## The idea
 
-Every release is built by one workflow, `release.yml`, on GitHub. It signs `checksums.txt` with cosign (keyless, through Sigstore), attaches a build provenance attestation, and signs and attests the digests of the container image on both registries. You verify that the file you hold is the one that workflow built from a tag, without trusting the download.
+Every release is built by one workflow, `release.yml`, on GitHub. It signs `checksums.txt` with cosign (keyless, through Sigstore) and attaches a build provenance attestation. You verify that the file you hold is the one that workflow built from a tag, without trusting the download.
 
-Install `cosign`, the GitHub CLI `gh` and, for the image, `docker`.
+Install `cosign` and the GitHub CLI `gh`.
 
 ## Quick start
 
@@ -36,19 +36,7 @@ gh attestation verify "$ARCHIVE" -R "$REPO"
 
 On macOS use `shasum -a 256 -c` for the check of the checksums. The release also attaches the provenance bundle, `stuarty.intoto.jsonl`, and a software bill of materials (SBOM) for each archive.
 
-Verify the container image on both registries. The two digests printed must be equal, because one build is pushed to both:
-
-```bash
-for image in ghcr.io/alexgalhardo/stuarty alexgalhardo/stuarty; do
-  digest="$(docker buildx imagetools inspect "$image:$V" --format "{{.Manifest.Digest}}")"
-  cosign verify "$image@$digest" \
-    --certificate-identity-regexp "$IDENTITY" --certificate-oidc-issuer "$ISSUER"
-  echo "$image $digest"
-done
-docker run --rm "ghcr.io/alexgalhardo/stuarty:$V" version
-```
-
-The last command prints `stuarty vX.Y.Z`. The Windows and macOS installers are not signed with a paid code-signing certificate; the signed `checksums.txt` is how you verify them.
+The Windows and macOS installers are not signed with a paid code-signing certificate; the signed `checksums.txt` is how you verify them.
 
 ## The installers are not signed
 
@@ -81,5 +69,5 @@ The desktop application can look for a newer version, but only with your consent
 
 ## Next steps
 
-- [Run the Docker image](/docs/self-hosting/docker)
+- [Installation](/docs/installation)
 - [The release process](/docs/contributing/releases)

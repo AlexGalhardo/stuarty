@@ -133,7 +133,7 @@ export const hero = {
 			{ text: " and connect to other tools and services?" },
 		],
 		[
-			{ text: "Open source, self-hosted studio content creation for the web and on the desktop " },
+			{ text: "Open source, local-first native desktop studio for content creation " },
 			{ text: "using agents", tone: "green" },
 			{ text: " and your favorite AI providers" },
 		],
@@ -269,7 +269,7 @@ export const drive: DriveTab[] = [
 			{ kind: "out", text: '{"projects": [{"id": "prj_6jzec0m2nn", "name": "Launch teaser", "revision": 5, "width": 1080, "height": 1920, "fps": "30", ...}]}' },
 		],
 		copy: [curlEdit, 'curl -s "http://127.0.0.1:7878/api/v1/projects" -H "Authorization: Bearer $STUARTY_KEY"'].join("\n"),
-		doc: { label: "API reference", href: "/docs/api/overview/" },
+		doc: { label: "CLI reference", href: "/docs/reference/cli/" },
 	},
 	{
 		id: "mcp",
@@ -333,7 +333,7 @@ export const trust = {
 	title: "On your machine. On your terms.",
 	points: [
 		{ title: "Open source", text: "MIT licensed. Read it, build it, change it." },
-		{ title: "Self-hosted", text: "Web and desktop. Files, tokens and credentials stay with you." },
+		{ title: "Local-first desktop", text: "Native GPUI desktop app. Files, tokens and credentials stay with you." },
 		{ title: "No telemetry", text: "With nothing connected, nothing leaves your machine." },
 		{ title: "You Approve", text: "An agent can prepare a post. Only you can send it." },
 		{ title: "A local vault for your keys and tokens", text: "Credentials live in the vault, and no tool ever returns one." },
@@ -348,8 +348,8 @@ export const homeYours = {
 
 export const cta = {
 	title: "Make the next one in one place.",
-	lead: "Free and open source. Runs on Windows, macOS, Linux and your own server.",
-	primary: { label: "Install Stuarty", href: "/docs/getting-started/quick-start/" },
+	lead: "Free and open source. Native desktop studio for Windows, macOS and Linux.",
+	primary: { label: "Install Stuarty", href: "/docs/quick-start/" },
 	secondary: { label: "View on GitHub" },
 };
 
@@ -420,7 +420,7 @@ export const homeTimeline: TimelineClip[] = [
 		features: [
 			"One home that links to every part of the work",
 			"Each card says what its section holds",
-			"The same pages in the browser and the desktop app",
+			"Native GPU-accelerated desktop app",
 			"A sidebar that folds to icons",
 			"Nothing goes online until you open Connections",
 		],

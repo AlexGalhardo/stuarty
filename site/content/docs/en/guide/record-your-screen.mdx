@@ -1,19 +1,19 @@
 ---
 title: "Record your screen"
-description: "Record the screen and your voice in the browser, on Docker or a server, and put the take in your project."
+description: "Record your screen, microphone and camera directly in the desktop studio and place the take in your project."
 ---
 
 ## You will learn
 
-- when the browser can record, and what it cannot;
-- how a take gets from the browser to your project;
-- what happens if the tab closes or the connection drops.
+- how screen recording works in Stuarty;
+- how a take gets from the recorder into your project;
+- what happens if the recording stops unexpectedly or hits a limit.
 
 ## The idea
 
-Where the desktop application has no native capture (a browser on Docker or on a server, macOS, Linux), the **Record screen** button of the library records in the browser. Your browser captures the screen, the microphone and, if you ask, the camera, and sends what it records to your Stuarty a second at a time. Your Stuarty stores the pieces, checks each one, joins them with FFmpeg and gives you the file to add to the project. Nothing is sent to any other address.
+The **Record** screen in the Stuarty desktop application captures your screen, microphone, system audio and camera locally using the native capture helper, stores the pieces in your workspace, verifies them with FFmpeg and adds the take to your project. Nothing is sent to any external address.
 
-It is a basic recording: the picture, your voice and, if the browser offers it, the sound of the screen. It does not save the position of the pointer or the clicks, so a take made in the browser has no zoom from clicks. For that, use the desktop application on Windows.
+On Windows, native capture also records pointer positions and clicks so you can add automatic zoom on clicks and smooth cursor motion. For Windows-specific setup details, see [Record on Windows](/docs/guide/record-on-windows).
 
 ## Quick start
 
@@ -38,12 +38,10 @@ A take in a standalone session can go to a project. **Attach to project** sends 
 
 A session stays in **Video editor**, even when it is empty, after you attach its take to a project, discard it or delete it. Stuarty never moves it to the trash for you.
 
-## What a browser can do
+## Limits and safety
 
-- **A secure page.** A browser lets a page record the screen only on `https://` or on `localhost`. On plain `http://` at any other address the dialog turns recording off and says why. Put Caddy in front of Stuarty (see [Caddy](/docs/self-hosting/caddy)) or open it on `localhost`.
-- **Formats.** Chrome and Edge record WebM with VP9 and Opus, Firefox WebM with VP8 or VP9 and Opus, Safari MP4 with H.264. The dialog names the one your browser uses.
-- **Sound of the screen.** The browser decides, in its own picker: usually for a tab, on some systems for the whole screen. If it does not offer it, the dialog does not list it as shared.
-- **Chrome on Android** is not supported.
+- **Local only.** Capture runs strictly on your machine and writes directly to your workspace `recordings/` folder.
+- **Formats.** Recorded takes are muxed locally with FFmpeg into standard workspace assets ready for the timeline.
 
 ## If something goes wrong
 

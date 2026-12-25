@@ -5,21 +5,19 @@ description: "Which way to install Stuarty fits you, and how to check a download
 
 ## You will learn
 
-- which of the three ways to install fits you;
+- how to install the native Stuarty desktop application and CLI;
 - why Windows and macOS warn before the first run, and how to check a download.
 
 ## The idea
 
-Stuarty runs only on a computer you own. You install one program, `stuarty`. It serves the editor in your browser, the MCP server, the CLI and the HTTP API from the same process and the same workspace.
+Stuarty is a local-first native desktop application built with GPUI in Rust. It runs directly on your computer alongside the local `stuarty` service binary, providing the native desktop UI, the MCP server, and the CLI over the same workspace.
 
 | You want | Install | Page |
 | --- | --- | --- |
-| to try it on your Windows computer, in a window | the desktop application | [Install on Windows](/docs/install-windows) |
-| a command line, agents and scripts on your computer | the local server | [Install on Windows](/docs/install-windows) |
-| the same thing on any system with Docker | the container image | [Install with Docker](/docs/install-docker) |
-| it always on, for you or a small team, with HTTPS | the server package | [Install on a server](/docs/install-server) |
+| the native desktop studio on Windows | the desktop application | [Install on Windows](/docs/install-windows) |
+| the command line, MCP server and scripts | the desktop bundle or CLI binary | [Install on Windows](/docs/install-windows) |
 
-Each release attaches installers (Windows 11, a macOS package, `.deb`, `.AppImage`), archives for six targets and `checksums.txt`, signed with cosign.
+Each release attaches desktop installers (Windows, macOS, Linux `.deb` and `.AppImage`), CLI archives for six targets and `checksums.txt`, signed with cosign.
 
 ## The installers are not signed with a paid certificate
 
@@ -31,14 +29,13 @@ There is no Apple Developer ID, no notarization and no Windows code-signing cert
 
 ## From install to a first export
 
-Import and export need FFmpeg. The container image carries one. The installers published so far do not: install FFmpeg yourself ([Install on Windows](/docs/install-windows)). The Windows desktop installer is built to carry its own LGPL FFmpeg, and it will from the first release that pins it; see [FFmpeg, codecs and licences](/docs/self-hosting/ffmpeg-and-licences).
+Import and export need FFmpeg. Install FFmpeg on your machine ([Install on Windows](/docs/install-windows)) or let the desktop bundle carry its pinned LGPL FFmpeg; see [FFmpeg, codecs and licences](/docs/self-hosting/ffmpeg-and-licences).
 
-To time the path from a clean workspace on your own machine, run `scripts/first-export-timing.sh --binary <path to stuarty>`. It starts the server, creates a project, imports a clip, places it and exports and verifies the MP4. The same script times the container: `bash scripts/first-export-timing.sh [image]`. Downloading the installer or the image is not part of the time, because it depends on your connection. This page gives no figure: a measurement of an older build says nothing about yours.
+To time the path from a clean workspace on your own machine, run `scripts/first-export-timing.sh --binary <path to stuarty>`. It starts the local service, creates a project, imports a clip, places it and exports and verifies the MP4. Downloading the installer is not part of the time, because it depends on your connection. This page gives no figure: a measurement of an older build says nothing about yours.
 
 ## Common mistakes
 
-- FFmpeg is not found. The editor uses your FFmpeg for the binary installers, and `STUARTY_FFMPEG` and `STUARTY_FFPROBE` name the binaries explicitly. See the [configuration variables](/docs/reference/configuration).
-- Opening the plain address in a browser and getting 401. A local server answers 401 until a browser has signed in with `stuarty open`.
+- FFmpeg is not found. The editor uses your FFmpeg binary, and `STUARTY_FFMPEG` and `STUARTY_FFPROBE` name the binaries explicitly. See the [configuration variables](/docs/reference/configuration).
 
 ## Next steps
 

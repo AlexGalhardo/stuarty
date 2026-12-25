@@ -7,7 +7,6 @@ export type UiText = {
 	githubTooltip: string;
 	githubLabel: string;
 	agents: string;
-	apiReference: string;
 	mcp: string;
 	changelog: string;
 	alpha: string;
@@ -48,7 +47,6 @@ export const ui: UiText = {
 	githubTooltip: "GitHub repository",
 	githubLabel: "Stuarty on GitHub",
 	agents: "Agents",
-	apiReference: "API Reference",
 	mcp: "MCP",
 	changelog: "Changelog",
 	alpha: "Alpha",

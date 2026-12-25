@@ -14,10 +14,10 @@ import path from "node:path";
  * of the pages do not depend on how they are grouped.
  */
 /**
- * The sidebar a page belongs to: the documentation, the API reference or the MCP reference. A page shows only the
+ * The sidebar a page belongs to: the documentation or the MCP reference. A page shows only the
  * groups of its own section, and its previous and next links stay in it.
  */
-export type NavSection = "docs" | "api" | "mcp";
+export type NavSection = "docs" | "mcp";
 
 export type NavCategory = {
 	dir: string;
@@ -30,9 +30,9 @@ export type NavCategory = {
 	pages: string[];
 };
 
-type ReferenceNav = { api?: { tag: string; pages: string[] }[]; mcp?: { tools: string[]; operations: string[] } };
+type ReferenceNav = { mcp?: { tools: string[]; operations: string[] } };
 
-/** The order of the API reference, written by scripts/generate-reference.ts (generated/reference-nav.json). */
+/** The order of the MCP reference, written by scripts/generate-reference.ts (generated/reference-nav.json). */
 function referenceNav(): ReferenceNav {
 	const file = path.join(process.cwd(), "generated", "reference-nav.json");
 	return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as ReferenceNav) : {};
@@ -55,17 +55,6 @@ function mcpCategories(): NavCategory[] {
 	];
 }
 
-/** The groups of the API reference: its introduction, then one group per resource with a page per operation. */
-function apiCategories(): NavCategory[] {
-	const nav = referenceNav();
-	return [
-		{ dir: "api", prefix: "api", title: "API reference", section: "api", pages: ["overview", "endpoints", "schemas"] },
-		...(nav.api ?? []).map(
-			(g): NavCategory => ({ dir: "api", prefix: "api", title: g.tag, label: `API: ${g.tag}`, section: "api", pages: g.pages }),
-		),
-	];
-}
-
 export const navigation: NavCategory[] = [
 	{
 		dir: "getting-started",
@@ -76,8 +65,6 @@ export const navigation: NavCategory[] = [
 			"what-leaves-your-machine",
 			"installation",
 			"install-windows",
-			"install-docker",
-			"install-server",
 			"quick-start",
 			"account",
 			"workspace",
@@ -93,7 +80,7 @@ export const navigation: NavCategory[] = [
 	{
 		dir: "concepts",
 		title: "Concepts",
-		pages: ["how-it-works", "time", "commands-and-revisions", "tracks-clips-items", "render", "one-renderer", "local-and-network-mode"],
+		pages: ["how-it-works", "time", "commands-and-revisions", "tracks-clips-items", "render", "one-renderer"],
 	},
 	{
 		dir: "guide",
@@ -193,14 +180,9 @@ export const navigation: NavCategory[] = [
 	},
 	{
 		dir: "self-hosting",
-		title: "Self-hosting",
+		title: "Operations & security",
 		pages: [
-			"binary",
-			"docker",
-			"vps",
-			"network-mode",
 			"api-keys",
-			"caddy",
 			"backups-and-upgrades",
 			"ffmpeg-and-licences",
 			"verify-a-release",
@@ -243,6 +225,5 @@ export const navigation: NavCategory[] = [
 		title: "Contributing",
 		pages: ["guide", "setup", "repository-layout", "commits-and-prs", "writing-docs", "renderer", "releases"],
 	},
-	...apiCategories(),
 	...mcpCategories(),
 ];

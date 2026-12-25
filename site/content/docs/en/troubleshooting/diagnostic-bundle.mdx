@@ -30,12 +30,7 @@ stuarty doctor --bundle
 
 The bundle holds the report with the paths removed, the versions, the FFmpeg configure line, the detected encoders and the tail of the recent logs. It holds the document of a project only when you ask for it explicitly. Every entry is cleaned of the values of the secret variables and of the local token before it is written.
 
-In the container:
-
-```bash
-docker exec stuarty stuarty doctor --bundle
-docker cp stuarty:/data/exports/diagnostics .
-```
+In the desktop application, open **Settings → Diagnostics** to inspect logs or save the log file locally before attaching it to an issue.
 
 Read the bundle before you attach it: it is your decision.
 

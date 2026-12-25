@@ -26,7 +26,7 @@ The changelog and the release notes are generated from the commits and have five
 5. **Refresh the dates** of the documentation: `bun run last-updated` in `site/`, so every page shows its real date.
 6. **Merge** the pull request with rebase-merge once the checks are green.
 7. **Tag.** On `main`, fast-forwarded to the merged head, `task release:tag -- vX.Y.Z` checks that the head is the release commit, creates the annotated tag and pushes it: one tag per push.
-8. **Publish.** The tag starts `release.yml`. It creates the GitHub release with the changelog section as the body (an empty body fails), builds the six archives with their SBOMs, signs `checksums.txt` with cosign, attests the build provenance, and publishes the image to GHCR and Docker Hub with the tags `X.Y.Z`, `X.Y` and `latest`, signing and attesting its digests.
+8. **Publish.** The tag starts `release.yml`. It creates the GitHub release with the changelog section as the body (an empty body fails), builds the desktop installers and CLI archives with their SBOMs, signs `checksums.txt` with cosign, and attests the build provenance.
 9. **Verify** within 15 minutes with the commands of [Verify a release](/docs/self-hosting/verify-a-release), or `task release:verify -- vX.Y.Z`.
 
 If the push started no run: `gh workflow run release.yml -f version=vX.Y.Z`. If the workflow failed in the middle: `gh run rerun <id> --failed`. Every job is idempotent.
@@ -40,9 +40,8 @@ If the push started no run: `gh workflow run release.yml -f version=vX.Y.Z`. If 
 - A commit header over 100 characters, or a type or scope the commit lint does not know: the commit job fails and the header must be rewritten before the merge.
 - A release without a changelog section: the workflow refuses an empty body.
 - Pushing to `main`, or force pushing a shared branch.
-- Using a mutable tag for an image: publish and run the fixed `X.Y.Z`.
 
 ## Next steps
 
 - [Verify a release](/docs/self-hosting/verify-a-release)
-- [Run the Docker image](/docs/self-hosting/docker)
+- [Installation](/docs/installation)

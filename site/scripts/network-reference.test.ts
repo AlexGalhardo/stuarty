@@ -53,7 +53,6 @@ test("every operation of the registry has a generated reference page", () => {
 			else have.add(e.name.replace(/\.mdx$/, ""));
 		}
 	};
-	walk(path.join(generated, "api"));
 	walk(path.join(generated, "mcp"));
 	for (const c of registry.filter((c) => !c.internal)) {
 		assert.ok(have.has(c.name.replace(/:/g, ".")) || have.has(c.name), `${c.name} has no page`);

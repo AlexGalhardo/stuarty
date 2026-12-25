@@ -6,7 +6,7 @@ description: "Start the MCP server over standard input and output, or call it ov
 ## You will learn
 
 - the command that starts the server for a client
-- how to call it over HTTP, with the same credentials as the API
+- how to call it over local HTTP at `/mcp`
 - how to check that the connection works
 
 ## The idea
@@ -43,7 +43,7 @@ To use a server that runs elsewhere, set `STUARTY_URL` and `STUARTY_KEY`; the st
 
 The server answers MCP at `POST /mcp`, on the same address as the API (`http://127.0.0.1:7878` by default). It is stateless: each request is one JSON-RPC message with a plain JSON answer, and there is no session header. `GET` and `DELETE` are refused with `405`.
 
-The credentials are the ones of the [API](/docs/api/overview): `Authorization: Bearer <secret>`, the local token in local mode or an API key in network mode. A call without them fails with `E_UNAUTHORIZED`. The request must accept both `application/json` and `text/event-stream`.
+The credentials use `Authorization: Bearer <secret>` (the local workspace token or a scoped [API key](/docs/self-hosting/api-keys)). A call without them fails with `E_UNAUTHORIZED`. The request must accept both `application/json` and `text/event-stream`.
 
 ```bash
 curl -X POST "http://127.0.0.1:7878/mcp" \

@@ -106,12 +106,6 @@ export function Header({ groups, variant = "docs" }: { groups: NavGroup[]; versi
 							{t.agents}
 						</a>
 						<Link
-							href="/docs/api/overview"
-							className="hidden h-9 items-center rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-fg xl:inline-flex"
-						>
-							{t.apiReference}
-						</Link>
-						<Link
 							href="/docs/mcp/overview"
 							className="hidden h-9 items-center rounded-lg px-2.5 text-sm font-semibold text-muted transition-colors hover:bg-hover hover:text-fg xl:inline-flex"
 						>

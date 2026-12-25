@@ -321,10 +321,10 @@ export const privacy = {
 export const downloads = {
 	eyebrow: "Free and open source",
 	title: "Make the next one in one place.",
-	lead: "Runs on Windows, macOS, Linux and your own server.",
+	lead: "Native desktop studio for Windows, macOS and Linux.",
 	primary: "Get started",
 	secondary: "Read the docs",
-	label: "Downloads and setup guides",
+	label: "Downloads and documentation",
 };
 
 export type RoadmapItem = {
