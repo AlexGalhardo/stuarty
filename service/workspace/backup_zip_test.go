@@ -78,7 +78,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("expected 4 manifest files, got %d", len(manifest.Files))
 	}
 
-	res, err := ApplyPendingRestore(ctx, dstDir)
+	res, err := ApplyPendingRestore(ctx, dstDir, vaultOpens)
 	if err != nil {
 		t.Fatalf("ApplyPendingRestore failed: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 	}
 
 	// Second call is a no-op once applied.
-	if again, err := ApplyPendingRestore(ctx, dstDir); err != nil || again != nil {
+	if again, err := ApplyPendingRestore(ctx, dstDir, vaultOpens); err != nil || again != nil {
 		t.Fatalf("expected no-op on second ApplyPendingRestore, got (%+v, %v)", again, err)
 	}
 }
@@ -398,4 +398,75 @@ func TestStageRestoreZipAtTheSameTimeLeavesOneWholeRestore(t *testing.T) {
 	if left, _ := os.ReadDir(d.Path("tmp")); len(left) != 0 {
 		t.Errorf("left in tmp: %v", left)
 	}
+}
+
+func vaultOpens(string) error { return nil }
+
+func staged(t *testing.T) Dir {
+	t.Helper()
+
+	d := inUse(t)
+	if _, err := StageRestoreZip(context.Background(), d, zipOf(t, seeded(t))); err != nil {
+		t.Fatal(err)
+	}
+
+	return d
+}
+
+func TestSecurity_PendingRestoreThatFailsIsNotTriedAgain(t *testing.T) {
+	t.Parallel()
+
+	wrongKey := errors.New("the key does not open it")
+
+	for name, o := range map[string]RestoreOptions{
+		"a rename fails":        {VerifyVault: vaultOpens, fault: failAt("put_in", 2)},
+		"the vault key differs": {VerifyVault: func(string) error { return wrongKey }},
+		"no key to try":         {},
+	} {
+		d := staged(t)
+
+		if _, err := applyPending(context.Background(), d, o); err == nil {
+			t.Fatalf("%s: the restore succeeded", name)
+		}
+
+		if readFile(t, string(d), "db.sqlite") != "my work" ||
+			readFile(t, string(d), "vault.json") != "my credentials" {
+			t.Errorf("%s: the workspace changed", name)
+		}
+
+		// The next start.
+		if res, err := ApplyPendingRestore(context.Background(), d, vaultOpens); res != nil || err != nil {
+			t.Errorf("%s: the next start tried again: %v %v", name, res, err)
+		}
+
+		if left, _ := filepath.Glob(d.Path(failedRestorePrefix + "*")); len(left) != 1 {
+			t.Errorf("%s: set aside in %v", name, left)
+		}
+	}
+}
+
+// Closing the application while a large backup is copied is not a failure of the backup.
+func TestPendingRestoreThatIsCancelledStaysPending(t *testing.T) {
+	t.Parallel()
+
+	d := staged(t)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	if _, err := applyPending(ctx, d, RestoreOptions{VerifyVault: vaultOpens, fault: func(string) error {
+		cancel()
+
+		return nil
+	}}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+
+	if readFile(t, string(d), "db.sqlite") != "my work" {
+		t.Error("the workspace changed")
+	}
+
+	if res, err := ApplyPendingRestore(context.Background(), d, vaultOpens); err != nil || res == nil {
+		t.Fatalf("the next start: %v %v", res, err)
+	}
+
+	requireRestoredAndKept(t, d)
 }
