@@ -29,7 +29,7 @@ func TestArchivePathAcceptsAPlainFileOutsideTheWorkspace(t *testing.T) {
 	t.Parallel()
 
 	d := newDir(t)
-	out := t.TempDir()
+	out := tempDir(t)
 	writeFile(t, out, "have.ZIP", "x")
 
 	for path, use := range map[string]ArchiveUse{
@@ -52,7 +52,7 @@ func TestSecurity_ArchivePathRefusesTheWorkspaceHoweverItIsSpelled(t *testing.T)
 	t.Parallel()
 
 	d := newDir(t)
-	outside := t.TempDir()
+	outside := tempDir(t)
 	testfs.LinkDir(t, filepath.Join(outside, "direct"), string(d))
 	testfs.LinkDir(t, filepath.Join(outside, "deep"), d.Path("exports"))
 
@@ -90,14 +90,14 @@ func TestSecurity_ArchivePathRefusesLinksFoldersAndOtherNames(t *testing.T) {
 	t.Parallel()
 
 	d := newDir(t)
-	out := t.TempDir()
+	out := tempDir(t)
 	writeFile(t, out, "real.zip", "x")
 
 	if err := os.Mkdir(filepath.Join(out, "folder.zip"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
-	testfs.LinkDir(t, filepath.Join(out, "link.zip"), t.TempDir())
+	testfs.LinkDir(t, filepath.Join(out, "link.zip"), tempDir(t))
 
 	paths := []string{
 		"", "relative.zip", filepath.Join(out, "real.txt"),

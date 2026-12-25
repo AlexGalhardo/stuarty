@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	"github.com/AlexGalhardo/stuarty/service/vault"
 )
 
@@ -207,7 +208,7 @@ func newManager(t *testing.T) (*Manager, *memStore, *vault.Vault) {
 	t.Helper()
 
 	st := newMemStore()
-	v := vault.Open(filepath.Join(t.TempDir(), "vault.json"), vault.NewMemoryProvider(nil))
+	v := vault.Open(filepath.Join(testfs.TempDir(t), "vault.json"), vault.NewMemoryProvider(nil))
 
 	return NewManager(Options{Store: st, Vault: v, Now: time.Now, Timeout: 5 * time.Second}), st, v
 }

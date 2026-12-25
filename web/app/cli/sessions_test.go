@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 	"github.com/AlexGalhardo/stuarty/web/app/cli"
@@ -66,7 +67,7 @@ func newSession(t *testing.T) *sessionRun {
 	t.Helper()
 
 	ffmpeg, ffprobe := sessionFFmpeg(t)
-	root := t.TempDir()
+	root := testfs.TempDir(t)
 	s := &sessionRun{t: t, home: filepath.Join(root, "ws"), files: filepath.Join(root, "files"), actor: "claude-code"}
 
 	if err := os.MkdirAll(s.files, 0o700); err != nil {

@@ -19,7 +19,7 @@ func loosen(t *testing.T, path string) {
 func TestTokenSymlinkRefused(t *testing.T) {
 	t.Parallel()
 	d := newDir(t)
-	target := filepath.Join(t.TempDir(), "elsewhere")
+	target := filepath.Join(tempDir(t), "elsewhere")
 	if err := os.WriteFile(target, []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

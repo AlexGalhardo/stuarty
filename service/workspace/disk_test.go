@@ -3,7 +3,7 @@ package workspace
 import "testing"
 
 func TestFreeBytesOfTheWorkspaceVolume(t *testing.T) {
-	n, err := FreeBytes(t.TempDir())
+	n, err := FreeBytes(tempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

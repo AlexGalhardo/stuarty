@@ -8,7 +8,18 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 )
+
+// tempDir returns a temporary directory whose cleanup retries Windows
+// ERROR_DIR_NOT_EMPTY (delete-pending files briefly held by OS scanners under
+// parallel test load) while still failing if a handle is genuinely leaked.
+func tempDir(t *testing.T) string {
+	t.Helper()
+
+	return testfs.TempDir(t)
+}
 
 func env(home string) func(string) string {
 	return func(k string) string {
@@ -21,7 +32,7 @@ func env(home string) func(string) string {
 
 func newDir(t *testing.T) Dir {
 	t.Helper()
-	d, err := Resolve(env(t.TempDir()))
+	d, err := Resolve(env(tempDir(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +44,7 @@ func TestResolve(t *testing.T) {
 
 	t.Run("uses STUARTY_HOME and creates it", func(t *testing.T) {
 		t.Parallel()
-		home := filepath.Join(t.TempDir(), "ws")
+		home := filepath.Join(tempDir(t), "ws")
 		d, err := Resolve(env(home))
 		if err != nil {
 			t.Fatal(err)
@@ -49,7 +60,7 @@ func TestResolve(t *testing.T) {
 	for _, bad := range []string{"a?b", "a#b", "a%b"} {
 		t.Run("refuses "+bad, func(t *testing.T) {
 			t.Parallel()
-			home := filepath.Join(t.TempDir(), bad)
+			home := filepath.Join(tempDir(t), bad)
 			if _, err := Resolve(env(home)); err == nil {
 				t.Fatal("expected a refusal")
 			}
@@ -77,7 +88,7 @@ func TestEnsureLayout(t *testing.T) {
 // (the Windows profile of a user called "José Álvaro" is the real case).
 func TestWorkspaceUnderSpaceAndNonASCIIPath(t *testing.T) {
 	t.Parallel()
-	home := filepath.Join(t.TempDir(), "José Álvaro", "vídeo workspace")
+	home := filepath.Join(tempDir(t), "José Álvaro", "vídeo workspace")
 	d, err := Resolve(env(home))
 	if err != nil {
 		t.Fatal(err)

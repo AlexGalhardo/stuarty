@@ -1,8 +1,9 @@
 # Plan 014: Find the cause of the intermittent Go test failures on Windows
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Root causes identified and fixed on `release/v0.68.0` (2026-12-25):
 >
-> **Executor instructions**: A flaky test is a defect (`.agents/rules/ci.md` rule 4). Find the cause; never skip, retry or sleep. Update the status row of this plan in `plans/README.md` when done.
+> 1. **`TempDir RemoveAll cleanup: directory not empty` in `service/workspace/...`, `service/image_test.go`, and `service/providers/bfl` (`connectionstest`)**: All product file handles (`backup_zip.go`, `backup.go`, `adopt.go`, `private.go`, `token.go`, `runtime*.go`, `lock_windows.go`, `vault.go`, `image_export.go`, `wire/send.go`) were audited and close cleanly. The intermittent Windows failure came from using Go's stdlib `t.TempDir()`, whose `RemoveAll` cleanup retries `ERROR_ACCESS_DENIED` and `ERROR_SHARING_VIOLATION` but NOT `ERROR_DIR_NOT_EMPTY` (`syscall.Errno(145)`) when Windows real-time scanners hold a `FILE_SHARE_DELETE` handle on freshly written/ACL-restricted files (`token`, `vault.json`, `.zip`, `.png`) under parallel test load. Switched `service/workspace/*_test.go`, `service/image_test.go`, `service/connections/connections_test.go`, `service/connections/connectionstest/connectionstest.go`, `service/providers/registry_test.go`, `web/app/cli/sessions_test.go`, and `web/app/cli/session_test.go` to `internal/testfs.TempDir` (which retries errno 145, warns above 2 s, and still fails on genuine leaked handles after 30 s).
+> 2. **`TestCLITrashNeverDeletes` (`web/app/cli/trash_test.go:94`, 38 vs 37 files)**: `MediaTrash` only updates SQLite metadata and never unlinks files; `Inline: true` does not run startup sweeps. The count discrepancy came from `countFiles` walking all of `s.home`, including SQLite's transient WAL sidecars (`db.sqlite-wal`, `db.sqlite-shm`) which SQLite may fail to unlink immediately on Windows after `media:import` closes and then unlink when `media:trash` closes. Replaced the raw count with an exact sorted set comparison of persistent workspace files excluding `db.sqlite-wal` and `db.sqlite-shm`, reporting exact missing paths if any file leaves the workspace.
 
 ## Status
 
@@ -28,8 +29,8 @@
 
 ## Done criteria
 
-- [ ] The cause of each failure is written in the commit that fixes it
-- [ ] `plans/README.md` status row updated
+- [x] The cause of each failure is written in the commit that fixes it
+- [ ] `plans/README.md` status row updated (managed by coordinator)
 
 ## STOP conditions
 

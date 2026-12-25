@@ -74,7 +74,7 @@ func lockedCode(t *testing.T, err error) {
 
 func TestOpenNoOwnerRunsInProcessAndRemovesStaleRuntime(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 
 	// A runtime.json of an owner that is gone.
@@ -109,7 +109,7 @@ func TestOpenNoOwnerRunsInProcessAndRemovesStaleRuntime(t *testing.T) {
 
 func TestOpenUsesRunningOwner(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 	tok, err := d.EnsureToken()
 	if err != nil {
@@ -134,7 +134,7 @@ func TestOpenUsesRunningOwner(t *testing.T) {
 
 func TestOpenRefusesImpostorWithoutSendingToken(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 	if _, err := d.EnsureToken(); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestOpenRefusesImpostorWithoutSendingToken(t *testing.T) {
 
 func TestOpenNetworkModeNeedsKey(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 	owner, _ := d.TryLock()
 	defer owner.Release()
@@ -184,7 +184,7 @@ func TestOpenNetworkModeNeedsKey(t *testing.T) {
 
 func TestOpenRemoteURLReadsNoLocalFile(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir() + "/never-created"
+	home := tempDir(t) + "/never-created"
 	o := Options{Getenv: openEnv(home, map[string]string{EnvURL: "https://videos.example.org/", EnvKey: "k"})}
 	s, err := Open(context.Background(), o)
 	if err != nil {
@@ -209,7 +209,7 @@ func TestOpenRemoteURLReadsNoLocalFile(t *testing.T) {
 // (VV-272: user:create, user:passwd, token:rotate and workspace:restore wrote into the current directory).
 func TestOpenInProcessRefusesARemoteURL(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir() + "/never-created"
+	home := tempDir(t) + "/never-created"
 	for _, key := range []string{"k", ""} {
 		o := Options{
 			Force:  InProcess,
@@ -230,7 +230,7 @@ func TestOpenInProcessRefusesARemoteURL(t *testing.T) {
 // starting waits and then connects.
 func TestOpenWaitsForOwnerStarting(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 	tok, err := d.EnsureToken()
 	if err != nil {
@@ -267,7 +267,7 @@ func TestOpenWaitsForOwnerStarting(t *testing.T) {
 // process, the other waits and then runs in its turn.
 func TestOpenSecondCommandWaitsAndRunsInItsTurn(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 
 	first, err := Open(context.Background(), fast(home))
 	if err != nil || first.Mode != ModeInProcess {
@@ -306,7 +306,7 @@ func TestOpenLockedWithoutRuntimeTimesOut(t *testing.T) {
 	if WaitLimit != 10*time.Second {
 		t.Fatalf("WaitLimit = %v, want 10 s", WaitLimit)
 	}
-	home := t.TempDir()
+	home := tempDir(t)
 	holder, err := Dir(home).TryLock()
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func TestOpenLockedWithoutRuntimeTenSeconds(t *testing.T) {
 		t.Skip("takes 10 s")
 	}
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	holder, err := Dir(home).TryLock()
 	if err != nil {
 		t.Fatal(err)
@@ -349,7 +349,7 @@ func TestOpenForce(t *testing.T) {
 
 	t.Run("InProcess fails at once when an owner exists", func(t *testing.T) {
 		t.Parallel()
-		home := t.TempDir()
+		home := tempDir(t)
 		holder, _ := Dir(home).TryLock()
 		defer holder.Release()
 		o := fast(home)
@@ -364,7 +364,7 @@ func TestOpenForce(t *testing.T) {
 
 	t.Run("Server fails at once when nobody owns the workspace", func(t *testing.T) {
 		t.Parallel()
-		home := t.TempDir()
+		home := tempDir(t)
 		o := fast(home)
 		o.Force = Server
 		start := time.Now()
@@ -382,7 +382,7 @@ func TestOpenForce(t *testing.T) {
 
 	t.Run("Server uses a running owner", func(t *testing.T) {
 		t.Parallel()
-		home := t.TempDir()
+		home := tempDir(t)
 		d := Dir(home)
 		tok, _ := d.EnsureToken()
 		holder, _ := d.TryLock()
@@ -438,7 +438,7 @@ func TestOpenRemoteURLRefusesWhatIsNotHTTP(t *testing.T) {
 	t.Parallel()
 
 	for _, raw := range []string{"ftp://videos.example.org", "videos.example.org", "http://"} {
-		o := Options{Getenv: openEnv(t.TempDir(), map[string]string{EnvURL: raw, EnvKey: "k"})}
+		o := Options{Getenv: openEnv(tempDir(t), map[string]string{EnvURL: raw, EnvKey: "k"})}
 		if _, err := Open(context.Background(), o); err == nil {
 			t.Errorf("Open(%q) = nil, want a refusal", raw)
 		}
@@ -450,14 +450,14 @@ func TestOpenRemoteURLRefusesPlainHTTPBeyondLoopback(t *testing.T) {
 	t.Parallel()
 
 	for _, raw := range []string{"http://videos.example.org", "http://192.168.1.5:7878"} {
-		o := Options{Getenv: openEnv(t.TempDir(), map[string]string{EnvURL: raw, EnvKey: "k"})}
+		o := Options{Getenv: openEnv(tempDir(t), map[string]string{EnvURL: raw, EnvKey: "k"})}
 		if _, err := Open(context.Background(), o); err == nil || !strings.Contains(err.Error(), EnvURL) {
 			t.Errorf("Open(%q) = %v, want a refusal naming %s", raw, err, EnvURL)
 		}
 	}
 
 	for _, raw := range []string{"http://localhost:7878", "http://127.0.0.1:7878", "https://videos.example.org"} {
-		o := Options{Getenv: openEnv(t.TempDir(), map[string]string{EnvURL: raw, EnvKey: "k"})}
+		o := Options{Getenv: openEnv(tempDir(t), map[string]string{EnvURL: raw, EnvKey: "k"})}
 		if s, err := Open(context.Background(), o); err != nil || s.Token != "k" {
 			t.Errorf("Open(%q) = %+v, %v", raw, s, err)
 		}
@@ -467,13 +467,13 @@ func TestOpenRemoteURLRefusesPlainHTTPBeyondLoopback(t *testing.T) {
 func TestOpenRemoteURLReadsTheKeyFile(t *testing.T) {
 	t.Parallel()
 
-	keyFile := t.TempDir() + "/key"
+	keyFile := tempDir(t) + "/key"
 	if err := os.WriteFile(keyFile, []byte("  key-from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	o := Options{
-		Getenv:  openEnv(t.TempDir(), map[string]string{EnvURL: "https://videos.example.org"}),
+		Getenv:  openEnv(tempDir(t), map[string]string{EnvURL: "https://videos.example.org"}),
 		KeyFile: keyFile,
 	}
 
@@ -491,7 +491,7 @@ func TestOpenRemoteURLReadsTheKeyFile(t *testing.T) {
 func TestOpenNetworkModeReadsTheKeyFile(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 
 	owner, _ := d.TryLock()
@@ -504,7 +504,7 @@ func TestOpenNetworkModeReadsTheKeyFile(t *testing.T) {
 
 	advertise(t, d, fakeOwner(t, secret), ModeNetwork)
 
-	keyFile := t.TempDir() + "/key"
+	keyFile := tempDir(t) + "/key"
 	if err := os.WriteFile(keyFile, []byte("key-2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +534,7 @@ func TestSecurity_T30_RuntimeJSONNonLoopbackRefused(t *testing.T) {
 		t.Run(addr, func(t *testing.T) {
 			t.Parallel()
 
-			home := t.TempDir()
+			home := tempDir(t)
 			d := Dir(home)
 
 			if _, err := d.EnsureToken(); err != nil {
@@ -593,7 +593,7 @@ func TestSecurity_T30_RuntimeJSONNonLoopbackRefused(t *testing.T) {
 func TestOpenStopsWhenTheContextIsCancelledWhileWaiting(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 
 	holder, _ := Dir(home).TryLock()
 	defer holder.Release()
@@ -614,7 +614,7 @@ func TestOpenStopsWhenTheContextIsCancelledWhileWaiting(t *testing.T) {
 func TestSecurity_T30_NetworkOwnerMustProveItselfBeforeTheKey(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 
 	owner, _ := d.TryLock()
@@ -667,7 +667,7 @@ func TestSecurity_T30_NetworkOwnerMustProveItselfBeforeTheKey(t *testing.T) {
 func TestRuntimeSecretIsPrivatePerRunAndRemovedWithRuntime(t *testing.T) {
 	t.Parallel()
 
-	d := Dir(t.TempDir())
+	d := Dir(tempDir(t))
 
 	first, err := d.NewRuntimeSecret()
 	if err != nil {
@@ -698,7 +698,7 @@ func TestRuntimeSecretIsPrivatePerRunAndRemovedWithRuntime(t *testing.T) {
 // out its limit and reports E_WORKSPACE_LOCKED.
 func TestOpenSlowOwnerHoldingTheLockIsNeverReplacedByInProcess(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 	holder, err := d.TryLock()
 	if err != nil {
@@ -736,7 +736,7 @@ func TestSecurity_T30_NetworkOwnerOnANonLoopbackAddressGetsNoKey(t *testing.T) {
 		t.Run(addr, func(t *testing.T) {
 			t.Parallel()
 
-			home := t.TempDir()
+			home := tempDir(t)
 			d := Dir(home)
 
 			owner, err := d.TryLock()
@@ -788,7 +788,7 @@ func TestSecurity_T30_NetworkOwnerOnANonLoopbackAddressGetsNoKey(t *testing.T) {
 func TestOpenReachesANetworkOwnerOnEveryInterfaceThroughLoopback(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 
 	owner, _ := d.TryLock()
@@ -824,7 +824,7 @@ func TestOpenReachesANetworkOwnerOnEveryInterfaceThroughLoopback(t *testing.T) {
 func TestOpenIgnoresAStaleNonLoopbackRuntime(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 
 	err := Dir(home).WriteRuntime(Runtime{
 		PID: os.Getpid(), Addr: "192.0.2.10:7878", Mode: ModeNetwork, StartedAt: time.Now(), Version: "0.0.0",
@@ -846,7 +846,7 @@ func TestOpenIgnoresAStaleNonLoopbackRuntime(t *testing.T) {
 func TestSecurity_T30_TheDefaultClientFollowsNoRedirect(t *testing.T) {
 	t.Parallel()
 
-	home := t.TempDir()
+	home := tempDir(t)
 	d := Dir(home)
 
 	tok, err := d.EnsureToken()

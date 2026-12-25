@@ -345,7 +345,7 @@ func TestSecurity_VerifyBackupOpensNoLink(t *testing.T) {
 
 	for _, rel := range []string{"db.sqlite", ManifestFile} {
 		out := backupOf(t, seeded(t))
-		gone := filepath.Join(t.TempDir(), "nowhere")
+		gone := filepath.Join(tempDir(t), "nowhere")
 
 		if err := os.Remove(filepath.Join(out, rel)); err != nil {
 			t.Fatal(err)
