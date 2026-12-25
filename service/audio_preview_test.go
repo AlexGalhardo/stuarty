@@ -35,6 +35,7 @@ type fakePreviewer struct {
 	sources []plan.AudioSource
 	fail    bool
 	gate    chan struct{} // when set, a render waits for it to be closed
+	began   chan struct{} // when set, hears that a render reached the gate
 	// hang, when set, hears that a render began, which then lasts until its context ends.
 	hang chan struct{}
 	// panics makes the first render panic.
@@ -42,6 +43,10 @@ type fakePreviewer struct {
 }
 
 func (f *fakePreviewer) RenderAudioPreview(ctx context.Context, in AudioPreviewInput) error {
+	if f.began != nil {
+		f.began <- struct{}{}
+	}
+
 	if f.gate != nil {
 		<-f.gate
 	}
@@ -641,11 +646,18 @@ func TestAudioPreviewShutdownIsBounded(t *testing.T) {
 	t.Parallel()
 
 	gate := make(chan struct{})
-	env := previewEnv(t, &fakePreviewer{gate: gate})
+	fake := &fakePreviewer{gate: gate, began: make(chan struct{}, 1)}
+	env := previewEnv(t, fake)
 	a := previewKeys(t, env)[previewItemA]
 
 	if _, err := openPreview(env, batchProject, a.Key, "0"); err != nil {
 		t.Fatal(err)
+	}
+
+	select {
+	case <-fake.began:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no render began")
 	}
 
 	if env.s.previews.close(time.Millisecond) {
