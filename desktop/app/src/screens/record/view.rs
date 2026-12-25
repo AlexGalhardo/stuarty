@@ -850,8 +850,8 @@ impl RecordScreen {
 			.selected_script_id
 			.as_deref()
 			.and_then(|id| self.scripts.iter().find(|s| s.id == id))
-			.map(|s| s.title.clone())
-			.unwrap_or_else(|| "Select a script…".to_owned());
+			.map(|s| format!("Script: {}", s.title))
+			.unwrap_or_else(|| "Script: Select a script…".to_owned());
 
 		let body_text = if self.script_body.trim().is_empty() {
 			"Choose a project script above or write one in the Writing studio to read aloud while recording."

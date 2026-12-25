@@ -42,7 +42,7 @@ Mapped directly in `desktop/app/src/ui/tokens.rs`:
 | `SPACE_3` | `12 px` | Card internal gap (`CARD_INNER_GAP`), row horizontal padding |
 | `SPACE_4` | `16 px` | Card padding (`CARD_PADDING`), gap between cards (`CARD_GAP`) |
 | `SPACE_5` | `20 px` | Auth card padding (`AUTH_CARD_PADDING`), modal padding |
-| `SPACE_6` | `24 px` | Major section separation |
+| `SPACE_6` | `24 px` | Major section separation, auth CTA to footer links (`AUTH_FOOTER_GAP`) |
 | `SPACE_7` | `28 px` | Standard scrolling page padding (`PAGE_PADDING`) |
 | `SPACE_8` | `32 px` | Settings content padding, empty-state padding |
 

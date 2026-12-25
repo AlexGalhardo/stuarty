@@ -22,6 +22,7 @@ pub const CARD_PADDING: Pixels = SPACE_4;
 pub const CARD_INNER_GAP: Pixels = SPACE_3;
 pub const CARD_GAP: Pixels = SPACE_4;
 pub const AUTH_CARD_PADDING: Pixels = SPACE_5;
+pub const AUTH_FOOTER_GAP: Pixels = SPACE_6;
 
 // Radii.
 pub const CARD_RADIUS: Pixels = px(10.);
