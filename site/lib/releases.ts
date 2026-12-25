@@ -19,15 +19,28 @@ const REPO = "AlexGalhardo/stuarty";
 const LATEST_PAGE = `https://github.com/${REPO}/releases/latest`;
 
 /** The committed default: the newest release when this file was last changed. */
-export const FALLBACK_TAG = "v0.43.0";
+export const FALLBACK_TAG = "v0.67.0";
 
 type Asset = { name: string; browser_download_url: string };
 
-// The desktop installer first, then the server archive of the same system; an amd64 build before arm64.
+// Native GPUI Kit desktop installers always win over server archives and never pick retired web-localhost binaries.
 const PATTERNS: Record<Os, RegExp[]> = {
 	windows: [/^stuarty-desktop-.*\.(exe|msi)$/i, /windows.*amd64.*\.zip$/i, /windows.*\.zip$/i],
-	macos: [/^stuarty-desktop-.*arm64\.dmg$/i, /\.dmg$/i, /darwin.*arm64.*\.tar\.gz$/i, /darwin.*\.tar\.gz$/i],
-	linux: [/\.AppImage$/i, /_linux_amd64\.deb$/i, /\.deb$/i, /linux.*amd64.*\.tar\.gz$/i],
+	macos: [
+		/^stuarty-desktop-.*arm64\.dmg$/i,
+		/^stuarty-desktop-.*\.dmg$/i,
+		/\.dmg$/i,
+		/darwin.*arm64.*\.tar\.gz$/i,
+		/darwin.*\.tar\.gz$/i,
+	],
+	linux: [
+		/^stuarty-desktop-.*\.AppImage$/i,
+		/^stuarty-desktop_.*_linux_amd64\.deb$/i,
+		/^(?!stuarty-web-localhost).*\.AppImage$/i,
+		/_linux_amd64\.deb$/i,
+		/\.deb$/i,
+		/linux.*amd64.*\.tar\.gz$/i,
+	],
 };
 
 const LABELS: Record<Os, string> = { windows: "Download for Windows", macos: "Download for macOS", linux: "Download for Linux" };

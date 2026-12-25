@@ -15,11 +15,11 @@ const { label } = Astro.props;
 const release = await latestRelease();
 const alpha = release.confirmed ? `Alpha v${release.version}` : "Alpha";
 const cards = [
-	{ id: "windows", title: "Windows", sub: alpha, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url, external: true },
-	{ id: "macos", title: "macOS", sub: alpha, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url, external: true },
-	{ id: "linux", title: "Linux", sub: alpha, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url, external: true },
-	{ id: "docker-local", title: "Docker Local", sub: "Setup guide", icon: "container", href: withBase("/docs/self-hosting/docker/"), external: false },
-	{ id: "docker-vps", title: "Docker VPS", sub: "Setup guide", icon: "server", href: withBase("/docs/self-hosting/vps/"), external: false },
+	{ id: "windows", title: "Windows", sub: `${alpha} · GPUI Desktop`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url, external: true },
+	{ id: "macos", title: "macOS", sub: `${alpha} · GPUI Desktop`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url, external: true },
+	{ id: "linux", title: "Linux", sub: `${alpha} · GPUI Desktop`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url, external: true },
+	{ id: "releases", title: "All Releases", sub: "GitHub checksums & builds", icon: "download", href: release.url, external: true },
+	{ id: "docs", title: "Documentation", sub: "Desktop setup & CLI/MCP", icon: "book-open", href: withBase("/docs/introduction/"), external: false },
 ] as const;
 ---
 

@@ -21,8 +21,10 @@ afterEach(() => {
 	else process.env.GITHUB_TOKEN = realToken;
 });
 
-test("the desktop installer of each system wins over its server archive, and the arm64 disk image on macOS", () => {
+test("the desktop installer of each system wins over its server archive, retired web-localhost binaries, and picks arm64 on macOS", () => {
 	const downloads = pickDownloads("v1.2.3", [
+		asset("stuarty-web-localhost-1-2-3.exe"),
+		asset("stuarty-web-localhost-1-2-3.AppImage"),
 		asset("stuarty_1.2.3_windows_amd64.zip"),
 		asset("stuarty-desktop-1-2-3.exe"),
 		asset("stuarty_1.2.3_darwin_arm64.tar.gz"),
