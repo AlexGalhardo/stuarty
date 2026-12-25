@@ -233,7 +233,7 @@ func TestTablesMatchSDD005Section5(t *testing.T) {
 			"id INTEGER 1 - 1", "username TEXT 1 - 0", "email TEXT 1 - 0", "kdf TEXT 1 - 0", "verifier BLOB 1 - 0",
 			"key_by_password BLOB 1 - 0", "key_by_recovery BLOB 1 - 0", "vault_key BLOB 1 - 0",
 			"idle_lock_minutes INTEGER 1 0 0", "created_ms INTEGER 1 - 0", "updated_ms INTEGER 1 - 0",
-			"seal_version INTEGER 1 0 0",
+			"seal_version INTEGER 1 0 0", "totp_secret BLOB 0 - 0", "totp_enabled INTEGER 1 0 0",
 		},
 	}
 	for table, w := range want {

@@ -3,13 +3,16 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	rules "github.com/AlexGalhardo/stuarty/core/account"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/account"
+	"github.com/AlexGalhardo/stuarty/service/workspace"
 	"github.com/AlexGalhardo/stuarty/web/app/auth"
 
 	"github.com/AlexGalhardo/vukem/web"
@@ -37,9 +40,12 @@ type accountStateOut struct {
 	Username string `json:"username,omitempty"`
 	// IdleLockMinutes is the idle lock, 0 meaning off; shown to a person only.
 	IdleLockMinutes *int `json:"idle_lock_minutes,omitempty"`
-	// Email and BackupCodesLeft come with the settings, which only a person reads.
+	// Email, BackupCodesLeft and TOTPEnabled come with the settings, which only a person reads.
 	Email           string `json:"email,omitempty"`
 	BackupCodesLeft *int   `json:"backup_codes_left,omitempty"`
+	TOTPEnabled     *bool  `json:"totp_enabled,omitempty"`
+	// TwoFactorRequired is true on login when the password matched and a 6-digit TOTP code is needed next.
+	TwoFactorRequired bool `json:"two_factor_required,omitempty"`
 }
 
 type accountCreateIn struct {
@@ -57,7 +63,22 @@ type accountCreateOut struct {
 }
 
 type accountLoginIn struct {
-	Identity string `json:"identity" doc:"The username or the e-mail address."`
+	Identity   string `json:"identity"              doc:"The username or the e-mail address."`
+	Password   string `json:"password"`
+	TOTPCode   string `json:"totp_code,omitempty"   doc:"Optional 6-digit authenticator code when TOTP 2FA is enabled."`
+	RememberMe bool   `json:"remember_me,omitempty" doc:"Keep the session active until explicit sign out."`
+}
+
+type accountTOTPSetupOut struct {
+	Secret string `json:"secret" doc:"Base32 secret to enter manually in an authenticator app."`
+	URI    string `json:"uri"    doc:"otpauth://totp URI for QR code scanning."`
+}
+
+type accountTOTPEnableIn struct {
+	Code string `json:"code" doc:"Current 6-digit code from the authenticator app."`
+}
+
+type accountTOTPDisableIn struct {
 	Password string `json:"password"`
 }
 
@@ -88,6 +109,24 @@ type accountUsernameIn struct {
 
 type accountSettingsIn struct {
 	IdleLockMinutes int `json:"idle_lock_minutes" doc:"0 turns the idle lock off; at most 1440."`
+}
+
+type accountBackupPathIn struct {
+	Path string `json:"path" doc:"Absolute path of the .zip backup archive."`
+}
+
+type accountBackupExportOut struct {
+	Path      string `json:"path"`
+	Files     int    `json:"files"`
+	Bytes     int64  `json:"bytes"`
+	CreatedAt string `json:"created_at"`
+}
+
+type accountBackupRestoreOut struct {
+	Files           int    `json:"files"`
+	CreatedAt       string `json:"created_at"`
+	StuartyVersion  string `json:"stuarty_version"`
+	RestartRequired bool   `json:"restart_required"`
 }
 
 // accountOr is the manager of the account, or the answer of a route that does not exist in this mode.
@@ -176,7 +215,17 @@ func (h *apiHandler) accountLogin(c *web.Ctx, in accountLoginIn) (accountStateOu
 		return accountStateOut{}, err
 	}
 
-	if err := m.Login(c.Context(), in.Identity, in.Password); err != nil {
+	if err := m.LoginWithTOTP(c.Context(), in.Identity, in.Password, in.TOTPCode); err != nil {
+		if errors.Is(err, account.ErrTOTPRequired) {
+			c.SetHeader("Cache-Control", "no-store")
+
+			return accountStateOut{
+				State:             string(m.State()),
+				Username:          m.Username(),
+				TwoFactorRequired: true,
+			}, nil
+		}
+
 		return accountStateOut{}, accountError(err)
 	}
 
@@ -187,8 +236,11 @@ func (h *apiHandler) accountLogin(c *web.Ctx, in accountLoginIn) (accountStateOu
 	}
 
 	minutes := m.IdleLockMinutes()
+	totp := m.TOTPEnabled()
 
-	return accountStateOut{State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes}, nil
+	return accountStateOut{
+		State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes, TOTPEnabled: &totp,
+	}, nil
 }
 
 func (h *apiHandler) accountRecover(c *web.Ctx, in accountRecoverIn) (accountStateOut, error) {
@@ -318,10 +370,70 @@ func (h *apiHandler) accountSettingsGet(c *web.Ctx, _ noIn) (accountStateOut, er
 		return accountStateOut{}, accountError(err)
 	}
 
+	totp := m.TOTPEnabled()
+
 	return accountStateOut{
 		State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes,
-		Email: m.Email(), BackupCodesLeft: &left,
+		Email: m.Email(), BackupCodesLeft: &left, TOTPEnabled: &totp,
 	}, nil
+}
+
+func (h *apiHandler) accountTOTPSetup(c *web.Ctx, _ noIn) (accountTOTPSetupOut, error) {
+	m, err := h.accountOr()
+	if err != nil {
+		return accountTOTPSetupOut{}, err
+	}
+
+	if err := person(c); err != nil {
+		return accountTOTPSetupOut{}, err
+	}
+
+	secret, uri, err := m.SetupTOTP()
+	if err != nil {
+		return accountTOTPSetupOut{}, accountError(err)
+	}
+
+	c.SetHeader("Cache-Control", "no-store")
+
+	return accountTOTPSetupOut{Secret: secret, URI: uri}, nil
+}
+
+func (h *apiHandler) accountTOTPEnable(c *web.Ctx, in accountTOTPEnableIn) (accountStateOut, error) {
+	m, err := h.accountOr()
+	if err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := person(c); err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := m.EnableTOTP(c.Context(), in.Code); err != nil {
+		return accountStateOut{}, accountError(err)
+	}
+
+	totp := m.TOTPEnabled()
+
+	return accountStateOut{State: string(m.State()), Username: m.Username(), TOTPEnabled: &totp}, nil
+}
+
+func (h *apiHandler) accountTOTPDisable(c *web.Ctx, in accountTOTPDisableIn) (accountStateOut, error) {
+	m, err := h.accountOr()
+	if err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := person(c); err != nil {
+		return accountStateOut{}, err
+	}
+
+	if err := m.DisableTOTP(c.Context(), in.Password); err != nil {
+		return accountStateOut{}, accountError(err)
+	}
+
+	totp := m.TOTPEnabled()
+
+	return accountStateOut{State: string(m.State()), Username: m.Username(), TOTPEnabled: &totp}, nil
 }
 
 func (h *apiHandler) accountSettings(c *web.Ctx, in accountSettingsIn) (accountStateOut, error) {
@@ -341,6 +453,107 @@ func (h *apiHandler) accountSettings(c *web.Ctx, in accountSettingsIn) (accountS
 	minutes := m.IdleLockMinutes()
 
 	return accountStateOut{State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes}, nil
+}
+
+func (h *apiHandler) accountBackupExport(c *web.Ctx, in accountBackupPathIn) (accountBackupExportOut, error) {
+	if _, err := h.accountOr(); err != nil {
+		return accountBackupExportOut{}, err
+	}
+
+	if err := person(c); err != nil {
+		return accountBackupExportOut{}, err
+	}
+
+	if h.BackupSnapshot == nil {
+		return accountBackupExportOut{}, &service.Error{
+			Code: command.CodeInvalidState, Message: "backup export is not available in this process.",
+		}
+	}
+
+	dest := strings.TrimSpace(in.Path)
+	if dest == "" || !filepath.IsAbs(dest) || !strings.EqualFold(filepath.Ext(dest), ".zip") {
+		return accountBackupExportOut{}, &service.Error{
+			Code: command.CodeValidation, Path: "path",
+			Message: "choose an absolute destination file ending in .zip.",
+		}
+	}
+
+	rc := http.NewResponseController(c.Writer())
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
+
+	summary, err := workspace.BackupZip(c.Context(), workspace.BackupOptions{
+		Dir:      h.Workspace,
+		Out:      dest,
+		Version:  h.Version,
+		Now:      h.Now,
+		Snapshot: h.BackupSnapshot,
+	})
+	if err != nil {
+		return accountBackupExportOut{}, &service.Error{
+			Code: command.CodeInvalidState, Message: err.Error(),
+		}
+	}
+
+	c.SetHeader("Cache-Control", "no-store")
+
+	return accountBackupExportOut{
+		Path:      summary.Path,
+		Files:     summary.Files,
+		Bytes:     summary.Bytes,
+		CreatedAt: summary.CreatedAt,
+	}, nil
+}
+
+func (h *apiHandler) accountBackupRestore(c *web.Ctx, in accountBackupPathIn) (accountBackupRestoreOut, error) {
+	m, err := h.accountOr()
+	if err != nil {
+		return accountBackupRestoreOut{}, err
+	}
+
+	// Allow restore when signed in as a person (Settings -> Workspace) OR on first launch before an
+	// account exists (Create Account after a fresh reinstall), strictly for the local desktop UI caller.
+	if m.State() == account.StateNone {
+		if caller, ok := service.CallerFrom(c.Context()); !ok || caller.Actor != "local:"+auth.UILabel ||
+			!slices.Contains(caller.Scopes, service.ScopeAdmin) {
+			return accountBackupRestoreOut{}, &service.Error{
+				Code: service.CodeForbidden, Message: "only a person opening Stuarty can restore a backup.",
+			}
+		}
+	} else if err := person(c); err != nil {
+		return accountBackupRestoreOut{}, err
+	}
+
+	src := strings.TrimSpace(in.Path)
+	if src == "" || !filepath.IsAbs(src) || !strings.EqualFold(filepath.Ext(src), ".zip") {
+		return accountBackupRestoreOut{}, &service.Error{
+			Code: command.CodeValidation, Path: "path",
+			Message: "choose an existing Stuarty backup file ending in .zip.",
+		}
+	}
+
+	rc := http.NewResponseController(c.Writer())
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
+
+	manifest, err := workspace.StageRestoreZip(c.Context(), h.Workspace, src)
+	if err != nil {
+		code := command.CodeInvalidState
+		if errors.Is(err, workspace.ErrBackupInvalid) {
+			code = command.CodeValidation
+		}
+
+		return accountBackupRestoreOut{}, &service.Error{Code: code, Message: err.Error()}
+	}
+
+	c.SetHeader("Cache-Control", "no-store")
+
+	return accountBackupRestoreOut{
+		Files:           len(manifest.Files),
+		CreatedAt:       manifest.CreatedAt,
+		StuartyVersion:  manifest.StuartyVersion,
+		RestartRequired: true,
+	}, nil
 }
 
 // startPersonSession makes the session of a person: privileged, in the cookie of this browser.
@@ -385,6 +598,16 @@ func accountError(err error) error {
 		return &service.Error{Code: service.CodeUnauthorized, Message: "the username or the password is not right."}
 	case errors.Is(err, account.ErrWrongBackupCode):
 		return &service.Error{Code: service.CodeUnauthorized, Message: "the backup code is not right."}
+	case errors.Is(err, account.ErrInvalidTOTP):
+		return &service.Error{Code: service.CodeUnauthorized, Message: "the 6-digit authenticator code is not right."}
+	case errors.Is(err, account.ErrTOTPAlreadyEnabled):
+		return &service.Error{
+			Code: command.CodeInvalidState, Message: "two-factor authentication is already enabled.",
+		}
+	case errors.Is(err, account.ErrTOTPNotSetup):
+		return &service.Error{
+			Code: command.CodeInvalidState, Message: "start two-factor setup first.",
+		}
 	case errors.Is(err, account.ErrExists):
 		return &service.Error{
 			Code: command.CodeInvalidState, Message: "an account exists already.", Hint: "sign in with it",

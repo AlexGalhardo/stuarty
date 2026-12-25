@@ -29,6 +29,10 @@ type Record struct {
 	// made before ADR-0053, whose documents, edit log and asset notes are still clear text until the first unlock
 	// seals them, 1 once everything is sealed. An account is made at 1. Update never changes it.
 	SealVersion int
+	// TOTPSecret holds the AES-256-GCM sealed Base32 TOTP secret wrapped with the account data key.
+	TOTPSecret []byte
+	// TOTPEnabled reports whether a 6-digit TOTP code is required on sign-in.
+	TOTPEnabled bool
 }
 
 // SealedAll is the SealVersion of a workspace whose every sealed column is sealed.
