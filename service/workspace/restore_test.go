@@ -352,6 +352,7 @@ func TestSecurity_VerifyBackupOpensNoLink(t *testing.T) {
 		}
 
 		if err := os.Symlink(gone, filepath.Join(out, rel)); err != nil {
+			// skip-env: symlink-privilege
 			t.Skipf( // verify:env-skip creating a symbolic link needs a privilege on Windows
 				"this system does not allow a symbolic link here: %v", err)
 		}
