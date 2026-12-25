@@ -646,8 +646,11 @@ html:not(.dark) .shot-zoom .shot-light {
 }
 .l-downloads {
 	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 16px;
+	width: 100%;
+	max-width: 780px;
+	margin-inline: auto;
 }
 .l-download {
 	display: flex;
