@@ -9,7 +9,7 @@ Execute in the order below unless dependencies say otherwise. Each executor: rea
 | Plan | Title | Priority | Effort | Category | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | [001](./001-repair-verification-gates-and-desktop-notices.md) | Repair local verification gates and wire `stuarty-desktop` into CI, `cargo deny` and third-party notices | P1 | M | dx | — | DONE |
-| [002](./002-wire-gpui-installers-release.md) | Wire GPUI desktop installer builds into `release.yml` and fix Linux `.deb` runtime deps | P1 | L | dx | 001 | TODO |
+| [002](./002-wire-gpui-installers-release.md) | Wire GPUI desktop installer builds into `release.yml` and fix Linux `.deb` runtime deps | P1 | L | dx | 001 | DONE |
 | [003](./003-harden-desktop-updater-and-discovery.md) | Enforce ADR-0032 and SDD-007 T-35 on desktop auto-updater, discovery and loopback client | P1 | M | security | 001 | TODO |
 | [004](./004-harden-account-totp-sessions-and-diagnostics.md) | Harden TOTP enrollment/replay, honor login `remember_me` and close diagnostics redaction gaps | P1 | M | security | 001 | TODO |
 | [005](./005-harden-workspace-backup-restore-and-acls.md) | Harden workspace zip backup/restore atomicity, rollback, zip-bomb/UNC guards and file ACLs | P1 | M | security | 001 | TODO |
@@ -19,6 +19,7 @@ Execute in the order below unless dependencies say otherwise. Each executor: rea
 | [009](./009-expand-desktop-auth-updater-and-ci-tests.md) | Expand automated test coverage for auth/2FA, updater, desktop shell, ignored GPUI tests and RPA | P2 | M | tests | 001, 003, 004, 005 | TODO |
 | [010](./010-retire-web-remnants-consolidate-ui-and-align-docs.md) | Retire remaining web/Wails/Docker dead code, deduplicate GPUI screen helpers and align ADRs/site docs | P2 | M | tech-debt | 001, 002 | TODO |
 | [011](./011-spike-native-audio-playback-and-desktop-surfaces.md) | Spike native in-app audio playback and surface Drive/Figma/MCP, brush retouch, OTIO and face cuts in GPUI | P3 | L | direction | 007 | TODO |
+| [012](./012-stamp-desktop-version-on-release-cut.md) | Stamp the desktop application version when the release train cuts a release | P1 | S | bug | 002 | DONE |
 
 Status values: `TODO` | `IN PROGRESS` | `DONE` | `BLOCKED` (with one-line reason) | `REJECTED` (with one-line rationale).
 
