@@ -20,7 +20,7 @@
 			"package": "github.com/modelcontextprotocol/go-sdk",
 			"claimed": "CC-BY-4.0",
 			"shipped": "Apache-2.0 AND MIT",
-			"path": "licenses/go-modules/github.com/modelcontextprotocol/go-sdk@v1.8.0/LICENSE",
+			"path": "licenses/go-modules/github.com/modelcontextprotocol/go-sdk@v1.9.1/LICENSE",
 			"sha256": "af679003d933f045393a6a029f43da113f9ae364eac651d9ae268392985580f5",
 			"reason": "The code is Apache-2.0 (new work) or MIT (older contributions); CC-BY-4.0 covers only the documentation, which is not shipped."
 		}
