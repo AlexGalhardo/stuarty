@@ -49,6 +49,15 @@ impl FrameView {
 		}
 	}
 
+	pub fn clear(&mut self, window: &mut Window, cx: &mut App) {
+		if let Some(image) = self.current.take() {
+			release(image, window, cx);
+		}
+		if let Some(image) = self.previous.take() {
+			release(image, window, cx);
+		}
+	}
+
 	pub fn element(&self) -> Div {
 		let layer = |image: &Arc<Image>| {
 			img(image.clone())
@@ -88,6 +97,13 @@ impl Thumbs {
 
 	pub fn get(&self, key: &str) -> Option<Arc<Image>> {
 		self.ready.get(key).cloned()
+	}
+
+	pub fn clear(&mut self, window: &mut Window, cx: &mut App) {
+		for (_, image) in self.ready.drain() {
+			release(image, window, cx);
+		}
+		self.asked.clear();
 	}
 }
 

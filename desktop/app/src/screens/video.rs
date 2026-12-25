@@ -12,7 +12,7 @@ pub(super) mod shared;
 mod timeline;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyView, Context, Window};
+use gpui_kit::{AnyView, App, Context, Window};
 
 pub struct VideoScreen {
 	view: AnyView,
@@ -28,6 +28,12 @@ impl VideoScreen {
 		};
 
 		Self { view }
+	}
+
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		if let Ok(editor) = self.view.clone().downcast::<editor::Editor>() {
+			editor.update(cx, |editor, cx| editor.release_resources(window, cx));
+		}
 	}
 }
 

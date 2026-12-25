@@ -9,7 +9,7 @@ mod model;
 mod picker;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyView, Context, Window};
+use gpui_kit::{AnyView, App, Context, Window};
 
 use crate::screens::video::shared::picker::Picker;
 
@@ -25,6 +25,12 @@ impl ImageScreen {
 		};
 
 		Self { view }
+	}
+
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		if let Ok(editor) = self.view.clone().downcast::<editor::Editor>() {
+			editor.update(cx, |editor, cx| editor.release_resources(window, cx));
+		}
 	}
 }
 

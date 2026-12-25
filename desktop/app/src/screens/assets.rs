@@ -99,6 +99,10 @@ impl AssetsScreen {
 		screen
 	}
 
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		self.thumbs.clear(window, cx);
+	}
+
 	fn reload(&mut self, cx: &mut Context<Self>) {
 		load::call(cx, library, |screen, result, cx| {
 			// A failed refresh keeps the files already on screen.

@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use gpui_kit::{Context, Image, ImageFormat};
+use gpui_kit::{App, Context, Image, ImageFormat, Window};
 
 use crate::api::{ApiError, Client};
 use crate::load;
+use crate::screens::video::shared::images;
 
 /// `None` while a picture is on its way or when the server has none; either way it is not asked again.
 #[derive(Default)]
@@ -17,6 +18,14 @@ pub struct Thumbs {
 impl Thumbs {
 	pub fn get(&self, key: &str) -> Option<Arc<Image>> {
 		self.images.get(key).cloned().flatten()
+	}
+
+	pub fn clear(&mut self, window: &mut Window, cx: &mut App) {
+		for (_, image) in self.images.drain() {
+			if let Some(image) = image {
+				images::release(image, window, cx);
+			}
+		}
 	}
 
 	/// Starts `job` once per key. `slot` finds this cache again in the view when the answer arrives.

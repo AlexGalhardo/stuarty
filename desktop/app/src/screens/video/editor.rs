@@ -12,8 +12,8 @@ use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::component::{Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-	Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, ScrollHandle, SharedString, Task, Window,
-	div, px,
+	App, Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, ScrollHandle, SharedString, Task,
+	Window, div, px,
 };
 use serde_json::json;
 
@@ -127,6 +127,13 @@ impl Editor {
 		editor.reload(window, cx);
 		editor.follow(window, cx);
 		editor
+	}
+
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		self.player.stop_play();
+		self.player.view.clear(window, cx);
+		self.thumbs.clear(window, cx);
+		self.processing_poll = None;
 	}
 
 	pub(super) fn document(&self) -> Option<&Document> {

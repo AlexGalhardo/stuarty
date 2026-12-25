@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, SharedString, Window, div, px};
+use gpui_kit::{App, Context, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, SharedString, Window, div, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -125,6 +125,10 @@ impl Editor {
 			|editor, result, _| editor.brand_colors = result.unwrap_or_default().colors.into_iter().collect(),
 		);
 		editor
+	}
+
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		self.view.clear(window, cx);
 	}
 
 	pub(super) fn base(&self) -> String {

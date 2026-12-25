@@ -56,3 +56,18 @@ pub fn build(route: &Route, window: &mut Window, cx: &mut App) -> AnyView {
 		Route::Account => view(window, cx, account::AccountScreen::new),
 	}
 }
+
+/// Releases decoded GPUI images and textures retained by a screen before it is dropped.
+pub fn release(screen: &AnyView, window: &mut Window, cx: &mut App) {
+	if let Ok(view) = screen.clone().downcast::<projects::ProjectsScreen>() {
+		view.update(cx, |screen, cx| screen.release_resources(window, cx));
+	} else if let Ok(view) = screen.clone().downcast::<assets::AssetsScreen>() {
+		view.update(cx, |screen, cx| screen.release_resources(window, cx));
+	} else if let Ok(view) = screen.clone().downcast::<brand::BrandScreen>() {
+		view.update(cx, |screen, cx| screen.release_resources(window, cx));
+	} else if let Ok(view) = screen.clone().downcast::<video::VideoScreen>() {
+		view.update(cx, |screen, cx| screen.release_resources(window, cx));
+	} else if let Ok(view) = screen.clone().downcast::<image::ImageScreen>() {
+		view.update(cx, |screen, cx| screen.release_resources(window, cx));
+	}
+}
