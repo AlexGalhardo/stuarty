@@ -6,7 +6,8 @@
 # The package is stuarty-desktop_<version>_linux_amd64.deb. The application finds the server next to
 # its own executable, so both go to /usr/lib/stuarty-desktop/ and /usr/bin/stuarty-desktop links
 # to the application. The package does not contain /usr/bin/stuarty, so it can sit next to the
-# package of the local server. The window needs GTK 3 and WebKitGTK 4.1, which it loads at run time.
+# package of the local server. The window (GPUI Kit) links xcb and xkbcommon and loads fontconfig, Wayland and
+# Vulkan at run time; the C library is the one of the runner that builds the release (ubuntu-24.04).
 # The package is not signed (D-033): verify it with checksums.txt (SECURITY.md).
 set -euo pipefail
 
@@ -43,16 +44,17 @@ Version: ${version}
 Architecture: amd64
 Maintainer: Stuarty <https://github.com/AlexGalhardo/stuarty/issues>
 Installed-Size: ${size}
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0
+Depends: libc6 (>= 2.39), libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libgcc-s1, libwayland-client0, libvulkan1
 Replaces: vukem-video-desktop
 Conflicts: vukem-video-desktop
 Section: video
 Priority: optional
 Homepage: https://github.com/AlexGalhardo/stuarty
 Description: Stuarty, the desktop application
- A minimalist video editor for people and AI agents. This package holds the
- native window and the local server it starts; the workspace stays in the
- home folder and is never removed by the package.
+ Create, edit, manage and publish your content in one place, for people and AI
+ agents. This package holds the native GPUI Kit window and the local server it
+ starts; the workspace stays in the home folder and is never removed by the
+ package.
 CONTROL
 
 deb="$out/stuarty-desktop_${version}_linux_amd64.deb"
