@@ -16,12 +16,13 @@ import (
 )
 
 const (
-	pendingRestoreDir = ".pending-restore"
-	backupErrorLogRel = "logs/backup-errors.log"
-	restoreReplaced   = "replaced-restore-*"
-	maxRestoreFiles   = 50_000
-	maxRestoreBytes   = 32 << 30 // the ceiling of a project bundle (service/bundle_import.go)
-	maxManifestBytes  = 64 << 20 // manifest.json and SHA256SUMS are read whole in memory
+	pendingRestoreDir   = ".pending-restore"
+	backupErrorLogRel   = "logs/backup-errors.log"
+	restoreReplaced     = "replaced-restore-*"
+	failedRestorePrefix = pendingRestoreDir + "-failed-"
+	maxRestoreFiles     = 50_000
+	maxRestoreBytes     = 32 << 30 // the ceiling of a project bundle (service/bundle_import.go)
+	maxManifestBytes    = 64 << 20 // manifest.json and SHA256SUMS are read whole in memory
 
 	// maxRestoreBombRatio is the most that deflate can compress: 258 bytes in 2 bits. Silent audio and the
 	// empty pages of a database come close to it (Go reaches 1012 on zeros), so a lower ceiling refuses real
@@ -541,38 +542,105 @@ func extractZipEntry(root *os.Root, zf *zip.File, relName string, remaining int6
 	return n, nil
 }
 
-// ApplyPendingRestore applies a previously staged backup (.pending-restore/) before SQLite opens
-// the workspace database. Existing workspace data is moved aside safely to replaced-<timestamp>/.
-// Returns (nil, nil) when no restore is pending.
-func ApplyPendingRestore(ctx context.Context, dir Dir) (result *RestoreResult, retErr error) {
+// ApplyPendingRestore applies a previously staged backup (.pending-restore/) before SQLite opens the workspace
+// database, and first finishes a restore that a crash interrupted. The data of the workspace moves to
+// replaced-<timestamp>/. verifyVault is the one of RestoreOptions: a backup with a vault needs it. Returns
+// (nil, nil) when no restore is pending.
+//
+// A restore that fails leaves the workspace as it was and is set aside in .pending-restore-failed-<timestamp>/,
+// so the next start opens the workspace instead of failing again. One that was only cancelled (the application
+// was closed while it copied) stays pending.
+func ApplyPendingRestore(
+	ctx context.Context, dir Dir, verifyVault func(vaultPath string) error,
+) (result *RestoreResult, retErr error) {
+	return applyPending(ctx, dir, RestoreOptions{VerifyVault: verifyVault})
+}
+
+func applyPending(ctx context.Context, dir Dir, o RestoreOptions) (result *RestoreResult, retErr error) {
 	defer func() {
 		if retErr != nil {
 			LogBackupError(dir, "backup_restore_apply", retErr)
 		}
 	}()
 
+	if err := RecoverRestore(dir); err != nil {
+		return nil, err
+	}
+
 	pending := dir.Path(pendingRestoreDir)
-	if _, err := os.Stat(pending); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	} else if err != nil {
+	if there, err := entryExists(pending); err != nil || !there {
 		return nil, err
 	}
 
-	res, err := Restore(ctx, RestoreOptions{
-		Dir:          dir,
-		From:         pending,
-		Replace:      true,
-		WithoutVault: false,
-		Now:          time.Now,
-		// Local-account workspaces seal the vault key inside accounts.vault_key in db.sqlite,
-		// so the vault is unlocked with the user's password right after the database is opened.
-		VerifyVault: func(string) error { return nil },
-	})
+	o.Dir, o.From, o.Replace, o.Now = dir, pending, true, time.Now
+
+	res, err := Restore(ctx, o)
 	if err != nil {
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, err
+		}
+
+		failed, setErr := setFailedAside(dir)
+		if setErr != nil {
+			return nil, fmt.Errorf(
+				"%w; the backup could not be set aside and is tried again at the next start: %w",
+				err,
+				setErr,
+			)
+		}
+
+		return nil, fmt.Errorf(
+			"the backup was not restored: %w; the next start opens the workspace without it (the files of the backup are in %s)",
+			err,
+			failed,
+		)
 	}
 
-	_ = os.RemoveAll(pending)
+	if err := dropPending(dir); err != nil {
+		return nil, fmt.Errorf(
+			"workspace: the backup is restored, and %s has to be deleted before the next start or it is restored again: %w",
+			pending,
+			err,
+		)
+	}
 
 	return res, nil
+}
+
+// setFailedAside renames the pending restore so that no start tries it again. Only the last one is kept: the
+// person has the archive it came from.
+func setFailedAside(dir Dir) (string, error) {
+	earlier, err := filepath.Glob(dir.Path(failedRestorePrefix + "*"))
+	if err != nil {
+		return "", err
+	}
+
+	for _, old := range earlier {
+		_ = os.RemoveAll(old)
+	}
+
+	failed := dir.Path(failedRestorePrefix + time.Now().UTC().Format("20060102T150405.000Z"))
+
+	return failed, rename(dir.Path(pendingRestoreDir), failed)
+}
+
+// dropPending removes the restore that was applied. The rename decides: a folder that is half deleted under its
+// own name would be tried, and fail, at the next start, and a whole one would replace the work made since.
+func dropPending(dir Dir) error {
+	if err := os.MkdirAll(dir.Path("tmp"), 0o700); err != nil {
+		return err
+	}
+
+	holder, err := os.MkdirTemp(dir.Path("tmp"), restoreReplaced)
+	if err != nil {
+		return err
+	}
+
+	if err := rename(dir.Path(pendingRestoreDir), filepath.Join(holder, "applied")); err != nil {
+		return errors.Join(err, os.Remove(holder))
+	}
+
+	_ = os.RemoveAll(holder)
+
+	return nil
 }
