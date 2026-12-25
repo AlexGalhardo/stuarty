@@ -26,9 +26,7 @@ development/
 /stuarty-render.exe
 .playwright-mcp/
 
-# Advisor plans of the improve skill: local working files, never committed.
-# Anchored to the root: docs/plans/ holds the versioned plans (.agents/rules/plans.md).
-/plans/
+# Local scratch output of the improve skill (versioned plans live in plans/ and docs/plans/).
 /improve/
 
 # The decisions of the author and the research notes are private since D-037;

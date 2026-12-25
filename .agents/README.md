@@ -21,6 +21,7 @@ This folder is for the people and agents who work on this repository. It holds w
 | `skills/renderer-parity/` | any change of the renderer's output |
 | `skills/ci-preflight/` | the checks that CI runs and that a Windows machine does not show by itself; run its cross-target lint for code that depends on the operating system. The rest waits for CI to be a gate again |
 | `skills/release-pr/` | the release train (ADR-0048): integrating approved work as linear commits on the open release pull request, cutting it at about 90 commits, rebase-merging it into `main` and opening the next one (`scripts/release-train.sh`) |
+| `skills/improve/` | senior read-only codebase audit (`shadcn/improve`) that produces prioritized, self-contained implementation plans under `plans/` for other agents to execute |
 
 Review rules are in `REVIEW.md` at the root; they are owned by the author (`.github/CODEOWNERS`).
 
