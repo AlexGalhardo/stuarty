@@ -35,7 +35,6 @@ const PATTERNS: Record<Os, RegExp[]> = {
 	],
 	linux: [
 		/^stuarty-desktop-.*\.AppImage$/i,
-		/^stuarty-desktop_.*_linux_amd64\.deb$/i,
 		/^(?!stuarty-web-localhost).*\.AppImage$/i,
 		/_linux_amd64\.deb$/i,
 		/\.deb$/i,
