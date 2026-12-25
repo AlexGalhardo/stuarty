@@ -2,6 +2,8 @@
 # QA campaigns, test media, results and scripts) live in development/ and stay
 # out of git, by decision of the author (D-036).
 development/
+# Local feedback for the vukem framework (private, never committed).
+/vukem-feedback.md
 # A local overview of the state of the project, written for the author.
 /OVERVIEW.md
 # The prompts the author pastes to open a session: the work-session prompt and the
