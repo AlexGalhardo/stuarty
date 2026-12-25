@@ -12,7 +12,8 @@ use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::component::{Disableable, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-	Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, ScrollHandle, SharedString, Window, div, px,
+	Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, ScrollHandle, SharedString, Task, Window,
+	div, px,
 };
 use serde_json::json;
 
@@ -73,6 +74,7 @@ pub struct Editor {
 	pub(super) caption_styles: Vec<(String, String)>,
 	pub(super) job: Option<Job>,
 	pub(super) importing: bool,
+	processing_poll: Option<Task<()>>,
 	last_input: Instant,
 }
 
@@ -116,6 +118,7 @@ impl Editor {
 			caption_styles: Vec::new(),
 			job: None,
 			importing: false,
+			processing_poll: None,
 			last_input: Instant::now(),
 		};
 
@@ -219,11 +222,17 @@ impl Editor {
 		}
 
 		if processing {
-			cx.spawn_in(window, async move |editor, cx| {
-				cx.background_executor().timer(Duration::from_secs(1)).await;
-				let _ = editor.update_in(cx, |editor, window, cx| editor.reload(window, cx));
-			})
-			.detach();
+			if self.processing_poll.is_none() {
+				self.processing_poll = Some(cx.spawn_in(window, async move |editor, cx| {
+					cx.background_executor().timer(Duration::from_secs(1)).await;
+					let _ = editor.update_in(cx, |editor, window, cx| {
+						editor.processing_poll = None;
+						editor.reload(window, cx);
+					});
+				}));
+			}
+		} else {
+			self.processing_poll = None;
 		}
 	}
 

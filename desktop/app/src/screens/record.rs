@@ -9,7 +9,7 @@ mod view;
 use std::time::Duration;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, ScrollHandle, Window, point, px};
+use gpui_kit::{Context, ScrollHandle, Task, Window, point, px};
 use serde_json::{Value, json};
 
 use self::model::{
@@ -49,6 +49,8 @@ pub struct RecordScreen {
 	prompter_scroll: ScrollHandle,
 	prompter_speed: usize,
 	prompter_playing: bool,
+	prompter_gen: u64,
+	prompter_task: Option<Task<()>>,
 }
 
 impl RecordScreen {
@@ -77,6 +79,8 @@ impl RecordScreen {
 			prompter_scroll: ScrollHandle::new(),
 			prompter_speed: 1,
 			prompter_playing: false,
+			prompter_gen: 0,
+			prompter_task: None,
 		};
 
 		screen.reload(window, cx);
@@ -449,6 +453,8 @@ impl RecordScreen {
 	pub(super) fn load_script(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
 		self.selected_script_id = Some(id.clone());
 		self.prompter_playing = false;
+		self.prompter_gen = self.prompter_gen.wrapping_add(1);
+		self.prompter_task = None;
 		cx.notify();
 
 		let Some(script) = self.scripts.iter().find(|s| s.id == id) else {
@@ -473,17 +479,20 @@ impl RecordScreen {
 
 	pub(super) fn toggle_prompter(&mut self, cx: &mut Context<Self>) {
 		self.prompter_playing = !self.prompter_playing;
+		self.prompter_gen = self.prompter_gen.wrapping_add(1);
 		cx.notify();
 
 		if !self.prompter_playing {
+			self.prompter_task = None;
 			return;
 		}
 
-		cx.spawn(async move |view, cx| {
+		let generation = self.prompter_gen;
+		self.prompter_task = Some(cx.spawn(async move |view, cx| {
 			loop {
 				cx.background_executor().timer(PROMPTER_TICK).await;
 				let going = view.update(cx, |screen, cx| {
-					if !screen.prompter_playing {
+					if !screen.prompter_playing || screen.prompter_gen != generation {
 						return false;
 					}
 					let offset = screen.prompter_scroll.offset();
@@ -500,8 +509,7 @@ impl RecordScreen {
 					break;
 				}
 			}
-		})
-		.detach();
+		}));
 	}
 }
 
