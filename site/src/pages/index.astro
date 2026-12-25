@@ -9,7 +9,6 @@ import "@/src/landing/landing.css";
 import "@/src/landing/home.css";
 import Base from "../layouts/Base.astro";
 import { landing } from "@/lib/landing";
-import { withBase } from "@/lib/site";
 import { agents, areas, downloads, hero, path, privacy, roadmap, screens, textProject, transparency } from "@/src/landing/content";
 import HomeDownloads from "../components/landing/HomeDownloads.astro";
 import HomeFooter from "../components/landing/HomeFooter.astro";
@@ -18,8 +17,6 @@ import HomeShot from "../components/landing/HomeShot.astro";
 import Icon from "../components/landing/Icon.astro";
 import ZoomDialog from "../components/landing/ZoomDialog.astro";
 
-const start = withBase("/docs/getting-started/quick-start/");
-const docs = withBase("/docs/introduction/");
 const stepSizes = "(min-width: 64rem) 45rem, 100vw";
 ---
 
@@ -192,10 +189,6 @@ const stepSizes = "(min-width: 64rem) 45rem, 100vw";
 					<p class="l-eyebrow">{downloads.eyebrow}</p>
 					<h2 id="download-title" class="l-title">{downloads.title}</h2>
 					<p class="l-lead">{downloads.lead}</p>
-				</div>
-				<div class="l-actions">
-					<a class="l-btn l-btn-primary l-btn-lg" href={start}><Icon name="arrow-right" size={16} />{downloads.primary}</a>
-					<a class="l-btn l-btn-secondary l-btn-lg" href={docs}><Icon name="book-open" size={16} />{downloads.secondary}</a>
 				</div>
 				<HomeDownloads label={downloads.label} />
 			</div>

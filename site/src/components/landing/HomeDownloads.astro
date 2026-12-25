@@ -1,9 +1,7 @@
 ---
-// The download and documentation cards of the landing (epic 95): Windows, macOS and Linux go directly to the native
-// desktop installers of the latest release, followed by All Releases and Documentation. Both the hero and closing
-// section render this single list.
+// The three desktop download cards of the landing: Windows, macOS and Linux, pointing directly to the native
+// desktop installers of the latest release. Rendered in both the hero and the closing download section.
 import { latestRelease } from "@/lib/releases";
-import { withBase } from "@/lib/site";
 import Icon from "./Icon.astro";
 
 interface Props {
@@ -15,11 +13,9 @@ const { label } = Astro.props;
 const release = await latestRelease();
 const alpha = release.confirmed ? `Alpha v${release.version}` : "Alpha";
 const cards = [
-	{ id: "windows", title: "Windows", sub: `${alpha} · Desktop (.exe)`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url, external: true },
-	{ id: "macos", title: "macOS", sub: `${alpha} · Desktop (.dmg)`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url, external: true },
-	{ id: "linux", title: "Linux", sub: `${alpha} · AppImage / .deb`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url, external: true },
-	{ id: "releases", title: "All Releases", sub: "GitHub checksums & builds", icon: "download", href: release.url, external: true },
-	{ id: "docs", title: "Documentation", sub: "Desktop setup & CLI/MCP", icon: "book-open", href: withBase("/docs/introduction/"), external: false },
+	{ id: "windows", title: "Windows", sub: `${alpha} · Desktop (.exe)`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url },
+	{ id: "macos", title: "macOS", sub: `${alpha} · Desktop (.dmg)`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url },
+	{ id: "linux", title: "Linux", sub: `${alpha} · AppImage / .deb`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url },
 ] as const;
 ---
 
@@ -27,7 +23,7 @@ const cards = [
 	{
 		cards.map((c) => (
 			<li data-reveal>
-				<a class="l-download" href={c.href} rel={c.external ? "noreferrer" : undefined} data-download={c.id}>
+				<a class="l-download" href={c.href} rel="noreferrer" data-download={c.id}>
 					<Icon name={c.icon} size={20} class="l-icon-muted" />
 					<span class="l-download-text">
 						<span class="l-download-title">{c.title}</span>

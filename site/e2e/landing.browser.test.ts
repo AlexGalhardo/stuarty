@@ -310,14 +310,14 @@ describe("the layout the author asked for", () => {
 	}
 
 	for (const width of [1440, 390]) {
-		test(`at ${width} px the hero holds the five download cards in place of the two buttons, with valid links`, async () => {
+		test(`at ${width} px the hero holds the three desktop download cards with valid links`, async () => {
 			const { context, page } = await open("light", width);
 			const hero = page.locator(".l-hero");
 			expect(await hero.getByRole("link", { name: /get started|read the docs/i }).count()).toBe(0);
 			const read = (scope: string) =>
 				page.locator(`${scope} a.l-download`).evaluateAll((as) => as.map((a) => ({ id: (a as HTMLElement).dataset.download, href: (a as HTMLAnchorElement).href, text: (a as HTMLElement).innerText.replace(/\s+/g, " ").trim(), shown: a.getBoundingClientRect().width > 0 })));
 			const top = await read(".l-hero");
-			expect(top.map((c) => c.id)).toEqual(["windows", "macos", "linux", "docker-local", "docker-vps"]);
+			expect(top.map((c) => c.id)).toEqual(["windows", "macos", "linux"]);
 			expect(top.every((c) => c.shown)).toBe(true);
 			expect(await read("#download")).toEqual(top);
 			for (const c of top) {
