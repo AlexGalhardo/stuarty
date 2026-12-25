@@ -1,12 +1,14 @@
 # Stuarty — Status do Desenvolvimento (Desktop GPUI Kit)
 
 > **Última atualização:** 2026-12-25
-> **Branch de release ativa:** `release/v0.67.0` (PR #215 aberta contra `main`; `v0.66.0` / PR #211 mesclada em 2026-12-23)
+> **Branch de release ativa:** `release/v0.68.0` (PR aberta contra `main`; `v0.67.0` / PR #215 mesclada em 2026-12-25)
 > **Branch de preservação legada:** `legacy-web` (snapshot exato da `main` v0.65.0 antes da remoção da versão web browser)
 
 ## Estado Atual
 
-**v0.67.0 em andamento na PR #215 (`release/v0.67.0`):**
+**Prioridade da v0.68.0:** deixar a CI da `main` verde ([`plans/017-make-the-ci-of-main-green.md`](plans/017-make-the-ci-of-main-green.md)).
+
+**Entregue na v0.67.0 (PR #215, mesclada em 2026-12-25):**
 
 - **Autenticação & Segurança (padrão Booby + 2FA TOTP nativo):**
   - Telas de autenticação (`Create account`, `Backup codes`, `Sign in`, `Two-Factor`, `Recover`) redesenhadas no FigCraft e implementadas em layout flat/minimalista sem cards, sem subtítulos, títulos e botões centralizados, inputs planos no background, alternância de tema Ink/Paper, links diretos **Create Account ↔ Sign In**, switch **Stay signed in**, entrada direta no estúdio após salvar códigos de backup e **Restore from backup (.zip)** no primeiro acesso.
@@ -33,8 +35,8 @@
 **Planos de melhoria (`plans/`, sessão de 2026-12-25):**
 
 - **FEITOS:** 001 (gates locais, notices e CI do desktop), 002 (instaladores GPUI no `release.yml`), 003 (updater e discovery), 005 (backup/restore e ACLs), 006 (concorrência e leaks no Go) e 012 (versão do desktop carimbada no corte do release). Cada plano concluído abre com um aviso **FEITO (DONE)** e os commits.
-- **PENDENTES:** 004, 007 e 008 (livres para começar, módulos diferentes); depois 009, 010 e 011; e os novos 013 a 016, escritos com os problemas encontrados na execução. Índice e ordem em [`plans/README.md`](plans/README.md).
-- Tudo está commitado localmente em `release/v0.67.0`, **sem push**. O plano 001 altera os próprios checks (`verify.sh`, `gate.sh`, workflows), então o `verify.sh` pede revisão humana (`CHECKS_CHANGED`).
+- **PENDENTES:** 004, 007 e 008 (livres para começar, módulos diferentes); depois 009, 010 e 011; e os novos 013 a 017, escritos com os problemas encontrados na execução. Índice e ordem em [`plans/README.md`](plans/README.md).
+- Tudo foi mesclado na `main` pela PR #215.
 - Ainda não exercitado: o `release.yml` novo de ponta a ponta (instalador Inno Setup e imagens macOS). Testar com uma tag de pré-release antes de uma tag estável.
 
 ### Próximos Passos
