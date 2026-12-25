@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
+	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 	"github.com/AlexGalhardo/stuarty/web/app/agentdocs"
@@ -175,6 +176,12 @@ func runRestore(ctx context.Context, folder string, replace, withoutVault, asJSO
 		}
 	}
 
+	// Verify the backup folder (regular files, manifest, checksums) before opening its db.sqlite, so a
+	// symbolic link is never followed and a pipe or special file cannot block the command.
+	if _, err := workspace.VerifyBackup(from); err != nil {
+		return workspaceFail(w, asJSON, err)
+	}
+
 	// The vault of a backup that has an account is sealed by a key only the password or the recovery key opens,
 	// and the key of this machine has no part in it: the checksums of the manifest are what can be checked now.
 	backupHasAccount, err := store.DatabaseHasAccount(ctx, filepath.Join(from, "db.sqlite"))
@@ -184,6 +191,9 @@ func runRestore(ctx context.Context, folder string, replace, withoutVault, asJSO
 
 	res, err := workspace.Restore(ctx, workspace.RestoreOptions{
 		Dir: sess.Dir, From: from, Replace: replace, WithoutVault: withoutVault,
+		VerifyDatabase: func(dbPath string) error {
+			return store.CheckBackupDatabase(ctx, dbPath, store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
+		},
 		VerifyVault: func(vaultPath string) error {
 			if backupHasAccount {
 				return nil

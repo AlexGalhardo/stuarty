@@ -143,12 +143,59 @@ func (o *Owner) finishAccount(ctx context.Context, copies ...string) {
 		return
 	}
 
+	// Pre-account restore folders (replaced-<time>/ and .pending-restore-failed-<time>/) may hold the user's
+	// only copy from before a restore, so silent deletion is intentionally avoided (Plan 016 Step 4). Detect
+	// them and emit a clear warning so the user can review and remove them intentionally.
+	o.warnClearRestoreCopies(ctx)
+
 	for _, dir := range copies {
 		if err := os.RemoveAll(dir); err != nil {
 			o.log.WarnContext(ctx, "the copy of the account creation was not removed; the next start tries again",
 				"error", err)
 		}
 	}
+}
+
+// warnClearRestoreCopies checks for leftover pre-account restore folders (replaced-* and
+// .pending-restore-failed-*) that may still contain unencrypted workspace data and logs a warning without
+// deleting them.
+func (o *Owner) warnClearRestoreCopies(ctx context.Context) {
+	found, err := clearRestoreCopies(o.Dir)
+	if err != nil {
+		o.log.WarnContext(ctx, "could not check for pre-account restore folders", "error", err)
+
+		return
+	}
+
+	if len(found) == 0 {
+		return
+	}
+
+	o.log.WarnContext(
+		ctx,
+		"pre-account restore folders still hold unencrypted data and were not deleted automatically; "+
+			"review and remove them manually if you no longer need them",
+		"folders", found,
+	)
+}
+
+// clearRestoreCopies returns the base names of replaced-* and .pending-restore-failed-* folders in dir.
+// It never deletes them because they may contain the user's only copy from before a restore (Plan 016 Step 4).
+func clearRestoreCopies(dir workspace.Dir) ([]string, error) {
+	var out []string
+
+	for _, pattern := range []string{"replaced-*", ".pending-restore-failed-*"} {
+		matches, err := filepath.Glob(dir.Path(pattern))
+		if err != nil {
+			return nil, err
+		}
+
+		for _, m := range matches {
+			out = append(out, filepath.Base(m))
+		}
+	}
+
+	return out, nil
 }
 
 // removeClearBackups deletes the copies of the database that the schema migrations made before the account

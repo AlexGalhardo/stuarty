@@ -13,6 +13,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/service"
 
 	"github.com/AlexGalhardo/vukem/database"
+	"github.com/AlexGalhardo/vukem/schema"
 )
 
 // SnapshotDatabase writes a consistent copy of the database at dbPath to dest with VACUUM INTO, the
@@ -171,4 +172,120 @@ func DatabaseHasAccount(ctx context.Context, dbPath string) (bool, error) {
 	}
 
 	return rows > 0, nil
+}
+
+// CheckBackupDatabase opens a backup's db.sqlite strictly read-only (leaving no -wal or -shm files behind)
+// and verifies that SQLite integrity passes, every recorded migration is known to this binary, and no stored
+// document exceeds o.SchemaVersion. Callers run this before swapping a staged restore into the live workspace
+// so a corrupt or newer-version backup never bricks startup.
+func CheckBackupDatabase(ctx context.Context, dbPath string, o Options) error {
+	info, err := os.Stat(dbPath)
+	if err != nil {
+		return fmt.Errorf("store: check backup database: %w", err)
+	}
+
+	if info.Size() == 0 {
+		return errors.New("store: check backup database: database file is empty")
+	}
+
+	dsn := "file:" + uriPath.Replace(filepath.ToSlash(dbPath)) + "?mode=ro&immutable=1"
+
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return fmt.Errorf("store: check backup database: %w", err)
+	}
+
+	defer func() { _ = db.Close() }()
+
+	var integrity string
+	if err := db.QueryRowContext(ctx, "PRAGMA integrity_check(1)").Scan(&integrity); err != nil {
+		return fmt.Errorf("store: check backup database integrity: %w", err)
+	}
+
+	if integrity != "ok" {
+		return fmt.Errorf("store: backup database failed integrity check: %s", integrity)
+	}
+
+	migs := o.Migrations
+	if migs == nil {
+		migs = Migrations()
+	}
+
+	if err := checkReadOnlyMigrations(ctx, db, migs); err != nil {
+		return err
+	}
+
+	return checkReadOnlySchemaVersions(ctx, db, o.SchemaVersion)
+}
+
+func checkReadOnlyMigrations(ctx context.Context, db *sql.DB, migs []schema.Migration) error {
+	var hasTable int
+	if err := db.QueryRowContext(ctx,
+		`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'migrations'`).Scan(&hasTable); err != nil {
+		return fmt.Errorf("store: check backup migrations: %w", err)
+	}
+
+	if hasTable == 0 {
+		return nil
+	}
+
+	known := make(map[string]bool, len(migs))
+	for _, m := range migs {
+		known[m.ID] = true
+	}
+
+	rows, err := db.QueryContext(ctx, `SELECT id FROM migrations ORDER BY id`)
+	if err != nil {
+		return fmt.Errorf("store: check backup migrations: %w", err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return fmt.Errorf("store: check backup migrations: %w", err)
+		}
+
+		if !known[id] {
+			return &NewerWorkspaceError{Detail: "migration " + id + " is unknown"}
+		}
+	}
+
+	return rows.Err()
+}
+
+func checkReadOnlySchemaVersions(ctx context.Context, db *sql.DB, known int) error {
+	if known <= 0 {
+		return nil
+	}
+
+	for _, table := range []string{"timelines", "projects", "templates"} {
+		var exists int
+		err := db.QueryRowContext(
+			ctx,
+			"SELECT count(*) FROM pragma_table_info(?) WHERE name = 'schema_version'",
+			table,
+		).Scan(&exists)
+		if err != nil {
+			return fmt.Errorf("store: check backup schema version: %w", err)
+		}
+
+		if exists == 0 {
+			continue
+		}
+
+		var highest sql.NullInt64
+		if err := db.QueryRowContext(ctx, "SELECT max(schema_version) FROM "+table).Scan(&highest); err != nil {
+			return fmt.Errorf("store: check backup schema version: %w", err)
+		}
+
+		if highest.Valid && highest.Int64 > int64(known) {
+			return &NewerWorkspaceError{
+				Detail: fmt.Sprintf("%s hold schema version %d and this binary knows %d", table, highest.Int64, known),
+			}
+		}
+	}
+
+	return nil
 }

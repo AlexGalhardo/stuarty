@@ -411,3 +411,34 @@ func TestWorkspaceBackupCommandsArguments(t *testing.T) {
 		}
 	}
 }
+
+// Plan 016 Step 3: runRestore must call VerifyBackup before opening db.sqlite in the backup folder, so a
+// tampered/unverified folder or non-regular db.sqlite is refused as an invalid backup before SQLite touches it.
+func TestWorkspaceRestoreVerifiesBackupBeforeOpeningDatabase(t *testing.T) {
+	key := newKeyFile(t)
+	home := seedWorkspace(t, key)
+	backup := filepath.Join(t.TempDir(), "backup")
+
+	var b wsRun
+	if code := b.run(t, home, key, "workspace:backup", backup); code != 0 {
+		t.Fatalf("backup exit %d: %s", code, b.err.String())
+	}
+
+	// Replace db.sqlite with garbage without updating manifest.json: VerifyBackup must fail with the
+	// backup-invalid checksum error before SQLite tries to open db.sqlite for DatabaseHasAccount.
+	if err := os.WriteFile(filepath.Join(backup, "db.sqlite"), []byte("not a sqlite file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	fresh := filepath.Join(t.TempDir(), "fresh")
+
+	var r wsRun
+	if code := r.run(t, fresh, key, "workspace:restore", backup); code == 0 {
+		t.Fatal("restore succeeded on tampered db.sqlite")
+	}
+
+	msg := r.err.String()
+	if !strings.Contains(msg, "checksum") || strings.Contains(msg, "account check") {
+		t.Errorf("expected VerifyBackup checksum refusal before SQLite account check, got: %q", msg)
+	}
+}

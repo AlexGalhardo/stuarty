@@ -26,11 +26,20 @@ const (
 	maxRestoreBytes     = 32 << 30 // the ceiling of a project bundle (service/bundle_import.go)
 	maxManifestBytes    = 64 << 20 // manifest.json and SHA256SUMS are read whole in memory
 
-	// maxRestoreBombRatio is the most that deflate can compress: 258 bytes in 2 bits. Silent audio and the
+	// MaxDeflateRatio is the most that deflate can compress: 258 bytes in 2 bits. Silent audio and the
 	// empty pages of a database come close to it (Go reaches 1012 on zeros), so a lower ceiling refuses real
-	// backups. Above it the archive lies about its sizes or its entries share the same compressed bytes.
-	maxRestoreBombRatio = 1032
+	// archives. Above it the archive lies about its sizes or its entries share the same compressed bytes.
+	MaxDeflateRatio     = 1032
+	maxRestoreBombRatio = MaxDeflateRatio
 	restoreBombFloor    = 1 << 20
+)
+
+// Export ceilings match StageRestoreZip so BackupZip never produces a "verified" archive that restore refuses.
+// Kept as variables so tests can exercise the ceiling refusal without writing 50,001 files or 32 GiB.
+var (
+	exportMaxFiles         = maxRestoreFiles
+	exportMaxBytes         = int64(maxRestoreBytes)
+	exportMaxManifestBytes = int64(maxManifestBytes)
 )
 
 // staging lets one restore be staged at a time: each needs the space of a whole workspace, and the last step
@@ -173,6 +182,10 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 		return nil, err
 	}
 
+	if err := checkZipExportCeilings(stageDir); err != nil {
+		return nil, err
+	}
+
 	// A name of its own: the person may have a file called like the destination with another ending.
 	tmp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".*.tmp")
 	if err != nil {
@@ -213,6 +226,68 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 		Bytes:     info.Size(),
 		CreatedAt: manifest.CreatedAt,
 	}, nil
+}
+
+// checkZipExportCeilings refuses to pack a staged backup that exceeds the file count, total byte, or manifest
+// ceilings enforced by StageRestoreZip, pointing the caller to folder-based `workspace:backup` instead.
+func checkZipExportCeilings(stageDir string) error {
+	var (
+		fileCount  int
+		totalBytes int64
+	)
+
+	err := filepath.WalkDir(stageDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
+		}
+
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+
+		rel, err := filepath.Rel(stageDir, p)
+		if err != nil {
+			return err
+		}
+
+		name := filepath.ToSlash(rel)
+		size := info.Size()
+
+		if (name == ManifestFile || name == SumsFile) && size > exportMaxManifestBytes {
+			return fmt.Errorf(
+				"workspace: %s (%d bytes) exceeds the zip backup manifest limit (%d bytes); "+
+					"use `stuarty workspace:backup` to back up to a folder instead",
+				name, size, exportMaxManifestBytes,
+			)
+		}
+
+		fileCount++
+		if fileCount > exportMaxFiles {
+			return fmt.Errorf(
+				"workspace: backup holds more than %d files, above the zip backup limit; "+
+					"use `stuarty workspace:backup` to back up to a folder instead",
+				exportMaxFiles,
+			)
+		}
+
+		totalBytes += size
+		if totalBytes > exportMaxBytes {
+			return fmt.Errorf(
+				"workspace: backup exceeds the zip backup size limit (%d bytes); "+
+					"use `stuarty workspace:backup` to back up to a folder instead",
+				exportMaxBytes,
+			)
+		}
+
+		return nil
+	})
+
+	return err
 }
 
 // packDirToZip writes the files of srcDir as a zip to f, and closes f.
@@ -606,6 +681,12 @@ func extractZipEntry(root *os.Root, zf *zip.File, relName string, remaining int6
 	return n, nil
 }
 
+// ApplyPendingRestoreOptions configures ApplyPendingRestoreWith.
+type ApplyPendingRestoreOptions struct {
+	VerifyVault    func(vaultPath string) error
+	VerifyDatabase func(dbPath string) error
+}
+
 // ApplyPendingRestore applies a previously staged backup (.pending-restore/) before SQLite opens the workspace
 // database, and first finishes a restore that a crash interrupted. The data of the workspace moves to
 // replaced-<timestamp>/. verifyVault is the one of RestoreOptions: a backup with a vault needs it. Returns
@@ -618,6 +699,17 @@ func ApplyPendingRestore(
 	ctx context.Context, dir Dir, verifyVault func(vaultPath string) error,
 ) (result *RestoreResult, retErr error) {
 	return applyPending(ctx, dir, RestoreOptions{VerifyVault: verifyVault})
+}
+
+// ApplyPendingRestoreWith is ApplyPendingRestore with additional verification callbacks (such as VerifyDatabase
+// to validate SQLite integrity and migration version before moving live workspace data).
+func ApplyPendingRestoreWith(
+	ctx context.Context, dir Dir, o ApplyPendingRestoreOptions,
+) (result *RestoreResult, retErr error) {
+	return applyPending(ctx, dir, RestoreOptions{
+		VerifyVault:    o.VerifyVault,
+		VerifyDatabase: o.VerifyDatabase,
+	})
 }
 
 func applyPending(ctx context.Context, dir Dir, o RestoreOptions) (result *RestoreResult, retErr error) {

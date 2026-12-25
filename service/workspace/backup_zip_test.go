@@ -517,3 +517,65 @@ func TestSecurity_BackupErrorLogHoldsNoFolderOrCredential(t *testing.T) {
 		}
 	}
 }
+
+// Plan 016 Step 1: BackupZip refuses to write an archive that exceeds the file count or byte ceilings of
+// StageRestoreZip, pointing the caller to folder-based `workspace:backup` and leaving no partial zip behind.
+func TestBackupZipRefusesArchivesOverRestoreCeilings(t *testing.T) {
+	ws := newDir(t)
+	writeFile(t, string(ws), "db.sqlite", "database")
+	writeFile(t, string(ws), "store/aa/file1", strings.Repeat("a", 512))
+	writeFile(t, string(ws), "store/bb/file2", strings.Repeat("b", 512))
+
+	snap := func(_ context.Context, dbPath, dest string) error {
+		raw, err := os.ReadFile(dbPath)
+		if err != nil {
+			return err
+		}
+
+		return os.WriteFile(dest, raw, 0o600)
+	}
+
+	t.Run("too many files", func(t *testing.T) {
+		orig := exportMaxFiles
+		exportMaxFiles = 3 // db.sqlite + 2 store files + manifest.json + SHA256SUMS = 5 > 3
+		t.Cleanup(func() { exportMaxFiles = orig })
+
+		out := filepath.Join(t.TempDir(), "too-many.zip")
+		_, err := BackupZip(context.Background(), BackupOptions{
+			Dir: ws, Out: out, Version: "test", Snapshot: snap,
+		})
+		if err == nil {
+			t.Fatal("BackupZip succeeded above file ceiling")
+		}
+
+		if !strings.Contains(err.Error(), "workspace:backup") {
+			t.Errorf("error should point to workspace:backup: %v", err)
+		}
+
+		if _, serr := os.Stat(out); !errors.Is(serr, os.ErrNotExist) {
+			t.Errorf("partial zip left at %s: %v", out, serr)
+		}
+	})
+
+	t.Run("too many bytes", func(t *testing.T) {
+		orig := exportMaxBytes
+		exportMaxBytes = 500
+		t.Cleanup(func() { exportMaxBytes = orig })
+
+		out := filepath.Join(t.TempDir(), "too-big.zip")
+		_, err := BackupZip(context.Background(), BackupOptions{
+			Dir: ws, Out: out, Version: "test", Snapshot: snap,
+		})
+		if err == nil {
+			t.Fatal("BackupZip succeeded above byte ceiling")
+		}
+
+		if !strings.Contains(err.Error(), "workspace:backup") {
+			t.Errorf("error should point to workspace:backup: %v", err)
+		}
+
+		if _, serr := os.Stat(out); !errors.Is(serr, os.ErrNotExist) {
+			t.Errorf("partial zip left at %s: %v", out, serr)
+		}
+	})
+}
