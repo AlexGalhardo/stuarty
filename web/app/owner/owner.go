@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -949,7 +950,13 @@ func (o *Owner) connections(
 		keys = accountKeys{m: o.Account, fallback: keys}
 	}
 
-	o.vault = vault.Open(filepath.Join(string(o.Dir), connections.VaultFile), keys)
+	vaultPath := filepath.Join(string(o.Dir), connections.VaultFile)
+	// A vault written by an earlier version may still be readable by others.
+	if err := workspace.RestrictFile(vaultPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+
+	o.vault = vault.Open(vaultPath, keys)
 
 	if o.Account != nil {
 		o.Account.OnLock(o.vault.Forget)

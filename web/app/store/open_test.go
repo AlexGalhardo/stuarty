@@ -267,3 +267,36 @@ func TestSecurity_OpenRecoversAnInterruptedRestoreFirst(t *testing.T) {
 		t.Error("the store opened an empty database over the one that was aside")
 	}
 }
+
+// Every file of the database is private to its owner, the log and the copies of the migrations included, and a
+// file that an earlier version left looser is put right (SDD-007 section 3.2).
+func TestSecurity_DatabaseFilesAreOwnerOnly(t *testing.T) {
+	d := newDir(t)
+	earlier := d.Path("backups", "db-20260101T000000-before-x.sqlite")
+	for _, path := range []string{d.Path("db.sqlite"), earlier} {
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all := Migrations()
+	first := openStore(t, d, Options{Migrations: all[:len(all)-1]})
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s := openStore(t, d, Options{Migrations: all})
+	if _, err := s.db.ExecContext(context.Background(), "CREATE TABLE mine (x)"); err != nil {
+		t.Fatal(err)
+	}
+
+	copies, err := filepath.Glob(d.Path("backups", "db-*.sqlite"))
+	if err != nil || len(copies) != 2 {
+		t.Fatalf("copies = %v %v", copies, err)
+	}
+	for _, path := range append(copies, d.Path("db.sqlite"), d.Path("db.sqlite-wal"), d.Path("db.sqlite-shm")) {
+		if err := workspace.CheckPrivateFile(path); err != nil {
+			t.Error(err)
+		}
+	}
+}

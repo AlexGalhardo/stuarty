@@ -173,10 +173,22 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 		return nil, err
 	}
 
-	tmpZip := dest + ".tmp"
-	_ = os.Remove(tmpZip)
+	// A name of its own: the person may have a file called like the destination with another ending.
+	tmp, err := os.CreateTemp(filepath.Dir(dest), "."+filepath.Base(dest)+".*.tmp")
+	if err != nil {
+		return nil, fmt.Errorf("workspace: open backup archive: %w", err)
+	}
 
-	if err := packDirToZip(ctx, stageDir, tmpZip); err != nil {
+	tmpZip := tmp.Name()
+
+	if err := RestrictFile(tmpZip); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpZip)
+
+		return nil, err
+	}
+
+	if err := packDirToZip(ctx, stageDir, tmp); err != nil {
 		_ = os.Remove(tmpZip)
 
 		return nil, err
@@ -189,7 +201,7 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 		return nil, err
 	}
 
-	if err := os.Rename(tmpZip, dest); err != nil {
+	if err := rename(tmpZip, dest); err != nil {
 		_ = os.Remove(tmpZip)
 
 		return nil, fmt.Errorf("workspace: move backup archive into place: %w", err)
@@ -203,17 +215,15 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 	}, nil
 }
 
-func packDirToZip(ctx context.Context, srcDir, destZip string) error {
+// packDirToZip writes the files of srcDir as a zip to f, and closes f.
+func packDirToZip(ctx context.Context, srcDir string, f *os.File) error {
 	root, err := os.OpenRoot(srcDir)
 	if err != nil {
+		_ = f.Close()
+
 		return fmt.Errorf("workspace: open backup root: %w", err)
 	}
 	defer func() { _ = root.Close() }()
-
-	f, err := os.OpenFile(destZip, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return fmt.Errorf("workspace: open backup archive: %w", err)
-	}
 
 	zw := zip.NewWriter(f)
 
@@ -569,6 +579,12 @@ func extractZipEntry(root *os.Root, zf *zip.File, relName string, remaining int6
 
 	out, err := root.OpenFile(relName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
+		return 0, err
+	}
+
+	if err := RestrictFile(out.Name()); err != nil {
+		_ = out.Close()
+
 		return 0, err
 	}
 

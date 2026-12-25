@@ -15,6 +15,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/library"
 	"github.com/AlexGalhardo/stuarty/service/vault"
+	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
 // accountBackupPrefix names the folder of backups/ that the creation of an account keeps while it works.
@@ -312,7 +313,7 @@ func copyFileAtomic(from, to string) (bool, error) {
 		return false, err
 	}
 
-	if err := os.Chmod(name, 0o600); err != nil {
+	if err := workspace.RestrictFile(name); err != nil {
 		_ = os.Remove(name)
 
 		return false, err

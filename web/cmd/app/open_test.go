@@ -216,6 +216,9 @@ func TestOpenStartsTheServerWhenNoneRuns(t *testing.T) {
 			t.Errorf("workspace folder %s: %v", d, err)
 		}
 	}
+	if err := workspace.CheckPrivateFile(keyFile); err != nil {
+		t.Error(err)
+	}
 	// The same key is used the next time.
 	k2, err := ensureAppKey(workspace.Dir(f.home))
 	if err != nil || k2+"\n" != string(b) {

@@ -28,6 +28,7 @@ import (
 	"sync"
 
 	"github.com/AlexGalhardo/stuarty/service/crashpoint"
+	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
 const (
@@ -499,10 +500,9 @@ func (v *Vault) write(f *file) error {
 	return nil
 }
 
-// writeSynced writes raw to f with mode 0600, flushes it to disk and closes it.
+// writeSynced makes f private to its owner, writes raw to it, flushes it to disk and closes it.
 func writeSynced(f *os.File, raw []byte) error {
-	err := f.Chmod(0o600)
-	if err != nil && !errors.Is(err, errors.ErrUnsupported) {
+	if err := workspace.RestrictFile(f.Name()); err != nil {
 		_ = f.Close()
 
 		return err
