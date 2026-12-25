@@ -11,11 +11,11 @@ interface Props {
 
 const { label } = Astro.props;
 const release = await latestRelease();
-const alpha = release.confirmed ? `Alpha v${release.version}` : "Alpha";
+const tag = release.confirmed ? `v${release.version}` : "Latest";
 const cards = [
-	{ id: "windows", title: "Windows", sub: `${alpha} · Desktop (.exe)`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url },
-	{ id: "macos", title: "macOS", sub: `${alpha} · Desktop (.dmg)`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url },
-	{ id: "linux", title: "Linux", sub: `${alpha} · AppImage / .deb`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url },
+	{ id: "windows", title: "Windows", sub: `${tag} · .exe`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url },
+	{ id: "macos", title: "macOS", sub: `${tag} · .dmg`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url },
+	{ id: "linux", title: "Linux", sub: `${tag} · AppImage / .deb`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url },
 ] as const;
 ---
 
