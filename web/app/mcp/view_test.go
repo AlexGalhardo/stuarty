@@ -66,7 +66,7 @@ func TestViewReturnsAnImageOnlyFromView(t *testing.T) {
 	}
 
 	sc := structured(t, frame)
-	if sc["mode"] != "frame" || sc["revision"] != float64(2) || sc["path"] == "" {
+	if sc["mode"] != "frame" || intNum(t, sc["revision"]) != 2 || sc["path"] == "" {
 		t.Errorf("structured content = %v", sc)
 	}
 
@@ -141,7 +141,9 @@ func TestViewImageSizeTable(t *testing.T) {
 					want = p.sheet
 				}
 
-				if got["height"] != want[1] || got["width"] != want[0] || got["image_tokens"] != want[2] {
+				if num(t, got["height"]) != want[1] ||
+					num(t, got["width"]) != want[0] ||
+					num(t, got["image_tokens"]) != want[2] {
 					t.Errorf("%s of %s: %vx%v, %v tokens, want %vx%v, %v", name, p.name,
 						got["width"], got["height"], got["image_tokens"], want[0], want[1], want[2])
 				}

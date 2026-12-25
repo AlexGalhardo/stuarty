@@ -109,12 +109,12 @@ func TestScenarioOverTheTools(t *testing.T) {
 		t.Fatalf("edit text = %q, the actor must come from clientInfo and the session", textOf(t, edited))
 	}
 
-	if es := structured(t, edited); es["revision"] != float64(1) || es["applied"] != true {
+	if es := structured(t, edited); intNum(t, es["revision"]) != 1 || es["applied"] != true {
 		t.Fatalf("edit structured = %v", es)
 	}
 
 	got := ok(t, call(t, cs, "project_get", map[string]any{"project_id": id}))
-	if gs := structured(t, got); gs["revision"] != float64(1) || gs["document"] != nil {
+	if gs := structured(t, got); intNum(t, gs["revision"]) != 1 || gs["document"] != nil {
 		t.Fatalf("project_get structured must not carry the document: %v", gs)
 	}
 

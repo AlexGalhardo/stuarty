@@ -51,14 +51,14 @@ func TestHistoryRevertDiffAndCheckpoints(t *testing.T) {
 			track, _ = res["created"].([]any)[0].(string)
 		}
 
-		base = int(res["revision"].(float64))
+		base = intNum(t, res["revision"])
 	}
 
 	// r1 is the track, r2 to r4 the texts. Name r3, then the whole line of work after it can be undone in one step.
 	made := ok(t, call(t, cs, "history", map[string]any{
 		"project_id": project, "action": "checkpoint", "name": "two texts", "revision": 3, "note": "keep these",
 	}))
-	if sc := structured(t, made); sc["name"] != "two texts" || sc["revision"] != float64(3) {
+	if sc := structured(t, made); sc["name"] != "two texts" || intNum(t, sc["revision"]) != 3 {
 		t.Fatalf("checkpoint: %v", sc)
 	}
 
@@ -72,7 +72,8 @@ func TestHistoryRevertDiffAndCheckpoints(t *testing.T) {
 	}
 
 	diff := ok(t, call(t, cs, "history", map[string]any{"project_id": project, "action": "diff", "name": "two texts"}))
-	if sc := structured(t, diff); sc["count"] != float64(1) || sc["from"] != float64(3) || sc["to"] != float64(4) {
+	if sc := structured(t, diff); intNum(t, sc["count"]) != 1 ||
+		intNum(t, sc["from"]) != 3 || intNum(t, sc["to"]) != 4 {
 		t.Fatalf("diff: %v", sc)
 	}
 
@@ -88,17 +89,18 @@ func TestHistoryRevertDiffAndCheckpoints(t *testing.T) {
 	}
 
 	done := ok(t, call(t, cs, "history", map[string]any{"project_id": project, "action": "revert", "revision": 3}))
-	if sc := structured(t, done); sc["applied"] != true || sc["revision"] != float64(5) || sc["target"] != float64(3) {
+	if sc := structured(t, done); sc["applied"] != true ||
+		intNum(t, sc["revision"]) != 5 || intNum(t, sc["target"]) != 3 {
 		t.Fatalf("revert: %v", sc)
 	}
 
 	undone := ok(t, call(t, cs, "history", map[string]any{"project_id": project, "action": "undo"}))
-	if sc := structured(t, undone); sc["revision"] != float64(6) || sc["kind"] != "undo" {
+	if sc := structured(t, undone); intNum(t, sc["revision"]) != 6 || sc["kind"] != "undo" {
 		t.Fatalf("undo of the revert: %v", sc)
 	}
 
 	back := ok(t, call(t, cs, "history", map[string]any{"project_id": project, "action": "diff", "revision": 4}))
-	if sc := structured(t, back); sc["count"] != float64(0) {
+	if sc := structured(t, back); intNum(t, sc["count"]) != 0 {
 		t.Fatalf("after revert and undo the document equals r4: %v", sc)
 	}
 

@@ -25,13 +25,13 @@ func TestMotionBriefThroughView(t *testing.T) {
 	}
 
 	sc := structured(t, res)
-	if sc["width"] != float64(1080) || sc["height"] != float64(1920) || sc["duration_frames"] != float64(18) ||
-		sc["revision"] != float64(2) || sc["needs_alpha"] != false {
+	if intNum(t, sc["width"]) != 1080 || intNum(t, sc["height"]) != 1920 || intNum(t, sc["duration_frames"]) != 18 ||
+		intNum(t, sc["revision"]) != 2 || sc["needs_alpha"] != false {
 		t.Errorf("structured content = %v", sc)
 	}
 
 	frames, _ := sc["frames"].([]any)
-	if len(frames) != 2 || sc["image_tokens"].(float64) < 1 {
+	if len(frames) != 2 || num(t, sc["image_tokens"]) < 1 {
 		t.Errorf("frames %v, image tokens %v", sc["frames"], sc["image_tokens"])
 	}
 
