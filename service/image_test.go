@@ -19,6 +19,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/command"
 	coreimage "github.com/AlexGalhardo/stuarty/core/image"
 	"github.com/AlexGalhardo/stuarty/engine/ingest"
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	assetlib "github.com/AlexGalhardo/stuarty/service/assets"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/recordings"
@@ -312,7 +313,7 @@ const imgHash = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 func newImageService(t *testing.T) (*svc, string) {
 	t.Helper()
 
-	ws := t.TempDir()
+	ws := testfs.TempDir(t)
 	w, h := 64, 48
 
 	st := &memStore{

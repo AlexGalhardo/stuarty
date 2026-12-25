@@ -55,7 +55,7 @@ func fakeSnapshot(_ context.Context, dbPath, dest string) error {
 func seeded(t *testing.T) Dir {
 	t.Helper()
 
-	d := Dir(t.TempDir())
+	d := Dir(tempDir(t))
 	writeFile(t, string(d), "db.sqlite", "the database")
 	writeFile(t, string(d), "vault.json", "sealed credentials")
 	writeFile(t, string(d), "store/ab/abcdef", "original media")
@@ -75,7 +75,7 @@ func seeded(t *testing.T) Dir {
 func backupOf(t *testing.T, d Dir) string {
 	t.Helper()
 
-	out := filepath.Join(t.TempDir(), "backup")
+	out := filepath.Join(tempDir(t), "backup")
 
 	_, err := Backup(context.Background(), BackupOptions{
 		Dir: d, Out: out, Version: "0.30.0", Snapshot: fakeSnapshot,
@@ -131,7 +131,7 @@ func TestWorkspaceBackupRefusesAFolderThatIsNotEmptyOrIsInsideTheData(t *testing
 	t.Parallel()
 
 	d := seeded(t)
-	busy := t.TempDir()
+	busy := tempDir(t)
 	writeFile(t, busy, "x", "y")
 
 	for _, out := range []string{busy, filepath.Join(string(d), "store", "backup")} {
@@ -146,7 +146,7 @@ func TestWorkspaceBackupWithNoDatabaseFails(t *testing.T) {
 	t.Parallel()
 
 	_, err := Backup(context.Background(), BackupOptions{
-		Dir: Dir(t.TempDir()), Out: filepath.Join(t.TempDir(), "b"), Snapshot: fakeSnapshot,
+		Dir: Dir(tempDir(t)), Out: filepath.Join(tempDir(t), "b"), Snapshot: fakeSnapshot,
 	})
 	if err == nil {
 		t.Fatal("a workspace with no database was backed up")
@@ -158,7 +158,7 @@ func TestWorkspaceBackupRoundTrip(t *testing.T) {
 
 	d := seeded(t)
 	out := backupOf(t, d)
-	fresh := Dir(t.TempDir())
+	fresh := Dir(tempDir(t))
 
 	res, err := Restore(context.Background(), RestoreOptions{
 		Dir: fresh, From: out, VerifyVault: func(string) error { return nil },
@@ -195,7 +195,7 @@ func TestWorkspaceBackupRestoreRefusesAWrongOrMissingKeyBeforeWriting(t *testing
 		"wrong key":   func(string) error { return errors.New("vault: the master key does not open this vault") },
 		"no verifier": nil,
 	} {
-		fresh := Dir(t.TempDir())
+		fresh := Dir(tempDir(t))
 
 		_, err := Restore(context.Background(), RestoreOptions{Dir: fresh, From: out, VerifyVault: verify})
 		if !errors.Is(err, ErrVaultKey) {
@@ -212,7 +212,7 @@ func TestWorkspaceBackupRestoreWithoutVaultDropsIt(t *testing.T) {
 	t.Parallel()
 
 	out := backupOf(t, seeded(t))
-	fresh := Dir(t.TempDir())
+	fresh := Dir(tempDir(t))
 
 	res, err := Restore(context.Background(), RestoreOptions{Dir: fresh, From: out, WithoutVault: true})
 	if err != nil {
@@ -228,7 +228,7 @@ func TestWorkspaceBackupRestoreRefusesAWorkspaceWithDataAndReplaceMovesItAside(t
 	t.Parallel()
 
 	out := backupOf(t, seeded(t))
-	ws := Dir(t.TempDir())
+	ws := Dir(tempDir(t))
 	writeFile(t, string(ws), "db.sqlite", "newer data")
 	writeFile(t, string(ws), "store/zz/zzzz", "newer original")
 	ok := func(string) error { return nil }
@@ -268,7 +268,7 @@ func TestWorkspaceBackupRestoreTakesAnEmptyDatabaseFileAsEmpty(t *testing.T) {
 	t.Parallel()
 
 	out := backupOf(t, seeded(t))
-	ws := Dir(t.TempDir())
+	ws := Dir(tempDir(t))
 	writeFile(t, string(ws), "db.sqlite", "")
 
 	if _, err := Restore(
@@ -321,7 +321,7 @@ func TestWorkspaceBackupDetectsTamperingAndStrangers(t *testing.T) {
 		t.Parallel()
 
 		out := backupOf(t, seeded(t))
-		outside := filepath.Join(t.TempDir(), "elsewhere")
+		outside := filepath.Join(tempDir(t), "elsewhere")
 		writeFile(t, filepath.Dir(outside), filepath.Base(outside), "a font")
 
 		_ = os.Remove(filepath.Join(out, "fonts", "f1"))
@@ -334,7 +334,7 @@ func TestWorkspaceBackupDetectsTamperingAndStrangers(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 
-		fresh := Dir(t.TempDir())
+		fresh := Dir(tempDir(t))
 		if _, err := Restore(context.Background(), RestoreOptions{
 			Dir: fresh, From: out, VerifyVault: func(string) error { return nil },
 		}); !errors.Is(err, ErrBackupInvalid) {
@@ -350,7 +350,7 @@ func TestWorkspaceBackupDetectsTamperingAndStrangers(t *testing.T) {
 		t.Parallel()
 
 		for _, bad := range []string{"../escape", "/etc/passwd", "token", "store/../../x", `store\x`} {
-			out := t.TempDir()
+			out := tempDir(t)
 			m := Manifest{Format: BackupFormat, Version: BackupVersion, Files: []BackupFileEntry{{Path: bad}}}
 			raw, _ := json.Marshal(m)
 			writeFile(t, out, ManifestFile, string(raw))
@@ -364,7 +364,7 @@ func TestWorkspaceBackupDetectsTamperingAndStrangers(t *testing.T) {
 	t.Run("a manifest that claims the master key", func(t *testing.T) {
 		t.Parallel()
 
-		out := t.TempDir()
+		out := tempDir(t)
 		writeFile(t, out, ManifestFile, `{"format":"stuarty-backup","version":1,"master_key_included":true,"files":[]}`)
 
 		if _, err := ReadManifest(out); !errors.Is(err, ErrBackupInvalid) {
@@ -375,7 +375,7 @@ func TestWorkspaceBackupDetectsTamperingAndStrangers(t *testing.T) {
 	t.Run("not a backup", func(t *testing.T) {
 		t.Parallel()
 
-		if _, err := VerifyBackup(t.TempDir()); !errors.Is(err, ErrBackupInvalid) {
+		if _, err := VerifyBackup(tempDir(t)); !errors.Is(err, ErrBackupInvalid) {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -386,7 +386,7 @@ func TestWorkspaceBackupRestoreRefusesATamperedBackupBeforeWriting(t *testing.T)
 
 	out := backupOf(t, seeded(t))
 	writeFile(t, out, "db.sqlite", "tampered")
-	fresh := Dir(t.TempDir())
+	fresh := Dir(tempDir(t))
 
 	_, err := Restore(
 		context.Background(),

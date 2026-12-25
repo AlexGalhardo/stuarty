@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/vault"
 )
@@ -37,7 +38,7 @@ func New(t *testing.T, kind, endpoint, secret string) *Harness {
 
 	store := &Store{rows: map[string]connections.Row{}}
 	m := connections.NewManager(connections.Options{
-		Store: store, Vault: vault.Open(filepath.Join(t.TempDir(), "vault.json"), vault.NewMemoryProvider(key)),
+		Store: store, Vault: vault.Open(filepath.Join(testfs.TempDir(t), "vault.json"), vault.NewMemoryProvider(key)),
 	})
 
 	spec, ferr := connections.Normalize(connections.Spec{

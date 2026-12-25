@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/AlexGalhardo/stuarty/core/command"
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
@@ -30,7 +31,7 @@ type realRuntime struct {
 func newRealRuntime(t *testing.T) *realRuntime {
 	t.Helper()
 
-	r := &realRuntime{t: t, ws: filepath.Join(t.TempDir(), "ws")}
+	r := &realRuntime{t: t, ws: filepath.Join(testfs.TempDir(t), "ws")}
 	r.rt = &Runtime{
 		Stdout: &r.stdout, Stderr: &r.stderr,
 		Getenv: func(string) string { return "" },

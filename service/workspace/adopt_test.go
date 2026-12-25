@@ -109,7 +109,7 @@ func readRecord(t *testing.T, dir string) AdoptionRecordFile {
 // the same volume, another volume, both folders present, and a former workspace that is refused.
 func TestAdoptFormerWorkspace(t *testing.T) {
 	t.Run("the same volume renames the folder and keeps a backup", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -158,7 +158,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("another volume copies, verifies and leaves a marker in the former folder", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 		before := treeOf(t, former)
@@ -223,7 +223,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("both folders present leaves both alone", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -252,7 +252,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("a former workspace newer than supported is refused and untouched", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 		newer := errors.New("written by version 9.9.9, this build reads up to 0.30.0")
@@ -277,7 +277,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("a former workspace that a process owns is not touched", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -305,7 +305,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("a failed copy leaves no partial folder and the former one whole", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -334,7 +334,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("a rename that fails for another reason is reported and changes nothing", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 		denied := errors.New("access is denied")
@@ -353,7 +353,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("no former folder is nothing to do", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 
 		a, err := AdoptFormer(
 			AdoptOptions{Former: filepath.Join(home, formerDir), Current: filepath.Join(home, defaultDir)},
@@ -364,7 +364,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 	})
 
 	t.Run("a workspace with no database is adopted with a notice that says so", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := filepath.Join(home, formerDir)
 
 		if err := os.MkdirAll(filepath.Join(former, "store"), 0o700); err != nil {
@@ -381,7 +381,7 @@ func TestAdoptFormerWorkspace(t *testing.T) {
 // TestResolveAdoptsTheFormerWorkspace is the first start: Resolve finds only ~/.vukem-video in a
 // temporary home, adopts it, says so once, and keeps every file.
 func TestResolveAdoptsTheFormerWorkspace(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
@@ -429,12 +429,12 @@ func TestResolveAdoptsTheFormerWorkspace(t *testing.T) {
 
 // TestResolveKeepsAnExplicitHome: STUARTY_HOME is the person's choice; the former folder is not looked at.
 func TestResolveKeepsAnExplicitHome(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
 	former := makeFormer(t, home)
-	explicit := filepath.Join(t.TempDir(), "mine")
+	explicit := filepath.Join(tempDir(t), "mine")
 
 	var said bytes.Buffer
 
@@ -464,7 +464,7 @@ func TestResolveKeepsAnExplicitHome(t *testing.T) {
 // TestResolveSaysWhenBothFoldersExist: the new workspace is used and the former one is named, so that a
 // person who started Stuarty first can still find the old data.
 func TestResolveSaysWhenBothFoldersExist(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
@@ -497,7 +497,7 @@ func TestResolveSaysWhenBothFoldersExist(t *testing.T) {
 // TestAdoptFormerWorkspaceRefusesADamagedCopy: a copy that does not match the original is never put in
 // place, whatever the system lets a test create (this case needs no symbolic link).
 func TestAdoptFormerWorkspaceRefusesADamagedCopy(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	former := makeFormer(t, home)
 	current := filepath.Join(home, defaultDir)
 
@@ -528,7 +528,7 @@ func TestAdoptFormerWorkspaceRefusesADamagedCopy(t *testing.T) {
 // the former folder cannot be written, the copy is the workspace now, so AdoptFormer returns the adoption
 // with the error and never claims that nothing was moved.
 func TestAdoptFormerWorkspaceReportsAMarkerFailureAsAdopted(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	former := makeFormer(t, home)
 	current := filepath.Join(home, defaultDir)
 
@@ -560,7 +560,7 @@ func TestAdoptFormerWorkspaceReportsAMarkerFailureAsAdopted(t *testing.T) {
 // A failure of the adoption other than "in use" reaches every surface as E_INVALID_STATE with its reason, not
 // as E_INTERNAL, and the text says what is true: the former workspace was not moved or deleted.
 func TestAdoptionFailureAnswersWithItsReason(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	former := makeFormer(t, home)
 	// The parent of the new folder does not exist, so the rename is denied before anything is moved.
 	current := filepath.Join(home, "missing", defaultDir)
@@ -589,7 +589,7 @@ func TestFormerCopyNamesTheFolderLeftBehindByACopy(t *testing.T) {
 	crossing := func(string, string) error { return &os.LinkError{Op: "rename", Err: errCrossDevice} }
 
 	t.Run("a copy leaves the former folder", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -613,7 +613,7 @@ func TestFormerCopyNamesTheFolderLeftBehindByACopy(t *testing.T) {
 	})
 
 	t.Run("a rename leaves nothing behind", func(t *testing.T) {
-		home := t.TempDir()
+		home := tempDir(t)
 		former := makeFormer(t, home)
 		current := filepath.Join(home, defaultDir)
 
@@ -627,7 +627,7 @@ func TestFormerCopyNamesTheFolderLeftBehindByACopy(t *testing.T) {
 	})
 
 	t.Run("a workspace that was never adopted", func(t *testing.T) {
-		if got := Dir(t.TempDir()).FormerCopy(); got != "" {
+		if got := Dir(tempDir(t)).FormerCopy(); got != "" {
 			t.Errorf("FormerCopy = %q, want none", got)
 		}
 	})

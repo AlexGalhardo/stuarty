@@ -21,7 +21,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	srcDir := Dir(t.TempDir())
+	srcDir := Dir(tempDir(t))
 	if err := srcDir.EnsureLayout(); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 	mustWrite("store/ab/clip.mp4", "video-bytes-12345")
 	mustWrite("fonts/Inter.ttf", "font-bytes")
 
-	zipPath := filepath.Join(t.TempDir(), "stuarty-backup.zip")
+	zipPath := filepath.Join(tempDir(t), "stuarty-backup.zip")
 	summary, err := BackupZip(ctx, BackupOptions{
 		Dir:     srcDir,
 		Out:     zipPath,
@@ -64,7 +64,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 	}
 
 	// Simulate a fresh reinstall workspace with existing empty/new data.
-	dstDir := Dir(t.TempDir())
+	dstDir := Dir(tempDir(t))
 	if err := dstDir.EnsureLayout(); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestBackupZipAndPendingRestoreRoundTrip(t *testing.T) {
 func TestStageRestoreZipRejectsPathTraversal(t *testing.T) {
 	t.Parallel()
 
-	zipPath := filepath.Join(t.TempDir(), "evil.zip")
+	zipPath := filepath.Join(tempDir(t), "evil.zip")
 	f, err := os.Create(zipPath)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestStageRestoreZipRejectsPathTraversal(t *testing.T) {
 	_ = zw.Close()
 	_ = f.Close()
 
-	dstDir := Dir(t.TempDir())
+	dstDir := Dir(tempDir(t))
 	if err := dstDir.EnsureLayout(); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestStageRestoreZipRejectsPathTraversal(t *testing.T) {
 func writeArchive(t *testing.T, fill func(zw *zip.Writer)) string {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "b.zip")
+	path := filepath.Join(tempDir(t), "b.zip")
 
 	f, err := os.Create(path)
 	if err != nil {
@@ -276,7 +276,7 @@ func TestBackupOfSilenceAndEmptyPagesRestores(t *testing.T) {
 	writeFile(t, string(d), "store/aa/silence", string(silence))
 	writeFile(t, string(d), "db.sqlite", string(pages))
 
-	out := filepath.Join(t.TempDir(), "b.zip")
+	out := filepath.Join(tempDir(t), "b.zip")
 	if _, err := BackupZip(context.Background(), BackupOptions{Dir: d, Out: out, Snapshot: fakeSnapshot}); err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestRestoreSpaceCountsTheSecondCopy(t *testing.T) {
 func zipOf(t *testing.T, d Dir) string {
 	t.Helper()
 
-	out := filepath.Join(t.TempDir(), "b.zip")
+	out := filepath.Join(tempDir(t), "b.zip")
 	if _, err := BackupZip(context.Background(), BackupOptions{Dir: d, Out: out, Snapshot: fakeSnapshot}); err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +478,7 @@ func TestSecurity_BackupErrorLogHoldsNoFolderOrCredential(t *testing.T) {
 	t.Parallel()
 
 	d := newDir(t)
-	archives := t.TempDir()
+	archives := tempDir(t)
 
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -540,7 +540,7 @@ func TestBackupZipRefusesArchivesOverRestoreCeilings(t *testing.T) {
 		exportMaxFiles = 3 // db.sqlite + 2 store files + manifest.json + SHA256SUMS = 5 > 3
 		t.Cleanup(func() { exportMaxFiles = orig })
 
-		out := filepath.Join(t.TempDir(), "too-many.zip")
+		out := filepath.Join(tempDir(t), "too-many.zip")
 		_, err := BackupZip(context.Background(), BackupOptions{
 			Dir: ws, Out: out, Version: "test", Snapshot: snap,
 		})
@@ -562,7 +562,7 @@ func TestBackupZipRefusesArchivesOverRestoreCeilings(t *testing.T) {
 		exportMaxBytes = 500
 		t.Cleanup(func() { exportMaxBytes = orig })
 
-		out := filepath.Join(t.TempDir(), "too-big.zip")
+		out := filepath.Join(tempDir(t), "too-big.zip")
 		_, err := BackupZip(context.Background(), BackupOptions{
 			Dir: ws, Out: out, Version: "test", Snapshot: snap,
 		})

@@ -34,7 +34,7 @@ func asBuild(t *testing.T, release string) {
 func tempHome(t *testing.T) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := tempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
@@ -125,7 +125,7 @@ func TestResolveRefusesTheDefaultHomeUnderAnotherName(t *testing.T) {
 	asBuild(t, "")
 
 	def := filepath.Join(home, defaultDir)
-	parentLink := filepath.Join(t.TempDir(), "home-link")
+	parentLink := filepath.Join(tempDir(t), "home-link")
 	linkTo(t, home, parentLink)
 
 	// The default does not exist yet: only the folder that holds it can be compared.
@@ -139,7 +139,7 @@ func TestResolveRefusesTheDefaultHomeUnderAnotherName(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	link := filepath.Join(t.TempDir(), "ws-link")
+	link := filepath.Join(tempDir(t), "ws-link")
 	linkTo(t, def, link)
 	t.Chdir(home) // for the relative name
 
@@ -189,7 +189,7 @@ func TestResolveOpensAnExplicitHomeInABuildThatIsNotARelease(t *testing.T) {
 	tempHome(t)
 	asBuild(t, "")
 
-	want := filepath.Join(t.TempDir(), "mine")
+	want := filepath.Join(tempDir(t), "mine")
 
 	d, err := Resolve(func(k string) string {
 		if k == EnvHome {

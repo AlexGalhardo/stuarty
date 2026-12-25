@@ -18,7 +18,7 @@ func requirePrivate(t *testing.T, path string) {
 func TestSecurity_RestrictFileLeavesTheOwnerOnly(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "f")
+	path := filepath.Join(tempDir(t), "f")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestSecurity_RestrictFileLeavesTheOwnerOnly(t *testing.T) {
 func TestSecurity_WritePrivateReplacesALooseFile(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "key")
+	path := filepath.Join(tempDir(t), "key")
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestSecurity_BackupAndRestoreFilesAreOwnerOnly(t *testing.T) {
 func TestBackupZipTouchesNoOtherFile(t *testing.T) {
 	t.Parallel()
 
-	out := filepath.Join(t.TempDir(), "b.zip")
+	out := filepath.Join(tempDir(t), "b.zip")
 	writeFile(t, filepath.Dir(out), "b.zip.tmp", "mine")
 
 	if _, err := BackupZip(context.Background(), BackupOptions{

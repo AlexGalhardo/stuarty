@@ -3,26 +3,61 @@ package cli_test
 import (
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
-func countFiles(t *testing.T, dir string) int {
+// workspaceFiles returns the sorted relative paths of persistent files in dir,
+// skipping transient SQLite WAL sidecars (db.sqlite-wal, db.sqlite-shm) whose
+// presence after an in-process command closes depends on whether SQLite could
+// unlink them immediately on Windows under load.
+func workspaceFiles(t *testing.T, dir string) []string {
 	t.Helper()
 
-	n := 0
+	var files []string
 
-	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			n++
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
 
-		return err
+		rel, rerr := filepath.Rel(dir, p)
+		if rerr != nil {
+			return rerr
+		}
+
+		rel = filepath.ToSlash(rel)
+		if rel == "db.sqlite-wal" || rel == "db.sqlite-shm" {
+			return nil
+		}
+
+		files = append(files, rel)
+
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return n
+	slices.Sort(files)
+
+	return files
+}
+
+func missingFiles(before, after []string) []string {
+	present := make(map[string]struct{}, len(after))
+	for _, f := range after {
+		present[f] = struct{}{}
+	}
+
+	var missing []string
+	for _, f := range before {
+		if _, ok := present[f]; !ok {
+			missing = append(missing, f)
+		}
+	}
+
+	return missing
 }
 
 func trashedInList(t *testing.T, listed map[string]any, asset string) bool {
@@ -84,14 +119,15 @@ func TestCLITrashNeverDeletes(t *testing.T) {
 	first, _ := assets[0].(map[string]any)
 	asset := str(t, first, "asset_id")
 
-	before := countFiles(t, s.home)
+	before := workspaceFiles(t, s.home)
 
 	if trashed := s.ok("", "media:trash", asset, "--project", project); trashed["state"] != "trashed" {
 		t.Fatalf("media:trash: %v", trashed)
 	}
 
-	if got := countFiles(t, s.home); got != before {
-		t.Errorf("the workspace had %d files before the trash and %d after", before, got)
+	if after := workspaceFiles(t, s.home); !slices.Equal(before, after) {
+		t.Errorf("workspace files changed during trash: missing=%v, before=%d, after=%d",
+			missingFiles(before, after), len(before), len(after))
 	}
 
 	if !trashedInList(t, s.ok("", "media:list", "--project", project), asset) {
@@ -102,8 +138,8 @@ func TestCLITrashNeverDeletes(t *testing.T) {
 		t.Fatalf("media:restore: %v", restored)
 	}
 
-	if got := countFiles(t, s.home); got < before {
-		t.Errorf("files left the workspace: %d before, %d after the restore", before, got)
+	if after := workspaceFiles(t, s.home); len(missingFiles(before, after)) > 0 {
+		t.Errorf("files left the workspace after restore: missing=%v", missingFiles(before, after))
 	}
 
 	if trashedInList(t, s.ok("", "media:list", "--project", project), asset) {

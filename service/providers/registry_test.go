@@ -13,6 +13,7 @@ import (
 
 	"github.com/AlexGalhardo/stuarty/core/provider"
 	"github.com/AlexGalhardo/stuarty/internal/outbound"
+	"github.com/AlexGalhardo/stuarty/internal/testfs"
 	"github.com/AlexGalhardo/stuarty/service/connections"
 	"github.com/AlexGalhardo/stuarty/service/vault"
 )
@@ -123,7 +124,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 
-	dir := t.TempDir()
+	dir := testfs.TempDir(t)
 	e := &env{
 		store: &memStore{rows: map[string]connections.Row{}},
 		now:   time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC),

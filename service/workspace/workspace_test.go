@@ -11,7 +11,7 @@ import (
 func TestResolveUsesTheEnvironmentAndCreatesTheDirectory(t *testing.T) {
 	t.Parallel()
 
-	want := filepath.Join(t.TempDir(), "ws")
+	want := filepath.Join(tempDir(t), "ws")
 
 	d, err := Resolve(func(k string) string {
 		if k == EnvHome {
@@ -34,7 +34,7 @@ func TestResolveUsesTheEnvironmentAndCreatesTheDirectory(t *testing.T) {
 }
 
 func TestResolveDefaultsToTheHomeDirectory(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
@@ -52,7 +52,7 @@ func TestResolveRefusesPathsThatBreakTheDSN(t *testing.T) {
 	t.Parallel()
 
 	for _, bad := range []string{"ws?x", "ws#x", "ws%x"} {
-		_, err := Resolve(func(string) string { return filepath.Join(t.TempDir(), bad) })
+		_, err := Resolve(func(string) string { return filepath.Join(tempDir(t), bad) })
 		if err == nil || !strings.Contains(err.Error(), EnvHome) {
 			t.Errorf("Resolve(%q) = %v, want a refusal naming %s", bad, err, EnvHome)
 		}
@@ -62,7 +62,7 @@ func TestResolveRefusesPathsThatBreakTheDSN(t *testing.T) {
 func TestEnsureLayoutCreatesEverySubdirectory(t *testing.T) {
 	t.Parallel()
 
-	d := Dir(t.TempDir())
+	d := Dir(tempDir(t))
 	if err := d.EnsureLayout(); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestErrorTextAndUnwrap(t *testing.T) {
 		t.Errorf("Unwrap() = %v, want nil", err)
 	}
 
-	locked := Dir(t.TempDir()).LockedError()
+	locked := Dir(tempDir(t)).LockedError()
 
 	var e *Error
 	if !errors.As(locked, &e) || e.Code != CodeWorkspaceLocked || !e.Retryable || !errors.Is(locked, ErrLocked) {
@@ -102,7 +102,7 @@ func TestErrorTextAndUnwrap(t *testing.T) {
 func TestRotateTokenReplacesTheToken(t *testing.T) {
 	t.Parallel()
 
-	d := Dir(t.TempDir())
+	d := Dir(tempDir(t))
 
 	first, err := d.RotateToken()
 	if err != nil {
