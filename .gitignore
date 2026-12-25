@@ -20,6 +20,10 @@ development/
 /stuarty.exe
 /stuarty-desktop
 /stuarty-desktop.exe
+/stuarty-capture
+/stuarty-capture.exe
+/stuarty-render
+/stuarty-render.exe
 .playwright-mcp/
 
 # Advisor plans of the improve skill: local working files, never committed.
