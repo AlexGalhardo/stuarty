@@ -9,7 +9,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window, canvas, div, px};
+use gpui_kit::{Context, Task, Window, canvas, div, px};
 use serde_json::json;
 
 use super::editor::Editor;
@@ -29,6 +29,8 @@ pub struct Player {
 	pub view: FrameView,
 	/// When playing started, and from which frame.
 	clock: Option<(Instant, i64)>,
+	play_gen: u64,
+	play_task: Option<Task<()>>,
 	in_flight: u8,
 	sent: u64,
 	shown: u64,
@@ -41,6 +43,30 @@ pub struct Player {
 impl Player {
 	pub fn is_playing(&self) -> bool {
 		self.clock.is_some()
+	}
+
+	pub(super) fn start_play(&mut self, from: i64) -> (u64, Instant) {
+		self.play_gen = self.play_gen.wrapping_add(1);
+		let started = Instant::now();
+		self.clock = Some((started, from));
+		self.frames = 0;
+		self.rate = None;
+		(self.play_gen, started)
+	}
+
+	pub(super) fn stop_play(&mut self) {
+		self.play_gen = self.play_gen.wrapping_add(1);
+		self.clock = None;
+		self.play_task = None;
+	}
+
+	fn finish_play(&mut self) {
+		self.play_gen = self.play_gen.wrapping_add(1);
+		self.clock = None;
+	}
+
+	pub(super) fn is_current_generation(&self, generation: u64) -> bool {
+		self.clock.is_some() && self.play_gen == generation
 	}
 
 	/// The document changed: the frame on screen is stale.
@@ -86,7 +112,7 @@ impl Editor {
 
 	pub(super) fn toggle_play(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		if self.player.is_playing() {
-			self.player.clock = None;
+			self.player.stop_play();
 			cx.notify();
 			return;
 		}
@@ -103,28 +129,28 @@ impl Editor {
 			self.playhead = 0;
 		}
 
-		let started = Instant::now();
-		self.player.clock = Some((started, self.playhead));
-		self.player.frames = 0;
-		self.player.rate = None;
+		let (generation, started) = self.player.start_play(self.playhead);
 		cx.notify();
 
-		cx.spawn_in(window, async move |editor, cx| {
+		self.player.play_task = Some(cx.spawn_in(window, async move |editor, cx| {
 			loop {
 				cx.background_executor().timer(TICK).await;
 
-				let playing = editor.update_in(cx, |editor, window, cx| editor.tick(started, window, cx));
+				let playing = editor.update_in(cx, |editor, window, cx| editor.tick(generation, started, window, cx));
 
 				if !matches!(playing, Ok(true)) {
 					break;
 				}
 			}
-		})
-		.detach();
+		}));
 	}
 
 	/// Moves the playhead with the clock. False once this playback ended or another replaced it.
-	fn tick(&mut self, loop_started: Instant, window: &mut Window, cx: &mut Context<Self>) -> bool {
+	fn tick(&mut self, generation: u64, loop_started: Instant, window: &mut Window, cx: &mut Context<Self>) -> bool {
+		if !self.player.is_current_generation(generation) {
+			return false;
+		}
+
 		let (Some((since, from)), Some(document)) = (self.player.clock, self.document()) else {
 			return false;
 		};
@@ -137,14 +163,14 @@ impl Editor {
 		}
 
 		if ended {
-			self.player.clock = None;
+			self.player.finish_play();
 		}
 
 		self.follow_playhead();
 		self.pump(window, cx);
 		cx.notify();
 
-		!ended && since >= loop_started
+		!ended && self.player.is_current_generation(generation)
 	}
 
 	/// Asks for the frame at the playhead, unless it is already asked for or enough are on the way.
@@ -407,5 +433,25 @@ mod tests {
 		assert_eq!(aspect_label(1080, 1920), "9:16");
 		assert_eq!(aspect_label(1080, 1350), "4:5");
 		assert_eq!(aspect_label(0, 0), "Size");
+	}
+
+	#[test]
+	fn rapid_pause_and_resume_invalidates_prior_playback_generation() {
+		let mut player = Player::default();
+		let (gen_one, _) = player.start_play(0);
+		assert!(player.is_current_generation(gen_one));
+
+		player.stop_play();
+		assert!(!player.is_playing());
+		assert!(!player.is_current_generation(gen_one));
+
+		let (gen_two, _) = player.start_play(10);
+		assert!(gen_two > gen_one);
+		assert!(!player.is_current_generation(gen_one));
+		assert!(player.is_current_generation(gen_two));
+
+		player.finish_play();
+		assert!(!player.is_playing());
+		assert!(!player.is_current_generation(gen_two));
 	}
 }

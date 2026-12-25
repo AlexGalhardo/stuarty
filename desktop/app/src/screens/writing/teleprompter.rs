@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{WindowExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, ScrollHandle, SharedString, Window, div, point, px};
+use gpui_kit::{App, Context, ScrollHandle, SharedString, Task, Window, div, point, px};
 
 use super::text::spoken;
 use crate::screens::projects::dialog::{self, Submit};
@@ -21,6 +21,8 @@ struct Teleprompter {
 	scroll: ScrollHandle,
 	speed: usize,
 	playing: bool,
+	prompter_gen: u64,
+	prompter_task: Option<Task<()>>,
 }
 
 pub fn open(body: &str, window: &mut Window, cx: &mut App) {
@@ -30,6 +32,8 @@ pub fn open(body: &str, window: &mut Window, cx: &mut App) {
 		scroll: ScrollHandle::new(),
 		speed: 1,
 		playing: false,
+		prompter_gen: 0,
+		prompter_task: None,
 	});
 
 	dialog::open(window, cx, "Teleprompter", 900., view);
@@ -38,19 +42,22 @@ pub fn open(body: &str, window: &mut Window, cx: &mut App) {
 impl Teleprompter {
 	fn toggle(&mut self, cx: &mut Context<Self>) {
 		self.playing = !self.playing;
+		self.prompter_gen = self.prompter_gen.wrapping_add(1);
 		cx.notify();
 
 		if !self.playing {
+			self.prompter_task = None;
 			return;
 		}
 
-		cx.spawn(async move |view, cx| {
+		let generation = self.prompter_gen;
+		self.prompter_task = Some(cx.spawn(async move |view, cx| {
 			loop {
 				cx.background_executor().timer(TICK).await;
 
 				// The loop ends with the dialog, or when the person pauses.
 				let going = view.update(cx, |view, cx| {
-					if !view.playing {
+					if !view.playing || view.prompter_gen != generation {
 						return false;
 					}
 
@@ -68,8 +75,7 @@ impl Teleprompter {
 					break;
 				}
 			}
-		})
-		.detach();
+		}));
 	}
 }
 
