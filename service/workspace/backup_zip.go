@@ -18,9 +18,21 @@ import (
 const (
 	pendingRestoreDir = ".pending-restore"
 	backupErrorLogRel = "logs/backup-errors.log"
+	restoreReplaced   = "replaced-restore-*"
 	maxRestoreFiles   = 50_000
-	maxRestoreBytes   = 10 << 30 // 10 GiB safety ceiling against zip bombs
+	maxRestoreBytes   = 32 << 30 // the ceiling of a project bundle (service/bundle_import.go)
+	maxManifestBytes  = 64 << 20 // manifest.json and SHA256SUMS are read whole in memory
+
+	// maxRestoreBombRatio is the most that deflate can compress: 258 bytes in 2 bits. Silent audio and the
+	// empty pages of a database come close to it (Go reaches 1012 on zeros), so a lower ceiling refuses real
+	// backups. Above it the archive lies about its sizes or its entries share the same compressed bytes.
+	maxRestoreBombRatio = 1032
+	restoreBombFloor    = 1 << 20
 )
+
+// staging lets one restore be staged at a time: each needs the space of a whole workspace, and the last step
+// replaces the restore that was waiting. It is a channel so that a caller who gives up stops waiting.
+var staging = make(chan struct{}, 1)
 
 type backupErrorRecord struct {
 	At        string `json:"at"`
@@ -242,9 +254,16 @@ func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Ma
 		return nil, errors.New("workspace: restore needs a backup archive path")
 	}
 
-	zr, err := zip.OpenReader(zipPath)
+	select {
+	case staging <- struct{}{}:
+		defer func() { <-staging }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	zr, err := openArchive(zipPath)
 	if err != nil {
-		return nil, fmt.Errorf("%w: cannot open zip archive: %w", ErrBackupInvalid, err)
+		return nil, err
 	}
 
 	defer func() { _ = zr.Close() }()
@@ -266,6 +285,15 @@ func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Ma
 		}
 	}()
 
+	free, err := FreeBytes(tmpBase)
+	if err != nil {
+		return nil, fmt.Errorf("workspace: read the free disk space: %w", err)
+	}
+
+	if err := checkRestoreSpace(zr.File, free); err != nil {
+		return nil, err
+	}
+
 	if err := extractArchiveToStage(ctx, zr, stageDir); err != nil {
 		return nil, err
 	}
@@ -275,16 +303,130 @@ func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Ma
 		return nil, err
 	}
 
-	pending := dir.Path(pendingRestoreDir)
-	_ = os.RemoveAll(pending)
-
-	if err := os.Rename(stageDir, pending); err != nil {
+	if err := replacePending(dir, stageDir); err != nil {
 		return nil, fmt.Errorf("workspace: stage pending restore: %w", err)
 	}
 
 	cleanup = false
 
 	return manifest, nil
+}
+
+// replacePending makes stageDir the restore that waits for the next start. The one that waited is moved away
+// first and comes back when the new one cannot take its place.
+func replacePending(dir Dir, stageDir string) error {
+	pending := dir.Path(pendingRestoreDir)
+
+	waiting, err := entryExists(pending)
+	if err != nil {
+		return err
+	}
+
+	if !waiting {
+		return rename(stageDir, pending)
+	}
+
+	holder, err := os.MkdirTemp(dir.Path("tmp"), restoreReplaced)
+	if err != nil {
+		return err
+	}
+
+	old := filepath.Join(holder, "old")
+	if err := rename(pending, old); err != nil {
+		return errors.Join(err, os.Remove(holder))
+	}
+
+	if err := rename(stageDir, pending); err != nil {
+		if back := rename(old, pending); back != nil {
+			return fmt.Errorf("%w; the restore that was waiting is in %s: %w", err, old, back)
+		}
+
+		return errors.Join(err, os.Remove(holder))
+	}
+
+	_ = os.RemoveAll(holder)
+
+	return nil
+}
+
+// openArchive opens a .zip backup and checks what its directory declares, before anything is written.
+func openArchive(zipPath string) (*zip.ReadCloser, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return nil, fmt.Errorf("%w: cannot open zip archive: %w", ErrBackupInvalid, err)
+	}
+
+	info, err := os.Stat(zipPath)
+	if err == nil {
+		err = checkArchive(zr.File, info.Size())
+	}
+
+	if err != nil {
+		_ = zr.Close()
+
+		return nil, err
+	}
+
+	return zr, nil
+}
+
+// checkArchive refuses an archive whose declared sizes no honest archive has. Extraction then holds every
+// entry to its declared size: archive/zip stops at the first byte past it.
+func checkArchive(files []*zip.File, archiveSize int64) error {
+	var total uint64
+
+	seen := make(map[string]bool, len(files))
+
+	for _, zf := range files {
+		size := zf.UncompressedSize64
+
+		switch {
+		case seen[zf.Name]:
+			return fmt.Errorf("%w: archive holds %q twice", ErrBackupInvalid, zf.Name)
+		case (zf.Name == ManifestFile || zf.Name == SumsFile) && size > maxManifestBytes:
+			return fmt.Errorf("%w: %s is larger than any manifest", ErrBackupInvalid, zf.Name)
+		case size > maxRestoreBytes || total+size > maxRestoreBytes:
+			return fmt.Errorf("%w: archive exceeds maximum restore size", ErrBackupInvalid)
+		case implausibleRatio(size, zf.CompressedSize64):
+			return fmt.Errorf("%w: %q has an impossible compression ratio", ErrBackupInvalid, zf.Name)
+		}
+
+		seen[zf.Name] = true
+		total += size
+	}
+
+	// Entries that share the same compressed bytes are each plausible and together are not.
+	if implausibleRatio(total, uint64(max(archiveSize, 0))) {
+		return fmt.Errorf("%w: the archive has an impossible compression ratio", ErrBackupInvalid)
+	}
+
+	return nil
+}
+
+func implausibleRatio(size, compressed uint64) bool {
+	return size > restoreBombFloor && size/maxRestoreBombRatio > compressed
+}
+
+// checkRestoreSpace wants room for the files of the archive and for the second copy that Restore makes of
+// everything but the originals, which it links.
+func checkRestoreSpace(files []*zip.File, free uint64) error {
+	var need uint64
+
+	for _, zf := range files {
+		need += zf.UncompressedSize64
+		if !strings.HasPrefix(zf.Name, "store/") {
+			need += zf.UncompressedSize64
+		}
+	}
+
+	if need > free {
+		return fmt.Errorf(
+			"workspace: restoring this backup needs %d MiB of free disk space and there are %d MiB",
+			need>>20+1, free>>20,
+		)
+	}
+
+	return nil
 }
 
 func extractArchiveToStage(ctx context.Context, zr *zip.ReadCloser, stageDir string) error {
@@ -344,8 +486,8 @@ func validateZipEntry(zf *zip.File, stageDir, cleanStage string) (string, string
 		return "", "", fmt.Errorf("%w: unexpected path %q inside archive", ErrBackupInvalid, zf.Name)
 	}
 
-	if zf.Mode()&os.ModeSymlink != 0 {
-		return "", "", fmt.Errorf("%w: symbolic link %q is not allowed in a backup", ErrBackupInvalid, zf.Name)
+	if !zf.Mode().IsRegular() {
+		return "", "", fmt.Errorf("%w: %q is a link or a special file", ErrBackupInvalid, zf.Name)
 	}
 
 	dst := filepath.Clean(filepath.Join(stageDir, filepath.FromSlash(name)))

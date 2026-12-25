@@ -2,10 +2,16 @@ package workspace
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -125,5 +131,271 @@ func TestStageRestoreZipRejectsPathTraversal(t *testing.T) {
 	logBytes, readErr := os.ReadFile(dstDir.Path("logs", "backup-errors.log"))
 	if readErr != nil || len(logBytes) == 0 {
 		t.Fatalf("expected backup-errors.log to record restore error, got err=%v, bytes=%d", readErr, len(logBytes))
+	}
+}
+
+func writeArchive(t *testing.T, fill func(zw *zip.Writer)) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "b.zip")
+
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	zw := zip.NewWriter(f)
+	fill(zw)
+
+	if err := errors.Join(zw.Close(), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func addEntry(t *testing.T, zw *zip.Writer, hdr *zip.FileHeader, content string) {
+	t.Helper()
+
+	w, err := zw.CreateHeader(hdr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := io.WriteString(w, content); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// addLiar adds an entry whose directory record declares size bytes for a few compressed ones.
+func addLiar(t *testing.T, zw *zip.Writer, name string, size uint64) {
+	t.Helper()
+
+	w, err := zw.CreateRaw(&zip.FileHeader{
+		Name: name, Method: zip.Deflate, CRC32: crc32.ChecksumIEEE(nil), CompressedSize64: 4, UncompressedSize64: size,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := w.Write([]byte{1, 2, 3, 4}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSecurity_StageRestoreZipRefusesAHostileArchive(t *testing.T) {
+	t.Parallel()
+
+	mode := func(name string, m os.FileMode) *zip.FileHeader {
+		h := &zip.FileHeader{Name: name}
+		h.SetMode(m)
+
+		return h
+	}
+
+	for name, fill := range map[string]func(zw *zip.Writer){
+		"a symbolic link":       func(zw *zip.Writer) { addEntry(t, zw, mode("fonts/f", os.ModeSymlink|0o777), "/etc/passwd") },
+		"a pipe":                func(zw *zip.Writer) { addEntry(t, zw, mode("fonts/f", os.ModeNamedPipe|0o600), "") },
+		"a path out of it":      func(zw *zip.Writer) { addEntry(t, zw, &zip.FileHeader{Name: "store/../../x"}, "x") },
+		"an absolute path":      func(zw *zip.Writer) { addEntry(t, zw, &zip.FileHeader{Name: "/etc/x"}, "x") },
+		"a drive path":          func(zw *zip.Writer) { addEntry(t, zw, &zip.FileHeader{Name: "C:/x"}, "x") },
+		"a file no backup has":  func(zw *zip.Writer) { addEntry(t, zw, &zip.FileHeader{Name: "token"}, "x") },
+		"an impossible ratio":   func(zw *zip.Writer) { addLiar(t, zw, "store/aa/bomb", 1<<30) },
+		"more than the ceiling": func(zw *zip.Writer) { addLiar(t, zw, "store/aa/bomb", 1<<62) },
+		"a manifest too large":  func(zw *zip.Writer) { addLiar(t, zw, ManifestFile, maxManifestBytes+1) },
+		"the same file twice": func(zw *zip.Writer) {
+			addEntry(t, zw, &zip.FileHeader{Name: "fonts/f"}, "a")
+			addEntry(t, zw, &zip.FileHeader{Name: "fonts/f"}, "b")
+		},
+	} {
+		d := inUse(t)
+		before := contents(t, string(d))
+
+		if _, err := StageRestoreZip(
+			context.Background(),
+			d,
+			writeArchive(t, fill),
+		); !errors.Is(
+			err,
+			ErrBackupInvalid,
+		) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+
+		if left, _ := os.ReadDir(d.Path("tmp")); len(left) != 0 || exists(string(d), pendingRestoreDir) {
+			t.Errorf("%s: the refusal left files: %v", name, left)
+		}
+
+		after := contents(t, string(d))
+		delete(after, backupErrorLogRel)
+
+		if len(after) != len(before) {
+			t.Errorf("%s: the workspace changed: %v", name, after)
+		}
+	}
+}
+
+// Entries that share the same compressed bytes: each ratio is possible and the sum is not.
+func TestSecurity_ArchiveWhoseEntriesOverlapIsRefused(t *testing.T) {
+	t.Parallel()
+
+	var files []*zip.File
+	for i := range 50 {
+		files = append(files, &zip.File{
+			Name: "store/aa/" + strings.Repeat("x", i+1), CompressedSize64: 100 << 10, UncompressedSize64: 100 << 20,
+		})
+	}
+
+	if err := checkArchive(files, 200<<10); !errors.Is(err, ErrBackupInvalid) {
+		t.Errorf("overlapping entries: err = %v", err)
+	}
+
+	if err := checkArchive(files, 50*100<<10); err != nil {
+		t.Errorf("the same entries side by side: %v", err)
+	}
+}
+
+// Silence and empty database pages compress as far as deflate goes (about 1012 to 1): a backup that holds them
+// is a real one and restores.
+func TestBackupOfSilenceAndEmptyPagesRestores(t *testing.T) {
+	t.Parallel()
+
+	const size = 24 << 20
+
+	silence := make([]byte, size)
+	copy(silence, "RIFF")
+	binary.LittleEndian.PutUint32(silence[4:], size-8)
+	copy(silence[8:], "WAVEfmt ")
+
+	pages := make([]byte, size)
+	copy(pages, "SQLite format 3\x00")
+
+	d := seeded(t)
+	writeFile(t, string(d), "store/aa/silence", string(silence))
+	writeFile(t, string(d), "db.sqlite", string(pages))
+
+	out := filepath.Join(t.TempDir(), "b.zip")
+	if _, err := BackupZip(context.Background(), BackupOptions{Dir: d, Out: out, Snapshot: fakeSnapshot}); err != nil {
+		t.Fatal(err)
+	}
+
+	zr, err := zip.OpenReader(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	highest := uint64(0)
+	for _, zf := range zr.File {
+		highest = max(highest, zf.UncompressedSize64/max(zf.CompressedSize64, 1))
+	}
+
+	_ = zr.Close()
+
+	if highest <= 1000 {
+		t.Fatalf("the highest ratio is %d: the test does not reach what it is about", highest)
+	}
+
+	fresh := newDir(t)
+	if _, err := StageRestoreZip(context.Background(), fresh, out); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(fresh.Path(pendingRestoreDir, "store", "aa", "silence"))
+	if err != nil || !bytes.Equal(got, silence) {
+		t.Errorf("the staged file differs: %v", err)
+	}
+}
+
+func TestRestoreSpaceCountsTheSecondCopy(t *testing.T) {
+	t.Parallel()
+
+	files := []*zip.File{
+		{Name: "store/aa/x", UncompressedSize64: 100},
+		{Name: "db.sqlite", UncompressedSize64: 10},
+	}
+
+	if err := checkRestoreSpace(files, 120); err != nil {
+		t.Errorf("enough space: %v", err)
+	}
+
+	if err := checkRestoreSpace(files, 119); err == nil || errors.Is(err, ErrBackupInvalid) {
+		t.Errorf("a full disk is not a bad backup: %v", err)
+	}
+}
+
+func zipOf(t *testing.T, d Dir) string {
+	t.Helper()
+
+	out := filepath.Join(t.TempDir(), "b.zip")
+	if _, err := BackupZip(context.Background(), BackupOptions{Dir: d, Out: out, Snapshot: fakeSnapshot}); err != nil {
+		t.Fatal(err)
+	}
+
+	return out
+}
+
+func TestStageRestoreZipReplacesTheOneThatWaits(t *testing.T) {
+	t.Parallel()
+
+	first, second := seeded(t), seeded(t)
+	writeFile(t, string(second), "db.sqlite", "the second database")
+
+	d := inUse(t)
+	a, b := zipOf(t, first), zipOf(t, second)
+
+	if _, err := StageRestoreZip(context.Background(), d, a); err != nil {
+		t.Fatal(err)
+	}
+
+	// A backup that is refused does not touch the one that waits.
+	bad := writeArchive(t, func(zw *zip.Writer) { addEntry(t, zw, &zip.FileHeader{Name: "token"}, "x") })
+	if _, err := StageRestoreZip(context.Background(), d, bad); err == nil {
+		t.Fatal("a bad archive was staged")
+	}
+
+	if got := readFile(t, string(d), pendingRestoreDir+"/db.sqlite"); got != "the database" {
+		t.Fatalf("the restore that waited holds %q", got)
+	}
+
+	// Nor does a new one that cannot take its place.
+	if err := replacePending(d, d.Path("tmp", "not-there")); err == nil {
+		t.Fatal("a missing stage replaced the restore that waits")
+	}
+
+	if got := readFile(t, string(d), pendingRestoreDir+"/db.sqlite"); got != "the database" {
+		t.Fatalf("after a failed swap the restore that waited holds %q", got)
+	}
+
+	if _, err := StageRestoreZip(context.Background(), d, b); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readFile(t, string(d), pendingRestoreDir+"/db.sqlite"); got != "the second database" {
+		t.Errorf("the restore that waits holds %q", got)
+	}
+}
+
+func TestStageRestoreZipAtTheSameTimeLeavesOneWholeRestore(t *testing.T) {
+	t.Parallel()
+
+	d, from := inUse(t), zipOf(t, seeded(t))
+
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			if _, err := StageRestoreZip(context.Background(), d, from); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+
+	wg.Wait()
+
+	if _, err := VerifyBackup(d.Path(pendingRestoreDir)); err != nil {
+		t.Error(err)
+	}
+
+	if left, _ := os.ReadDir(d.Path("tmp")); len(left) != 0 {
+		t.Errorf("left in tmp: %v", left)
 	}
 }
