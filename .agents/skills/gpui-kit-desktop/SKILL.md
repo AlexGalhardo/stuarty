@@ -13,11 +13,12 @@ Use this skill together with `.agents/skills/rust-best-practices/SKILL.md` and `
 
 ## 1. Visual Source of Truth
 
-Before coding any screen, open its Light and Dark PNG renders and `.figcraft` source in `design/`:
+Before coding any screen, open its Light and Dark PNG renders and `.figcraft` source in `design/` (structured like `AlexGalhardo/booby/design/`):
 
-- Master editable file: `design/stuarty-gpui-desktop.figcraft`
+- Design system tokens & rules: `design/system/README.md` (`design/system/stuarty-design-system.figcraft`, `design/system/{colors,scales,components}/*-{dark,light}-theme.png`)
+- Master desktop editable files: `design/desktop/stuarty-desktop*.figcraft`
 - Visual gallery & component mapping: `design/README.md`
-- Dark (Ink) & Light (Paper) renders: `design/dark/00-*.png` .. `17-*.png` and `design/light/00-*.png` .. `17-*.png`
+- Per-screen Dark (Ink) & Light (Paper) renders: `design/desktop/<screen>/<screen>-dark-theme.png` and `<screen>-light-theme.png`
 
 ## 2. Shell & Layout Mapping (`gpui-component`)
 
