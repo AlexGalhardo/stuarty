@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::clock::Clock;
 use crate::protocol::StartRequest;
@@ -18,6 +18,8 @@ use crate::source::SourceError;
 const POLL: Duration = Duration::from_millis(4);
 /// A move is written when the position changed and this long has passed since the last one.
 const MOVE_EVERY_MS: u64 = 16;
+/// How often buffered events are flushed to disk, matching `WavWriter::SYNC_EVERY`.
+const FLUSH_EVERY: Duration = Duration::from_secs(1);
 /// The most lines a file holds, the header included (core/recording MaxEventLines).
 const MAX_LINES: u64 = 2_000_000;
 const BUTTONS: [&str; 3] = ["left", "right", "middle"];
@@ -49,6 +51,7 @@ pub struct Recorder<W: Write> {
 	recorded: [bool; 3],
 	events: u64,
 	lines: u64,
+	flushed: Instant,
 }
 
 impl<W: Write> Recorder<W> {
@@ -67,6 +70,7 @@ impl<W: Write> Recorder<W> {
 			recorded: [false; 3],
 			events: 0,
 			lines: 1,
+			flushed: Instant::now(),
 		})
 	}
 
@@ -82,6 +86,7 @@ impl<W: Write> Recorder<W> {
 	pub fn step(&mut self, t_ms: u64, s: Sample) -> std::io::Result<()> {
 		let pos = (s.x.clamp(0, self.width - 1), s.y.clamp(0, self.height - 1));
 		let mut wrote = false;
+		let mut button_up = false;
 
 		if s.inside
 			&& self.last_pos != Some(pos)
@@ -113,12 +118,14 @@ impl<W: Write> Recorder<W> {
 				self.edge("up", name, t_ms, pos)?;
 				self.recorded[i] = false;
 				wrote = true;
+				button_up = true;
 			}
 			self.pressed[i] = down;
 		}
 
-		if wrote {
+		if button_up || (wrote && self.flushed.elapsed() >= FLUSH_EVERY) {
 			self.out.flush()?;
+			self.flushed = Instant::now();
 		}
 		Ok(())
 	}
@@ -432,5 +439,55 @@ mod tests {
 		);
 		let _ = crate::win32::mouse_buttons();
 		assert_eq!(crate::win32::MOUSE_BUTTONS, [0x01, 0x02, 0x04]);
+	}
+
+	struct CountingWriter {
+		buf: Vec<u8>,
+		flushes: Arc<std::sync::atomic::AtomicUsize>,
+	}
+
+	impl Write for CountingWriter {
+		fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+			self.buf.extend_from_slice(data);
+			Ok(data.len())
+		}
+
+		fn flush(&mut self) -> std::io::Result<()> {
+			self.flushes.fetch_add(1, Ordering::Relaxed);
+			Ok(())
+		}
+	}
+
+	#[test]
+	fn flushes_are_throttled_between_moves_and_immediate_on_button_up_and_finish() {
+		let flushes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+		let w = CountingWriter {
+			buf: Vec::new(),
+			flushes: Arc::clone(&flushes),
+		};
+		let mut r = Recorder::new(w, 100, 100).unwrap();
+
+		// Rapid moves within 1 s should not flush on every step.
+		for i in 0..10 {
+			r.step(i * 20, at(i as i32, 0, [false; 3])).unwrap();
+		}
+		assert_eq!(flushes.load(Ordering::Relaxed), 0);
+
+		// Button-down does not force an immediate flush; button-up does.
+		r.step(300, at(10, 10, [true, false, false])).unwrap();
+		assert_eq!(flushes.load(Ordering::Relaxed), 0);
+		r.step(340, at(10, 10, [false; 3])).unwrap();
+		assert_eq!(flushes.load(Ordering::Relaxed), 1);
+
+		// Once FLUSH_EVERY has elapsed, the next written move flushes once.
+		r.flushed = Instant::now() - FLUSH_EVERY;
+		r.step(400, at(20, 20, [false; 3])).unwrap();
+		assert_eq!(flushes.load(Ordering::Relaxed), 2);
+		r.step(420, at(21, 20, [false; 3])).unwrap();
+		assert_eq!(flushes.load(Ordering::Relaxed), 2);
+
+		// finish() always flushes.
+		r.finish().unwrap();
+		assert_eq!(flushes.load(Ordering::Relaxed), 3);
 	}
 }
