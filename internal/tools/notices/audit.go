@@ -199,8 +199,6 @@ func auditGroup(rel string) (group, name string) {
 		return groupPrograms, parts[min(1, len(parts)-1)]
 	case "vendored":
 		return groupVendored, parts[min(1, len(parts)-1)]
-	case "npm":
-		return groupNPM, strings.Join(parts[1:len(parts)-1], "/")
 	case "crates":
 		// The folder is "<crate>@<version>"; the exceptions are keyed by the crate name.
 		name, _, _ = strings.Cut(strings.Join(parts[1:len(parts)-1], "/"), "@")

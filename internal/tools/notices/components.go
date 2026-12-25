@@ -27,7 +27,7 @@ type Component struct {
 	Note      string
 	ShippedIn []string
 	// Sources are licence files on disk that the generator copies into
-	// Licenses (Go modules and npm packages). Inventory components have none:
+	// Licenses (Go modules and Rust crates). Inventory components have none:
 	// their Licenses already exist in the repository.
 	Sources []string
 	// Licenses are repository-relative, slash-separated paths of the licence texts.
@@ -54,9 +54,7 @@ var buildTargets = [][2]string{
 }
 
 // goRoot is a Go module whose binary is shipped: the directory to run `go list`
-// in, the package to list, the targets it is built for and CGO_ENABLED. The
-// desktop shell is a nested module (ADR-0023) that links Wails v3, which needs
-// cgo on macOS and Linux; `go list` does not compile, so it needs no C compiler.
+// in, the package to list, the targets it is built for and CGO_ENABLED.
 type goRoot struct {
 	dir, pkg, cgo string
 	targets       [][2]string
@@ -66,8 +64,7 @@ var goRoots = []goRoot{
 	{dir: ".", pkg: "./web/cmd/app", cgo: "0", targets: buildTargets},
 }
 
-// productModule is the module of the repository; the shell requires it through a
-// replace directive, and it is not a third-party component.
+// productModule is the module of the repository; it is not a third-party component.
 const productModule = "github.com/AlexGalhardo/stuarty"
 
 var licenseName = regexp.MustCompile(`(?i)^(licen[sc]e|copying|notice)([-_.].*)?$`)
@@ -252,218 +249,6 @@ func outputPaths(group, name, version string, files []string) []string {
 	}
 
 	return out
-}
-
-type packageJSON struct {
-	Name         string            `json:"name"`
-	Version      string            `json:"version"`
-	License      json.RawMessage   `json:"license"`
-	Licenses     []json.RawMessage `json:"licenses"`
-	Author       json.RawMessage   `json:"author"`
-	Dependencies map[string]string `json:"dependencies"`
-}
-
-// licenseField reads the license of a package.json, which is a string, an
-// object with a type, or (old packages) a list of them.
-func (p packageJSON) licenseField() string {
-	var ids []string
-
-	add := func(raw json.RawMessage) {
-		var s string
-		if json.Unmarshal(raw, &s) == nil && s != "" {
-			ids = append(ids, s)
-
-			return
-		}
-
-		var o struct {
-			Type string `json:"type"`
-		}
-
-		if json.Unmarshal(raw, &o) == nil && o.Type != "" {
-			ids = append(ids, o.Type)
-		}
-	}
-
-	if len(p.License) > 0 {
-		add(p.License)
-	}
-
-	for _, l := range p.Licenses {
-		add(l)
-	}
-
-	return strings.Join(ids, " OR ")
-}
-
-func (p packageJSON) author() string {
-	var s string
-	if json.Unmarshal(p.Author, &s) == nil && s != "" {
-		return s
-	}
-
-	var o struct {
-		Name string `json:"name"`
-	}
-
-	if json.Unmarshal(p.Author, &o) == nil {
-		return o.Name
-	}
-
-	return ""
-}
-
-// npmPackages walks the production closure of web/package.json through
-// web/node_modules (only "dependencies", transitively: never devDependencies,
-// and not optionalDependencies, which differ between operating systems).
-func npmPackages(root string) ([]Component, error) {
-	webDir := filepath.Join(root, "web")
-
-	raw, err := os.ReadFile(filepath.Join(webDir, "package.json"))
-	if err != nil {
-		return nil, err
-	}
-
-	var top packageJSON
-	if err := json.Unmarshal(raw, &top); err != nil {
-		return nil, fmt.Errorf("web/package.json: %w", err)
-	}
-
-	visited := map[string]bool{}
-	byKey := map[string]Component{}
-	queue := make([]string, 0, len(top.Dependencies))
-
-	for dep := range top.Dependencies {
-		queue = append(queue, webDir+"|"+dep)
-	}
-
-	for len(queue) > 0 {
-		next := queue[0]
-		queue = queue[1:]
-
-		from, dep, _ := strings.Cut(next, "|")
-
-		dir, err := resolveNPM(from, dep, webDir)
-		if err != nil {
-			return nil, err
-		}
-
-		if visited[dir] {
-			continue
-		}
-
-		visited[dir] = true
-
-		pj, err := readPackageJSON(dir)
-		if err != nil {
-			return nil, err
-		}
-
-		c, err := npmComponent(dep, dir, pj)
-		if err != nil {
-			return nil, err
-		}
-
-		byKey[c.Name+"@"+c.Version] = c
-
-		for d := range pj.Dependencies {
-			queue = append(queue, dir+"|"+d)
-		}
-	}
-
-	out := make([]Component, 0, len(byKey))
-	for key := range byKey {
-		out = append(out, byKey[key])
-	}
-
-	return out, nil
-}
-
-func readPackageJSON(dir string) (packageJSON, error) {
-	var pj packageJSON
-
-	raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
-	if err != nil {
-		return pj, err
-	}
-
-	if err := json.Unmarshal(raw, &pj); err != nil {
-		return pj, fmt.Errorf("%s: %w", filepath.Join(dir, "package.json"), err)
-	}
-
-	return pj, nil
-}
-
-// resolveNPM finds the directory of a dependency the way Node does: in the
-// node_modules of the requesting package, then of each parent up to web/.
-func resolveNPM(from, dep, webDir string) (string, error) {
-	for dir := from; ; {
-		if filepath.Base(dir) != "node_modules" {
-			cand := filepath.Join(dir, "node_modules", filepath.FromSlash(dep))
-			if st, err := os.Stat(cand); err == nil && st.IsDir() {
-				return cand, nil
-			}
-		}
-
-		parent := filepath.Dir(dir)
-		if filepath.Clean(dir) == filepath.Clean(webDir) || parent == dir {
-			break
-		}
-
-		dir = parent
-	}
-
-	return "", fmt.Errorf(
-		"npm dependency %q of %s is not installed: run bun install --frozen-lockfile in web/",
-		dep,
-		from,
-	)
-}
-
-func npmComponent(dep, dir string, pj packageJSON) (Component, error) {
-	name := pj.Name
-	if name == "" {
-		name = dep
-	}
-
-	spdx := pj.licenseField()
-	_, texts, _ := readLicenseFiles(dir)
-
-	var (
-		files     []string
-		copyright string
-	)
-
-	for n := range texts {
-		files = append(files, n)
-	}
-
-	slices.Sort(files)
-
-	for _, n := range files {
-		if !isNotice(n) {
-			copyright = copyrightLine(texts[n])
-			break
-		}
-	}
-
-	if spdx == "" {
-		detected, cr, _, err := licenseOf("npm package", name, dir)
-		if err != nil {
-			return Component{}, err
-		}
-
-		spdx, copyright = detected, cr
-	}
-
-	if copyright == "" {
-		copyright = pj.author()
-	}
-
-	return Component{
-		Group: groupNPM, Name: name, Version: pj.Version, SPDX: spdx, Copyright: copyright,
-		Sources: absAll(dir, files), Licenses: outputPaths("npm", name, pj.Version, files),
-	}, nil
 }
 
 // InventoryEntry is one record of .config/third-party.json.
