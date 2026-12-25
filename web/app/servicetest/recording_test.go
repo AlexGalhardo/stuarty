@@ -51,6 +51,9 @@ type fakeSession struct {
 	once    sync.Once
 	mu      sync.Mutex
 	closed  bool
+	// released counts the calls of Close; onRelease, when set, runs in each.
+	released  atomic.Int64
+	onRelease func()
 }
 
 func (f *fakeCapture) Sources(context.Context) (capturehost.Sources, error) {
@@ -129,7 +132,17 @@ func (s *fakeSession) Started() capturehost.Started {
 }
 func (s *fakeSession) Encoder() string                  { return "h264_nvenc" }
 func (s *fakeSession) Events() <-chan capturehost.Event { return s.events }
-func (s *fakeSession) Close() error                     { return nil }
+
+// Close is the end of the helper process: until then it may hold the files of the recording open.
+func (s *fakeSession) Close() error {
+	if s.onRelease != nil {
+		s.onRelease()
+	}
+
+	s.released.Add(1)
+
+	return nil
+}
 
 // send is a line of the helper; after the end it is dropped. The lock keeps a send of the test and the close of a
 // stop that the service makes at the same moment apart.
