@@ -1,5 +1,5 @@
 ---
-// "Four ways to drive it": Agent, CLI, HTTP API and MCP, each with real commands copied from the build.
+// "Three ways to drive it": Agent, CLI and MCP, each with real commands copied from the build.
 // The tab switching is the shared [data-tabs] handler of Base.astro; arrow keys are added by src/landing/tabs.ts.
 import { drive } from "@/lib/landing-pages";
 import { withBase } from "@/lib/site";
@@ -19,7 +19,7 @@ const SYMBOLS: Record<string, string> = { cmd: "$ ", prompt: "> ", tool: "● ",
 
 <div data-tabs data-drive class:list={[className, split && "drive-split"]}>
 	{split ? <div class="drive-intro"><slot /></div> : null}
-	<div role="tablist" aria-label="Four ways to drive Stuarty" class="inline-flex flex-wrap gap-1 rounded-full border border-fg/10 bg-bg/60 p-1 backdrop-blur">
+	<div role="tablist" aria-label="Three ways to drive Stuarty" class="inline-flex flex-wrap gap-1 rounded-full border border-fg/10 bg-bg/60 p-1 backdrop-blur">
 		{drive.map((tab, i) => (
 			<button
 				type="button"
