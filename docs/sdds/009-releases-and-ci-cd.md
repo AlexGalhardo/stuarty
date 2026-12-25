@@ -518,7 +518,7 @@ Tools pinned by version in workflows: `govulncheck@v1.9.0` (`ci.yml:166`), Bette
 | `ci.yml` | CI | push to `main`, pull request, manual | Merge (required checks) |
 | `pr-title.yml` | PR title | pull request opened, edited, synchronize, reopened | Merge (required) |
 | `release.yml` | release | tag `v*`, manual with `version` | The release itself |
-| `desktop.yml` | desktop | called by `release.yml`, pull request touching `desktop/**`, manual | The desktop installers of the release (section 10.6); not required on a pull request |
+| `desktop.yml` | Desktop (Rust & GPUI Kit) | push to `main` and pull request touching a Rust crate, manual | `cargo fmt`, `clippy`, `test` and `deny` of `desktop/app`, `renderer`, `aihelper` and, on Windows, `capture`; not required on a pull request |
 | `image.yml` | image | pull request touching the image inputs, manual | Merge when the image inputs change (not required; path-filtered) |
 | `site.yml` | Site | push to `main` and pull request touching `site/**`, `CHANGELOG.md` or the workflow; manual | The site deploy |
 | `docs-last-updated.yml` | Docs last updated | every push to `main`, every pull request, manual | Merge (required) |
@@ -1062,7 +1062,7 @@ The smoke test is the executable form of NFR-043 for the image: the FFmpeg insid
 | --- | --- |
 | `secrets.yml` | Copied from vukem (`secrets.yml:1-51`): Betterleaks `1.9.0` downloaded by exact URL and checked against `f8b185a39ffcece2a1ca82bf3a4e7435cd81963ffd16b7a9128daf75f35f6de7`, scanning `$PR_BASE..$HEAD_SHA` on pull requests, `$PUSH_BEFORE..$HEAD_SHA` on pushes, the full history weekly (cron `41 5 * * 1`). Job display name `Betterleaks`. Config `.betterleaks.toml` (moved from `web/`, section 17), extended with the rules of SDD-007 section 12: the key prefixes `vvl_` and `vvk_`, the `APP_KEY` value and the transcription key. The job `secrets` of the Studio's `ci.yml` is removed: it duplicates this workflow |
 | `codeql.yml` | Copied from vukem: `languages: go`, `build-mode: autobuild`, push to `main`, pull request, cron `17 4 * * 1`; `security-events: write` on the job. JavaScript is added with the second matrix entry `languages: javascript-typescript` when the UI exists (task `REL-CI`) |
-| `vuln.yml` | Reduced from vukem (`vuln.yml`): weekly (cron `17 6 * * 1`) and manual `govulncheck@v1.9.0 ./...` plus `bun audit --audit-level=high` in `web/`, no module matrix because there is one module |
+| `vuln.yml` | Reduced from vukem (`vuln.yml`): weekly (cron `17 6 * * 1`) and manual `govulncheck@v1.9.0 ./...` plus `bun audit --audit-level=high` in `site/` and `cargo deny check advisories` in the four Rust crates, no module matrix because there is one module |
 | `scorecard.yml` | Copied from vukem (`scorecard.yml:1-41`): branch protection rule, push to `main`, cron `23 5 * * 1`, manual; `ossf/scorecard-action` with `publish_results: true`; upload SARIF with `actions/upload-artifact` and `github/codeql-action/upload-sarif`. The job must stay minimal (vukem's comment, lines 3-4 of the file) |
 | `ci-failure.yml` | Copied from vukem: on `workflow_run` completed with `failure` of `Vulnerabilities (weekly)`, `Scorecard`, `Secrets`, `CodeQL`, `Fuzz`, `FFmpeg freshness`; opens or comments on an issue labelled `ci-failure` and `priority:p1` with `gh`. `issues: write`. The labels exist (section 16.3). An open issue blocks the next release (R25) |
 

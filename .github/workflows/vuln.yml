@@ -59,6 +59,9 @@ jobs:
       - name: Check aihelper advisories
         working-directory: aihelper
         run: cargo deny check advisories
+      - name: Check desktop app advisories
+        working-directory: desktop/app
+        run: cargo deny check advisories
       - name: Check capture advisories
         working-directory: capture
         run: cargo deny check advisories
