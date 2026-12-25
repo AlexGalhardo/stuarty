@@ -15,8 +15,19 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/project"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/core/timeval"
+	"github.com/AlexGalhardo/stuarty/service/publish"
 	"github.com/AlexGalhardo/stuarty/service/textview"
 )
+
+// productionItemsBatcher is an optional extension of ProductionRepo for reading items of many projects in one query.
+type productionItemsBatcher interface {
+	ItemsForProjects(ctx context.Context, projectIDs []string) (map[string][]ItemRow, error)
+}
+
+// publicationsBatcher is an optional extension of publish.Store for reading publications of many projects in one query.
+type publicationsBatcher interface {
+	PublicationsForProjects(ctx context.Context, projectIDs []string) (map[string][]publish.Publication, error)
+}
 
 const (
 	defaultProjectLimit = 20
@@ -291,21 +302,84 @@ func (s *svc) ProjectList(ctx context.Context, req ProjectListRequest) (*Project
 		return nil, asError(err)
 	}
 
-	res := &ProjectListResult{UntrustedNotice: UntrustedNotice, Projects: []ProjectSummary{}}
+	summaries, err := s.summarizeProjectList(ctx, heads)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &ProjectListResult{
+		UntrustedNotice: UntrustedNotice,
+		Projects:        summaries,
+		Text:            textview.ProjectList(lines(heads), total, req.State),
+	}
+
+	if next != "" {
+		res.NextCursor = &next
+		res.Text += "\nnext_cursor: " + next
+	}
+
+	return res, nil
+}
+
+// summarizeProjectList builds ProjectSummary entries for one page of productions, using batched SQL reads
+// when the underlying store supports them and falling back to per-project reads for minimal test fakes.
+func (s *svc) summarizeProjectList(ctx context.Context, heads []ProductionHead) ([]ProjectSummary, error) {
+	if len(heads) == 0 {
+		return []ProjectSummary{}, nil
+	}
+
+	ids := make([]string, len(heads))
+	for i := range heads {
+		ids[i] = heads[i].ID
+	}
+
+	var (
+		itemsByProject map[string][]ItemRow
+		batchedItems   bool
+		err            error
+	)
+
+	if batcher, ok := s.store.Productions().(productionItemsBatcher); ok {
+		itemsByProject, err = batcher.ItemsForProjects(ctx, ids)
+		if err != nil {
+			return nil, asError(err)
+		}
+
+		batchedItems = true
+	}
+
+	pubsByProject, batchedPubs, pubsKnownBatch := s.batchPublicationsOf(ctx, ids)
+
+	out := make([]ProjectSummary, 0, len(heads))
 
 	for i := range heads {
 		sum := productionSummary(&heads[i])
 
-		// The kind and the summary of the text come from the items, so each project of the page is read once.
-		rows, ierr := s.store.Productions().Items(ctx, heads[i].ID)
-		if ierr != nil {
-			return nil, asError(ierr)
+		// The kind and the summary of the text come from the items.
+		var rows []ItemRow
+		if batchedItems {
+			rows = itemsByProject[heads[i].ID]
+		} else {
+			var ierr error
+			if rows, ierr = s.store.Productions().Items(ctx, heads[i].ID); ierr != nil {
+				return nil, asError(ierr)
+			}
 		}
 
 		sum.TextSummary = textSummaryOf(rows)
 
 		// The publications give the next post and, with the items, the step the project stands at.
-		pubs, known := s.publicationsOf(ctx, heads[i].ID)
+		var (
+			pubs  []publish.Publication
+			known bool
+		)
+
+		if batchedPubs {
+			pubs, known = pubsByProject[heads[i].ID], pubsKnownBatch
+		} else {
+			pubs, known = s.publicationsOf(ctx, heads[i].ID)
+		}
+
 		if known {
 			sum.NextPostAt = s.nextPostOf(pubs)
 			rows = appendPublications(rows, heads[i].ID, pubs)
@@ -314,17 +388,33 @@ func (s *svc) ProjectList(ctx context.Context, req ProjectListRequest) (*Project
 		facts := workflowFacts(&heads[i], rows, known)
 		flow := project.ComputeWorkflow(heads[i].Kind, &facts)
 		sum.Kind, sum.CurrentStep = string(flow.Kind), string(flow.Current)
-		res.Projects = append(res.Projects, sum)
+		out = append(out, sum)
 	}
 
-	res.Text = textview.ProjectList(lines(heads), total, req.State)
+	return out, nil
+}
 
-	if next != "" {
-		res.NextCursor = &next
-		res.Text += "\nnext_cursor: " + next
+func (s *svc) batchPublicationsOf(
+	ctx context.Context, ids []string,
+) (byProject map[string][]publish.Publication, batched, known bool) {
+	batcher, ok := s.store.Publications().(publicationsBatcher)
+	if !ok {
+		return nil, false, false
 	}
 
-	return res, nil
+	got, err := batcher.PublicationsForProjects(ctx, ids)
+	if err != nil {
+		s.log.WarnContext(
+			ctx,
+			"the publications of projects were not read",
+			"count", len(ids),
+			"error", err.Error(),
+		)
+
+		return nil, true, false
+	}
+
+	return got, true, true
 }
 
 // checkLimit refuses a limit below zero; zero is the default of the operation. An explicit limit=0 is

@@ -460,6 +460,94 @@ func (r publicationRepo) OfProject(ctx context.Context, projectID string) ([]pub
 	return list, err
 }
 
+// PublicationsForProjects reads the publications and targets of every named project in batched IN queries,
+// ordered newest first per project. It satisfies the optional batch interface used by ProjectList.
+func (r publicationRepo) PublicationsForProjects(
+	ctx context.Context, projectIDs []string,
+) (map[string][]pub.Publication, error) {
+	out := make(map[string][]pub.Publication, len(projectIDs))
+	if len(projectIDs) == 0 {
+		return out, nil
+	}
+
+	const chunkSize = 500
+
+	var (
+		all []pub.Publication
+		ids []string
+	)
+
+	sl := sealerOf(r.ex)
+
+	for start := 0; start < len(projectIDs); start += chunkSize {
+		chunk := projectIDs[start:min(start+chunkSize, len(projectIDs))]
+		chunkPubs, chunkIDs, err := r.publicationsForProjectChunk(ctx, sl, chunk)
+		if err != nil {
+			return nil, err
+		}
+
+		all = append(all, chunkPubs...)
+		ids = append(ids, chunkIDs...)
+	}
+
+	targets := make(map[string][]pub.Target, len(ids))
+	for start := 0; start < len(ids); start += chunkSize {
+		part, err := r.targetsOf(ctx, ids[start:min(start+chunkSize, len(ids))])
+		if err != nil {
+			return nil, err
+		}
+
+		for k, v := range part {
+			targets[k] = append(targets[k], v...)
+		}
+	}
+
+	for i := range all {
+		all[i].Targets = append(all[i].Targets, targets[all[i].ID]...)
+		out[all[i].ProjectID] = append(out[all[i].ProjectID], all[i])
+	}
+
+	return out, nil
+}
+
+func (r publicationRepo) publicationsForProjectChunk(
+	ctx context.Context, sl account.Sealer, chunk []string,
+) ([]pub.Publication, []string, error) {
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+	args := make([]any, len(chunk))
+
+	for i, id := range chunk {
+		args[i] = id
+	}
+
+	rows, err := r.ex.QueryContext(
+		ctx,
+		`SELECT `+prefixed("p.", publicationColumns)+` FROM publications p WHERE p.project_id IN (`+marks+
+			`) ORDER BY p.project_id, p.updated_ms DESC, p.id DESC`,
+		args...,
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	var (
+		all []pub.Publication
+		ids []string
+	)
+
+	for rows.Next() {
+		p, serr := scanPublication(rows, sl)
+		if serr != nil {
+			return nil, nil, serr
+		}
+
+		all, ids = append(all, p), append(ids, p.ID)
+	}
+
+	return all, ids, rows.Err()
+}
+
 func (r publicationRepo) Open(ctx context.Context) ([]pub.Target, error) {
 	rows, err := r.ex.QueryContext(ctx, `SELECT `+prefixed("t.", targetColumns)+` FROM publication_targets t
  JOIN publications p ON p.id = t.publication_id JOIN projects pr ON pr.id = p.project_id

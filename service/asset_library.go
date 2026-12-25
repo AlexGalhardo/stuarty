@@ -200,9 +200,8 @@ func (s *svc) libraryScanProjectsWithNoTimeline(
 	return byHash, nil
 }
 
-// libraryHeld is the files the caller may see, with their facts. wantAll takes the files whose ingest failed too
-// (a lookup by hash); without it the files that are ready or still importing are listed, each with its state and,
-// for the list, checked against the store (SDD-011 section 14.9).
+// libraryHeld is the files the caller may see, with their facts. wantAll takes the files whose ingest failed too;
+// filesystem checks against the store are deferred to AssetList after metadata filters run (SDD-011 section 14.9).
 func (s *svc) libraryHeld(ctx context.Context, c Caller, wantAll bool) ([]assets.Held, error) {
 	byHash, serr := s.libraryScan(ctx, c)
 	if serr != nil {
@@ -239,7 +238,7 @@ func (s *svc) libraryHeld(ctx context.Context, c Caller, wantAll bool) ([]assets
 			Holdings: make([]asset.Holding, len(e.holdings)),
 		}
 
-		s.heldSize(&h, &ar, !wantAll)
+		s.heldSize(&h, &ar, false)
 
 		for i, hd := range e.holdings {
 			hd.ProjectID = productionOf(hd.TimelineID)
@@ -327,6 +326,7 @@ func (s *svc) AssetList(ctx context.Context, req AssetListRequest) (*AssetListRe
 			Origin: asset.OriginKind(req.Origin), Reusable: req.Reusable, SoundKind: req.SoundKind,
 		},
 		Text: req.Text, Offset: off, Limit: clampLimit(req.Limit, maxLibraryAssets, maxLibraryAssets),
+		CheckStored: s.checkStored,
 	})
 	if lerr != nil {
 		return nil, ruleError(lerr)
