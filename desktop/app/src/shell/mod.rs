@@ -246,8 +246,7 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 						.px_2()
 						.justify_between()
 						.text_color(p.muted)
-						.child(mono(concat!("v", env!("CARGO_PKG_VERSION"), " · Desktop")))
-						.child(badge(Tone::Accent, "GPUI", cx)),
+						.child(mono(concat!("v", env!("CARGO_PKG_VERSION")))),
 				),
 		)
 }

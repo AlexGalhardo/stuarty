@@ -15,6 +15,11 @@ development/
 /qa-build/
 # A desktop installer built locally for the author to try.
 /installer/
+# Local test binaries built in the repository root.
+/stuarty
+/stuarty.exe
+/stuarty-desktop
+/stuarty-desktop.exe
 .playwright-mcp/
 
 # Advisor plans of the improve skill: local working files, never committed.
