@@ -3,7 +3,6 @@ package httpapi
 import (
 	"errors"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/service"
 	"github.com/AlexGalhardo/stuarty/service/account"
+	"github.com/AlexGalhardo/stuarty/service/pathguard"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 	"github.com/AlexGalhardo/stuarty/web/app/auth"
 
@@ -455,6 +455,16 @@ func (h *apiHandler) accountSettings(c *web.Ctx, in accountSettingsIn) (accountS
 	return accountStateOut{State: string(m.State()), Username: m.Username(), IdleLockMinutes: &minutes}, nil
 }
 
+// backupPath is the archive path a person chose, checked by the workspace before any file is touched.
+func (h *apiHandler) backupPath(path string, use workspace.ArchiveUse) (string, error) {
+	checked, err := h.Workspace.ArchivePath(strings.TrimSpace(path), use)
+	if pe, ok := errors.AsType[*pathguard.Error](err); ok {
+		return "", &service.Error{Code: pe.Code, Path: "path", Message: pe.Message, Hint: pe.Hint}
+	}
+
+	return checked, err
+}
+
 func (h *apiHandler) accountBackupExport(c *web.Ctx, in accountBackupPathIn) (accountBackupExportOut, error) {
 	if _, err := h.accountOr(); err != nil {
 		return accountBackupExportOut{}, err
@@ -470,12 +480,9 @@ func (h *apiHandler) accountBackupExport(c *web.Ctx, in accountBackupPathIn) (ac
 		}
 	}
 
-	dest := strings.TrimSpace(in.Path)
-	if dest == "" || !filepath.IsAbs(dest) || !strings.EqualFold(filepath.Ext(dest), ".zip") {
-		return accountBackupExportOut{}, &service.Error{
-			Code: command.CodeValidation, Path: "path",
-			Message: "choose an absolute destination file ending in .zip.",
-		}
+	dest, err := h.backupPath(in.Path, workspace.ArchiveWrite)
+	if err != nil {
+		return accountBackupExportOut{}, err
 	}
 
 	rc := http.NewResponseController(c.Writer())
@@ -524,12 +531,9 @@ func (h *apiHandler) accountBackupRestore(c *web.Ctx, in accountBackupPathIn) (a
 		return accountBackupRestoreOut{}, err
 	}
 
-	src := strings.TrimSpace(in.Path)
-	if src == "" || !filepath.IsAbs(src) || !strings.EqualFold(filepath.Ext(src), ".zip") {
-		return accountBackupRestoreOut{}, &service.Error{
-			Code: command.CodeValidation, Path: "path",
-			Message: "choose an existing Stuarty backup file ending in .zip.",
-		}
+	src, err := h.backupPath(in.Path, workspace.ArchiveRead)
+	if err != nil {
+		return accountBackupRestoreOut{}, err
 	}
 
 	rc := http.NewResponseController(c.Writer())
