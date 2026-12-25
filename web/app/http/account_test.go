@@ -590,3 +590,85 @@ func TestSecurity_AccountBackupPathsAreGuarded(t *testing.T) {
 		t.Fatalf("restore = %d %s", res.status, res.body)
 	}
 }
+
+func TestAccountLoginRememberMeCookieLifetime(t *testing.T) {
+	t.Parallel()
+
+	a := newAccountHarness(t)
+	a.create()
+
+	cases := []struct {
+		name       string
+		body       string
+		wantMaxAge int
+		wantHeader bool
+	}{
+		{
+			name:       "remember_me false sets session cookie",
+			body:       `{"identity":"stuart","password":"` + accPassword + `","remember_me":false}`,
+			wantMaxAge: 0,
+			wantHeader: false,
+		},
+		{
+			name:       "remember_me true sets 7-day persistent cookie",
+			body:       `{"identity":"stuart","password":"` + accPassword + `","remember_me":true}`,
+			wantMaxAge: auth.SessionMaxAge,
+			wantHeader: true,
+		},
+		{
+			name:       "remember_me omitted defaults to 7-day persistent cookie",
+			body:       `{"identity":"stuart","password":"` + accPassword + `"}`,
+			wantMaxAge: auth.SessionMaxAge,
+			wantHeader: true,
+		},
+	}
+
+	for _, tc := range cases {
+		res := a.browser(http.MethodPost, "/auth/account/login", tc.body, "")
+		if res.status != http.StatusOK {
+			t.Fatalf("%s: login = %d %s", tc.name, res.status, res.body)
+		}
+
+		rawCookie := res.header.Get("Set-Cookie")
+		if rawCookie == "" {
+			t.Fatalf("%s: missing Set-Cookie header", tc.name)
+		}
+
+		parsed, err := http.ParseSetCookie(rawCookie)
+		if err != nil {
+			t.Fatalf("%s: ParseSetCookie(%q): %v", tc.name, rawCookie, err)
+		}
+
+		if parsed.MaxAge != tc.wantMaxAge {
+			t.Errorf(
+				"%s: cookie MaxAge = %d, want %d (Set-Cookie: %s)",
+				tc.name,
+				parsed.MaxAge,
+				tc.wantMaxAge,
+				rawCookie,
+			)
+		}
+
+		hasMaxAge := strings.Contains(rawCookie, "Max-Age=")
+		if hasMaxAge != tc.wantHeader {
+			t.Errorf("%s: Set-Cookie has Max-Age=%v, want %v (%s)", tc.name, hasMaxAge, tc.wantHeader, rawCookie)
+		}
+
+		cookiePair, _, _ := strings.Cut(rawCookie, ";")
+		if proj := a.browser(http.MethodGet, "/api/v1/projects", "", cookiePair); proj.status != http.StatusOK {
+			t.Errorf("%s: session rejected on GET /api/v1/projects = %d %s", tc.name, proj.status, proj.body)
+		}
+
+		// GET /auth/account is open and never leaks idle_lock_minutes.
+		state := a.browser(http.MethodGet, "/auth/account", "", cookiePair)
+		if state.status != http.StatusOK || state.json(t)["state"] != "unlocked" {
+			t.Fatalf("%s: GET /auth/account = %d %s", tc.name, state.status, state.body)
+		}
+
+		if _, exists := state.json(t)["idle_lock_minutes"]; exists {
+			t.Errorf("%s: GET /auth/account unexpectedly returned idle_lock_minutes: %s", tc.name, state.body)
+		}
+
+		a.acc.Lock()
+	}
+}

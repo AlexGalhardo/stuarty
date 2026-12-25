@@ -66,7 +66,7 @@ type accountLoginIn struct {
 	Identity   string `json:"identity"              doc:"The username or the e-mail address."`
 	Password   string `json:"password"`
 	TOTPCode   string `json:"totp_code,omitempty"   doc:"Optional 6-digit authenticator code when TOTP 2FA is enabled."`
-	RememberMe bool   `json:"remember_me,omitempty" doc:"Keep the session active until explicit sign out."`
+	RememberMe *bool  `json:"remember_me,omitempty" doc:"Keep the session active across restarts (defaults to true when omitted)."`
 }
 
 type accountTOTPSetupOut struct {
@@ -164,14 +164,7 @@ func (h *apiHandler) accountState(c *web.Ctx, _ noIn) (accountStateOut, error) {
 
 	c.SetHeader("Cache-Control", "no-store")
 
-	out := accountStateOut{State: string(m.State()), Username: m.Username()}
-
-	if caller, ok := service.CallerFrom(c.Context()); ok && caller.Browser && m.State() == account.StateUnlocked {
-		minutes := m.IdleLockMinutes()
-		out.IdleLockMinutes = &minutes
-	}
-
-	return out, nil
+	return accountStateOut{State: string(m.State()), Username: m.Username()}, nil
 }
 
 func (h *apiHandler) accountCreate(c *web.Ctx, in accountCreateIn) (accountCreateOut, error) {
@@ -229,7 +222,8 @@ func (h *apiHandler) accountLogin(c *web.Ctx, in accountLoginIn) (accountStateOu
 		return accountStateOut{}, accountError(err)
 	}
 
-	if err := h.startPersonSession(c); err != nil {
+	remember := in.RememberMe == nil || *in.RememberMe
+	if err := h.startPersonSessionWithRemember(c, remember); err != nil {
 		m.Lock()
 
 		return accountStateOut{}, err
@@ -560,14 +554,25 @@ func (h *apiHandler) accountBackupRestore(c *web.Ctx, in accountBackupPathIn) (a
 	}, nil
 }
 
-// startPersonSession makes the session of a person: privileged, in the cookie of this browser.
+// startPersonSession makes a persistent session of a person: privileged, in the cookie of this browser.
 func (h *apiHandler) startPersonSession(c *web.Ctx) error {
+	return h.startPersonSessionWithRemember(c, true)
+}
+
+// startPersonSessionWithRemember makes the session of a person: privileged, in the cookie of this browser.
+// When remember is false, the cookie is session-scoped (MaxAge 0) instead of persisting for auth.SessionMaxAge.
+func (h *apiHandler) startPersonSessionWithRemember(c *web.Ctx, remember bool) error {
 	id, err := h.Sessions.Create(true)
 	if err != nil {
 		return err
 	}
 
-	h.setSessionCookie(c, id, auth.SessionMaxAge)
+	maxAge := 0
+	if remember {
+		maxAge = auth.SessionMaxAge
+	}
+
+	h.setSessionCookie(c, id, maxAge)
 	c.SetHeader("Cache-Control", "no-store")
 
 	return nil

@@ -51,7 +51,8 @@ func (h *apiHandler) launch(c *web.Ctx) error {
 }
 
 // setSessionCookie writes the cookie of the browser session of local mode. Secure only over TLS: loopback is
-// plain HTTP and Safari drops a Secure cookie there (SDD-007 section 3.5). A negative maxAge clears it.
+// plain HTTP and Safari drops a Secure cookie there (SDD-007 section 3.5). maxAge == 0 emits a session-scoped
+// cookie; a negative maxAge clears it.
 func (h *apiHandler) setSessionCookie(c *web.Ctx, id string, maxAge int) {
 	c.SetCookie(&http.Cookie{ //nolint:gosec // see above
 		Name:     auth.LocalCookieName(browserPort(c.Request())),
