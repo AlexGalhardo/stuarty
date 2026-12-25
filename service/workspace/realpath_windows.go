@@ -20,16 +20,16 @@ func realPath(path string) (string, error) {
 
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 
-	n, err := windows.GetFinalPathNameByHandle(windows.Handle(f.Fd()), &buf[0], uint32(len(buf)), 0)
+	n, err := windows.GetFinalPathNameByHandle(windows.Handle(f.Fd()), &buf[0], windows.MAX_LONG_PATH, 0)
 	if err != nil {
 		return "", err
 	}
 
-	real := windows.UTF16ToString(buf[:n])
+	final := windows.UTF16ToString(buf[:n])
 
-	share, network := strings.CutPrefix(real, `\\?\UNC\`)
+	share, network := strings.CutPrefix(final, `\\?\UNC\`)
 	if !network {
-		return strings.TrimPrefix(real, `\\?\`), nil
+		return strings.TrimPrefix(final, `\\?\`), nil
 	}
 
 	// A drive letter that the person mapped to a share is their own choice; a local folder that is a link to
