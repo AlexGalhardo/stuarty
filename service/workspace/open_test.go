@@ -726,3 +726,163 @@ func TestOpenSlowOwnerHoldingTheLockIsNeverReplacedByInProcess(t *testing.T) {
 		t.Error("the owner was never probed")
 	}
 }
+
+// The API key never goes in clear to a network owner on an address of the network (T-30, SDD-007
+// sections 3.8 and 4.3): nothing is dialled, even when that address would answer with a valid proof.
+func TestSecurity_T30_NetworkOwnerOnANonLoopbackAddressGetsNoKey(t *testing.T) {
+	t.Parallel()
+
+	for _, addr := range []string{"192.0.2.10:7878", "[2001:db8::1]:7878", "owner.example:7878"} {
+		t.Run(addr, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			d := Dir(home)
+
+			owner, err := d.TryLock()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer owner.Release()
+
+			secret, err := d.NewRuntimeSecret()
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			srv := fakeOwner(t, secret)
+
+			err = d.WriteRuntime(Runtime{
+				PID: os.Getpid(), Addr: addr, Mode: ModeNetwork, StartedAt: time.Now(), Version: "0.0.0",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var dials atomic.Int32
+
+			o := fast(home)
+			o.Getenv = openEnv(home, map[string]string{EnvKey: "key-1"})
+			o.Client = &http.Client{Transport: &http.Transport{
+				DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+					dials.Add(1)
+					return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+				},
+			}}
+
+			s, err := Open(context.Background(), o)
+
+			var we *Error
+			if !errors.As(err, &we) || we.Code != CodeUnauthorized || !strings.Contains(we.Message, EnvURL) {
+				t.Fatalf("session = %+v, err = %v, want %s naming %s", s, err, CodeUnauthorized, EnvURL)
+			}
+
+			if n := dials.Load(); n != 0 {
+				t.Errorf("%d connections were opened to a non-loopback owner", n)
+			}
+		})
+	}
+}
+
+// A network owner that listens on every interface (a container) is reached on loopback.
+func TestOpenReachesANetworkOwnerOnEveryInterfaceThroughLoopback(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	d := Dir(home)
+
+	owner, _ := d.TryLock()
+	defer owner.Release()
+
+	secret, err := d.NewRuntimeSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, port, err := net.SplitHostPort(fakeOwner(t, secret).Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = d.WriteRuntime(Runtime{
+		PID: os.Getpid(), Addr: "0.0.0.0:" + port, Mode: ModeNetwork, StartedAt: time.Now(), Version: "0.0.0",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	o := fast(home)
+	o.Getenv = openEnv(home, map[string]string{EnvKey: "key-1"})
+
+	s, err := Open(context.Background(), o)
+	if err != nil || s.BaseURL != "http://127.0.0.1:"+port || s.Token != "key-1" {
+		t.Fatalf("session = %+v, %v", s, err)
+	}
+}
+
+// A runtime.json left by a dead owner, with its pid taken by another process, does not close the workspace.
+func TestOpenIgnoresAStaleNonLoopbackRuntime(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	err := Dir(home).WriteRuntime(Runtime{
+		PID: os.Getpid(), Addr: "192.0.2.10:7878", Mode: ModeNetwork, StartedAt: time.Now(), Version: "0.0.0",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(context.Background(), fast(home))
+	if err != nil || s.Mode != ModeInProcess {
+		t.Fatalf("session = %+v, %v, want in-process", s, err)
+	}
+
+	_ = s.Close()
+}
+
+// The default client of Open follows no redirect: an owner that answers with one is not an owner, and
+// the place it names is never asked.
+func TestSecurity_T30_TheDefaultClientFollowsNoRedirect(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	d := Dir(home)
+
+	tok, err := d.EnsureToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	owner, _ := d.TryLock()
+	defer owner.Release()
+
+	var followed atomic.Int32
+
+	proven := fakeOwner(t, tok).URL
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		followed.Add(1)
+		http.Redirect(w, r, proven+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(elsewhere.Close)
+
+	redirecting := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(redirecting.Close)
+	advertise(t, d, redirecting, ModeLocal)
+
+	o := fast(home)
+	o.Wait = 300 * time.Millisecond
+
+	s, err := Open(context.Background(), o)
+	if s != nil {
+		t.Fatalf("session = %+v, want none", s)
+	}
+
+	lockedCode(t, err)
+
+	if n := followed.Load(); n != 0 {
+		t.Errorf("%d redirects were followed", n)
+	}
+}
