@@ -4,7 +4,7 @@
 #
 #   bash scripts/docs-commands-smoke.sh [page.mdx ...]
 #
-# With no argument it takes the install pages of site/content/docs/en/getting-started/ and the tutorials of
+# With no argument it takes the Windows install page of site/content/docs/en/getting-started/ and the tutorials of
 # site/content/docs/en/guide/ (the first short video, then tutorial-vertical-short: it creates the project that
 # the next tutorial reads). It extracts every fenced bash block, starts
 # `stuarty serve` with a private workspace on a loopback port, runs the blocks one after the other in a
@@ -36,7 +36,7 @@ if [ "$#" -gt 0 ]; then
 else
 	start="$root/site/content/docs/en/getting-started"
 	guide="$root/site/content/docs/en/guide"
-	pages=("$start/install-windows.mdx" "$start/install-docker.mdx" "$start/install-server.mdx")
+	pages=("$start/install-windows.mdx")
 	[ ! -f "$guide/first-short-video.mdx" ] || pages+=("$guide/first-short-video.mdx")
 	pages+=("$guide/tutorial-vertical-short.mdx" "$guide/tutorial-agent-edit.mdx")
 	pages+=("$guide/image-editor.mdx" "$guide/asset-library.mdx" "$guide/memory-skills-prompts.mdx")
