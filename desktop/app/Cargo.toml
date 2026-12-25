@@ -1,6 +1,6 @@
 [package]
 name = "stuarty-desktop"
-version = "0.66.0"
+version = "0.67.0"
 edition = "2024"
 license = "MIT"
 description = "Stuarty native desktop studio (GPUI Kit), a thin client of the local Stuarty server."

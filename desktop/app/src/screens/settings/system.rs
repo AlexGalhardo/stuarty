@@ -1,11 +1,12 @@
 //! The doctor report of the server and the helper tools it can install.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, Window, div, px};
+use gpui_kit::{Context, Div, PathPromptOptions, SharedString, Window, div, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -13,7 +14,9 @@ use super::SettingsScreen;
 use crate::load::{self, Load};
 use crate::screens::approvals::common::{confirm, done, failed};
 use crate::theme::{MONO, palette};
-use crate::ui::{Tone, badge, card, failure, loading, muted, row};
+use crate::ui::{
+	Tone, badge, failure, h_divider, loading, muted, row, section_panel, section_title, three_col, tokens, two_col,
+};
 
 const DETAIL_SHOWN: usize = 160;
 
@@ -79,6 +82,9 @@ pub struct System {
 	pub following: bool,
 	/// The last answer said that an install runs.
 	pub installing: bool,
+	/// A full workspace backup export or restore staging is running.
+	pub backup_busy: bool,
+	pub backup_notice: Option<Result<SharedString, SharedString>>,
 }
 
 /// `8.1 MB`.
@@ -194,6 +200,127 @@ impl SettingsScreen {
 		);
 	}
 
+	pub(super) fn export_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		#[derive(Deserialize)]
+		struct Exported {
+			path: String,
+			files: usize,
+			bytes: u64,
+		}
+
+		let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+			.map(PathBuf::from)
+			.unwrap_or_default();
+		let chosen = cx.prompt_for_new_path(&home, Some("stuarty-backup.zip"));
+
+		cx.spawn_in(window, async move |screen, cx| {
+			let Ok(Ok(Some(path))) = chosen.await else { return };
+			let path = if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("zip")) {
+				path
+			} else {
+				path.with_extension("zip")
+			};
+
+			let _ = screen.update_in(cx, |screen, window, cx| {
+				screen.system.backup_busy = true;
+				screen.system.backup_notice = None;
+				cx.notify();
+
+				let body = json!({ "path": path.to_string_lossy().into_owned() });
+				load::call_in(
+					window,
+					cx,
+					move |client| client.auth_post::<Exported>("/account/backup/export", &body),
+					|screen, result, window, cx| {
+						screen.system.backup_busy = false;
+						match result {
+							Ok(exported) => {
+								let message = format!(
+									"Backup saved ({} files, {}) to {}",
+									exported.files,
+									size(exported.bytes),
+									exported.path
+								);
+								screen.system.backup_notice = Some(Ok(message.clone().into()));
+								done(window, cx, message);
+							}
+							Err(error) => {
+								crate::diagnostics::record("backup/export", &error.to_string());
+								screen.system.backup_notice = Some(Err(error.to_string().into()));
+								failed(window, cx, &error);
+							}
+						}
+					},
+				);
+			});
+		})
+		.detach();
+	}
+
+	pub(super) fn import_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		let chosen = cx.prompt_for_paths(PathPromptOptions {
+			files: true,
+			directories: false,
+			multiple: false,
+			prompt: Some("Choose a Stuarty backup (.zip)".into()),
+		});
+
+		cx.spawn_in(window, async move |screen, cx| {
+			let Ok(Ok(Some(paths))) = chosen.await else { return };
+			let Some(path) = paths.into_iter().next() else { return };
+
+			let _ = screen.update_in(cx, |_, window, cx| {
+				let path_str = path.to_string_lossy().into_owned();
+				confirm(
+					window,
+					cx,
+					"Import workspace backup?",
+					"Stuarty will verify every file's SHA-256 checksum and stage the restore for the next launch. \
+					 Your current workspace data will be preserved safely in replaced-<timestamp>/.",
+					"Verify & stage restore",
+					move |screen: &mut Self, window, cx| screen.stage_backup_restore(path_str.clone(), window, cx),
+				);
+			});
+		})
+		.detach();
+	}
+
+	fn stage_backup_restore(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+		#[derive(Deserialize)]
+		struct Restored {
+			files: usize,
+		}
+
+		self.system.backup_busy = true;
+		self.system.backup_notice = None;
+		cx.notify();
+
+		let body = json!({ "path": path });
+		load::call_in(
+			window,
+			cx,
+			move |client| client.auth_post::<Restored>("/account/backup/restore", &body),
+			|screen, result, window, cx| {
+				screen.system.backup_busy = false;
+				match result {
+					Ok(restored) => {
+						let message = format!(
+							"Backup verified ({} files). Close and reopen Stuarty to apply it.",
+							restored.files
+						);
+						screen.system.backup_notice = Some(Ok(message.clone().into()));
+						done(window, cx, message);
+					}
+					Err(error) => {
+						crate::diagnostics::record("backup/restore", &error.to_string());
+						screen.system.backup_notice = Some(Err(error.to_string().into()));
+						failed(window, cx, &error);
+					}
+				}
+			},
+		);
+	}
+
 	fn check_row(check: &Check, cx: &mut Context<Self>) -> Div {
 		let (tone, label) = check_tone(check);
 
@@ -241,13 +368,13 @@ impl SettingsScreen {
 			)
 	}
 
-	/// The workspace and the state of what it needs, on the first page.
-	pub(super) fn summary_card(&self, cx: &mut Context<Self>) -> Div {
-		let card = card(cx).child(div().font_semibold().child("Local workspace & native dependencies"));
+	/// The workspace and the state of what it needs, rendered as the right column on General & Appearance.
+	pub(super) fn summary_section(&self, cx: &mut Context<Self>) -> Div {
+		let panel = section_panel().child(section_title("Local workspace & native dependencies"));
 		let report = match &self.system.report {
-			Load::Loading => return card.child(loading(cx)),
+			Load::Loading => return panel.child(loading(cx)),
 			Load::Failed(error) => {
-				return card.child(failure(
+				return panel.child(failure(
 					error,
 					cx.listener(|screen, _, _, cx| screen.reload_report(cx)),
 					cx,
@@ -271,7 +398,10 @@ impl SettingsScreen {
 		})
 		.collect::<Vec<_>>();
 
-		card.child(Self::workspace_path(&report.workspace, cx))
+		panel
+			.child(muted("All projects, media and encrypted vault files live here.", cx))
+			.child(Self::workspace_path(&report.workspace, cx))
+			.child(h_divider(cx))
 			.child(h_flex().gap_2().flex_wrap().children(chips))
 			.child(h_flex().child(if failed_checks == 0 {
 				badge(Tone::Success, "All required checks passed", cx)
@@ -280,81 +410,131 @@ impl SettingsScreen {
 			}))
 	}
 
-	pub(super) fn workspace_cards(&self, cx: &mut Context<Self>) -> Vec<Div> {
+	pub(super) fn workspace_section(&self, cx: &mut Context<Self>) -> Div {
 		let report = match &self.system.report {
-			Load::Loading => return vec![card(cx).child(loading(cx))],
+			Load::Loading => return section_panel().child(loading(cx)),
 			Load::Failed(error) => {
-				return vec![v_flex().child(failure(
+				return section_panel().child(failure(
 					error,
 					cx.listener(|screen, _, _, cx| screen.reload_report(cx)),
 					cx,
-				))];
+				));
 			}
 			Load::Ready(report) => report,
 		};
+		let p = palette(cx);
 		let failed_checks = report.checks.iter().filter(|c| !c.ok && !c.optional).count();
-		let workspace = card(cx)
-			.child(div().font_semibold().child("Local workspace"))
+		let mut workspace = section_panel()
+			.child(section_title("Local workspace"))
 			.child(Self::workspace_path(&report.workspace, cx))
-			.child(muted(format!("Server version {}", report.version), cx));
-		let mut doctor = card(cx).child(
-			h_flex()
-				.justify_between()
-				.child(div().font_semibold().child("System checks"))
-				.child(
-					h_flex()
-						.gap_2()
-						.child(if failed_checks == 0 {
-							badge(Tone::Success, "All required checks passed", cx)
-						} else {
-							badge(Tone::Danger, format!("{failed_checks} failed"), cx)
-						})
-						.child(
-							Button::new("run-checks")
-								.small()
-								.outline()
-								.label("Run again")
-								.on_click(cx.listener(|screen, _, _, cx| screen.reload_report(cx))),
-						),
-				),
-		);
+			.child(muted(format!("Server version {}", report.version), cx))
+			.child(h_divider(cx))
+			.child(
+				h_flex()
+					.gap_2()
+					.items_center()
+					.child(if failed_checks == 0 {
+						badge(Tone::Success, "All required checks passed", cx)
+					} else {
+						badge(Tone::Danger, format!("{failed_checks} failed"), cx)
+					})
+					.child(
+						Button::new("run-checks")
+							.small()
+							.outline()
+							.label("Run again")
+							.on_click(cx.listener(|screen, _, _, cx| screen.reload_report(cx))),
+					),
+			)
+			.child(h_divider(cx))
+			.child(section_title("Backup & Restore"))
+			.child(muted(
+				"Export a verified .zip archive with your database, settings, encrypted vault and media files. \
+				 Import it after reinstalling Stuarty to restore everything safely.",
+				cx,
+			))
+			.child(
+				h_flex()
+					.gap_2()
+					.flex_wrap()
+					.child(
+						Button::new("backup-export")
+							.primary()
+							.label("Export backup (.zip)")
+							.loading(self.system.backup_busy)
+							.disabled(self.system.backup_busy)
+							.on_click(cx.listener(|screen, _, window, cx| screen.export_backup(window, cx))),
+					)
+					.child(
+						Button::new("backup-import")
+							.outline()
+							.label("Import backup (.zip)")
+							.disabled(self.system.backup_busy)
+							.on_click(cx.listener(|screen, _, window, cx| screen.import_backup(window, cx))),
+					),
+			);
 
+		if let Some(notice) = &self.system.backup_notice {
+			let (color, text) = match notice {
+				Ok(text) => (p.success, text.clone()),
+				Err(text) => (p.danger, text.clone()),
+			};
+			workspace = workspace.child(div().text_size(tokens::TYPE_CAPTION).text_color(color).child(text));
+		}
+
+		let mut doctor = section_panel().child(section_title("System checks"));
 		for check in &report.checks {
 			doctor = doctor.child(Self::check_row(check, cx));
 		}
 
-		vec![workspace, doctor]
+		two_col(workspace, doctor, cx)
 	}
 
-	pub(super) fn tools_cards(&self, cx: &mut Context<Self>) -> Vec<Div> {
+	pub(super) fn tools_section(&self, cx: &mut Context<Self>) -> Div {
 		let tools = match &self.system.tools {
-			Load::Loading => return vec![card(cx).child(loading(cx))],
+			Load::Loading => return section_panel().child(loading(cx)),
 			Load::Failed(error) => {
-				return vec![v_flex().child(failure(
+				return section_panel().child(failure(
 					error,
 					cx.listener(|screen, _, _, cx| screen.reload_tools(cx)),
 					cx,
-				))];
+				));
 			}
 			Load::Ready(tools) => tools,
 		};
+		let p = palette(cx);
 		let running = !matches!(tools.state.as_str(), "" | "idle" | "failed" | "done");
-		let mut cards = Vec::new();
+		let mut root = v_flex().w_full().gap(tokens::SPACE_4);
 
 		if running {
-			cards.push(card(cx).child(div().font_semibold().child("Installing")).child(muted(
-				format!(
-					"{}: {} of {}",
-					tools.state,
-					size(tools.done_bytes),
-					size(tools.total_bytes)
-				),
-				cx,
-			)));
+			root = root.child(
+				v_flex()
+					.p(tokens::SPACE_3)
+					.gap(tokens::SPACE_1)
+					.rounded(tokens::CONTROL_RADIUS)
+					.border_1()
+					.border_color(p.accent)
+					.bg(p.selected)
+					.child(div().font_semibold().child("Installing"))
+					.child(muted(
+						format!(
+							"{}: {} of {}",
+							tools.state,
+							size(tools.done_bytes),
+							size(tools.total_bytes)
+						),
+						cx,
+					)),
+			);
 		}
 
 		if let Some(error) = &tools.error {
-			cards.push(card(cx).child(muted(format!("The last install failed: {}", error.message), cx)));
+			root = root.child(
+				div()
+					.text_size(tokens::TYPE_CAPTION)
+					.text_color(p.danger)
+					.child(format!("The last install failed: {}", error.message)),
+			);
 		}
 
 		let checks: Vec<Check> = self
@@ -370,7 +550,7 @@ impl SettingsScreen {
 			.filter(|c| !c.ok)
 			.map(|c| format!("{}: {}.", c.name, c.detail))
 			.collect();
-		let mut whisper = card(cx).child(div().font_semibold().child("Transcription (Whisper)"));
+		let mut whisper = section_panel().child(section_title("Transcription (Whisper)"));
 
 		if self.system.report.ready().is_none() {
 			whisper = whisper.child(loading(cx));
@@ -397,17 +577,13 @@ impl SettingsScreen {
 			);
 		}
 
-		cards.push(whisper);
-
-		let mut ffmpeg = card(cx).child(div().font_semibold().child("FFmpeg"));
+		let mut ffmpeg = section_panel().child(section_title("FFmpeg"));
 
 		for check in prefixed("ffmpeg.") {
 			ffmpeg = ffmpeg.child(Self::check_row(check, cx));
 		}
 
-		cards.push(ffmpeg);
-
-		let mut helpers = card(cx).child(div().font_semibold().child("Other helpers"));
+		let mut helpers = section_panel().child(section_title("Other helpers"));
 
 		for tool in &tools.installed {
 			helpers = helpers.child(
@@ -446,8 +622,7 @@ impl SettingsScreen {
 			helpers = helpers.child(muted("Nothing else to install.", cx));
 		}
 
-		cards.push(helpers);
-		cards
+		root.child(three_col(whisper, ffmpeg, helpers, cx))
 	}
 }
 

@@ -79,7 +79,7 @@ pub fn password_checklist(password: &str, confirmation: &str, cx: &App) -> Div {
 
 		h_flex()
 			.gap(px(7.))
-			.text_size(px(11.5))
+			.text_size(px(13.5))
 			.child(div().text_color(color).child(if *met { "✓" } else { "○" }))
 			.child(div().text_color(if *met { p.text } else { p.muted }).child(*label))
 	};
@@ -92,13 +92,13 @@ pub fn password_checklist(password: &str, confirmation: &str, cx: &App) -> Div {
 			h_flex()
 				.items_start()
 				.gap_2()
-				.child(v_flex().flex_1().gap(px(5.)).children(left.iter().map(item)))
-				.child(v_flex().flex_1().gap(px(5.)).children(right.iter().map(item))),
+				.child(v_flex().flex_1().gap(px(6.)).children(left.iter().map(item)))
+				.child(v_flex().flex_1().gap(px(6.)).children(right.iter().map(item))),
 		)
 		.when(password.chars().any(char::is_whitespace), |this| {
 			this.child(
 				div()
-					.text_size(px(11.5))
+					.text_size(px(13.5))
 					.text_color(p.danger)
 					.child("A password has no spaces."),
 			)
@@ -109,17 +109,18 @@ pub fn code_list(codes: &[String], cx: &App) -> Div {
 	let p = palette(cx);
 
 	v_flex()
-		.gap(px(6.))
+		.gap(px(8.))
 		.children(codes.iter().enumerate().map(|(index, code)| {
 			h_flex()
 				.gap(px(10.))
-				.px(px(12.))
-				.py(px(8.))
+				.px(px(14.))
+				.py(px(10.))
 				.rounded(px(6.))
 				.border_1()
-				.border_color(p.border)
-				.bg(p.raised)
+				.border_color(p.border_strong)
+				.bg(p.background)
 				.font_family(MONO)
+				.text_size(px(14.5))
 				.child(div().text_color(p.muted).child(format!("{}.", index + 1)))
 				.child(code.clone())
 		}))

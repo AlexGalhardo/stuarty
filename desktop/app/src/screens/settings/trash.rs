@@ -1,9 +1,9 @@
 //! The trash: projects that can come back, and emptying it for good.
 
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{Disableable, Sizable, StyledExt, h_flex};
+use gpui_kit::component::{Disableable, Sizable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, Window, div};
+use gpui_kit::{Context, Div, SharedString, Window};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -12,7 +12,7 @@ use super::system::size;
 use crate::api::encode;
 use crate::load::{self, Load};
 use crate::screens::approvals::common::{confirm, done, failed};
-use crate::ui::{card, failure, loading, muted, row};
+use crate::ui::{failure, loading, muted, row, section_panel, section_title, two_col};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -107,8 +107,8 @@ impl SettingsScreen {
 		);
 	}
 
-	pub(super) fn trash_cards(&self, cx: &mut Context<Self>) -> Vec<Div> {
-		let list = card(cx).child(div().font_semibold().child("Projects in the trash"));
+	pub(super) fn trash_section(&self, cx: &mut Context<Self>) -> Div {
+		let list = section_panel().child(section_title("Projects in the trash"));
 		let list = match &self.trash.list {
 			Load::Loading => list.child(loading(cx)),
 			Load::Failed(error) => list.child(failure(
@@ -131,14 +131,14 @@ impl SettingsScreen {
 				)
 			}),
 		};
-		let empty = card(cx)
-			.child(div().font_semibold().child("Empty the trash"))
+		let empty = section_panel()
+			.child(section_title("Empty the trash"))
 			.child(muted(
 				"Deletes trashed projects and files for good, to free the space they take.",
 				cx,
 			))
 			.child(
-				h_flex().justify_end().child(
+				h_flex().child(
 					Button::new("trash-empty")
 						.small()
 						.outline()
@@ -159,6 +159,6 @@ impl SettingsScreen {
 				),
 			);
 
-		vec![list, empty]
+		two_col(list, empty, cx)
 	}
 }

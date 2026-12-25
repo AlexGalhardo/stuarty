@@ -7,14 +7,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Selectable, Sizable, StyledExt, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, FontWeight, SharedString, Window, div, px};
+use gpui_kit::{App, Context, Div, FontWeight, Hsla, SharedString, Window, div, px, relative, rgb};
 
+use crate::app;
 use crate::app::{Gate, Studio, navigate};
 use crate::route::{NAVIGATION, Route};
+use crate::state::{self, UpdatePhase};
 use crate::theme::{self, MONO, palette};
 use crate::ui::Named as _;
 use crate::ui::{Tone, badge, mono, overline};
-use crate::{app, state};
 
 const SIDEBAR_WIDTH: f32 = 226.;
 pub const STATUS_BAR_HEIGHT: f32 = 28.;
@@ -237,6 +238,7 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 				.border_color(p.border)
 				.p_2()
 				.gap_2()
+				.children(sidebar_update_control(cx))
 				.child(user_entry(current, cx))
 				.child(item(&Route::Settings))
 				.child(
@@ -248,6 +250,91 @@ pub fn sidebar(current: &Route, cx: &App) -> impl IntoElement + use<> {
 						.child(badge(Tone::Accent, "GPUI", cx)),
 				),
 		)
+}
+
+/// DoClip-style update banner in the sidebar footer: orange CTA ("Update to vX.Y.Z") morphing into a live
+/// `0%..100%` progress fill bar while downloading.
+fn sidebar_update_control(cx: &App) -> Option<impl IntoElement + use<>> {
+	const ORANGE: u32 = 0x00f9_7316;
+	let orange = Hsla::from(rgb(ORANGE));
+	let p = palette(cx);
+
+	match &state::read(cx).update.phase {
+		UpdatePhase::Available(plan) => {
+			let label = format!("Update to v{}", plan.version);
+			Some(
+				h_flex()
+					.id("sidebar-update-cta")
+					.named(label.clone())
+					.cursor_pointer()
+					.h(px(32.))
+					.px_2()
+					.gap_2()
+					.justify_center()
+					.items_center()
+					.rounded(px(6.))
+					.bg(orange)
+					.text_color(gpui_kit::white())
+					.text_size(px(12.))
+					.font_bold()
+					.child(Icon::new(IconName::Download).size_3())
+					.child(label)
+					.on_click(|_, window, cx| app::start_update(window, cx))
+					.into_any_element(),
+			)
+		}
+		UpdatePhase::Downloading { progress, .. } => {
+			let frac = progress.fraction();
+			let text = progress.label(false);
+			Some(
+				h_flex()
+					.id("sidebar-update-progress")
+					.relative()
+					.h(px(32.))
+					.px_2()
+					.justify_center()
+					.items_center()
+					.overflow_hidden()
+					.rounded(px(6.))
+					.border_2()
+					.border_color(orange)
+					.bg(p.raised)
+					.text_color(p.text)
+					.font_family(MONO)
+					.text_size(px(11.5))
+					.font_bold()
+					.child(
+						div()
+							.absolute()
+							.top_0()
+							.left_0()
+							.h_full()
+							.w(relative(frac))
+							.bg(orange.opacity(0.45)),
+					)
+					.child(div().relative().child(text))
+					.into_any_element(),
+			)
+		}
+		UpdatePhase::Installing { version } => Some(
+			h_flex()
+				.id("sidebar-update-installing")
+				.h(px(32.))
+				.px_2()
+				.justify_center()
+				.items_center()
+				.rounded(px(6.))
+				.border_2()
+				.border_color(orange)
+				.bg(orange.opacity(0.35))
+				.text_color(p.text)
+				.text_size(px(12.))
+				.font_semibold()
+				.child(format!("Installing v{version}…"))
+				.into_any_element(),
+		),
+		_ => None,
+	}
 }
 
 /// Who is signed in, at the foot of the sidebar; it opens the account (design 18).

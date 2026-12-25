@@ -14,7 +14,7 @@ use crate::api::{ApiError, encode};
 use crate::load::{self, Load};
 use crate::screens::approvals::common::{confirm, done, failed, text};
 use crate::theme::{MONO, palette};
-use crate::ui::{Tone, badge, card, failure, field, loading, muted, row};
+use crate::ui::{Tone, badge, failure, field, loading, muted, row, section_panel, section_title, tokens, two_col};
 
 const SCOPES: [(&str, &str); 5] = [
 	("read", "Read projects and settings"),
@@ -125,10 +125,14 @@ impl SettingsScreen {
 		);
 	}
 
-	fn secret_card(secret: SharedString, cx: &mut Context<Self>) -> Div {
+	fn secret_banner(secret: SharedString, cx: &mut Context<Self>) -> Div {
 		let p = palette(cx);
 
-		card(cx)
+		v_flex()
+			.p(tokens::SPACE_4)
+			.gap(tokens::SPACE_2)
+			.rounded(tokens::CONTROL_RADIUS)
+			.border_1()
 			.border_color(p.warning)
 			.bg(p.warning_soft)
 			.child(div().font_semibold().child("The secret of the new key, shown only now"))
@@ -206,13 +210,8 @@ impl SettingsScreen {
 			})
 	}
 
-	pub(super) fn keys_cards(&self, cx: &mut Context<Self>) -> Vec<Div> {
-		let mut cards = Vec::new();
-
-		if let Some(secret) = self.keys.secret.clone() {
-			cards.push(Self::secret_card(secret, cx));
-		}
-
+	pub(super) fn keys_section(&self, cx: &mut Context<Self>) -> Div {
+		let p = palette(cx);
 		let mut scopes = v_flex().gap_2();
 
 		for (scope, what) in SCOPES {
@@ -232,37 +231,45 @@ impl SettingsScreen {
 			);
 		}
 
-		cards.push(
-			card(cx)
-				.child(div().font_semibold().child("New key"))
-				.child(field("Name", Input::new(&self.key_name), cx))
-				.child(field("Valid for (days)", Input::new(&self.key_days), cx))
-				.child(field("May", scopes, cx))
-				.child(
-					h_flex().justify_end().child(
-						Button::new("key-create")
-							.small()
-							.primary()
-							.label("Create key")
-							.loading(self.keys.busy)
-							.disabled(self.keys.busy)
-							.on_click(cx.listener(|screen, _, window, cx| screen.create_key(window, cx))),
-					),
+		let create_col = section_panel()
+			.child(section_title("New key"))
+			.child(field("Name", Input::new(&self.key_name).bg(p.background), cx))
+			.child(field(
+				"Valid for (days)",
+				Input::new(&self.key_days).bg(p.background),
+				cx,
+			))
+			.child(field("May", scopes, cx))
+			.child(
+				h_flex().justify_end().child(
+					Button::new("key-create")
+						.small()
+						.primary()
+						.label("Create key")
+						.loading(self.keys.busy)
+						.disabled(self.keys.busy)
+						.on_click(cx.listener(|screen, _, window, cx| screen.create_key(window, cx))),
 				),
-		);
+			);
 
-		let list = card(cx).child(div().font_semibold().child("Your keys"));
-		cards.push(match &self.keys.list {
-			Load::Loading => list.child(loading(cx)),
-			Load::Failed(error) => list.child(failure(
+		let list_head = section_panel().child(section_title("Your keys"));
+		let list_col = match &self.keys.list {
+			Load::Loading => list_head.child(loading(cx)),
+			Load::Failed(error) => list_head.child(failure(
 				error,
 				cx.listener(|screen, _, _, cx| screen.reload_keys(cx)),
 				cx,
 			)),
-			Load::Ready(keys) if keys.is_empty() => list.child(muted("No key yet.", cx)),
-			Load::Ready(keys) => keys.iter().fold(list, |list, key| list.child(self.key_row(key, cx))),
-		});
+			Load::Ready(keys) if keys.is_empty() => list_head.child(muted("No key yet.", cx)),
+			Load::Ready(keys) => keys
+				.iter()
+				.fold(list_head, |list, key| list.child(self.key_row(key, cx))),
+		};
 
-		cards
+		v_flex()
+			.w_full()
+			.gap(tokens::SPACE_4)
+			.children(self.keys.secret.clone().map(|secret| Self::secret_banner(secret, cx)))
+			.child(two_col(create_col, list_col, cx))
 	}
 }

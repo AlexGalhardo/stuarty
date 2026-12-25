@@ -5,21 +5,26 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{Disableable, h_flex, v_flex};
+use gpui_kit::component::{Disableable, Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Entity, SharedString, Subscription, Window, div, px};
+use gpui_kit::{
+	ClipboardItem, Context, Div, Entity, FontWeight, SharedString, Subscription, TestSupportExt, Window, div, px,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::approvals::common::column;
 use crate::api::ApiError;
 use crate::app;
 use crate::load::{self, Load};
 use crate::state;
-use crate::theme::palette;
+use crate::theme::{MONO, palette};
+use crate::ui::Named as _;
 use crate::ui::account::{
 	code_list, copy_codes, keep_username_clean, password_checklist, redraw_on_change, save_codes,
 };
-use crate::ui::{Tone, badge, card, failure, field, loading, muted, page, page_header, section_title};
+use crate::ui::qr::{QrMatrix, qr_canvas};
+use crate::ui::{Tone, badge, failure, field, h_divider, loading, muted, section_panel, section_title, tokens};
 
 /// The idle lock a person can choose, in minutes (0 turns it off).
 const LOCK_CHOICES: [u32; 5] = [0, 5, 15, 30, 60];
@@ -42,17 +47,62 @@ struct Account {
 	backup_codes_left: usize,
 	#[serde(default)]
 	idle_lock_minutes: u32,
+	#[serde(default)]
+	totp_enabled: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct TotpSetup {
+	secret: String,
+	uri: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
 	Username,
 	Password,
+	Totp,
 	Codes,
 	Session,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AccountTab {
+	Profile,
+	Totp,
+	Codes,
+	Session,
+}
+
+const ACCOUNT_TABS: [(AccountTab, IconName, &str, &str); 4] = [
+	(
+		AccountTab::Profile,
+		IconName::User,
+		"Profile & Password",
+		"Change your local username and studio password.",
+	),
+	(
+		AccountTab::Totp,
+		IconName::ShieldCheck,
+		"Two-Factor (2FA)",
+		"Protect your local studio with a 6-digit authenticator app code.",
+	),
+	(
+		AccountTab::Codes,
+		IconName::KeyRound,
+		"Backup codes",
+		"One-time recovery codes kept outside this computer.",
+	),
+	(
+		AccountTab::Session,
+		IconName::Lock,
+		"Session & Lock",
+		"Idle lock timeout and manual studio sign-out.",
+	),
+];
+
 pub struct AccountScreen {
+	tab: AccountTab,
 	account: Load<Account>,
 	username: Entity<InputState>,
 	username_password: Entity<InputState>,
@@ -60,6 +110,9 @@ pub struct AccountScreen {
 	password: Entity<InputState>,
 	confirmation: Entity<InputState>,
 	codes_password: Entity<InputState>,
+	totp_code: Entity<InputState>,
+	totp_disable_password: Entity<InputState>,
+	pending_totp: Option<TotpSetup>,
 	/// New codes, shown until the person leaves the screen.
 	codes: Vec<String>,
 	busy: Option<Section>,
@@ -82,6 +135,7 @@ impl AccountScreen {
 			redraw_on_change(&confirmation, window, cx),
 		];
 		let mut screen = Self {
+			tab: AccountTab::Profile,
 			account: Load::Loading,
 			username,
 			username_password: input(window, cx, "Current password", true),
@@ -89,6 +143,9 @@ impl AccountScreen {
 			password,
 			confirmation,
 			codes_password: input(window, cx, "Current password", true),
+			totp_code: input(window, cx, "123456", false),
+			totp_disable_password: input(window, cx, "Password to disable 2FA", true),
+			pending_totp: None,
 			codes: Vec::new(),
 			busy: None,
 			notice: None,
@@ -240,6 +297,172 @@ impl AccountScreen {
 		);
 	}
 
+	fn start_totp_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		self.change(
+			Section::Totp,
+			window,
+			cx,
+			|client| client.auth_post::<TotpSetup>("/account/totp/setup", &json!({})),
+			|screen, setup, window, cx| {
+				Self::clear(&[&screen.totp_code], window, cx);
+				screen.pending_totp = Some(setup);
+				screen.done(Section::Totp, "Scan the QR code and enter the 6-digit code to enable.");
+			},
+		);
+	}
+
+	fn enable_totp(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		let body = json!({"code": self.totp_code.read(cx).value().to_string()});
+		self.change(
+			Section::Totp,
+			window,
+			cx,
+			move |client| client.auth_post::<Value>("/account/totp/enable", &body),
+			|screen, _, window, cx| {
+				Self::clear(&[&screen.totp_code], window, cx);
+				screen.pending_totp = None;
+				screen.done(Section::Totp, "Two-factor authentication enabled.");
+				screen.reload(window, cx);
+			},
+		);
+	}
+
+	fn disable_totp(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		let body = json!({"password": self.totp_disable_password.read(cx).value().to_string()});
+		self.change(
+			Section::Totp,
+			window,
+			cx,
+			move |client| client.auth_post::<Value>("/account/totp/disable", &body),
+			|screen, _, window, cx| {
+				Self::clear(&[&screen.totp_disable_password], window, cx);
+				screen.pending_totp = None;
+				screen.done(Section::Totp, "Two-factor authentication disabled.");
+				screen.reload(window, cx);
+			},
+		);
+	}
+
+	fn totp_card(&self, account: &Account, cx: &mut Context<Self>) -> Div {
+		let p = palette(cx);
+		let status = if account.totp_enabled {
+			badge(Tone::Success, "Enabled", cx)
+		} else if self.pending_totp.is_some() {
+			badge(Tone::Warning, "Setup in progress", cx)
+		} else {
+			badge(Tone::Neutral, "Off", cx)
+		};
+
+		let mut c = section_panel()
+			.child(
+				h_flex()
+					.gap(px(10.))
+					.items_center()
+					.child(section_title("Two-Factor Authentication (TOTP)"))
+					.child(status),
+			)
+			.child(muted(
+				"Protect your local studio with a 6-digit authenticator app code (Bitwarden, 1Password, Ente, Google Auth).",
+				cx,
+			));
+
+		if account.totp_enabled {
+			let disable = Button::new("disable-totp").danger().label("Disable two-factor");
+			c = c
+				.child(field(
+					"Current password",
+					Input::new(&self.totp_disable_password).mask_toggle().bg(p.background),
+					cx,
+				))
+				.children(self.notice_of(Section::Totp, cx))
+				.child(self.submit(Section::Totp, disable, Self::disable_totp, cx));
+		} else if let Some(setup) = &self.pending_totp {
+			let secret_for_copy = setup.secret.clone();
+			let grouped = format_secret_groups(&setup.secret);
+			let qr = QrMatrix::encode(&setup.uri).map(|matrix| qr_canvas(matrix, 124.));
+
+			c = c
+				.child(
+					h_flex().items_start().gap_4().children(qr).child(
+						v_flex()
+							.flex_1()
+							.min_w_0()
+							.gap_3()
+							.child(
+								v_flex().gap_1().child(muted("Manual Base32 key", cx)).child(
+									h_flex()
+										.gap_2()
+										.items_center()
+										.child(
+											div()
+												.flex_1()
+												.min_w_0()
+												.px_3()
+												.py_2()
+												.rounded(px(6.))
+												.border_1()
+												.border_color(p.border_strong)
+												.bg(p.background)
+												.font_family(MONO)
+												.text_size(px(11.5))
+												.child(grouped),
+										)
+										.child(Button::new("copy-totp-secret").outline().label("Copy key").on_click(
+											cx.listener(move |screen, _, _, cx| {
+												cx.write_to_clipboard(ClipboardItem::new_string(
+													secret_for_copy.clone(),
+												));
+												screen.done(Section::Totp, "Base32 key copied.");
+												cx.notify();
+											}),
+										)),
+								),
+							)
+							.child(field(
+								"6-digit code to enable",
+								Input::new(&self.totp_code).bg(p.background),
+								cx,
+							)),
+					),
+				)
+				.children(self.notice_of(Section::Totp, cx))
+				.child(
+					h_flex()
+						.justify_end()
+						.gap_2()
+						.child(
+							Button::new("cancel-totp")
+								.ghost()
+								.label("Cancel")
+								.disabled(self.busy.is_some())
+								.on_click(cx.listener(|screen, _, _, cx| {
+									screen.pending_totp = None;
+									screen.notice = None;
+									cx.notify();
+								})),
+						)
+						.child(
+							Button::new("confirm-totp")
+								.primary()
+								.label("Confirm & enable")
+								.loading(self.busy == Some(Section::Totp))
+								.disabled(self.busy.is_some())
+								.on_click(cx.listener(|screen, _, window, cx| screen.enable_totp(window, cx))),
+						),
+				);
+		} else {
+			let start = Button::new("enable-totp").primary().label("Enable two-factor");
+			c = c.children(self.notice_of(Section::Totp, cx)).child(self.submit(
+				Section::Totp,
+				start,
+				Self::start_totp_setup,
+				cx,
+			));
+		}
+
+		c
+	}
+
 	fn submit(
 		&self,
 		section: Section,
@@ -272,18 +495,22 @@ impl AccountScreen {
 	}
 
 	fn username_card(&self, cx: &mut Context<Self>) -> Div {
+		let p = palette(cx);
 		let button = Button::new("change-username").primary().label("Change username");
 
-		card(cx)
+		section_panel()
 			.child(section_title("Username"))
 			.child(muted(
 				"4 to 16 lowercase letters, a to z. No numbers, spaces or symbols. What you type is lowercased.",
 				cx,
 			))
-			.child(field("Username", Input::new(&self.username), cx))
+			.child(field("Username", Input::new(&self.username).bg(p.background), cx))
 			.child(field(
 				"Current password",
-				Input::new(&self.username_password).mask_toggle(),
+				Input::new(&self.username_password)
+					.mask_toggle()
+					.bg(p.background)
+					.aria_label("Current password for username"),
 				cx,
 			))
 			.children(self.notice_of(Section::Username, cx))
@@ -291,16 +518,28 @@ impl AccountScreen {
 	}
 
 	fn password_card(&self, cx: &mut Context<Self>) -> Div {
+		let p = palette(cx);
 		let button = Button::new("change-password").primary().label("Change password");
 		let checklist = password_checklist(&self.password.read(cx).value(), &self.confirmation.read(cx).value(), cx);
 
-		card(cx)
+		section_panel()
 			.child(section_title("Password"))
-			.child(field("Current password", Input::new(&self.current).mask_toggle(), cx))
-			.child(field("New password", Input::new(&self.password).mask_toggle(), cx))
+			.child(field(
+				"Current password",
+				Input::new(&self.current)
+					.mask_toggle()
+					.bg(p.background)
+					.aria_label("Current password for new password"),
+				cx,
+			))
+			.child(field(
+				"New password",
+				Input::new(&self.password).mask_toggle().bg(p.background),
+				cx,
+			))
 			.child(field(
 				"New password again",
-				Input::new(&self.confirmation).mask_toggle(),
+				Input::new(&self.confirmation).mask_toggle().bg(p.background),
 				cx,
 			))
 			.child(checklist)
@@ -318,7 +557,7 @@ impl AccountScreen {
 			_ => Tone::Success,
 		};
 
-		card(cx)
+		section_panel()
 			.child(h_flex().gap(px(10.)).child(section_title("Backup codes")).child(badge(
 				tone,
 				format!("{left} of 5 left"),
@@ -370,7 +609,10 @@ impl AccountScreen {
 			})
 			.child(field(
 				"Current password",
-				Input::new(&self.codes_password).mask_toggle(),
+				Input::new(&self.codes_password)
+					.mask_toggle()
+					.bg(p.background)
+					.aria_label("Current password for backup codes"),
 				cx,
 			))
 			.children(self.notice_of(Section::Codes, cx))
@@ -404,12 +646,60 @@ impl AccountScreen {
 			});
 		let out = Button::new("sign-out").danger().label("Sign out and lock");
 
-		card(cx)
-			.child(section_title("Session"))
+		section_panel()
+			.child(section_title("Session & Idle Lock"))
 			.child(muted("The studio locks by itself after a while with no activity.", cx))
 			.child(field("Lock after inactivity", choices, cx))
 			.children(self.notice_of(Section::Session, cx))
 			.child(self.submit(Section::Session, out, Self::sign_out, cx))
+	}
+	fn nav(&self, cx: &mut Context<Self>) -> Div {
+		let p = palette(cx);
+
+		v_flex()
+			.w(tokens::SETTINGS_NAV_WIDTH)
+			.flex_shrink_0()
+			.h_full()
+			.p(tokens::SPACE_3)
+			.gap(tokens::SPACE_1)
+			.bg(p.sunken)
+			.border_r_1()
+			.border_color(p.border)
+			.child(
+				div()
+					.px_1()
+					.pb_2()
+					.text_size(tokens::TYPE_SECTION)
+					.font_semibold()
+					.child("Account"),
+			)
+			.children(ACCOUNT_TABS.map(|(tab, icon, title, _)| {
+				let selected = tab == self.tab;
+
+				h_flex()
+					.id(SharedString::from(format!("account-tab-{title}")))
+					.named(title)
+					.cursor_pointer()
+					.h(px(36.))
+					.px_3()
+					.gap_2()
+					.rounded(tokens::CONTROL_RADIUS)
+					.border_1()
+					.border_color(if selected {
+						p.accent.opacity(0.6)
+					} else {
+						p.sunken.opacity(0.)
+					})
+					.when(selected, |this| this.bg(p.selected).font_weight(FontWeight::SEMIBOLD))
+					.when(!selected, |this| this.hover(|style| style.bg(p.hover)))
+					.child(Icon::new(icon).size_4())
+					.child(title)
+					.on_click(cx.listener(move |screen, _, _, cx| {
+						screen.tab = tab;
+						cx.notify();
+					}))
+					.test_support()
+			}))
 	}
 }
 
@@ -435,35 +725,67 @@ fn explain(error: &ApiError) -> SharedString {
 
 impl Render for AccountScreen {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-		let account = match &self.account {
-			Load::Ready(account) => account.clone(),
-			Load::Loading => return page("account").child(loading(cx)),
+		let (title, fallback_note) = ACCOUNT_TABS
+			.iter()
+			.find(|(tab, ..)| *tab == self.tab)
+			.map_or(("Account", ""), |(_, _, title, note)| (title, note));
+
+		let content = match &self.account {
+			Load::Loading => v_flex().child(loading(cx)),
 			Load::Failed(error) => {
 				let retry = cx.listener(|screen, _, window, cx| screen.reload(window, cx));
+				v_flex().child(failure(error, retry, cx))
+			}
+			Load::Ready(account) => {
+				let account = account.clone();
+				let subtitle = if self.tab == AccountTab::Profile {
+					format!("{} · {} · kept only on this computer", account.username, account.email)
+				} else {
+					fallback_note.to_owned()
+				};
+				let body = match self.tab {
+					AccountTab::Profile => v_flex()
+						.gap(tokens::SPACE_6)
+						.child(self.username_card(cx))
+						.child(h_divider(cx))
+						.child(self.password_card(cx)),
+					AccountTab::Totp => self.totp_card(&account, cx),
+					AccountTab::Codes => self.codes_card(&account, cx),
+					AccountTab::Session => self.session_card(&account, cx),
+				};
 
-				return page("account").child(failure(error, retry, cx));
+				v_flex()
+					.w_full()
+					.max_w(px(640.))
+					.gap(tokens::SPACE_5)
+					.child(
+						v_flex()
+							.gap(tokens::SPACE_1)
+							.child(div().text_size(tokens::TYPE_PAGE).font_bold().child(title))
+							.child(muted(subtitle, cx)),
+					)
+					.child(h_divider(cx))
+					.child(body)
 			}
 		};
-		let subtitle = format!("{} · {} · kept only on this computer", account.username, account.email);
-		let left = v_flex()
-			.flex_1()
-			.min_w_0()
-			.max_w(px(560.))
-			.gap_4()
-			.child(self.username_card(cx))
-			.child(self.password_card(cx));
-		let right = v_flex()
-			.flex_1()
-			.min_w_0()
-			.max_w(px(560.))
-			.gap_4()
-			.child(self.codes_card(&account, cx))
-			.child(self.session_card(&account, cx));
 
-		page("account")
-			.child(page_header("Your account", subtitle, div(), cx))
-			.child(h_flex().flex_shrink_0().items_start().gap_4().child(left).child(right))
+		h_flex().size_full().items_stretch().child(self.nav(cx)).child(
+			column("account-content")
+				.flex_1()
+				.min_w_0()
+				.p(tokens::SPACE_7)
+				.child(content.flex_shrink_0()),
+		)
 	}
+}
+
+fn format_secret_groups(secret: &str) -> String {
+	secret
+		.as_bytes()
+		.chunks(4)
+		.filter_map(|chunk| std::str::from_utf8(chunk).ok())
+		.collect::<Vec<_>>()
+		.join(" ")
 }
 
 #[cfg(test)]

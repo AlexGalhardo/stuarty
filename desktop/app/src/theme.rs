@@ -224,9 +224,9 @@ fn theme_config(name: &str, mode: &str, hex: Hex) -> serde_json::Value {
 		"name": name,
 		"mode": mode,
 		"font.family": FONT,
-		"font.size": 14,
+		"font.size": 17,
 		"mono_font.family": MONO,
-		"mono_font.size": 12,
+		"mono_font.size": 14.5,
 		"radius": 6,
 		"radius.lg": 8,
 		"colors": {
