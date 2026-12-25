@@ -2,9 +2,12 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -93,6 +96,7 @@ func newAccountHarnessWith(tb testing.TB, tokens auth.AgentTokens) *accountHarne
 		MCP: mcpHandler, Events: hub, Service: svc, Registry: command.Default(), Workspace: dir, Token: canary,
 		Sessions: auth.NewSessions(clk.now), Launch: auth.NewLaunch(clk.now), LauncherSecret: launcherSecret,
 		Now: clk.now, Account: acc, AgentTokens: tokens, LocalKeys: localKeys,
+		BackupSnapshot: store.SnapshotDatabase,
 	}
 
 	h.app = vukemtest.New(tb, func(opts ...vukem.Option) (*vukem.App, error) {
@@ -527,5 +531,62 @@ func TestAccountNewBackupCodes(t *testing.T) {
 
 	if got := recoverWith(second); got != http.StatusOK {
 		t.Errorf("recover with the new key = %d, want 200", got)
+	}
+}
+
+// The path of a backup goes through the path guard: a UNC path would open a connection to another computer
+// (ADR-0032), and a file inside the workspace would be a backup of itself, lost with it.
+func TestSecurity_AccountBackupPathsAreGuarded(t *testing.T) {
+	a := newAccountHarness(t)
+	a.create()
+
+	cookie, res := a.signIn(accPassword)
+	if res.status != http.StatusOK {
+		t.Fatalf("sign in = %d %s", res.status, res.body)
+	}
+
+	call := func(action, path string) resp {
+		body, err := json.Marshal(map[string]string{"path": path})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return a.browser(http.MethodPost, "/auth/account/backup/"+action, string(body), cookie)
+	}
+
+	inside := a.dir.Path("exports", "b.zip")
+	if err := os.WriteFile(inside, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, action := range []string{"export", "restore"} {
+		for _, path := range []string{
+			`\\server\share\b.zip`, `//server/share/b.zip`, `\\?\C:\b.zip`, "b.zip", "", inside, a.dir.Path("b.txt"),
+		} {
+			if runtime.GOOS != "windows" && strings.HasPrefix(path, "//") {
+				continue // a plain absolute path there
+			}
+
+			if res := call(action, path); !strings.Contains(string(res.body), `"code":"E_PATH_NOT_ALLOWED"`) ||
+				strings.Contains(string(res.body), "share") {
+				t.Errorf("%s %q = %d %s", action, path, res.status, res.body)
+			}
+		}
+	}
+
+	missing := filepath.Join(t.TempDir(), "missing.zip")
+	if res := call("restore", missing); !strings.Contains(string(res.body), `"code":"E_FILE_NOT_FOUND"`) {
+		t.Errorf("restore of a missing file = %d %s", res.status, res.body)
+	}
+
+	// The same person exports outside the workspace, and what was exported can be staged.
+	out := filepath.Join(testfs.TempDir(t), "new folder", "b.zip")
+
+	if res := call("export", out); res.status != http.StatusOK || res.json(t)["path"] != out {
+		t.Fatalf("export = %d %s", res.status, res.body)
+	}
+
+	if res := call("restore", out); res.status != http.StatusOK || res.json(t)["restart_required"] != true {
+		t.Fatalf("restore = %d %s", res.status, res.body)
 	}
 }
