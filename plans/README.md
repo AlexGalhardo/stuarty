@@ -8,7 +8,7 @@ Execute in the order below unless dependencies say otherwise. Each executor: rea
 
 | Plan | Title | Priority | Effort | Category | Depends on | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [001](./001-repair-verification-gates-and-desktop-notices.md) | Repair local verification gates and wire `stuarty-desktop` into CI, `cargo deny` and third-party notices | P1 | M | dx | — | TODO |
+| [001](./001-repair-verification-gates-and-desktop-notices.md) | Repair local verification gates and wire `stuarty-desktop` into CI, `cargo deny` and third-party notices | P1 | M | dx | — | DONE |
 | [002](./002-wire-gpui-installers-release.md) | Wire GPUI desktop installer builds into `release.yml` and fix Linux `.deb` runtime deps | P1 | L | dx | 001 | TODO |
 | [003](./003-harden-desktop-updater-and-discovery.md) | Enforce ADR-0032 and SDD-007 T-35 on desktop auto-updater, discovery and loopback client | P1 | M | security | 001 | TODO |
 | [004](./004-harden-account-totp-sessions-and-diagnostics.md) | Harden TOTP enrollment/replay, honor login `remember_me` and close diagnostics redaction gaps | P1 | M | security | 001 | TODO |
