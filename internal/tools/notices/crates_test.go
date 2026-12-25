@@ -167,31 +167,73 @@ func TestRustCratesWithoutAWorkspaceIsEmpty(t *testing.T) {
 	}
 }
 
-// TestDenyAllowlistComesFromTheNoticesAllowlist: renderer/deny.toml may only allow a licence that
-// internal/tools/notices allows, and never one that must not link into the renderer.
+// denyFiles are the cargo-deny policies of the shipped Rust crates.
+var denyFiles = []string{"renderer/deny.toml", "aihelper/deny.toml", "capture/deny.toml", "desktop/app/deny.toml"}
+
+// TestDenyAllowlistComesFromTheNoticesAllowlist: a deny.toml may only allow a licence that
+// internal/tools/notices allows, and never one that must not link into a Rust binary for every crate.
 func TestDenyAllowlistComesFromTheNoticesAllowlist(t *testing.T) {
 	t.Parallel()
 
-	deny := readFile(t, repoRoot(t), "renderer", "deny.toml")
+	for _, file := range denyFiles {
+		deny := readFile(t, repoRoot(t), filepath.FromSlash(file))
 
-	block := regexp.MustCompile(`(?s)\nallow = \[(.*?)\]`).FindStringSubmatch(deny)
-	if block == nil {
-		t.Fatal("renderer/deny.toml has no [licenses] allow list")
+		block := regexp.MustCompile(`(?s)\nallow = \[(.*?)\]`).FindStringSubmatch(deny)
+		if block == nil {
+			t.Fatalf("%s has no [licenses] allow list", file)
+		}
+
+		ids := regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(block[1], -1)
+		if len(ids) == 0 {
+			t.Fatalf("%s: empty allow list", file)
+		}
+
+		for _, m := range ids {
+			id := m[1]
+
+			switch {
+			case !allowed[id]:
+				t.Errorf("%s allows %s, which the notices allow-list does not", file, id)
+			case id == "OFL-1.1" || strings.HasPrefix(id, "LGPL") || id == "MPL-2.0":
+				t.Errorf("%s must not allow %s for every crate", file, id)
+			}
+		}
+	}
+}
+
+// TestDenyExceptionsMatchTheNoticesExceptions: the per-crate exceptions of the deny.toml files and
+// crateExceptions are one list. An exception for an id of the notices allow-list (MPL-2.0) is in deny.toml only.
+func TestDenyExceptionsMatchTheNoticesExceptions(t *testing.T) {
+	t.Parallel()
+
+	entry := regexp.MustCompile(`\{ allow = \[([^\]]*)\], crate = "([^"]+)" \}`)
+	seen := map[string]bool{}
+
+	for _, file := range denyFiles {
+		deny := readFile(t, repoRoot(t), filepath.FromSlash(file))
+
+		entries := entry.FindAllStringSubmatch(deny, -1)
+		if want := strings.Count(deny, "crate = "); len(entries) != want {
+			t.Errorf("%s: read %d of %d exceptions", file, len(entries), want)
+		}
+
+		for _, m := range entries {
+			for raw := range strings.SplitSeq(m[1], ",") {
+				id := strings.Trim(strings.TrimSpace(raw), `"`)
+				seen[m[2]+" "+id] = true
+
+				if !allowed[id] && !slices.Contains(crateExceptions[m[2]], id) {
+					t.Errorf("%s allows %s for %s, which crateExceptions does not", file, id, m[2])
+				}
+			}
+		}
 	}
 
-	ids := regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(block[1], -1)
-	if len(ids) == 0 {
-		t.Fatal("empty allow list")
-	}
-
-	for _, m := range ids {
-		id := m[1]
-
-		switch {
-		case !allowed[id]:
-			t.Errorf("deny.toml allows %s, which the notices allow-list does not", id)
-		case id == "OFL-1.1" || strings.HasPrefix(id, "LGPL") || id == "MPL-2.0":
-			t.Errorf("deny.toml must not allow %s in the renderer", id)
+	for crate, ids := range crateExceptions {
+		for _, id := range ids {
+			if !seen[crate+" "+id] {
+				t.Errorf("crateExceptions allows %s for %s, which no deny.toml does", id, crate)
+			}
 		}
 	}
 }

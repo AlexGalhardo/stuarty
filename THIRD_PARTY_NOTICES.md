@@ -64,116 +64,676 @@ Compiled into the WebAssembly renderer and the native GPU host of `renderer/`, a
 
 | Name | Version | Licence | Copyright | Licence text | Notes |
 | --- | --- | --- | --- | --- | --- |
+| accesskit | 0.24.1 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit@0.24.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit@0.24.1/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit@0.24.1/LICENSE.chromium>) | - |
+| accesskit | 0.25.2 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit@0.25.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit@0.25.2/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit@0.25.2/LICENSE.chromium>) | - |
+| accesskit_atspi_common | 0.19.1 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_atspi_common@0.19.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_atspi_common@0.19.1/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_atspi_common@0.19.1/LICENSE.chromium>) | - |
+| accesskit_atspi_common | 0.21.2 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_atspi_common@0.21.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_atspi_common@0.21.2/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_atspi_common@0.21.2/LICENSE.chromium>) | - |
+| accesskit_consumer | 0.38.0 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_consumer@0.38.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_consumer@0.38.0/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_consumer@0.38.0/LICENSE.chromium>) | - |
+| accesskit_consumer | 0.39.3 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_consumer@0.39.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_consumer@0.39.3/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_consumer@0.39.3/LICENSE.chromium>) | - |
+| accesskit_macos | 0.26.3 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_macos@0.26.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_macos@0.26.3/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_macos@0.26.3/LICENSE.chromium>) | - |
+| accesskit_macos | 0.27.3 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_macos@0.27.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_macos@0.27.3/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_macos@0.27.3/LICENSE.chromium>) | - |
+| accesskit_unix | 0.22.1 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_unix@0.22.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_unix@0.22.1/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_unix@0.22.1/LICENSE.chromium>) | - |
+| accesskit_unix | 0.24.2 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_unix@0.24.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_unix@0.24.2/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_unix@0.24.2/LICENSE.chromium>) | - |
+| accesskit_windows | 0.34.0 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_windows@0.34.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_windows@0.34.0/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_windows@0.34.0/LICENSE.chromium>) | - |
+| accesskit_windows | 0.35.3 | MIT OR Apache-2.0 | Copyright 2015 The Chromium Authors. All rights reserved. | [LICENSE-APACHE](<licenses/crates/accesskit_windows@0.35.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/accesskit_windows@0.35.3/LICENSE-MIT>), [LICENSE.chromium](<licenses/crates/accesskit_windows@0.35.3/LICENSE.chromium>) | - |
+| addr2line | 0.27.1 | Apache-2.0 OR MIT | Copyright (c) 2016-2018 The gimli Developers | [LICENSE-APACHE](<licenses/crates/addr2line@0.27.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/addr2line@0.27.1/LICENSE-MIT>) | - |
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | Copyright (C) Jonas Schievink <jonasschievink@gmail.com> | [LICENSE-0BSD](<licenses/crates/adler2@2.0.1/LICENSE-0BSD>), [LICENSE-APACHE](<licenses/crates/adler2@2.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/adler2@2.0.1/LICENSE-MIT>) | - |
+| aes | 0.9.4 | MIT OR Apache-2.0 | Copyright (c) 2018-2024 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/aes@0.9.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/aes@0.9.4/LICENSE-MIT>) | - |
+| ahash | 0.8.17 | MIT OR Apache-2.0 | Copyright (c) 2018 Tom Kaitchuck | [LICENSE-APACHE](<licenses/crates/ahash@0.8.17/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ahash@0.8.17/LICENSE-MIT>) | - |
+| aho-corasick | 1.1.5 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/aho-corasick@1.1.5/COPYING>), [LICENSE-MIT](<licenses/crates/aho-corasick@1.1.5/LICENSE-MIT>) | - |
+| aligned | 0.4.3 | MIT OR Apache-2.0 | Copyright (c) 2017 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/aligned@0.4.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/aligned@0.4.3/LICENSE-MIT>) | - |
+| aligned-vec | 0.6.4 | MIT | Copyright (c) 2022 sarah | [LICENSE](<licenses/crates/aligned-vec@0.6.4/LICENSE>) | - |
+| alloca | 0.4.0 | MIT | Copyright (c) 2021 Adel Prokurov | [LICENSE](<licenses/crates/alloca@0.4.0/LICENSE>) | - |
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/allocator-api2@0.2.21/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/allocator-api2@0.2.21/LICENSE-MIT>) | - |
+| allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/allocator-api2@0.2.22/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/allocator-api2@0.2.22/LICENSE-MIT>) | - |
+| anes | 0.1.6 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/anes@0.1.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anes@0.1.6/LICENSE-MIT>) | - |
+| annotate-snippets | 0.12.18 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/annotate-snippets@0.12.18/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/annotate-snippets@0.12.18/LICENSE-MIT>) | - |
+| anstream | 1.0.1 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/anstream@1.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anstream@1.0.1/LICENSE-MIT>) | - |
+| anstyle | 1.0.15 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/anstyle@1.0.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anstyle@1.0.15/LICENSE-MIT>) | - |
+| anstyle-parse | 1.0.1 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/anstyle-parse@1.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anstyle-parse@1.0.1/LICENSE-MIT>) | - |
+| anstyle-query | 1.1.6 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/anstyle-query@1.1.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anstyle-query@1.1.6/LICENSE-MIT>) | - |
+| anstyle-wincon | 3.0.12 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/anstyle-wincon@3.0.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anstyle-wincon@3.0.12/LICENSE-MIT>) | - |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/anyhow@1.0.105/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/anyhow@1.0.105/LICENSE-MIT>) | - |
+| arc-swap | 1.9.5 | MIT OR Apache-2.0 | Copyright (c) 2017 arc-swap developers | [LICENSE-APACHE](<licenses/crates/arc-swap@1.9.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/arc-swap@1.9.5/LICENSE-MIT>) | - |
+| arraydeque | 0.5.1 | MIT OR Apache-2.0 | Copyright (c) 2018 Andy Lok <andylokandy@hotmail.com> | [LICENSE](<licenses/crates/arraydeque@0.5.1/LICENSE>) | - |
+| arrayref | 0.3.9 | BSD-2-Clause | Copyright (c) 2015 David Roundy <roundyd@physics.oregonstate.edu> | [LICENSE](<licenses/crates/arrayref@0.3.9/LICENSE>) | - |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 | Copyright (c) Ulrik Sverdrup "bluss" 2015-2023 | [LICENSE-APACHE](<licenses/crates/arrayvec@0.7.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/arrayvec@0.7.8/LICENSE-MIT>) | - |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 | Copyright (c) Ulrik Sverdrup "bluss" 2015-2023 | [LICENSE-APACHE](<licenses/crates/arrayvec@0.7.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/arrayvec@0.7.9/LICENSE-MIT>) | - |
+| as-raw-xcb-connection | 1.0.1 | MIT OR Apache-2.0 | Copyright 2019 as-raw-xcb-connection Contributers | [LICENSE-APACHE](<licenses/crates/as-raw-xcb-connection@1.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/as-raw-xcb-connection@1.0.1/LICENSE-MIT>) | - |
+| as-slice | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) 2018 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/as-slice@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/as-slice@0.2.1/LICENSE-MIT>) | - |
 | ash | 0.38.0+1.3.281 | MIT OR Apache-2.0 | Copyright (c) 2016 ASH | [LICENSE-APACHE](<licenses/crates/ash@0.38.0+1.3.281/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ash@0.38.0+1.3.281/LICENSE-MIT>) | - |
+| ashpd | 0.13.13 | MIT | Copyright (c) 2020 Bilal Elmoussaoui | [LICENSE](<licenses/crates/ashpd@0.13.13/LICENSE>) | - |
+| ashpd | 0.14.3 | MIT | Copyright (c) 2020 Bilal Elmoussaoui | [LICENSE](<licenses/crates/ashpd@0.14.3/LICENSE>) | - |
+| async-broadcast | 0.7.2 | MIT OR Apache-2.0 | Copyright (c) 2020 Yoshua Wuyts | [LICENSE-APACHE](<licenses/crates/async-broadcast@0.7.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-broadcast@0.7.2/LICENSE-MIT>) | - |
+| async-channel | 2.5.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-channel@2.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-channel@2.5.0/LICENSE-MIT>) | - |
+| async-executor | 1.14.1 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-executor@1.14.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-executor@1.14.1/LICENSE-MIT>) | - |
+| async-fs | 2.3.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-fs@2.3.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-fs@2.3.0/LICENSE-MIT>) | - |
+| async-io | 2.7.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-io@2.7.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-io@2.7.0/LICENSE-MIT>) | - |
+| async-lock | 3.5.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-lock@3.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-lock@3.5.0/LICENSE-MIT>) | - |
+| async-net | 2.0.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-net@2.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-net@2.0.0/LICENSE-MIT>) | - |
+| async-process | 2.6.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-process@2.6.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-process@2.6.0/LICENSE-MIT>) | - |
+| async-signal | 0.2.15 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-signal@0.2.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-signal@0.2.15/LICENSE-MIT>) | - |
+| async-task | 4.8.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/async-task@4.8.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/async-task@4.8.0/LICENSE-MIT>) | - |
+| atomic | 0.5.3 | Apache-2.0 OR MIT | Copyright (c) 2016 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/atomic@0.5.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/atomic@0.5.3/LICENSE-MIT>) | - |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/atomic-waker@1.1.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/atomic-waker@1.1.2/LICENSE-MIT>), [LICENSE-THIRD-PARTY](<licenses/crates/atomic-waker@1.1.2/LICENSE-THIRD-PARTY>) | - |
+| atspi | 0.29.0 | Apache-2.0 OR MIT | Copyright (c) 2022 Tait Hoyem <tait@tait.tech> | [LICENSE-APACHE2.txt](<licenses/crates/atspi@0.29.0/LICENSE-APACHE2.txt>), [LICENSE-MIT.txt](<licenses/crates/atspi@0.29.0/LICENSE-MIT.txt>) | - |
+| atspi-common | 0.13.0 | Apache-2.0 OR MIT | Copyright (c) 2022 Tait Hoyem <tait@tait.tech> | [LICENSE-APACHE2.txt](<licenses/crates/atspi-common@0.13.0/LICENSE-APACHE2.txt>), [LICENSE-MIT.txt](<licenses/crates/atspi-common@0.13.0/LICENSE-MIT.txt>) | - |
+| atspi-proxies | 0.13.0 | Apache-2.0 OR MIT | Copyright (c) 2022 Tait Hoyem <tait@tait.tech> | [LICENSE-APACHE2.txt](<licenses/crates/atspi-proxies@0.13.0/LICENSE-APACHE2.txt>), [LICENSE-MIT.txt](<licenses/crates/atspi-proxies@0.13.0/LICENSE-MIT.txt>) | - |
+| av-scenechange | 0.14.1 | MIT | Copyright (c) 2019 Multimedia and Rust | [LICENSE](<licenses/crates/av-scenechange@0.14.1/LICENSE>) | - |
+| av1-grain | 0.2.5 | BSD-2-Clause | Copyright (c) 2022-2022, the rav1e contributors | [LICENSE](<licenses/crates/av1-grain@0.2.5/LICENSE>) | - |
+| avif-serialize | 0.8.9 | BSD-3-Clause | Copyright (c) 2020, Cloudflare, Inc. | [LICENSE](<licenses/crates/avif-serialize@0.8.9/LICENSE>) | - |
+| backtrace | 0.3.77 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/backtrace@0.3.77/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/backtrace@0.3.77/LICENSE-MIT>) | - |
+| base62 | 2.3.0 | MIT | Copyright (c) 2015 François Bernier | [LICENSE](<licenses/crates/base62@2.3.0/LICENSE>) | - |
+| base64 | 0.23.1 | MIT OR Apache-2.0 | Copyright (c) 2025 Alice Maz, Marshall Pierce | [LICENSE-APACHE](<licenses/crates/base64@0.23.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/base64@0.23.1/LICENSE-MIT>) | - |
 | bit-set | 0.10.0 | Apache-2.0 OR MIT | Copyright (c) 2026 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bit-set@0.10.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bit-set@0.10.0/LICENSE-MIT>) | - |
+| bit-set | 0.11.1 | Apache-2.0 OR MIT | Copyright (c) 2023 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bit-set@0.11.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bit-set@0.11.1/LICENSE-MIT>) | - |
+| bit-vec | 0.10.2 | Apache-2.0 OR MIT | Copyright (c) 2023 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bit-vec@0.10.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bit-vec@0.10.2/LICENSE-MIT>) | - |
 | bit-vec | 0.9.1 | Apache-2.0 OR MIT | Copyright (c) 2023 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bit-vec@0.9.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bit-vec@0.9.1/LICENSE-MIT>) | - |
+| bit_field | 0.10.4 | MIT OR Apache-2.0 | Copyright (c) 2016 Philipp Oppermann | [LICENSE-APACHE](<licenses/crates/bit_field@0.10.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bit_field@0.10.4/LICENSE-MIT>) | - |
+| bitflags | 1.3.2 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bitflags@1.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bitflags@1.3.2/LICENSE-MIT>) | - |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/bitflags@2.13.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bitflags@2.13.2/LICENSE-MIT>) | - |
+| bitstream-io | 4.10.0 | MIT OR Apache-2.0 | Copyright (c) 2017 Brian Langenberger | [LICENSE-APACHE](<licenses/crates/bitstream-io@4.10.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bitstream-io@4.10.0/LICENSE-MIT>) | - |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 | Copyright (c) 2018-2025 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/block-buffer@0.12.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/block-buffer@0.12.3/LICENSE-MIT>) | - |
+| block-padding | 0.4.2 | MIT OR Apache-2.0 | Copyright (c) 2018-2025 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/block-padding@0.4.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/block-padding@0.4.2/LICENSE-MIT>) | - |
+| block2 | 0.5.1 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/block2@0.5.1/LICENSE-MIT.txt>) | - |
 | block2 | 0.6.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/block2@0.6.2/LICENSE-MIT.txt>) | - |
+| blocking | 1.7.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/blocking@1.7.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/blocking@1.7.0/LICENSE-MIT>) | - |
+| borsh | 1.9.0 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/borsh@1.9.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/borsh@1.9.0/LICENSE-MIT>) | - |
+| bstr | 1.14.0 | MIT OR Apache-2.0 | Copyright (c) 2018-2019 Andrew Gallant | [COPYING](<licenses/crates/bstr@1.14.0/COPYING>), [LICENSE-APACHE](<licenses/crates/bstr@1.14.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bstr@1.14.0/LICENSE-MIT>) | - |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | Copyright (c) 2019 Daniel "Lokathor" Gee. | [LICENSE-APACHE](<licenses/crates/bytemuck@1.25.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/bytemuck@1.25.2/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/bytemuck@1.25.2/LICENSE-ZLIB>) | - |
+| byteorder | 1.5.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/byteorder@1.5.1/COPYING>), [LICENSE-MIT](<licenses/crates/byteorder@1.5.1/LICENSE-MIT>) | - |
+| byteorder-lite | 0.1.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [LICENSE-MIT](<licenses/crates/byteorder-lite@0.1.0/LICENSE-MIT>) | - |
+| bytes | 1.12.2 | MIT | Copyright (c) 2018 Carl Lerche | [LICENSE](<licenses/crates/bytes@1.12.2/LICENSE>) | - |
+| c-enum | 0.2.3 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/c-enum@0.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/c-enum@0.2.3/LICENSE-MIT>) | - |
+| calloop | 0.14.5 | MIT | Copyright (c) 2018 Victor Berger | [LICENSE.txt](<licenses/crates/calloop@0.14.5/LICENSE.txt>) | - |
+| calloop-wayland-source | 0.4.2 | MIT | Copyright (c) 2023 Kirill Chibisov | [LICENSE.txt](<licenses/crates/calloop-wayland-source@0.4.2/LICENSE.txt>) | - |
+| cast | 0.3.0 | MIT OR Apache-2.0 | Copyright (c) 2014-2017 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/cast@0.3.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cast@0.3.0/LICENSE-MIT>) | - |
+| cbc | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) 2018-2022 RustCrypto Developers | [LICENSE-APACHE](<licenses/crates/cbc@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cbc@0.2.1/LICENSE-MIT>) | - |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/cfg-if@1.0.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cfg-if@1.0.5/LICENSE-MIT>) | - |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 | Copyright (c) 2019-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/chacha20@0.10.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/chacha20@0.10.2/LICENSE-MIT>) | - |
+| ciborium | 0.2.2 | Apache-2.0 | - | [LICENSE](<licenses/crates/ciborium@0.2.2/LICENSE>) | - |
+| ciborium-io | 0.2.2 | Apache-2.0 | - | [LICENSE](<licenses/crates/ciborium-io@0.2.2/LICENSE>) | - |
+| ciborium-ll | 0.2.2 | Apache-2.0 | - | [LICENSE](<licenses/crates/ciborium-ll@0.2.2/LICENSE>) | - |
+| cipher | 0.5.3 | MIT OR Apache-2.0 | Copyright (c) 2016-2025 RustCrypto Developers | [LICENSE-APACHE](<licenses/crates/cipher@0.5.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cipher@0.5.3/LICENSE-MIT>) | - |
+| clap | 4.6.10 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/clap@4.6.10/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/clap@4.6.10/LICENSE-MIT>) | - |
+| clap_builder | 4.6.10 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/clap_builder@4.6.10/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/clap_builder@4.6.10/LICENSE-MIT>) | - |
+| clap_lex | 1.1.2 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/clap_lex@1.1.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/clap_lex@1.1.2/LICENSE-MIT>) | - |
+| cmov | 0.5.4 | Apache-2.0 OR MIT | Copyright (c) 2022-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/cmov@0.5.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cmov@0.5.4/LICENSE-MIT>) | - |
 | codespan-reporting | 0.13.1 | Apache-2.0 | - | [LICENSE](<licenses/crates/codespan-reporting@0.13.1/LICENSE>) | - |
+| color_quant | 1.1.0 | MIT | Copyright (c) 2016 PistonDevelopers | [LICENSE](<licenses/crates/color_quant@1.1.0/LICENSE>) | - |
+| colorchoice | 1.0.6 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/colorchoice@1.0.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/colorchoice@1.0.6/LICENSE-MIT>) | - |
+| concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/concurrent-queue@2.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/concurrent-queue@2.5.0/LICENSE-MIT>) | - |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | Copyright (c) 2020-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/const-oid@0.10.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/const-oid@0.10.3/LICENSE-MIT>) | - |
+| const-random | 0.1.20 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/const-random@0.1.20/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/const-random@0.1.20/LICENSE-MIT>) | - |
+| core-foundation | 0.10.1 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/core-foundation@0.10.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core-foundation@0.10.1/LICENSE-MIT>) | - |
+| core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/core-foundation-sys@0.8.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core-foundation-sys@0.8.7/LICENSE-MIT>) | - |
+| core-graphics | 0.24.0 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/core-graphics@0.24.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core-graphics@0.24.0/LICENSE-MIT>) | - |
+| core-graphics-types | 0.2.0 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/core-graphics-types@0.2.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core-graphics-types@0.2.0/LICENSE-MIT>) | - |
+| core-text | 21.0.0 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/core-text@21.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core-text@21.0.0/LICENSE-MIT>) | - |
+| core_detect | 1.0.0 | MIT OR Apache-2.0 | Copyright (c) 2017-2020 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/core_detect@1.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/core_detect@1.0.0/LICENSE-MIT>) | - |
+| core_maths | 0.1.1 | MIT | Copyright (c) 2024 Robert Bastian | [LICENSE](<licenses/crates/core_maths@0.1.1/LICENSE>) | - |
+| cosmic-text | 0.19.0 | MIT OR Apache-2.0 | Copyright (c) 2022 System76 | [LICENSE-APACHE](<licenses/crates/cosmic-text@0.19.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cosmic-text@0.19.0/LICENSE-MIT>) | - |
+| cpubits | 0.1.1 | MIT OR Apache-2.0 | Copyright (c) 2023-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/cpubits@0.1.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cpubits@0.1.1/LICENSE-MIT>) | - |
+| cpufeatures | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) 2020-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/cpufeatures@0.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/cpufeatures@0.3.2/LICENSE-MIT>) | - |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 | Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors | [LICENSE-APACHE](<licenses/crates/crc32fast@1.5.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crc32fast@1.5.6/LICENSE-MIT>) | - |
+| criterion | 0.8.2 | Apache-2.0 OR MIT | Copyright (c) 2014 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/criterion@0.8.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/criterion@0.8.2/LICENSE-MIT>) | - |
+| criterion-plot | 0.8.2 | Apache-2.0 OR MIT | Copyright (c) 2014 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/criterion-plot@0.8.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/criterion-plot@0.8.2/LICENSE-MIT>) | - |
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 | Copyright (c) 2019 The Crossbeam Project Developers | [LICENSE-APACHE](<licenses/crates/crossbeam-deque@0.8.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crossbeam-deque@0.8.8/LICENSE-MIT>) | - |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 | Copyright (c) 2019 The Crossbeam Project Developers | [LICENSE-APACHE](<licenses/crates/crossbeam-epoch@0.9.21/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crossbeam-epoch@0.9.21/LICENSE-MIT>) | - |
+| crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 | Copyright (c) 2019 The Crossbeam Project Developers | [LICENSE-APACHE](<licenses/crates/crossbeam-queue@0.3.14/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crossbeam-queue@0.3.14/LICENSE-MIT>) | - |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | Copyright (c) 2019 The Crossbeam Project Developers | [LICENSE-APACHE](<licenses/crates/crossbeam-utils@0.8.23/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crossbeam-utils@0.8.23/LICENSE-MIT>) | - |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | Copyright (c) 2021-2026 RustCrypto Developers | [LICENSE-APACHE](<licenses/crates/crypto-common@0.2.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/crypto-common@0.2.2/LICENSE-MIT>) | - |
+| ctor | 1.0.15 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/ctor@1.0.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ctor@1.0.15/LICENSE-MIT>) | - |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT | Copyright (c) 2025-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/ctutils@0.4.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ctutils@0.4.9/LICENSE-MIT>) | - |
+| data-url | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers | [LICENSE-APACHE](<licenses/crates/data-url@0.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/data-url@0.3.2/LICENSE-MIT>) | - |
+| derive_more | 2.1.1 | MIT | Copyright (c) 2016 Jelte Fennema | [LICENSE](<licenses/crates/derive_more@2.1.1/LICENSE>) | - |
+| digest | 0.11.3 | MIT OR Apache-2.0 | Copyright (c) 2017-2025 RustCrypto Developers | [LICENSE-APACHE](<licenses/crates/digest@0.11.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/digest@0.11.3/LICENSE-MIT>) | - |
+| dirs | 5.0.1 | MIT OR Apache-2.0 | Copyright (c) 2018-2019 dirs-rs contributors | [LICENSE-APACHE](<licenses/crates/dirs@5.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/dirs@5.0.1/LICENSE-MIT>) | - |
+| dirs | 6.0.0 | MIT OR Apache-2.0 | Copyright (c) 2018-2019 dirs-rs contributors | [LICENSE-APACHE](<licenses/crates/dirs@6.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/dirs@6.0.0/LICENSE-MIT>) | - |
+| dirs-sys | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) 2018-2019 dirs-rs contributors | [LICENSE-APACHE](<licenses/crates/dirs-sys@0.4.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/dirs-sys@0.4.1/LICENSE-MIT>) | - |
+| dirs-sys | 0.5.0 | MIT OR Apache-2.0 | Copyright (c) 2018-2019 dirs-rs contributors | [LICENSE-APACHE](<licenses/crates/dirs-sys@0.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/dirs-sys@0.5.0/LICENSE-MIT>) | - |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/dispatch2@0.3.1/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/dispatch2@0.3.1/LICENSE-ZLIB.txt>) | - |
+| dlib | 0.5.3 | MIT | Copyright (c) 2015 Victor Berger | [LICENSE.txt](<licenses/crates/dlib@0.5.3/LICENSE.txt>) | - |
+| downcast-rs | 1.2.1 | MIT OR Apache-2.0 | Copyright (c) 2020 Ashish Myles and contributors | [LICENSE-APACHE](<licenses/crates/downcast-rs@1.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/downcast-rs@1.2.1/LICENSE-MIT>) | - |
+| dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | - | [LICENSE](<licenses/crates/dunce@1.0.5/LICENSE>) | - |
+| dyn-clone | 1.0.20 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/dyn-clone@1.0.20/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/dyn-clone@1.0.20/LICENSE-MIT>) | - |
 | either | 1.19.0 | MIT OR Apache-2.0 | Copyright (c) 2015 | [LICENSE-APACHE](<licenses/crates/either@1.19.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/either@1.19.0/LICENSE-MIT>) | - |
+| encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | Copyright Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/encoding_rs@0.8.44/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/encoding_rs@0.8.44/LICENSE-MIT>), [LICENSE-WHATWG](<licenses/crates/encoding_rs@0.8.44/LICENSE-WHATWG>) | - |
+| encoding_rs_io | 0.1.8 | MIT OR Apache-2.0 | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/encoding_rs_io@0.1.8/COPYING>), [LICENSE-APACHE](<licenses/crates/encoding_rs_io@0.1.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/encoding_rs_io@0.1.8/LICENSE-MIT>) | - |
+| endi | 1.1.1 | MIT | - | [LICENSE-MIT](<licenses/crates/endi@1.1.1/LICENSE-MIT>) | - |
+| enum-iterator | 2.3.0 | 0BSD | Copyright (c) 2018 Stephane Raux | [LICENSE](<licenses/crates/enum-iterator@2.3.0/LICENSE>) | - |
+| enumflags2 | 0.7.12 | MIT OR Apache-2.0 | Copyright (c) 2017-2023 Maik Klein, Maja Kądziołka | [LICENSE-APACHE](<licenses/crates/enumflags2@0.7.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/enumflags2@0.7.12/LICENSE-MIT>) | - |
+| env_filter | 2.1.0 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/env_filter@2.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/env_filter@2.1.0/LICENSE-MIT>) | - |
+| env_logger | 0.11.13 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/env_logger@0.11.13/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/env_logger@0.11.13/LICENSE-MIT>) | - |
+| equator | 0.4.2 | MIT | Copyright (c) 2023 sarah | [LICENSE](<licenses/crates/equator@0.4.2/LICENSE>) | - |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | Copyright (c) 2016--2023 | [LICENSE-APACHE](<licenses/crates/equivalent@1.0.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/equivalent@1.0.3/LICENSE-MIT>) | - |
+| errno | 0.3.15 | MIT OR Apache-2.0 | Copyright (c) 2014 Chris Wong | [LICENSE-APACHE](<licenses/crates/errno@0.3.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/errno@0.3.15/LICENSE-MIT>) | - |
+| etagere | 0.2.15 | MIT OR Apache-2.0 | Copyright (c) 2020 Nicolas Silva | [LICENSE-APACHE](<licenses/crates/etagere@0.2.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/etagere@0.2.15/LICENSE-MIT>) | - |
+| etagere | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) 2020 Nicolas Silva | [LICENSE-APACHE](<licenses/crates/etagere@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/etagere@0.3.1/LICENSE-MIT>) | - |
+| euclid | 0.22.14 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/euclid@0.22.14/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/euclid@0.22.14/LICENSE-MIT>) | - |
+| event-listener | 5.4.2 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/event-listener@5.4.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/event-listener@5.4.2/LICENSE-MIT>) | - |
+| event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/event-listener-strategy@0.5.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/event-listener-strategy@0.5.4/LICENSE-MIT>) | - |
+| exr | 1.74.3 | BSD-3-Clause | Copyright (c) Contributors to the OpenEXR Project. All rights reserved. | [LICENSE.md](<licenses/crates/exr@1.74.3/LICENSE.md>) | - |
+| fastrand | 2.5.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/fastrand@2.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/fastrand@2.5.0/LICENSE-MIT>) | - |
+| fax | 0.2.7 | MIT | Copyright © 2021 The pdf-rs contributers. | [LICENSE](<licenses/crates/fax@0.2.7/LICENSE>) | - |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/fdeflate@0.3.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/fdeflate@0.3.7/LICENSE-MIT>) | - |
+| filedescriptor | 0.8.3 | MIT | Copyright (c) 2018 Wez Furlong | [LICENSE.md](<licenses/crates/filedescriptor@0.8.3/LICENSE.md>) | - |
+| fixedbitset | 0.5.7 | MIT OR Apache-2.0 | Copyright (c) 2015-2017 | [LICENSE-APACHE](<licenses/crates/fixedbitset@0.5.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/fixedbitset@0.5.7/LICENSE-MIT>) | - |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 | Copyright (c) 2014-2026 Alex Crichton | [LICENSE-APACHE](<licenses/crates/flate2@1.1.11/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/flate2@1.1.11/LICENSE-MIT>) | - |
+| float-cmp | 0.9.0 | MIT | Copyright (c) 2014-2020 Optimal Computing (NZ) Ltd | [LICENSE](<licenses/crates/float-cmp@0.9.0/LICENSE>) | - |
+| float-ord | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) 2015 The rust-float-ord Developers | [LICENSE-APACHE](<licenses/crates/float-ord@0.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/float-ord@0.3.2/LICENSE-MIT>) | - |
+| fluent-uri | 0.1.4 | MIT | Copyright (c) 2021 Scallop Ye | [LICENSE](<licenses/crates/fluent-uri@0.1.4/LICENSE>) | - |
+| flume | 0.12.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/flume@0.12.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/flume@0.12.0/LICENSE-MIT>) | - |
+| fnv | 1.0.7 | Apache-2.0 OR MIT | Copyright (c) 2017 Contributors | [LICENSE-APACHE](<licenses/crates/fnv@1.0.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/fnv@1.0.7/LICENSE-MIT>) | - |
 | foldhash | 0.2.0 | Zlib | Copyright (c) 2024 Orson Peters | [LICENSE](<licenses/crates/foldhash@0.2.0/LICENSE>) | - |
+| font-types | 0.11.3 | MIT OR Apache-2.0 | Copyright (c) 2019 Colin Rothfels | [LICENSE-APACHE](<licenses/crates/font-types@0.11.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/font-types@0.11.3/LICENSE-MIT>) | - |
 | font-types | 0.12.7 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/font-types@0.12.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/font-types@0.12.7/LICENSE-MIT>) | - |
+| fontconfig-parser | 0.5.9 | MIT | Copyright (c) 2021 Riey | [LICENSE](<licenses/crates/fontconfig-parser@0.5.9/LICENSE>) | - |
+| fontdb | 0.23.0 | MIT | Copyright (c) 2020 Yevhenii Reizner | [LICENSE](<licenses/crates/fontdb@0.23.0/LICENSE>) | - |
+| fontdb | 0.24.0 | MIT | Copyright (c) 2020 Yevhenii Reizner | [LICENSE](<licenses/crates/fontdb@0.24.0/LICENSE>) | - |
+| foreign-types | 0.5.0 | MIT OR Apache-2.0 | Copyright (c) 2017 The foreign-types Developers | [LICENSE-APACHE](<licenses/crates/foreign-types@0.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/foreign-types@0.5.0/LICENSE-MIT>) | - |
+| foreign-types-shared | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) 2017 The foreign-types Developers | [LICENSE-APACHE](<licenses/crates/foreign-types-shared@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/foreign-types-shared@0.3.1/LICENSE-MIT>) | - |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | Copyright (c) 2013-2016 The rust-url developers | [LICENSE-APACHE](<licenses/crates/form_urlencoded@1.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/form_urlencoded@1.2.3/LICENSE-MIT>) | - |
+| freetype-sys | 0.20.1 | MIT | Copyright (c) 2014 PistonDevelopers | [LICENSE](<licenses/crates/freetype-sys@0.20.1/LICENSE>) | - |
+| futf | 0.1.5 | MIT OR Apache-2.0 | Copyright (c) 2015 Keegan McAllister | [LICENSE-APACHE](<licenses/crates/futf@0.1.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futf@0.1.5/LICENSE-MIT>) | - |
+| futures | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures@0.3.34/LICENSE-MIT>) | - |
+| futures-channel | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-channel@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-channel@0.3.34/LICENSE-MIT>) | - |
+| futures-concurrency | 7.7.1 | MIT OR Apache-2.0 | Copyright (c) 2020 Yoshua Wuyts | [LICENSE-APACHE](<licenses/crates/futures-concurrency@7.7.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-concurrency@7.7.1/LICENSE-MIT>) | - |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-core@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-core@0.3.34/LICENSE-MIT>) | - |
+| futures-executor | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-executor@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-executor@0.3.34/LICENSE-MIT>) | - |
+| futures-io | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-io@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-io@0.3.34/LICENSE-MIT>) | - |
+| futures-lite | 2.7.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/futures-lite@2.7.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-lite@2.7.0/LICENSE-MIT>), [LICENSE-THIRD-PARTY](<licenses/crates/futures-lite@2.7.0/LICENSE-THIRD-PARTY>) | - |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-sink@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-sink@0.3.34/LICENSE-MIT>) | - |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-task@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-task@0.3.34/LICENSE-MIT>) | - |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 | Copyright (c) 2016 Alex Crichton | [LICENSE-APACHE](<licenses/crates/futures-util@0.3.34/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/futures-util@0.3.34/LICENSE-MIT>) | - |
+| gethostname | 1.1.0 | Apache-2.0 | - | [LICENSE](<licenses/crates/gethostname@1.1.0/LICENSE>) | - |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | Copyright (c) 2018-2024 The rust-random Project Developers | [LICENSE-APACHE](<licenses/crates/getrandom@0.2.17/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/getrandom@0.2.17/LICENSE-MIT>) | - |
+| getrandom | 0.3.4 | MIT OR Apache-2.0 | Copyright (c) 2018-2025 The rust-random Project Developers | [LICENSE-APACHE](<licenses/crates/getrandom@0.3.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/getrandom@0.3.4/LICENSE-MIT>) | - |
+| getrandom | 0.4.4 | MIT OR Apache-2.0 | Copyright (c) 2018-2026 The rust-random Project Developers | [LICENSE-APACHE](<licenses/crates/getrandom@0.4.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/getrandom@0.4.4/LICENSE-MIT>) | - |
+| gif | 0.14.2 | MIT OR Apache-2.0 | Copyright (c) 2015 nwin | [LICENSE-APACHE](<licenses/crates/gif@0.14.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/gif@0.14.2/LICENSE-MIT>) | - |
+| gimli | 0.34.1 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/gimli@0.34.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/gimli@0.34.1/LICENSE-MIT>) | - |
+| globset | 0.4.22 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/globset@0.4.22/COPYING>), [LICENSE-MIT](<licenses/crates/globset@0.4.22/LICENSE-MIT>) | - |
+| globwalk | 0.8.1 | MIT | Copyright (c) 2017 Gilad Naaman | [LICENSE](<licenses/crates/globwalk@0.8.1/LICENSE>) | - |
+| glow | 0.18.0 | MIT OR Apache-2.0 OR Zlib | - | [LICENSE-APACHE](<licenses/crates/glow@0.18.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/glow@0.18.0/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/glow@0.18.0/LICENSE-ZLIB>) | - |
 | gpu-allocator | 0.28.0 | MIT OR Apache-2.0 | Copyright (c) 2021 Traverse Research B.V. | [LICENSE-APACHE](<licenses/crates/gpu-allocator@0.28.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/gpu-allocator@0.28.0/LICENSE-MIT>) | - |
+| gpui | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui@0.3.0/LICENSE-APACHE>) | - |
+| gpui-base | 1.1.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui-base@1.1.0/LICENSE-APACHE>) | - |
+| gpui-component | 1.1.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui-component@1.1.0/LICENSE-APACHE>) | - |
+| gpui-fast | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast@0.1.24/LICENSE>) | - |
+| gpui-fast-apple | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-apple@0.1.24/LICENSE>) | - |
+| gpui-fast-d3d11 | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-d3d11@0.1.24/LICENSE>) | - |
+| gpui-fast-linux | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-linux@0.1.24/LICENSE>) | - |
+| gpui-fast-macos | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-macos@0.1.24/LICENSE>) | - |
+| gpui-fast-platform | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-platform@0.1.24/LICENSE>) | - |
+| gpui-fast-scheduler | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-scheduler@0.1.24/LICENSE>) | - |
+| gpui-fast-wgpu | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-wgpu@0.1.24/LICENSE>) | - |
+| gpui-fast-windows | 0.1.24 | Apache-2.0 | - | [LICENSE](<licenses/crates/gpui-fast-windows@0.1.24/LICENSE>) | - |
+| gpui-kit | 1.1.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui-kit@1.1.0/LICENSE-APACHE>) | - |
+| gpui-kit-assets | 1.1.0 | Apache-2.0 | Copyright (c) 2026 Lucide Icons and Contributors | [LICENSE-LUCIDE](<licenses/crates/gpui-kit-assets@1.1.0/LICENSE-LUCIDE>) | - |
+| gpui_bench_metrics | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_bench_metrics@0.3.0/LICENSE-APACHE>) | - |
+| gpui_http_client | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_http_client@0.3.0/LICENSE-APACHE>) | - |
+| gpui_platform | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_platform@0.3.0/LICENSE-APACHE>) | - |
+| gpui_platform_apple | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_platform_apple@0.3.0/LICENSE-APACHE>) | - |
+| gpui_platform_linux | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_platform_linux@0.3.0/LICENSE-APACHE>) | - |
+| gpui_platform_macos | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_platform_macos@0.3.0/LICENSE-APACHE>) | - |
+| gpui_platform_windows | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_platform_windows@0.3.0/LICENSE-APACHE>) | - |
+| gpui_refineable | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_refineable@0.3.0/LICENSE-APACHE>) | - |
+| gpui_renderer_d3d11 | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_renderer_d3d11@0.3.0/LICENSE-APACHE>) | - |
+| gpui_renderer_wgpu | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_renderer_wgpu@0.3.0/LICENSE-APACHE>) | - |
+| gpui_scheduler | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_scheduler@0.3.0/LICENSE-APACHE>) | - |
+| gpui_shared_string | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_shared_string@0.3.0/LICENSE-APACHE>) | - |
+| gpui_sum_tree | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_sum_tree@0.3.0/LICENSE-APACHE>) | - |
+| gpui_util | 0.3.0 | Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/gpui_util@0.3.0/LICENSE-APACHE>) | - |
+| granit-parser | 1.3.0 | MIT OR Apache-2.0 | - | [LICENSE](<licenses/crates/granit-parser@1.3.0/LICENSE>) | - |
 | half | 2.7.1 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/half@2.7.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/half@2.7.1/LICENSE-MIT>) | - |
+| harfrust | 0.12.0 | MIT | Copyright (c) HarfBuzz developers | [LICENSE](<licenses/crates/harfrust@0.12.0/LICENSE>) | - |
 | harfrust | 0.16.2 | MIT | Copyright (c) HarfBuzz developers | [LICENSE](<licenses/crates/harfrust@0.16.2/LICENSE>), [LICENSE-UNICODE](<licenses/crates/harfrust@0.16.2/LICENSE-UNICODE>) | - |
+| harfrust | 0.5.2 | MIT | Copyright (c) HarfBuzz developers | [LICENSE](<licenses/crates/harfrust@0.5.2/LICENSE>) | - |
+| hash32 | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) 2018 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/hash32@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hash32@0.3.1/LICENSE-MIT>) | - |
+| hashbrown | 0.14.5 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.14.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.14.5/LICENSE-MIT>) | - |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.16.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.16.1/LICENSE-MIT>) | - |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.17.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.17.1/LICENSE-MIT>) | - |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.17.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.17.2/LICENSE-MIT>) | - |
+| heapless | 0.9.4 | MIT OR Apache-2.0 | Copyright (c) 2017 Jorge Aparicio | [LICENSE-APACHE](<licenses/crates/heapless@0.9.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/heapless@0.9.4/LICENSE-MIT>) | - |
+| hex | 0.4.3 | MIT OR Apache-2.0 | Copyright (c) 2013-2014 The Rust Project Developers. | [LICENSE-APACHE](<licenses/crates/hex@0.4.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hex@0.4.3/LICENSE-MIT>) | - |
+| hkdf | 0.13.0 | MIT OR Apache-2.0 | Copyright (c) 2015-2018 Vlad Filippov | [LICENSE-APACHE](<licenses/crates/hkdf@0.13.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hkdf@0.13.0/LICENSE-MIT>) | - |
+| hmac | 0.13.0 | MIT OR Apache-2.0 | Copyright (c) 2017 Artyom Pavlov | [LICENSE-APACHE](<licenses/crates/hmac@0.13.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hmac@0.13.0/LICENSE-MIT>) | - |
+| html5ever | 0.27.0 | MIT OR Apache-2.0 | Copyright (c) 2014 The html5ever Project Developers | [LICENSE-APACHE](<licenses/crates/html5ever@0.27.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/html5ever@0.27.0/LICENSE-MIT>) | - |
+| http | 1.6.0 | MIT OR Apache-2.0 | Copyright (c) 2017 http-rs authors | [LICENSE-APACHE](<licenses/crates/http@1.6.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/http@1.6.0/LICENSE-MIT>) | - |
+| http-body | 1.1.0 | MIT | Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors | [LICENSE](<licenses/crates/http-body@1.1.0/LICENSE>) | - |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | Copyright (c) 2022-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/hybrid-array@0.4.16/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hybrid-array@0.4.16/LICENSE-MIT>) | - |
+| icu_collections | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_collections@2.4.0/LICENSE>) | - |
+| icu_locale_core | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_locale_core@2.4.0/LICENSE>) | - |
+| icu_locale_fallback | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_locale_fallback@2.4.0/LICENSE>) | - |
+| icu_locale_fallback_data | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_locale_fallback_data@2.4.0/LICENSE>) | - |
+| icu_normalizer | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_normalizer@2.4.0/LICENSE>) | - |
+| icu_normalizer_data | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_normalizer_data@2.4.0/LICENSE>) | - |
+| icu_properties | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_properties@2.4.0/LICENSE>) | - |
+| icu_properties_data | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_properties_data@2.4.0/LICENSE>) | - |
+| icu_provider | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_provider@2.4.0/LICENSE>) | - |
+| icu_segmenter | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_segmenter@2.4.0/LICENSE>) | - |
+| icu_segmenter_data | 2.4.0 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/icu_segmenter_data@2.4.0/LICENSE>) | - |
+| idna | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers | [LICENSE-APACHE](<licenses/crates/idna@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/idna@1.1.0/LICENSE-MIT>) | - |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | Copyright (c) The rust-url developers | [LICENSE-APACHE](<licenses/crates/idna_adapter@1.2.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/idna_adapter@1.2.2/LICENSE-MIT>) | - |
+| ignore | 0.4.35 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/ignore@0.4.35/COPYING>), [LICENSE-MIT](<licenses/crates/ignore@0.4.35/LICENSE-MIT>) | - |
+| image | 0.25.10 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/image@0.25.10/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/image@0.25.10/LICENSE-MIT>) | - |
+| image-webp | 0.2.5 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/image-webp@0.2.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/image-webp@0.2.5/LICENSE-MIT>) | - |
+| imagesize | 0.15.0 | MIT | Copyright (c) 2017 Maiddog | [LICENSE](<licenses/crates/imagesize@0.15.0/LICENSE>) | - |
+| imgref | 1.12.3 | CC0-1.0 OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/imgref@1.12.3/LICENSE-APACHE>), [LICENSE-CC0](<licenses/crates/imgref@1.12.3/LICENSE-CC0>) | - |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 | [LICENSE-APACHE](<licenses/crates/indexmap@2.14.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/indexmap@2.14.2/LICENSE-MIT>) | - |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 | [LICENSE-APACHE](<licenses/crates/indexmap@2.15.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/indexmap@2.15.0/LICENSE-MIT>) | - |
+| inotify | 0.11.5 | ISC | Copyright (c) Hanno Braun and contributors | [LICENSE](<licenses/crates/inotify@0.11.5/LICENSE>) | - |
+| inotify-sys | 0.1.8 | ISC | Copyright (c) Hanno Braun and contributors | [LICENSE](<licenses/crates/inotify-sys@0.1.8/LICENSE>) | - |
+| inout | 0.2.6 | MIT OR Apache-2.0 | Copyright (c) 2022-2025 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/inout@0.2.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/inout@0.2.6/LICENSE-MIT>) | - |
+| inventory | 0.3.27 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/inventory@0.3.27/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/inventory@0.3.27/LICENSE-MIT>) | - |
+| is-docker | 0.2.0 | MIT | Copyright (c) 2023 Sean Larkin | [LICENSE](<licenses/crates/is-docker@0.2.0/LICENSE>) | - |
+| is-wsl | 0.4.0 | MIT | Copyright (c) 2023 Sean Larkin | [LICENSE](<licenses/crates/is-wsl@0.4.0/LICENSE>) | - |
+| is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/is_terminal_polyfill@1.70.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/is_terminal_polyfill@1.70.2/LICENSE-MIT>) | - |
+| itertools | 0.11.0 | MIT OR Apache-2.0 | Copyright (c) 2015 | [LICENSE-APACHE](<licenses/crates/itertools@0.11.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/itertools@0.11.0/LICENSE-MIT>) | - |
+| itertools | 0.13.0 | MIT OR Apache-2.0 | Copyright (c) 2015 | [LICENSE-APACHE](<licenses/crates/itertools@0.13.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/itertools@0.13.0/LICENSE-MIT>) | - |
+| itertools | 0.14.0 | MIT OR Apache-2.0 | Copyright (c) 2015 | [LICENSE-APACHE](<licenses/crates/itertools@0.14.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/itertools@0.14.0/LICENSE-MIT>) | - |
+| itoa | 1.0.19 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/itoa@1.0.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/itoa@1.0.19/LICENSE-MIT>) | - |
+| jiff | 0.2.46 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff@0.2.46/COPYING>), [LICENSE-MIT](<licenses/crates/jiff@0.2.46/LICENSE-MIT>) | - |
+| jiff | 1.1.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff@1.1.1/COPYING>), [LICENSE-MIT](<licenses/crates/jiff@1.1.1/LICENSE-MIT>) | - |
+| jiff-core | 0.1.8 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-core@0.1.8/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-core@0.1.8/LICENSE-MIT>) | - |
+| jiff-core | 1.1.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-core@1.1.1/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-core@1.1.1/LICENSE-MIT>) | - |
+| jiff-tzdb | 0.1.10 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-tzdb@0.1.10/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-tzdb@0.1.10/LICENSE-MIT>) | - |
+| jiff-tzdb | 1.0.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-tzdb@1.0.0/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-tzdb@1.0.0/LICENSE-MIT>) | - |
+| jiff-tzdb-platform | 0.1.3 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-tzdb-platform@0.1.3/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-tzdb-platform@0.1.3/LICENSE-MIT>) | - |
+| jiff-tzdb-platform | 1.0.0 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/jiff-tzdb-platform@1.0.0/COPYING>), [LICENSE-MIT](<licenses/crates/jiff-tzdb-platform@1.0.0/LICENSE-MIT>) | - |
+| khronos-egl | 6.0.0 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/khronos-egl@6.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/khronos-egl@6.0.0/LICENSE-MIT>) | - |
+| kurbo | 0.13.2 | Apache-2.0 OR MIT | Copyright (c) 2018 Raph Levien | [LICENSE-APACHE](<licenses/crates/kurbo@0.13.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/kurbo@0.13.2/LICENSE-MIT>) | - |
+| lazy_static | 1.5.1 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/lazy_static@1.5.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/lazy_static@1.5.1/LICENSE-MIT>) | - |
+| lebe | 0.5.3 | BSD-3-Clause | Copyright (c) 2022 Contributors to the lebe Project. All rights reserved. | [LICENSE-BSD-3-Clause](<licenses/crates/lebe@0.5.3/LICENSE-BSD-3-Clause>) | - |
 | libc | 0.2.191 | MIT OR Apache-2.0 | Copyright (c) The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/libc@0.2.191/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/libc@0.2.191/LICENSE-MIT>) | - |
+| libc | 0.2.192 | MIT OR Apache-2.0 | Copyright (c) The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/libc@0.2.192/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/libc@0.2.192/LICENSE-MIT>) | - |
 | libloading | 0.8.9 | ISC | Copyright © 2015, Simonas Kazlauskas | [LICENSE](<licenses/crates/libloading@0.8.9/LICENSE>) | - |
 | libloading | 0.9.1 | ISC | Copyright © 2015, Simonas Kazlauskas | [LICENSE](<licenses/crates/libloading@0.9.1/LICENSE>) | - |
 | libm | 0.2.16 | MIT | - | [LICENSE.txt](<licenses/crates/libm@0.2.16/LICENSE.txt>) | - |
+| linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/linebender_resource_handle@0.1.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/linebender_resource_handle@0.1.1/LICENSE-MIT>) | - |
+| link-section | 0.19.5 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/link-section@0.19.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/link-section@0.19.5/LICENSE-MIT>) | - |
+| linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/linux-raw-sys@0.12.1/LICENSE-APACHE>), [LICENSE-Apache-2.0_WITH_LLVM-exception](<licenses/crates/linux-raw-sys@0.12.1/LICENSE-Apache-2.0_WITH_LLVM-exception>), [LICENSE-MIT](<licenses/crates/linux-raw-sys@0.12.1/LICENSE-MIT>) | - |
+| litemap | 0.8.3 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/litemap@0.8.3/LICENSE>) | - |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | Copyright (c) 2016 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/lock_api@0.4.14/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/lock_api@0.4.14/LICENSE-MIT>) | - |
 | log | 0.4.35 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/log@0.4.35/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/log@0.4.35/LICENSE-MIT>) | - |
+| loop9 | 0.1.5 | MIT | - | [LICENSE](<licenses/crates/loop9@0.1.5/LICENSE>) | - |
+| lsp-types | 0.97.0 | MIT | Copyright (c) 2016 Markus Westerlind | [LICENSE](<licenses/crates/lsp-types@0.97.0/LICENSE>) | - |
+| lyon_geom | 1.0.20 | MIT OR Apache-2.0 | Copyright (c) 2013 Nicolas Silva | [LICENSE-APACHE](<licenses/crates/lyon_geom@1.0.20/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/lyon_geom@1.0.20/LICENSE-MIT>) | - |
+| lyon_path | 1.0.19 | MIT OR Apache-2.0 | Copyright (c) 2013 Nicolas Silva | [LICENSE-APACHE](<licenses/crates/lyon_path@1.0.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/lyon_path@1.0.19/LICENSE-MIT>) | - |
+| mac | 0.1.1 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/mac@0.1.1/LICENSE-APACHE>) | - |
+| mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi | [LICENSE-APACHE](<licenses/crates/mach2@0.6.0/LICENSE-APACHE>), [LICENSE-BSD](<licenses/crates/mach2@0.6.0/LICENSE-BSD>), [LICENSE-MIT](<licenses/crates/mach2@0.6.0/LICENSE-MIT>) | - |
+| mach2 | 0.8.1 | BSD-2-Clause OR MIT OR Apache-2.0 | Copyright (c) 2019 Nick Fitzgerald, 2021 Yuki Okushi | [LICENSE-APACHE](<licenses/crates/mach2@0.8.1/LICENSE-APACHE>), [LICENSE-BSD](<licenses/crates/mach2@0.8.1/LICENSE-BSD>), [LICENSE-MIT](<licenses/crates/mach2@0.8.1/LICENSE-MIT>) | - |
+| macro_rules_attribute | 0.2.3 | Apache-2.0 OR MIT OR Zlib | Copyright (c) 2019 Daniel Henry-Mantilla <daniel.henry.mantilla@gmail.com> | [LICENSE-APACHE](<licenses/crates/macro_rules_attribute@0.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/macro_rules_attribute@0.2.3/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/macro_rules_attribute@0.2.3/LICENSE-ZLIB>) | - |
+| markdown | 1.0.0 | MIT | Copyright (c) 2022 Titus Wormer <tituswormer@gmail.com> | [license](<licenses/crates/markdown@1.0.0/license>) | - |
+| markup5ever | 0.12.1 | MIT OR Apache-2.0 | Copyright (c) 2014 The html5ever Project Developers | [LICENSE-APACHE](<licenses/crates/markup5ever@0.12.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/markup5ever@0.12.1/LICENSE-MIT>) | - |
+| markup5ever_rcdom | 0.3.0 | MIT OR Apache-2.0 | Copyright (c) 2014 The html5ever Project Developers | [LICENSE-APACHE](<licenses/crates/markup5ever_rcdom@0.3.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/markup5ever_rcdom@0.3.0/LICENSE-MIT>) | - |
 | matrixmultiply | 0.3.11 | MIT OR Apache-2.0 | Copyright (c) 2016 - 2023 Ulrik Sverdrup "bluss" | [LICENSE-APACHE](<licenses/crates/matrixmultiply@0.3.11/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/matrixmultiply@0.3.11/LICENSE-MIT>) | - |
+| maybe-rayon | 0.1.1 | MIT | Copyright (c) 2021 Joshua Holmer | [LICENSE](<licenses/crates/maybe-rayon@0.1.1/LICENSE>) | - |
+| md-5 | 0.11.0 | MIT OR Apache-2.0 | Copyright (c) 2016-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/md-5@0.11.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/md-5@0.11.0/LICENSE-MIT>) | - |
+| memchr | 2.8.4 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/memchr@2.8.4/COPYING>), [LICENSE-MIT](<licenses/crates/memchr@2.8.4/LICENSE-MIT>) | - |
+| memmap2 | 0.9.12 | MIT OR Apache-2.0 | Copyright (c) 2020 Yevhenii Reizner | [LICENSE-APACHE](<licenses/crates/memmap2@0.9.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/memmap2@0.9.12/LICENSE-MIT>) | - |
+| memoffset | 0.9.1 | MIT | Copyright (c) 2017 Gilad Naaman | [LICENSE](<licenses/crates/memoffset@0.9.1/LICENSE>) | - |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | Copyright 2013-2014 RAD Game Tools and Valve Software | [LICENSE](<licenses/crates/miniz_oxide@0.8.9/LICENSE>), [LICENSE-APACHE.md](<licenses/crates/miniz_oxide@0.8.9/LICENSE-APACHE.md>), [LICENSE-MIT.md](<licenses/crates/miniz_oxide@0.8.9/LICENSE-MIT.md>), [LICENSE-ZLIB.md](<licenses/crates/miniz_oxide@0.8.9/LICENSE-ZLIB.md>) | - |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | Copyright 2013-2014 RAD Game Tools and Valve Software | [LICENSE](<licenses/crates/miniz_oxide@0.9.1/LICENSE>), [LICENSE-APACHE.md](<licenses/crates/miniz_oxide@0.9.1/LICENSE-APACHE.md>), [LICENSE-MIT.md](<licenses/crates/miniz_oxide@0.9.1/LICENSE-MIT.md>), [LICENSE-ZLIB.md](<licenses/crates/miniz_oxide@0.9.1/LICENSE-ZLIB.md>) | - |
+| mio | 1.2.6 | MIT | Copyright (c) 2014 Carl Lerche and other MIO contributors | [LICENSE](<licenses/crates/mio@1.2.6/LICENSE>) | - |
+| moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 | Copyright (c) Radzivon Bartoshyk. All rights reserved. | [LICENSE-APACHE.md](<licenses/crates/moxcms@0.8.2/LICENSE-APACHE.md>), [LICENSE.md](<licenses/crates/moxcms@0.8.2/LICENSE.md>) | - |
+| multiversion | 0.8.1 | MIT OR Apache-2.0 | Copyright 2019 Caleb Zulawski | [LICENSE-APACHE](<licenses/crates/multiversion@0.8.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/multiversion@0.8.1/LICENSE-MIT>) | - |
 | naga | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/naga@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/naga@30.0.2/LICENSE.MIT>) | - |
+| naga | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/naga@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/naga@31.0.1/LICENSE.MIT>) | - |
 | naga-types | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/naga-types@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/naga-types@30.0.2/LICENSE.MIT>) | - |
+| naga-types | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/naga-types@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/naga-types@31.0.1/LICENSE.MIT>) | - |
 | ndarray | 0.17.2 | MIT OR Apache-2.0 | Copyright (c) 2015 - 2021 Ulrik Sverdrup "bluss", | [LICENSE-APACHE](<licenses/crates/ndarray@0.17.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ndarray@0.17.2/LICENSE-MIT>) | - |
+| new_debug_unreachable | 1.0.6 | MIT | Copyright (c) 2015 Jonathan Reem | [LICENSE-MIT](<licenses/crates/new_debug_unreachable@1.0.6/LICENSE-MIT>) | - |
+| no_std_io2 | 0.9.4 | Apache-2.0 OR MIT | Copyright (c) 2020-2021  Brendan Molloy <brendan@bbqsrc.net> | [LICENSE-APACHE](<licenses/crates/no_std_io2@0.9.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/no_std_io2@0.9.4/LICENSE-MIT>) | - |
+| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | Copyright 2018 Parity Technologies (UK) Ltd. | [LICENSE-APACHE](<licenses/crates/nohash-hasher@0.2.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/nohash-hasher@0.2.0/LICENSE-MIT>) | - |
+| nom | 8.0.0 | MIT | Copyright (c) 2014-2019 Geoffroy Couprie | [LICENSE](<licenses/crates/nom@8.0.0/LICENSE>) | - |
+| normpath | 1.5.2 | MIT OR Apache-2.0 | Copyright (c) 2020 dylni (<https://github.com/dylni>) | [LICENSE-APACHE](<licenses/crates/normpath@1.5.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/normpath@1.5.2/LICENSE-MIT>), [LICENSE-THIRD-PARTY](<licenses/crates/normpath@1.5.2/LICENSE-THIRD-PARTY>) | - |
+| notify | 9.0.1 | CC0-1.0 | - | [LICENSE-CC0](<licenses/crates/notify@9.0.1/LICENSE-CC0>) | - |
+| notify-rust | 4.19.1 | MIT OR Apache-2.0 | Copyright (c) 2017 Hendrik Sollich | [LICENSE-Apache](<licenses/crates/notify-rust@4.19.1/LICENSE-Apache>), [LICENSE-MIT](<licenses/crates/notify-rust@4.19.1/LICENSE-MIT>) | - |
+| notify-types | 2.3.1 | MIT OR Apache-2.0 | Copyright (c) 2023 Notify Contributors | [LICENSE-APACHE](<licenses/crates/notify-types@2.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/notify-types@2.3.1/LICENSE-MIT>) | - |
+| ntapi | 0.4.3 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/ntapi@0.4.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ntapi@0.4.3/LICENSE-MIT>) | - |
+| num | 0.4.3 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num@0.4.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num@0.4.3/LICENSE-MIT>) | - |
+| num-bigint | 0.4.8 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-bigint@0.4.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-bigint@0.4.8/LICENSE-MIT>) | - |
+| num-bigint-dig | 0.9.1 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-bigint-dig@0.9.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-bigint-dig@0.9.1/LICENSE-MIT>) | - |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-complex@0.4.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-complex@0.4.6/LICENSE-MIT>) | - |
 | num-integer | 0.1.47 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-integer@0.1.47/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-integer@0.1.47/LICENSE-MIT>) | - |
+| num-iter | 0.1.46 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-iter@0.1.46/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-iter@0.1.46/LICENSE-MIT>) | - |
+| num-rational | 0.4.2 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-rational@0.4.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-rational@0.4.2/LICENSE-MIT>) | - |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/num-traits@0.2.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num-traits@0.2.19/LICENSE-MIT>) | - |
+| num_cpus | 1.17.0 | MIT OR Apache-2.0 | Copyright (c) 2015-2025 Sean McArthur | [LICENSE-APACHE](<licenses/crates/num_cpus@1.17.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/num_cpus@1.17.0/LICENSE-MIT>) | - |
+| objc-sys | 0.3.5 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc-sys@0.3.5/LICENSE-MIT.txt>) | - |
+| objc2 | 0.5.3 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2@0.5.3/LICENSE-MIT.txt>) | - |
 | objc2 | 0.6.5 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2@0.6.5/LICENSE-MIT.txt>) | - |
+| objc2-app-kit | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-app-kit@0.2.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-app-kit@0.2.2/LICENSE-ZLIB.txt>) | - |
+| objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-app-kit@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-app-kit@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-cloud-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-cloud-kit@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-cloud-kit@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-data | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-data@0.2.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-data@0.2.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-data | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-data@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-data@0.3.2/LICENSE-ZLIB.txt>) | - |
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-foundation@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-foundation@0.3.2/LICENSE-ZLIB.txt>) | - |
 | objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-graphics@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-graphics@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-image | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-image@0.2.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-image@0.2.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-image | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-image@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-image@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-services | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-services@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-services@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-text | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-text@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-text@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-core-video | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-core-video@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-core-video@0.3.2/LICENSE-ZLIB.txt>) | - |
 | objc2-encode | 4.1.0 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-encode@4.1.0/LICENSE-MIT.txt>) | - |
+| objc2-foundation | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-foundation@0.2.2/LICENSE-MIT.txt>) | - |
 | objc2-foundation | 0.3.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-foundation@0.3.2/LICENSE-MIT.txt>) | - |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-io-surface@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-io-surface@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-metal | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-metal@0.2.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-metal@0.2.2/LICENSE-ZLIB.txt>) | - |
 | objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-metal@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-metal@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-quartz-core | 0.2.2 | MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-quartz-core@0.2.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-quartz-core@0.2.2/LICENSE-ZLIB.txt>) | - |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-quartz-core@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-quartz-core@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-security | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-security@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-security@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-uniform-type-identifiers | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-uniform-type-identifiers@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-uniform-type-identifiers@0.3.2/LICENSE-ZLIB.txt>) | - |
+| objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT | Copyright 2026 Mads Marquart | [LICENSE-MIT.txt](<licenses/crates/objc2-user-notifications@0.3.2/LICENSE-MIT.txt>), [LICENSE-ZLIB.txt](<licenses/crates/objc2-user-notifications@0.3.2/LICENSE-ZLIB.txt>) | - |
+| object | 0.40.0 | Apache-2.0 OR MIT | Copyright (c) 2015 The Gimli Developers | [LICENSE-APACHE](<licenses/crates/object@0.40.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/object@0.40.0/LICENSE-MIT>) | - |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/once_cell@1.21.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/once_cell@1.21.4/LICENSE-MIT>) | - |
+| once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/once_cell_polyfill@1.70.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/once_cell_polyfill@1.70.2/LICENSE-MIT>) | - |
+| oo7 | 0.7.3 | MIT | Copyright (c) 2022 Bilal Elmoussaoui, Sophie Herold, Maximiliano Sandoval, Dhanuka Warusadura | [LICENSE](<licenses/crates/oo7@0.7.3/LICENSE>) | - |
+| oorandom | 11.1.5 | MIT | Copyright (c) 2019 Simon Heath | [LICENSE-MIT](<licenses/crates/oorandom@11.1.5/LICENSE-MIT>) | - |
+| open | 5.4.5 | MIT | Copyright © `2015` `Sebastian Thiel` | [LICENSE.md](<licenses/crates/open@5.4.5/LICENSE.md>) | - |
+| option-ext | 0.2.0 | MPL-2.0 | - | [LICENSE.txt](<licenses/crates/option-ext@0.2.0/LICENSE.txt>) | - |
 | ordered-float | 5.5.1 | MIT | Copyright (c) 2015 Jonathan Reem | [LICENSE-MIT](<licenses/crates/ordered-float@5.5.1/LICENSE-MIT>) | - |
+| ordered-stream | 0.2.1 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/ordered-stream@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ordered-stream@0.2.1/LICENSE-MIT>) | - |
 | ort | 2.0.0-rc.15 | MIT OR Apache-2.0 | Copyright (c) 2023-2026 pyke.io | [LICENSE-APACHE](<licenses/crates/ort@2.0.0-rc.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ort@2.0.0-rc.15/LICENSE-MIT>) | - |
 | ort-sys | 2.0.0-rc.15 | MIT OR Apache-2.0 | Copyright (c) 2023-2026 pyke.io | [LICENSE-APACHE](<licenses/crates/ort-sys@2.0.0-rc.15/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ort-sys@2.0.0-rc.15/LICENSE-MIT>) | - |
+| page_size | 0.6.0 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/page_size@0.6.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/page_size@0.6.0/LICENSE-MIT>) | - |
+| parking | 2.2.1 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/parking@2.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/parking@2.2.1/LICENSE-MIT>), [LICENSE-THIRD-PARTY](<licenses/crates/parking@2.2.1/LICENSE-THIRD-PARTY>) | - |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | Copyright (c) 2016 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/parking_lot@0.12.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/parking_lot@0.12.5/LICENSE-MIT>) | - |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | Copyright (c) 2016 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/parking_lot_core@0.9.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/parking_lot_core@0.9.12/LICENSE-MIT>) | - |
+| pathfinder_geometry | 0.5.1 | MIT OR Apache-2.0 | Copyright (c) 2010 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/pathfinder_geometry@0.5.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pathfinder_geometry@0.5.1/LICENSE-MIT>) | - |
+| pathfinder_simd | 0.5.7 | MIT OR Apache-2.0 | Copyright (c) 2010 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/pathfinder_simd@0.5.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pathfinder_simd@0.5.7/LICENSE-MIT>) | - |
+| pbkdf2 | 0.13.0 | MIT OR Apache-2.0 | Copyright (c) 2017 Artyom Pavlov | [LICENSE-APACHE](<licenses/crates/pbkdf2@0.13.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pbkdf2@0.13.0/LICENSE-MIT>) | - |
+| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers | [LICENSE-APACHE](<licenses/crates/percent-encoding@2.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/percent-encoding@2.3.2/LICENSE-MIT>) | - |
+| perf-event-data | 0.1.8 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/perf-event-data@0.1.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/perf-event-data@0.1.8/LICENSE-MIT>) | - |
+| perf-event-open-sys2 | 5.0.6 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/perf-event-open-sys2@5.0.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/perf-event-open-sys2@5.0.6/LICENSE-MIT>) | - |
+| perf-event2 | 0.7.4 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/perf-event2@0.7.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/perf-event2@0.7.4/LICENSE-MIT>) | - |
+| phf | 0.11.3 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf@0.11.3/LICENSE>) | - |
+| phf | 0.13.1 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf@0.13.1/LICENSE>) | - |
+| phf | 0.14.0 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf@0.14.0/LICENSE>) | - |
+| phf_shared | 0.11.3 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf_shared@0.11.3/LICENSE>) | - |
+| phf_shared | 0.13.1 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf_shared@0.13.1/LICENSE>) | - |
+| phf_shared | 0.14.0 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi | [LICENSE](<licenses/crates/phf_shared@0.14.0/LICENSE>) | - |
+| pico-args | 0.5.0 | MIT | Copyright (c) 2019 Yevhenii Reizner | [LICENSE](<licenses/crates/pico-args@0.5.0/LICENSE>) | - |
+| pin-project | 1.2.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/pin-project@1.2.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pin-project@1.2.0/LICENSE-MIT>) | - |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/pin-project-lite@0.2.18/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pin-project-lite@0.2.18/LICENSE-MIT>) | - |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/pin-project-lite@0.2.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pin-project-lite@0.2.19/LICENSE-MIT>) | - |
+| piper | 0.2.5 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/piper@0.2.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/piper@0.2.5/LICENSE-MIT>) | - |
+| plotters | 0.3.7 | MIT | - | [LICENSE](<licenses/crates/plotters@0.3.7/LICENSE>) | - |
+| plotters-backend | 0.3.7 | MIT | - | [LICENSE](<licenses/crates/plotters-backend@0.3.7/LICENSE>) | - |
+| plotters-svg | 0.3.7 | MIT | - | [LICENSE](<licenses/crates/plotters-svg@0.3.7/LICENSE>) | - |
+| png | 0.18.1 | MIT OR Apache-2.0 | Copyright (c) 2015 nwin | [LICENSE-APACHE](<licenses/crates/png@0.18.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/png@0.18.1/LICENSE-MIT>) | - |
+| polling | 3.12.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/polling@3.12.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/polling@3.12.0/LICENSE-MIT>) | - |
+| pollster | 0.2.5 | Apache-2.0 OR MIT | Copyright (c) 2020-2021 Joshua Barretto | [LICENSE-APACHE](<licenses/crates/pollster@0.2.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pollster@0.2.5/LICENSE-MIT>) | - |
+| pollster | 0.4.0 | Apache-2.0 OR MIT | Copyright (c) 2020-2021 Joshua Barretto | [LICENSE-APACHE](<licenses/crates/pollster@0.4.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pollster@0.4.0/LICENSE-MIT>) | - |
+| pollster | 1.0.3 | MIT OR Apache-2.0 | Copyright (c) 2020-2021 Joshua Barretto | [LICENSE-APACHE](<licenses/crates/pollster@1.0.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/pollster@1.0.3/LICENSE-MIT>) | - |
+| polycool | 0.4.0 | MIT OR Apache-2.0 | Copyright (c) 2018 Raph Levien | [LICENSE-APACHE](<licenses/crates/polycool@0.4.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/polycool@0.4.0/LICENSE-MIT>) | - |
+| postage | 0.5.0 | MIT | Copyright (c) 2022 Austin Jones | [LICENSE](<licenses/crates/postage@0.5.0/LICENSE>) | - |
+| potential_utf | 0.1.6 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/potential_utf@0.1.6/LICENSE>) | - |
+| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | Copyright (c) 2019 The CryptoCorrosion Contributors | [LICENSE-APACHE](<licenses/crates/ppv-lite86@0.2.21/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ppv-lite86@0.2.21/LICENSE-MIT>) | - |
+| precomputed-hash | 0.1.1 | MIT | Copyright (c) 2017 Emilio Cobos Álvarez | [LICENSE](<licenses/crates/precomputed-hash@0.1.1/LICENSE>) | - |
 | presser | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) 2019 Embark Studios | [LICENSE-APACHE](<licenses/crates/presser@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/presser@0.3.1/LICENSE-MIT>) | - |
+| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/proc-macro2@1.0.107/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/proc-macro2@1.0.107/LICENSE-MIT>) | - |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | Copyright (c) 2020 Philip Degarmo and other contributors | [LICENSE-MIT](<licenses/crates/profiling@1.0.18/LICENSE-MIT>) | - |
+| proptest | 1.12.0 | MIT OR Apache-2.0 | Copyright (c) 2016 FullContact, Inc | [LICENSE-APACHE](<licenses/crates/proptest@1.12.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/proptest@1.12.0/LICENSE-MIT>) | - |
+| pxfm | 0.2.2 | BSD-3-Clause OR Apache-2.0 | Copyright (c) Radzivon Bartoshyk. All rights reserved. | [LICENSE-APACHE.md](<licenses/crates/pxfm@0.2.2/LICENSE-APACHE.md>), [LICENSE.md](<licenses/crates/pxfm@0.2.2/LICENSE.md>) | - |
+| qoi | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) 2022 Ivan Smirnov | [LICENSE-APACHE](<licenses/crates/qoi@0.4.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/qoi@0.4.1/LICENSE-MIT>) | - |
+| quick-error | 1.2.3 | MIT OR Apache-2.0 | Copyright (c) 2015 The quick-error Developers | [LICENSE-APACHE](<licenses/crates/quick-error@1.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/quick-error@1.2.3/LICENSE-MIT>) | - |
+| quick-error | 2.0.1 | MIT OR Apache-2.0 | Copyright (c) 2015 The quick-error Developers | [LICENSE-APACHE](<licenses/crates/quick-error@2.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/quick-error@2.0.1/LICENSE-MIT>) | - |
+| quote | 1.0.47 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/quote@1.0.47/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/quote@1.0.47/LICENSE-MIT>) | - |
+| rand | 0.10.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand@0.10.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand@0.10.5/LICENSE-MIT>) | - |
+| rand | 0.8.8 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand@0.8.8/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand@0.8.8/LICENSE-MIT>) | - |
+| rand | 0.9.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand@0.9.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand@0.9.5/LICENSE-MIT>) | - |
+| rand_chacha | 0.3.1 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand_chacha@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_chacha@0.3.1/LICENSE-MIT>) | - |
+| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand_chacha@0.9.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_chacha@0.9.0/LICENSE-MIT>) | - |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 | Copyright (c) 2018-2026 The Rand Project Developers | [LICENSE-APACHE](<licenses/crates/rand_core@0.10.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_core@0.10.1/LICENSE-MIT>) | - |
+| rand_core | 0.6.4 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand_core@0.6.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_core@0.6.4/LICENSE-MIT>) | - |
+| rand_core | 0.9.5 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand_core@0.9.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_core@0.9.5/LICENSE-MIT>) | - |
+| rand_xorshift | 0.5.0 | MIT OR Apache-2.0 | Copyright 2018 Developers of the Rand project | [LICENSE-APACHE](<licenses/crates/rand_xorshift@0.5.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rand_xorshift@0.5.0/LICENSE-MIT>) | - |
 | range-alloc | 0.1.5 | MIT OR Apache-2.0 | Copyright (c) 2023 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/range-alloc@0.1.5/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/range-alloc@0.1.5/LICENSE.MIT>) | - |
+| rangemap | 1.10.0 | MIT OR Apache-2.0 | Copyright 2019 Jeffrey Parsons | [LICENSE-APACHE](<licenses/crates/rangemap@1.10.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rangemap@1.10.0/LICENSE-MIT>) | - |
+| rav1e | 0.8.1 | BSD-2-Clause | Copyright (c) 2017-2023, the rav1e contributors | [LICENSE](<licenses/crates/rav1e@0.8.1/LICENSE>) | - |
+| ravif | 0.13.0 | BSD-3-Clause | Copyright (c) 2020, Kornel | [LICENSE](<licenses/crates/ravif@0.13.0/LICENSE>) | - |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | Copyright (c) 2019 Osspial | [LICENSE-APACHE.md](<licenses/crates/raw-window-handle@0.6.2/LICENSE-APACHE.md>), [LICENSE-MIT.md](<licenses/crates/raw-window-handle@0.6.2/LICENSE-MIT.md>), [LICENSE-ZLIB.md](<licenses/crates/raw-window-handle@0.6.2/LICENSE-ZLIB.md>) | - |
 | raw-window-metal | 1.1.0 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/raw-window-metal@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/raw-window-metal@1.1.0/LICENSE-MIT>) | - |
 | rawpointer | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) 2015 | [LICENSE-APACHE](<licenses/crates/rawpointer@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rawpointer@0.2.1/LICENSE-MIT>) | - |
 | rayon | 1.12.0 | MIT OR Apache-2.0 | Copyright (c) 2010 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/rayon@1.12.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rayon@1.12.0/LICENSE-MIT>) | - |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 | Copyright (c) 2010 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/rayon-core@1.13.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rayon-core@1.13.0/LICENSE-MIT>) | - |
+| read-fonts | 0.37.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Colin Rothfels | [LICENSE-APACHE](<licenses/crates/read-fonts@0.37.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/read-fonts@0.37.0/LICENSE-MIT>) | - |
+| read-fonts | 0.41.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/read-fonts@0.41.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/read-fonts@0.41.0/LICENSE-MIT>) | - |
 | read-fonts | 0.47.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/read-fonts@0.47.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/read-fonts@0.47.0/LICENSE-MIT>) | - |
+| ref-cast | 1.0.27 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/ref-cast@1.0.27/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ref-cast@1.0.27/LICENSE-MIT>) | - |
+| regex | 1.13.2 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/regex@1.13.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/regex@1.13.2/LICENSE-MIT>) | - |
+| regex-automata | 0.4.19 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/regex-automata@0.4.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/regex-automata@0.4.19/LICENSE-MIT>) | - |
+| regex-syntax | 0.8.12 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/regex-syntax@0.8.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/regex-syntax@0.8.12/LICENSE-MIT>) | - |
 | renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2022 Eyal Kalderon | [LICENSE-APACHE](<licenses/crates/renderdoc-sys@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/renderdoc-sys@1.1.0/LICENSE-MIT>) | - |
+| resvg | 0.49.0 | Apache-2.0 OR MIT | Copyright 2017 the Resvg Authors | [LICENSE-APACHE](<licenses/crates/resvg@0.49.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/resvg@0.49.0/LICENSE-MIT>) | - |
+| rgb | 0.8.53 | MIT | Copyright (c) 2019 Kornel | [LICENSE](<licenses/crates/rgb@0.8.53/LICENSE>) | - |
+| ropey | 2.0.0-beta.1 | MIT OR Apache-2.0 | Copyright (c) 2023 Nathan Vegdahl | [LICENSE-APACHE](<licenses/crates/ropey@2.0.0-beta.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ropey@2.0.0-beta.1/LICENSE-MIT>) | - |
+| roxmltree | 0.21.3 | MIT OR Apache-2.0 | Copyright (c) 2018 Yevhenii Reizner | [LICENSE-APACHE](<licenses/crates/roxmltree@0.21.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/roxmltree@0.21.3/LICENSE-MIT>) | - |
+| rust-embed | 8.14.0 | MIT | Copyright (c) 2018 pyros2097 | [LICENSE](<licenses/crates/rust-embed@8.14.0/LICENSE>) | - |
+| rust-embed-utils | 8.14.0 | MIT | Copyright (c) 2018 pyros2097 | [LICENSE](<licenses/crates/rust-embed-utils@8.14.0/LICENSE>) | - |
+| rust-i18n | 4.2.4 | MIT | Copyright (c) 2021 Longbridge | [LICENSE](<licenses/crates/rust-i18n@4.2.4/LICENSE>) | - |
+| rust-i18n-support | 4.2.4 | MIT | Copyright (c) 2021 Longbridge | [LICENSE](<licenses/crates/rust-i18n-support@4.2.4/LICENSE>) | - |
+| rustc-demangle | 0.1.28 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/rustc-demangle@0.1.28/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rustc-demangle@0.1.28/LICENSE-MIT>) | - |
 | rustc-hash | 1.1.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/rustc-hash@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rustc-hash@1.1.0/LICENSE-MIT>) | - |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/rustc-hash@2.1.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rustc-hash@2.1.5/LICENSE-MIT>) | - |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/rustix@1.1.6/LICENSE-APACHE>), [LICENSE-Apache-2.0_WITH_LLVM-exception](<licenses/crates/rustix@1.1.6/LICENSE-Apache-2.0_WITH_LLVM-exception>), [LICENSE-MIT](<licenses/crates/rustix@1.1.6/LICENSE-MIT>) | - |
+| rusty-fork | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) 2016 FullContact, Inc | [LICENSE-APACHE](<licenses/crates/rusty-fork@0.3.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/rusty-fork@0.3.1/LICENSE-MIT>) | - |
+| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | - | [LICENSE-APACHE](<licenses/crates/ryu@1.0.23/LICENSE-APACHE>), [LICENSE-BOOST](<licenses/crates/ryu@1.0.23/LICENSE-BOOST>) | - |
+| same-file | 1.0.6 | Unlicense OR MIT | Copyright (c) 2017 Andrew Gallant | [COPYING](<licenses/crates/same-file@1.0.6/COPYING>), [LICENSE-MIT](<licenses/crates/same-file@1.0.6/LICENSE-MIT>) | - |
+| schemars | 1.2.3 | MIT | Copyright (c) 2019 Graham Esau | [LICENSE](<licenses/crates/schemars@1.2.3/LICENSE>) | - |
+| scoped-tls | 1.0.1 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/scoped-tls@1.0.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/scoped-tls@1.0.1/LICENSE-MIT>) | - |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers | [LICENSE-APACHE](<licenses/crates/scopeguard@1.2.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/scopeguard@1.2.0/LICENSE-MIT>) | - |
+| seahash | 4.1.0 | MIT | - | [LICENSE](<licenses/crates/seahash@4.1.0/LICENSE>) | - |
+| self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | Copyright (C) 1989, 1991 Free Software Foundation, Inc., | [LICENSE-APACHE](<licenses/crates/self_cell@1.3.0/LICENSE-APACHE>), [LICENSE-GPLv2](<licenses/crates/self_cell@1.3.0/LICENSE-GPLv2>) | - |
+| semver | 1.0.28 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/semver@1.0.28/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/semver@1.0.28/LICENSE-MIT>) | - |
+| serde | 1.0.230 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/serde@1.0.230/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde@1.0.230/LICENSE-MIT>) | - |
+| serde-saphyr | 1.3.0 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/serde-saphyr@1.3.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde-saphyr@1.3.0/LICENSE-MIT>) | - |
+| serde_bytes | 0.11.19 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/serde_bytes@0.11.19/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde_bytes@0.11.19/LICENSE-MIT>) | - |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/serde_core@1.0.230/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde_core@1.0.230/LICENSE-MIT>) | - |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/serde_json@1.0.157/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde_json@1.0.157/LICENSE-MIT>) | - |
+| serde_spanned | 0.6.9 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/serde_spanned@0.6.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde_spanned@0.6.9/LICENSE-MIT>) | - |
+| serde_urlencoded | 0.7.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Anthony Ramine | [LICENSE-APACHE](<licenses/crates/serde_urlencoded@0.7.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/serde_urlencoded@0.7.1/LICENSE-MIT>) | - |
+| sha1_smol | 1.0.1 | BSD-3-Clause | Copyright (c) 2018, the respective contributors, as shown by the AUTHORS file. | [LICENSE](<licenses/crates/sha1_smol@1.0.1/LICENSE>) | - |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | Copyright (c) 2016-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/sha2@0.11.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/sha2@0.11.3/LICENSE-MIT>) | - |
+| signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | Copyright (c) 2017 tokio-jsonrpc developers | [LICENSE-APACHE](<licenses/crates/signal-hook-registry@1.4.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/signal-hook-registry@1.4.9/LICENSE-MIT>) | - |
+| simd-adler32 | 0.3.10 | MIT | Copyright (c) [2021] [Marvin Countryman] | [LICENSE.md](<licenses/crates/simd-adler32@0.3.10/LICENSE.md>) | - |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 | - | [LICENSE-Apache](<licenses/crates/simdutf8@0.1.5/LICENSE-Apache>), [LICENSE-MIT](<licenses/crates/simdutf8@0.1.5/LICENSE-MIT>) | - |
+| similar | 2.7.0 | Apache-2.0 | - | [LICENSE](<licenses/crates/similar@2.7.0/LICENSE>) | - |
+| simplecss | 0.2.2 | Apache-2.0 OR MIT | Copyright (c) 2018 Reizner Evgeniy | [LICENSE-APACHE](<licenses/crates/simplecss@0.2.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/simplecss@0.2.2/LICENSE-MIT>) | - |
+| siphasher | 1.0.5 | MIT OR Apache-2.0 | - | [COPYING](<licenses/crates/siphasher@1.0.5/COPYING>), [LICENSE-APACHE](<licenses/crates/siphasher@1.0.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/siphasher@1.0.5/LICENSE-MIT>) | - |
+| skrifa | 0.40.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Colin Rothfels | [LICENSE-APACHE](<licenses/crates/skrifa@0.40.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/skrifa@0.40.0/LICENSE-MIT>) | - |
+| skrifa | 0.44.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/skrifa@0.44.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/skrifa@0.44.0/LICENSE-MIT>) | - |
 | skrifa | 0.50.0 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/skrifa@0.50.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/skrifa@0.50.0/LICENSE-MIT>) | - |
+| slab | 0.4.12 | MIT | Copyright (c) 2019 Carl Lerche | [LICENSE](<licenses/crates/slab@0.4.12/LICENSE>) | - |
+| slotmap | 1.1.1 | Zlib | Copyright (c) 2021 Orson Peters <orsonpeters@gmail.com> | [LICENSE](<licenses/crates/slotmap@1.1.1/LICENSE>) | - |
 | smallvec | 1.16.5 | MIT OR Apache-2.0 | Copyright (c) 2018 The Servo Project Developers | [LICENSE-APACHE](<licenses/crates/smallvec@1.16.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/smallvec@1.16.5/LICENSE-MIT>) | - |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 | Copyright (c) 2018 The Servo Project Developers | [LICENSE-APACHE](<licenses/crates/smallvec@1.16.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/smallvec@1.16.6/LICENSE-MIT>) | - |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 | Copyright (c) 2018 The Servo Project Developers | [LICENSE-APACHE](<licenses/crates/smallvec@1.16.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/smallvec@1.16.7/LICENSE-MIT>) | - |
+| smol | 2.0.2 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/smol@2.0.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/smol@2.0.2/LICENSE-MIT>) | - |
+| smol_str | 0.3.7 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/smol_str@0.3.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/smol_str@0.3.7/LICENSE-MIT>) | - |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/socket2@0.6.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/socket2@0.6.7/LICENSE-MIT>) | - |
+| spin | 0.10.1 | MIT | Copyright (c) 2014 Mathijs van de Nes | [LICENSE](<licenses/crates/spin@0.10.1/LICENSE>) | - |
+| spin | 0.9.9 | MIT | Copyright (c) 2014 Mathijs van de Nes | [LICENSE](<licenses/crates/spin@0.9.9/LICENSE>) | - |
 | spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 | - | [LICENSE](<licenses/crates/spirv@0.4.0+sdk-1.4.341.0/LICENSE>) | - |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | Copyright (c) 2017 Robert Grosse | [LICENSE-APACHE](<licenses/crates/stable_deref_trait@1.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/stable_deref_trait@1.2.1/LICENSE-MIT>) | - |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2017 Nikolai Vazquez | [LICENSE-APACHE](<licenses/crates/static_assertions@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/static_assertions@1.1.0/LICENSE-MIT>) | - |
+| str_indices | 0.4.4 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/str_indices@0.4.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/str_indices@0.4.4/LICENSE-MIT>) | - |
+| strict-num | 0.1.1 | MIT | Copyright (c) 2022 Yevhenii Reizner | [LICENSE](<licenses/crates/strict-num@0.1.1/LICENSE>) | - |
+| string_cache | 0.8.9 | MIT OR Apache-2.0 | Copyright (c) 2012-2013 Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/string_cache@0.8.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/string_cache@0.8.9/LICENSE-MIT>) | - |
+| strum | 0.28.0 | MIT | Copyright (c) 2019 Peter Glotfelty | [LICENSE](<licenses/crates/strum@0.28.0/LICENSE>) | - |
+| subtle | 2.6.1 | BSD-3-Clause | Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved. | [LICENSE](<licenses/crates/subtle@2.6.1/LICENSE>) | - |
+| svg_fmt | 0.4.5 | MIT OR Apache-2.0 | Copyright (c) 2019 Nicolas Silva | [LICENSE](<licenses/crates/svg_fmt@0.4.5/LICENSE>) | - |
+| svgtypes | 0.16.2 | Apache-2.0 OR MIT | Copyright (c) 2018 Yevhenii Reizner | [LICENSE-APACHE](<licenses/crates/svgtypes@0.16.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/svgtypes@0.16.2/LICENSE-MIT>) | - |
+| swash | 0.2.11 | Apache-2.0 OR MIT | Copyright (c) 2020 Chad Brokaw | [LICENSE-APACHE](<licenses/crates/swash@0.2.11/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/swash@0.2.11/LICENSE-MIT>) | - |
+| syn | 3.0.10 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/syn@3.0.10/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/syn@3.0.10/LICENSE-MIT>) | - |
+| sys-locale | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) 2021 1Password | [LICENSE-APACHE](<licenses/crates/sys-locale@0.3.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/sys-locale@0.3.2/LICENSE-MIT>) | - |
+| sysinfo | 0.31.4 | MIT | Copyright (c) 2015 Guillaume Gomez | [LICENSE](<licenses/crates/sysinfo@0.31.4/LICENSE>) | - |
+| taffy | 0.16.1 | MIT | Copyright (c) 2018 Visly Inc. | [LICENSE](<licenses/crates/taffy@0.16.1/LICENSE>) | - |
+| target-features | 0.1.6 | MIT OR Apache-2.0 | Copyright 2022 Caleb Zulawski | [LICENSE-APACHE](<licenses/crates/target-features@0.1.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/target-features@0.1.6/LICENSE-MIT>) | - |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 | Copyright (c) 2015 Steven Allen | [LICENSE-APACHE](<licenses/crates/tempfile@3.27.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/tempfile@3.27.0/LICENSE-MIT>) | - |
+| tendril | 0.4.3 | MIT OR Apache-2.0 | Copyright (c) 2015 Keegan McAllister | [LICENSE-APACHE](<licenses/crates/tendril@0.4.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/tendril@0.4.3/LICENSE-MIT>) | - |
+| termcolor | 1.4.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/termcolor@1.4.1/COPYING>), [LICENSE-MIT](<licenses/crates/termcolor@1.4.1/LICENSE-MIT>) | - |
+| thiserror | 1.0.69 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/thiserror@1.0.69/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/thiserror@1.0.69/LICENSE-MIT>) | - |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/thiserror@2.0.21/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/thiserror@2.0.21/LICENSE-MIT>) | - |
+| tiff | 0.11.3 | MIT | Copyright (c) 2018 PistonDevelopers | [LICENSE](<licenses/crates/tiff@0.11.3/LICENSE>) | - |
+| tiny-skia | 0.12.0 | BSD-3-Clause | Copyright (c) 2011 Google Inc. All rights reserved. | [LICENSE](<licenses/crates/tiny-skia@0.12.0/LICENSE>) | - |
+| tiny-skia-path | 0.12.0 | BSD-3-Clause | Copyright (c) 2011 Google Inc. All rights reserved. | [LICENSE](<licenses/crates/tiny-skia-path@0.12.0/LICENSE>) | - |
+| tinystr | 0.8.5 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/tinystr@0.8.5/LICENSE>) | - |
+| tinytemplate | 1.2.1 | Apache-2.0 OR MIT | Copyright (c) 2019 Brook Heisler | [LICENSE-APACHE](<licenses/crates/tinytemplate@1.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/tinytemplate@1.2.1/LICENSE-MIT>) | - |
+| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | Copyright (c) 2019 Daniel "Lokathor" Gee. | [LICENSE-APACHE.md](<licenses/crates/tinyvec@1.13.3/LICENSE-APACHE.md>), [LICENSE-MIT.md](<licenses/crates/tinyvec@1.13.3/LICENSE-MIT.md>), [LICENSE-ZLIB.md](<licenses/crates/tinyvec@1.13.3/LICENSE-ZLIB.md>) | - |
+| tokio | 1.55.0 | MIT | Copyright (c) Tokio Contributors | [LICENSE](<licenses/crates/tokio@1.55.0/LICENSE>) | - |
+| toml | 0.8.23 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/toml@0.8.23/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/toml@0.8.23/LICENSE-MIT>) | - |
+| toml_datetime | 0.6.11 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/toml_datetime@0.6.11/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/toml_datetime@0.6.11/LICENSE-MIT>) | - |
+| toml_edit | 0.22.27 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/toml_edit@0.22.27/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/toml_edit@0.22.27/LICENSE-MIT>) | - |
+| toml_write | 0.1.2 | MIT OR Apache-2.0 | Copyright (c) Individual contributors | [LICENSE-APACHE](<licenses/crates/toml_write@0.1.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/toml_write@0.1.2/LICENSE-MIT>) | - |
 | tracing | 0.1.44 | MIT | Copyright (c) 2019 Tokio Contributors | [LICENSE](<licenses/crates/tracing@0.1.44/LICENSE>) | - |
+| tracing | 0.1.45 | MIT | Copyright (c) 2019 Tokio Contributors | [LICENSE](<licenses/crates/tracing@0.1.45/LICENSE>) | - |
 | tracing-core | 0.1.36 | MIT | Copyright (c) 2019 Tokio Contributors | [LICENSE](<licenses/crates/tracing-core@0.1.36/LICENSE>) | - |
+| tracing-core | 0.1.37 | MIT | Copyright (c) 2019 Tokio Contributors | [LICENSE](<licenses/crates/tracing-core@0.1.37/LICENSE>) | - |
+| triomphe | 0.1.17 | MIT OR Apache-2.0 | Copyright (c) 2019 Manish Goregaokar | [LICENSE-APACHE](<licenses/crates/triomphe@0.1.17/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/triomphe@0.1.17/LICENSE-MIT>) | - |
+| ttf-parser | 0.25.1 | MIT OR Apache-2.0 | Copyright (c) 2018 Yevhenii Reizner | [LICENSE-APACHE](<licenses/crates/ttf-parser@0.25.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/ttf-parser@0.25.1/LICENSE-MIT>) | - |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | Copyright (c) 2014 Paho Lurie-Gregg | [LICENSE](<licenses/crates/typenum@1.20.1/LICENSE>), [LICENSE-APACHE](<licenses/crates/typenum@1.20.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/typenum@1.20.1/LICENSE-MIT>) | - |
+| unarray | 0.1.4 | MIT OR Apache-2.0 | Copyright (c) [year] [fullname] | [LICENSE-APACHE](<licenses/crates/unarray@0.1.4/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unarray@0.1.4/LICENSE-MIT>) | - |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/unicode-bidi@0.3.18/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-bidi@0.3.18/LICENSE-MIT>) | - |
+| unicode-id | 0.3.7 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/unicode-id@0.3.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-id@0.3.7/LICENSE-MIT>) | - |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE-APACHE](<licenses/crates/unicode-ident@1.0.27/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-ident@1.0.27/LICENSE-MIT>), [LICENSE-UNICODE](<licenses/crates/unicode-ident@1.0.27/LICENSE-UNICODE>) | - |
 | unicode-linebreak | 0.1.5 | Apache-2.0 | - | [LICENSE](<licenses/crates/unicode-linebreak@0.1.5/LICENSE>) | - |
 | unicode-script | 0.5.9 | MIT OR Apache-2.0 | Copyright (c) 2019 Manish Goregaokar | [LICENSE-APACHE](<licenses/crates/unicode-script@0.5.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-script@0.5.9/LICENSE-MIT>) | - |
+| unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/unicode-segmentation@1.14.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-segmentation@1.14.0/LICENSE-MIT>) | - |
+| unicode-vo | 0.1.0 | MIT OR Apache-2.0 | Copyright (c) 2018 Reizner Evgeniy | [LICENSE-APACHE](<licenses/crates/unicode-vo@0.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-vo@0.1.0/LICENSE-MIT>) | - |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/unicode-width@0.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-width@0.2.3/LICENSE-MIT>) | - |
+| url | 2.5.9 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers | [LICENSE-APACHE](<licenses/crates/url@2.5.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/url@2.5.9/LICENSE-MIT>) | - |
+| usvg | 0.49.0 | Apache-2.0 OR MIT | Copyright 2017 the Resvg Authors | [LICENSE-APACHE](<licenses/crates/usvg@0.49.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/usvg@0.49.0/LICENSE-MIT>) | - |
+| utf-8 | 0.7.6 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/utf-8@0.7.6/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/utf-8@0.7.6/LICENSE-MIT>) | - |
+| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | Copyright Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/utf8_iter@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/utf8_iter@1.1.0/LICENSE-MIT>) | - |
+| utf8parse | 0.2.2 | Apache-2.0 OR MIT | Copyright (c) 2016 Joe Wilm | [LICENSE-APACHE](<licenses/crates/utf8parse@0.2.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/utf8parse@0.2.2/LICENSE-MIT>) | - |
+| utf_types | 1.0.0 | Apache-2.0 OR MIT | Copyright Mozilla Foundation | [LICENSE-APACHE](<licenses/crates/utf_types@1.0.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/utf_types@1.0.0/LICENSE-MIT>) | - |
+| uuid | 1.29.3 | Apache-2.0 OR MIT | Copyright (c) 2014 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/uuid@1.29.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/uuid@1.29.3/LICENSE-MIT>) | - |
+| v_frame | 0.3.9 | BSD-2-Clause | Copyright (c) 2017-2022, the rav1e contributors | [LICENSE](<licenses/crates/v_frame@0.3.9/LICENSE>) | - |
+| wait-timeout | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/wait-timeout@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/wait-timeout@0.2.1/LICENSE-MIT>) | - |
+| waker-fn | 1.2.0 | Apache-2.0 OR MIT | - | [LICENSE-APACHE](<licenses/crates/waker-fn@1.2.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/waker-fn@1.2.0/LICENSE-MIT>) | - |
+| walkdir | 2.5.1 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant | [COPYING](<licenses/crates/walkdir@2.5.1/COPYING>), [LICENSE-MIT](<licenses/crates/walkdir@2.5.1/LICENSE-MIT>) | - |
 | wasapi | 0.28.0 | MIT | Copyright (c) 2020 Henrik Enquist | [LICENSE.txt](<licenses/crates/wasapi@0.28.0/LICENSE.txt>) | - |
+| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/wasm-bindgen@0.2.130/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/wasm-bindgen@0.2.130/LICENSE-MIT>) | - |
+| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton | [LICENSE-APACHE](<licenses/crates/wasm-bindgen-shared@0.2.130/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/wasm-bindgen-shared@0.2.130/LICENSE-MIT>) | - |
+| wayland-backend | 0.3.17 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-backend@0.3.17/LICENSE.txt>) | - |
+| wayland-client | 0.31.15 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-client@0.31.15/LICENSE.txt>) | - |
+| wayland-cursor | 0.31.14 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-cursor@0.31.14/LICENSE.txt>) | - |
+| wayland-protocols | 0.32.13 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-protocols@0.32.13/LICENSE.txt>) | - |
+| wayland-protocols-plasma | 0.3.12 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-protocols-plasma@0.3.12/LICENSE.txt>) | - |
+| wayland-protocols-wlr | 0.3.12 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-protocols-wlr@0.3.12/LICENSE.txt>) | - |
+| wayland-sys | 0.31.11 | MIT | Copyright (c) 2015 Elinor Berger | [LICENSE.txt](<licenses/crates/wayland-sys@0.31.11/LICENSE.txt>) | - |
+| web-time | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2023 dAxpeDDa | [LICENSE-APACHE](<licenses/crates/web-time@1.1.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/web-time@1.1.0/LICENSE-MIT>) | - |
+| weezl | 0.1.12 | MIT OR Apache-2.0 | Copyright (c) HeroicKatora 2020 | [LICENSE-APACHE](<licenses/crates/weezl@0.1.12/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/weezl@0.1.12/LICENSE-MIT>) | - |
 | wgpu | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu@30.0.2/LICENSE.MIT>) | - |
+| wgpu | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu@31.0.1/LICENSE.MIT>) | - |
 | wgpu-core | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core@30.0.2/LICENSE.MIT>) | - |
+| wgpu-core | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core@31.0.1/LICENSE.MIT>) | - |
 | wgpu-core-deps-apple | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core-deps-apple@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core-deps-apple@30.0.2/LICENSE.MIT>) | - |
+| wgpu-core-deps-linux-android-bsd | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core-deps-linux-android-bsd@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core-deps-linux-android-bsd@31.0.1/LICENSE.MIT>) | - |
 | wgpu-core-deps-windows-linux-android | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core-deps-windows-linux-android@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core-deps-windows-linux-android@30.0.2/LICENSE.MIT>) | - |
 | wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-hal@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-hal@30.0.2/LICENSE.MIT>) | - |
+| wgpu-hal | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-hal@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-hal@31.0.1/LICENSE.MIT>) | - |
 | wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-naga-bridge@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-naga-bridge@30.0.2/LICENSE.MIT>) | - |
+| wgpu-naga-bridge | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-naga-bridge@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-naga-bridge@31.0.1/LICENSE.MIT>) | - |
+| wgpu-sync | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-sync@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-sync@31.0.1/LICENSE.MIT>) | - |
 | wgpu-types | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-types@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-types@30.0.2/LICENSE.MIT>) | - |
+| wgpu-types | 31.0.1 | MIT OR Apache-2.0 | Copyright (c) 2026 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-types@31.0.1/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-types@31.0.1/LICENSE.MIT>) | - |
+| which | 8.0.7 | MIT | Copyright (c) 2015 fangyuanziti | [LICENSE.txt](<licenses/crates/which@8.0.7/LICENSE.txt>) | - |
+| winapi | 0.3.9 | MIT OR Apache-2.0 | Copyright (c) 2015-2018 The winapi-rs Developers | [LICENSE-APACHE](<licenses/crates/winapi@0.3.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/winapi@0.3.9/LICENSE-MIT>) | - |
+| winapi-util | 0.1.11 | Unlicense OR MIT | Copyright (c) 2017 Andrew Gallant | [COPYING](<licenses/crates/winapi-util@0.1.11/COPYING>), [LICENSE-MIT](<licenses/crates/winapi-util@0.1.11/LICENSE-MIT>) | - |
 | windows | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.101.0/license-mit>) | - |
+| windows | 0.57.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.57.0/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.57.0/license-mit>) | - |
+| windows | 0.61.3 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.61.3/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.61.3/license-mit>) | - |
 | windows | 0.62.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.62.2/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.62.2/license-mit>) | - |
+| windows-capture | 1.5.0 | MIT | Copyright (c) 2023 NiiightmareXD | [LICENCE](<licenses/crates/windows-capture@1.5.0/LICENCE>) | - |
 | windows-capture | 2.0.1 | MIT | Copyright (c) 2023 NiiightmareXD | [LICENCE](<licenses/crates/windows-capture@2.0.1/LICENCE>) | - |
 | windows-collections | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-collections@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-collections@0.101.0/license-mit>) | - |
+| windows-collections | 0.2.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-collections@0.2.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-collections@0.2.0/license-mit>) | - |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-collections@0.3.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-collections@0.3.2/license-mit>) | - |
 | windows-core | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.101.0/license-mit>) | - |
+| windows-core | 0.57.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.57.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.57.0/license-mit>) | - |
+| windows-core | 0.61.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.61.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.61.2/license-mit>) | - |
 | windows-core | 0.62.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.62.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.62.2/license-mit>) | - |
 | windows-future | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-future@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-future@0.101.0/license-mit>) | - |
+| windows-future | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-future@0.2.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-future@0.2.1/license-mit>) | - |
 | windows-future | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-future@0.3.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-future@0.3.2/license-mit>) | - |
+| windows-link | 0.1.3 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-link@0.1.3/license-apache-2.0>), [license-mit](<licenses/crates/windows-link@0.1.3/license-mit>) | - |
 | windows-link | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-link@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-link@0.101.0/license-mit>) | - |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-link@0.2.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-link@0.2.1/license-mit>) | - |
 | windows-numerics | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-numerics@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-numerics@0.101.0/license-mit>) | - |
+| windows-numerics | 0.2.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-numerics@0.2.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-numerics@0.2.0/license-mit>) | - |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-numerics@0.3.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-numerics@0.3.1/license-mit>) | - |
 | windows-reference | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-reference@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-reference@0.101.0/license-mit>) | - |
+| windows-registry | 0.6.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-registry@0.6.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-registry@0.6.1/license-mit>) | - |
+| windows-result | 0.1.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.1.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.1.2/license-mit>) | - |
 | windows-result | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.101.0/license-mit>) | - |
+| windows-result | 0.3.4 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.3.4/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.3.4/license-mit>) | - |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.4.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.4.1/license-mit>) | - |
 | windows-strings | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-strings@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-strings@0.101.0/license-mit>) | - |
+| windows-strings | 0.4.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-strings@0.4.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-strings@0.4.2/license-mit>) | - |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-strings@0.5.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-strings@0.5.1/license-mit>) | - |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-sys@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-sys@0.101.0/license-mit>) | - |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-sys@0.61.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-sys@0.61.2/license-mit>) | - |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-targets@0.52.6/license-apache-2.0>), [license-mit](<licenses/crates/windows-targets@0.52.6/license-mit>) | - |
+| windows-threading | 0.1.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-threading@0.1.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-threading@0.1.0/license-mit>) | - |
 | windows-threading | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-threading@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-threading@0.101.0/license-mit>) | - |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-threading@0.2.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-threading@0.2.1/license-mit>) | - |
 | windows-time | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-time@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-time@0.101.0/license-mit>) | - |
+| windows_aarch64_msvc | 0.52.6 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows_aarch64_msvc@0.52.6/license-apache-2.0>), [license-mit](<licenses/crates/windows_aarch64_msvc@0.52.6/license-mit>) | - |
+| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows_x86_64_msvc@0.52.6/license-apache-2.0>), [license-mit](<licenses/crates/windows_x86_64_msvc@0.52.6/license-mit>) | - |
+| winnow | 0.7.15 | MIT | - | [LICENSE-MIT](<licenses/crates/winnow@0.7.15/LICENSE-MIT>) | - |
+| winnow | 1.0.5 | MIT | - | [LICENSE-MIT](<licenses/crates/winnow@1.0.5/LICENSE-MIT>) | - |
+| writeable | 0.6.4 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/writeable@0.6.4/LICENSE>) | - |
+| x11 | 2.21.0 | MIT | - | [LICENSE-MIT](<licenses/crates/x11@2.21.0/LICENSE-MIT>) | - |
+| x11rb | 0.13.2 | MIT OR Apache-2.0 | Copyright 2019 x11rb Contributers | [LICENSE-APACHE](<licenses/crates/x11rb@0.13.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/x11rb@0.13.2/LICENSE-MIT>) | - |
+| x11rb-protocol | 0.13.2 | MIT OR Apache-2.0 | Copyright 2019 x11rb Contributers | [LICENSE-APACHE](<licenses/crates/x11rb-protocol@0.13.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/x11rb-protocol@0.13.2/LICENSE-MIT>) | - |
+| xcb | 1.7.1 | MIT | Copyright (c) 2013 James Miller <james@aatch.net> | [LICENSE](<licenses/crates/xcb@1.7.1/LICENSE>) | - |
+| xcursor | 0.3.12 | MIT | Copyright (c) 2020 Samuele Esposito | [LICENSE](<licenses/crates/xcursor@0.3.12/LICENSE>) | - |
+| xkbcommon | 0.8.0 | MIT | Copyright (c) 2016 Remi Thebault <remi.thebault@gmail.com> | [LICENSE](<licenses/crates/xkbcommon@0.8.0/LICENSE>) | - |
+| xkbcommon | 0.9.0 | MIT | Copyright (c) 2016 Remi Thebault <remi.thebault@gmail.com> | [LICENSE](<licenses/crates/xkbcommon@0.9.0/LICENSE>) | - |
+| xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | Copyright (c) 2022-2023 John Nunley | [LICENSE-APACHE](<licenses/crates/xkeysym@0.2.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/xkeysym@0.2.1/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/xkeysym@0.2.1/LICENSE-ZLIB>) | - |
+| xml5ever | 0.18.1 | MIT OR Apache-2.0 | Copyright (c) 2014 The html5ever Project Developers | [LICENSE-APACHE](<licenses/crates/xml5ever@0.18.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/xml5ever@0.18.1/LICENSE-MIT>) | - |
+| xmlwriter | 0.1.0 | MIT | Copyright (c) 2019 Reizner Evgeniy | [LICENSE](<licenses/crates/xmlwriter@0.1.0/LICENSE>) | - |
+| xxhash-rust | 0.8.21 | BSL-1.0 | - | [LICENSE](<licenses/crates/xxhash-rust@0.8.21/LICENSE>) | - |
+| y4m | 0.8.0 | MIT | Copyright (c) 2015-2019 PistonDevelopers | [LICENSE](<licenses/crates/y4m@0.8.0/LICENSE>) | - |
+| yazi | 0.2.2 | Apache-2.0 OR MIT | Copyright (c) 2020 Chad Brokaw | [LICENSE-APACHE](<licenses/crates/yazi@0.2.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/yazi@0.2.2/LICENSE-MIT>) | - |
+| yeslogic-fontconfig-sys | 6.0.2 | MIT | Copyright 2019 YesLogic Pty. Ltd. | [LICENSE](<licenses/crates/yeslogic-fontconfig-sys@6.0.2/LICENSE>) | - |
 | yoke | 0.8.4 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/yoke@0.8.4/LICENSE>) | - |
+| zbus | 5.19.0 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zbus@5.19.0/LICENSE>) | - |
+| zbus | 6.8.0 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zbus@6.8.0/LICENSE>) | - |
+| zbus-lockstep | 0.5.2 | MIT | - | [LICENSE-MIT](<licenses/crates/zbus-lockstep@0.5.2/LICENSE-MIT>) | - |
+| zbus_names | 4.3.5 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zbus_names@4.3.5/LICENSE>) | - |
+| zbus_utils | 6.2.0 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zbus_utils@6.2.0/LICENSE>) | - |
+| zbus_xml | 5.2.1 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zbus_xml@5.2.1/LICENSE>) | - |
+| zcheapstr | 1.4.0 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors | [LICENSE](<licenses/crates/zcheapstr@1.4.0/LICENSE>) | - |
+| zed-font-kit | 0.14.1-zed | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/zed-font-kit@0.14.1-zed/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zed-font-kit@0.14.1-zed/LICENSE-MIT>) | - |
+| zed-font-kit | 0.3.0 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/zed-font-kit@0.3.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zed-font-kit@0.3.0/LICENSE-MIT>) | - |
+| zed-scap | 0.3.0 | MIT | Copyright (c) 2024 Siddharth Jha | [LICENSE](<licenses/crates/zed-scap@0.3.0/LICENSE>) | - |
+| zed-xim | 0.3.0 | MIT | Copyright (c) 2020 Riey | [LICENSE](<licenses/crates/zed-xim@0.3.0/LICENSE>) | - |
+| zed-xim-ctext | 0.3.0 | MIT | Copyright (c) 2020 Riey | [LICENSE](<licenses/crates/zed-xim-ctext@0.3.0/LICENSE>) | - |
+| zed-xim-parser | 0.3.0 | MIT | Copyright (c) 2020 Riey | [LICENSE](<licenses/crates/zed-xim-parser@0.3.0/LICENSE>) | - |
+| zeno | 0.3.3 | Apache-2.0 OR MIT | Copyright (c) 2020 Chad Brokaw | [LICENSE-APACHE](<licenses/crates/zeno@0.3.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zeno@0.3.3/LICENSE-MIT>) | - |
 | zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | Copyright 2019 The Fuchsia Authors. | [LICENSE-APACHE](<licenses/crates/zerocopy@0.8.63/LICENSE-APACHE>), [LICENSE-BSD](<licenses/crates/zerocopy@0.8.63/LICENSE-BSD>), [LICENSE-MIT](<licenses/crates/zerocopy@0.8.63/LICENSE-MIT>) | - |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | Copyright 2019 The Fuchsia Authors. | [LICENSE-APACHE](<licenses/crates/zerocopy@0.8.66/LICENSE-APACHE>), [LICENSE-BSD](<licenses/crates/zerocopy@0.8.66/LICENSE-BSD>), [LICENSE-MIT](<licenses/crates/zerocopy@0.8.66/LICENSE-MIT>) | - |
 | zerofrom | 0.1.8 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/zerofrom@0.1.8/LICENSE>) | - |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT | Copyright (c) 2018-2026 The RustCrypto Project Developers | [LICENSE-APACHE](<licenses/crates/zeroize@1.9.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zeroize@1.9.2/LICENSE-MIT>) | - |
+| zerotrie | 0.2.5 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/zerotrie@0.2.5/LICENSE>) | - |
+| zerovec | 0.11.9 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/zerovec@0.11.9/LICENSE>) | - |
+| zgvariant | 2.0.0 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zgvariant contributors | [LICENSE](<licenses/crates/zgvariant@2.0.0/LICENSE>) | - |
+| zlib-rs | 0.6.10 | Zlib | (C) 2024 Trifecta Tech Foundation | [LICENSE](<licenses/crates/zlib-rs@0.6.10/LICENSE>) | - |
+| zmij | 1.0.23 | MIT | - | [LICENSE-MIT](<licenses/crates/zmij@1.0.23/LICENSE-MIT>) | - |
+| zocket | 0.2.1 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors | [LICENSE](<licenses/crates/zocket@0.2.1/LICENSE>) | - |
+| zoter | 0.3.0 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zoter contributors | [LICENSE](<licenses/crates/zoter@0.3.0/LICENSE>) | - |
+| zruntime | 0.2.5 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors | [LICENSE](<licenses/crates/zruntime@0.2.5/LICENSE>) | - |
+| zune-core | 0.5.5 | MIT OR Apache-2.0 OR Zlib | Copyright (c) zune-image developers | [LICENSE-APACHE](<licenses/crates/zune-core@0.5.5/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zune-core@0.5.5/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/zune-core@0.5.5/LICENSE-ZLIB>) | - |
+| zune-inflate | 0.2.55 | MIT OR Apache-2.0 OR Zlib | Copyright (c) zune-image developers | [LICENSE-APACHE](<licenses/crates/zune-inflate@0.2.55/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zune-inflate@0.2.55/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/zune-inflate@0.2.55/LICENSE-ZLIB>) | - |
+| zune-jpeg | 0.5.17 | MIT OR Apache-2.0 OR Zlib | Copyright (c) zune-image developers | [LICENSE-APACHE](<licenses/crates/zune-jpeg@0.5.17/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/zune-jpeg@0.5.17/LICENSE-MIT>), [LICENSE-ZLIB](<licenses/crates/zune-jpeg@0.5.17/LICENSE-ZLIB>) | - |
+| zvariant | 5.15.1 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors | [LICENSE](<licenses/crates/zvariant@5.15.1/LICENSE>) | - |
+| zvariant_utils | 4.2.0 | MIT | - | [LICENSE](<licenses/crates/zvariant_utils@4.2.0/LICENSE>) | - |
 
 ## Fonts
 

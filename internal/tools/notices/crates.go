@@ -28,6 +28,12 @@ const (
 	aihelperShipped  = "stuarty-aihelper"
 )
 
+// desktopManifest is the Cargo package of the GPUI Kit desktop application, whose crates ship with it.
+const (
+	desktopManifest = "desktop/app/Cargo.toml"
+	desktopShipped  = "stuarty-desktop"
+)
+
 // rendererShipped is the workspace member whose dependencies are shipped in the WebAssembly module:
 // the core module of SDD-013 section 4.1, which the Go export embeds.
 const rendererShipped = "stuarty-renderer"
@@ -116,6 +122,12 @@ func rustCrates(ctx context.Context, run Runner, root string) ([]Component, erro
 	if _, err := os.Stat(filepath.Join(root, "aihelper", "Cargo.lock")); err == nil {
 		for _, t := range gpuHostTargets {
 			jobs = append(jobs, closure{aihelperManifest, t, aihelperShipped})
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "desktop", "app", "Cargo.lock")); err == nil {
+		for _, t := range gpuHostTargets {
+			jobs = append(jobs, closure{desktopManifest, t, desktopShipped})
 		}
 	}
 

@@ -52,6 +52,7 @@ func TestRendererToolchainIsPinned(t *testing.T) {
 		{"renderer", "Cargo.lock"},
 		{"aihelper", "Cargo.lock"},
 		{"capture", "Cargo.lock"},
+		{"desktop", "app", "Cargo.lock"},
 	} {
 		if _, err := os.Stat(filepath.Join(append([]string{root}, lock...)...)); err != nil {
 			t.Errorf("%s must be committed: %v", filepath.Join(lock...), err)
@@ -67,6 +68,7 @@ func TestRendererToolchainIsPinned(t *testing.T) {
 		{"renderer", "stuarty-renderer-text", "Cargo.toml"},
 		{"aihelper", "Cargo.toml"},
 		{"capture", "Cargo.toml"},
+		{"desktop", "app", "Cargo.toml"},
 	}
 
 	for _, rel := range manifests {

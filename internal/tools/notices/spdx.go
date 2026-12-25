@@ -130,14 +130,36 @@ next:
 	return ""
 }
 
-// crateExceptions mirrors the per-crate licence exceptions of renderer/deny.toml: ids allowed for one
-// Rust crate only, until the author decides whether to allow them in both lists.
+// crateExceptions mirrors the per-crate licence exceptions of the deny.toml files of the Rust crates: ids allowed
+// for one crate only, until the author decides whether to allow them in both lists. MPL-2.0 is not repeated here:
+// allowed has it, while the deny.toml files list the crates one by one.
 var crateExceptions = map[string][]string{
-	"unicode-ident":   {"Unicode-3.0"},
-	"yoke":            {"Unicode-3.0"},
-	"yoke-derive":     {"Unicode-3.0"},
-	"zerofrom":        {"Unicode-3.0"},
-	"zerofrom-derive": {"Unicode-3.0"},
+	"icu_collections":          {"Unicode-3.0"},
+	"icu_locale_core":          {"Unicode-3.0"},
+	"icu_locale_fallback":      {"Unicode-3.0"},
+	"icu_locale_fallback_data": {"Unicode-3.0"},
+	"icu_normalizer":           {"Unicode-3.0"},
+	"icu_normalizer_data":      {"Unicode-3.0"},
+	"icu_properties":           {"Unicode-3.0"},
+	"icu_properties_data":      {"Unicode-3.0"},
+	"icu_provider":             {"Unicode-3.0"},
+	"icu_segmenter":            {"Unicode-3.0"},
+	"icu_segmenter_data":       {"Unicode-3.0"},
+	"litemap":                  {"Unicode-3.0"},
+	"notify":                   {"CC0-1.0"},
+	"potential_utf":            {"Unicode-3.0"},
+	"tiny-keccak":              {"CC0-1.0"},
+	"tinystr":                  {"Unicode-3.0"},
+	"unicode-ident":            {"Unicode-3.0"},
+	"writeable":                {"Unicode-3.0"},
+	"xxhash-rust":              {"BSL-1.0"},
+	"yoke":                     {"Unicode-3.0"},
+	"yoke-derive":              {"Unicode-3.0"},
+	"zerofrom":                 {"Unicode-3.0"},
+	"zerofrom-derive":          {"Unicode-3.0"},
+	"zerotrie":                 {"Unicode-3.0"},
+	"zerovec":                  {"Unicode-3.0"},
+	"zerovec-derive":           {"Unicode-3.0"},
 }
 
 // checkSPDX applies the allow-list to an SPDX expression. "A OR B" passes when

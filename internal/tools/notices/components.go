@@ -158,9 +158,11 @@ func copyrightLine(text string) string {
 	sc := bufio.NewScanner(strings.NewReader(text))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if copyrightRe.MatchString(line) && !strings.Contains(strings.ToLower(line), "copyright owner") &&
-			!strings.Contains(strings.ToLower(line), "copyright holder") {
-			return truncate(line, 160)
+		lower := strings.ToLower(line)
+		// "(c) under Patent Claims" is a list item of the MPL-2.0 text, not a copyright.
+		if copyrightRe.MatchString(line) && !strings.Contains(lower, "copyright owner") &&
+			!strings.Contains(lower, "copyright holder") && !strings.HasPrefix(lower, "(c) under patent claims") {
+			return truncate(strings.TrimPrefix(line, "// "), 160)
 		}
 	}
 
