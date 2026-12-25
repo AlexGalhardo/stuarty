@@ -28,6 +28,18 @@ const INSTALLER_APP_ID: &[u8] = b"B4E0A6D2-5F1C-4C37-8A9B-2D7E3F61C0A9";
 const MAX_ASSET_BYTES: u64 = 1 << 30;
 const TEMP_DIR_PREFIX: &str = "stuarty-update-";
 const LAUNCH_GRACE: Duration = Duration::from_millis(1500);
+/// The hosts an update may come from: the API, the release pages and the storage their downloads redirect to.
+const TRUSTED_HOSTS: [&str; 4] = [
+	"api.github.com",
+	"github.com",
+	"objects.githubusercontent.com",
+	"release-assets.githubusercontent.com",
+];
+const MAX_REDIRECTS: usize = 5;
+/// Upper bound of the release JSON and of `checksums.txt`; both are a few dozen kilobytes.
+const MAX_TEXT_BYTES: u64 = 4 << 20;
+/// Marks the line curl writes after a transfer, apart from its own error messages.
+const CURL_REPORT: &str = "stuarty-curl-report ";
 
 static IN_PROGRESS: AtomicBool = AtomicBool::new(false);
 static CANCELLED: AtomicBool = AtomicBool::new(false);
@@ -180,22 +192,38 @@ fn parse_sha256(digest: &str) -> Option<String> {
 	(hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
 }
 
-/// Strictly pins downloads to `https://github.com/AlexGalhardo/stuarty/releases/download/<tag>/<asset>`.
-fn is_release_asset_url(url: &str, tag: &str, asset_name: &str) -> bool {
-	let plain_tag = !tag.starts_with('.')
+/// Whether a tag is a single plain segment of a URL.
+fn is_plain_tag(tag: &str) -> bool {
+	!tag.starts_with('.')
 		&& tag
 			.bytes()
-			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'));
-	plain_tag && url == format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}/{asset_name}")
+			.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'+'))
 }
 
-/// Parses a `checksums.txt` file (`<64-hex>  <filename>`) for `asset_name`.
+/// Strictly pins downloads to `https://github.com/AlexGalhardo/stuarty/releases/download/<tag>/<asset>`.
+fn is_release_asset_url(url: &str, tag: &str, asset_name: &str) -> bool {
+	is_plain_tag(tag) && url == format!("https://github.com/{GITHUB_REPO}/releases/download/{tag}/{asset_name}")
+}
+
+/// The page a person may be sent to: the official page of this release, or the page of the latest one when the answer
+/// names anything else. The address reaches the system browser, so nothing else is ever passed on.
+fn release_page(html_url: &str, tag: &str) -> String {
+	if is_plain_tag(tag) && html_url == format!("https://github.com/{GITHUB_REPO}/releases/tag/{tag}") {
+		html_url.to_owned()
+	} else {
+		GITHUB_LATEST_RELEASE_PAGE.to_owned()
+	}
+}
+
+/// Parses a `checksums.txt` file (`<64-hex>  <filename>`) for `asset_name`. Blank lines, comments and malformed lines
+/// are skipped.
 #[must_use]
 pub fn parse_checksums_txt(text: &str, asset_name: &str) -> Option<String> {
 	for line in text.lines() {
 		let mut parts = line.split_whitespace();
-		let hash = parts.next()?;
-		let name = parts.next()?;
+		let (Some(hash), Some(name), None) = (parts.next(), parts.next(), parts.next()) else {
+			continue;
+		};
 		let clean_name = name.strip_prefix('*').unwrap_or(name);
 		if clean_name == asset_name && hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
 			return Some(hash.to_ascii_lowercase());
@@ -221,6 +249,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 		return Ok(None);
 	}
 
+	let html_url = release_page(&release.html_url, &release.tag_name);
 	let version = remote.display();
 	let dashed = remote.dashed();
 	let candidates: Vec<String> = if cfg!(target_os = "windows") {
@@ -264,11 +293,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 			version,
 			asset_name: String::new(),
 			url: String::new(),
-			html_url: if release.html_url.is_empty() {
-				GITHUB_LATEST_RELEASE_PAGE.to_owned()
-			} else {
-				release.html_url
-			},
+			html_url,
 			size: 0,
 			sha256: None,
 			checksums_url,
@@ -289,11 +314,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 		version,
 		asset_name: asset.name.clone(),
 		url: asset.browser_download_url.clone(),
-		html_url: if release.html_url.is_empty() {
-			GITHUB_LATEST_RELEASE_PAGE.to_owned()
-		} else {
-			release.html_url
-		},
+		html_url,
 		size: asset.size,
 		sha256,
 		checksums_url,
@@ -303,7 +324,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 /// Fetches `/releases/latest` JSON from GitHub's public API (respects `STUARTY_QA_UPDATE` in debug builds).
 ///
 /// # Errors
-/// Returns a readable error if offline, rate-limited, or curl/PowerShell fails.
+/// Returns a readable error if offline, rate-limited, or curl fails.
 pub fn fetch_latest_release_json() -> Result<String, String> {
 	#[cfg(debug_assertions)]
 	if let Ok(version) = std::env::var("STUARTY_QA_UPDATE")
@@ -442,7 +463,7 @@ pub fn install(mut staged: StagedUpdate, args: &[OsString]) -> Result<(), String
 				wait_pid: std::process::id(),
 				setup: &staged.file,
 				sha256: &staged.sha256,
-				setup_args: &setup_arguments(dir, all_users),
+				setup_args: &setup_arguments(dir, all_users)?,
 				app: &dir.join(INSTALLED_EXE_NAME),
 				fallback_app: &staged.exe,
 				args,
@@ -501,106 +522,149 @@ fn hidden_command(program: PathBuf) -> Command {
 	command
 }
 
-fn fetch_https_text(url: &str) -> Result<String, String> {
-	let out = hidden_command(system_tool("curl.exe", "curl"))
-		.args([
-			"-fsSL",
-			"--proto",
-			"=https",
-			"--proto-redir",
-			"=https",
-			"--max-time",
-			"12",
-			"-H",
-			"Accept: application/vnd.github+json",
-			"-H",
-			"User-Agent: Stuarty-Desktop-Updater",
-			url,
-		])
-		.stdin(Stdio::null())
-		.output();
+/// Whether curl may be given this address: HTTPS, to a host of [`TRUSTED_HOSTS`], with no port and no user name.
+fn is_trusted_url(url: &str) -> bool {
+	let Some(rest) = url.strip_prefix("https://") else {
+		return false;
+	};
+	let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
 
-	if let Ok(result) = out
-		&& result.status.success()
-	{
-		let body = String::from_utf8_lossy(&result.stdout).into_owned();
-		if !body.trim().is_empty() {
-			return Ok(body);
+	TRUSTED_HOSTS.contains(&host) && url.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// How one request ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Hop {
+	Done,
+	Redirect(String),
+}
+
+/// Requests `url` and every address it redirects to. Each one is checked before it is requested, which curl cannot do
+/// when it follows redirects itself: it limits the protocol of a redirect, not its host.
+fn follow_trusted(url: &str, mut request: impl FnMut(&str) -> Result<Hop, String>) -> Result<(), String> {
+	let mut url = url.to_owned();
+
+	for _ in 0..=MAX_REDIRECTS {
+		if !is_trusted_url(&url) {
+			return Err("The request was sent to an address that is not a GitHub download.".to_owned());
+		}
+		match request(&url)? {
+			Hop::Done => return Ok(()),
+			Hop::Redirect(next) => url = next,
 		}
 	}
 
-	#[cfg(windows)]
-	{
-		let ps = hidden_command(system_tool("WindowsPowerShell\\v1.0\\powershell.exe", "powershell"))
-			.args([
-				"-NoProfile",
-				"-NonInteractive",
-				"-Command",
-				"$ProgressPreference='SilentlyContinue'; \
-				 (Invoke-WebRequest -UseBasicParsing -TimeoutSec 12 \
-				   -Headers @{'User-Agent'='Stuarty-Desktop-Updater';'Accept'='application/vnd.github+json'} \
-				   -Uri $env:STUARTY_UPD_URL).Content",
-			])
-			.env("STUARTY_UPD_URL", url)
-			.stdin(Stdio::null())
-			.output()
-			.map_err(|err| format!("Failed to reach GitHub Releases: {err}"))?;
-		if ps.status.success() {
-			let body = String::from_utf8_lossy(&ps.stdout).into_owned();
-			if !body.trim().is_empty() {
-				return Ok(body);
-			}
-		}
-		Err("Unable to reach GitHub Releases (offline or rate-limited).".to_owned())
-	}
+	Err("GitHub redirected the request too many times.".to_owned())
+}
 
-	#[cfg(not(windows))]
-	{
-		Err("Unable to reach GitHub Releases via curl.".to_owned())
+/// The arguments of every request. `-q` comes first so that a `.curlrc` changes nothing; the empty proxy overrides the
+/// environment (SDD-007 T-35: no proxy); there is no `--location`, because [`follow_trusted`] follows the redirects.
+fn curl_arguments<'a>(url: &'a str, options: &[&'a str]) -> Vec<&'a str> {
+	let mut args = vec![
+		"-q",
+		"-fsS",
+		"--proto",
+		"=https",
+		"--proxy",
+		"",
+		"--globoff",
+		"-A",
+		"Stuarty-Desktop-Updater",
+		"-w",
+		"%{stderr}\\nstuarty-curl-report %{http_code} %{redirect_url}\\n",
+	];
+	args.extend_from_slice(options);
+	args.push(url);
+	args
+}
+
+/// Reads the line of `-w` out of what curl wrote to its error stream.
+fn parse_curl_report(stderr: &str) -> Result<Hop, String> {
+	let (_, report) = stderr
+		.split_once(CURL_REPORT)
+		.ok_or("curl did not say how the request ended.")?;
+	let report = report.trim();
+	let (status, redirect) = report.split_once(' ').unwrap_or((report, ""));
+
+	match status.parse::<u16>() {
+		Ok(200..=299) => Ok(Hop::Done),
+		Ok(300..=399) if !redirect.is_empty() => Ok(Hop::Redirect(redirect.to_owned())),
+		_ => Err(format!("GitHub answered with the HTTP status {status}.")),
 	}
 }
 
-fn fetch_to_file(plan: &UpdatePlan, dest: &Path, progress: &dyn Fn(u64)) -> Result<(), String> {
+/// Runs one curl request and hands its body to `consume`.
+fn curl(
+	url: &str,
+	options: &[&str],
+	consume: &mut dyn FnMut(&mut dyn Read) -> Result<(), String>,
+) -> Result<Hop, String> {
 	let mut child: Child = hidden_command(system_tool("curl.exe", "curl"))
-		.args([
-			"-fsSL",
-			"--proto",
-			"=https",
-			"--proto-redir",
-			"=https",
-			"--connect-timeout",
-			"20",
-			"--speed-limit",
-			"1024",
-			"--speed-time",
-			"60",
-			"-H",
-			"User-Agent: Stuarty-Desktop-Updater",
-		])
-		.arg(&plan.url)
+		.args(curl_arguments(url, options))
 		.stdin(Stdio::null())
 		.stdout(Stdio::piped())
 		.stderr(Stdio::piped())
 		.spawn()
 		.map_err(|err| format!("Cannot start curl: {err}"))?;
 
-	let streamed = match child.stdout.take() {
-		Some(mut stdout) => stream_to_file(&mut stdout, dest, plan.size, progress),
+	let consumed = match child.stdout.take() {
+		Some(mut stdout) => consume(&mut stdout),
 		None => Err("curl has no output stream.".to_owned()),
 	};
-	if let Err(err) = streamed {
+	if let Err(err) = consumed {
 		let _ = child.kill();
 		let _ = child.wait();
 		return Err(err);
 	}
 	let output = child
 		.wait_with_output()
-		.map_err(|err| format!("Download failed: {err}"))?;
+		.map_err(|err| format!("The request failed: {err}"))?;
+	let stderr = String::from_utf8_lossy(&output.stderr);
 	if !output.status.success() {
-		let reason = String::from_utf8_lossy(&output.stderr);
-		return Err(format!("Download failed: {}", reason.trim()));
+		let reason = stderr.split(CURL_REPORT).next().unwrap_or_default();
+		return Err(format!("The request failed: {}", reason.trim()));
 	}
-	Ok(())
+
+	parse_curl_report(&stderr)
+}
+
+fn fetch_https_text(url: &str) -> Result<String, String> {
+	let mut body = Vec::new();
+
+	follow_trusted(url, |url| {
+		body.clear();
+		curl(
+			url,
+			&["--max-time", "12", "-H", "Accept: application/vnd.github+json"],
+			&mut |stdout| {
+				stdout
+					.take(MAX_TEXT_BYTES + 1)
+					.read_to_end(&mut body)
+					.map_err(|err| format!("Download interrupted: {err}"))?;
+				if body.len() as u64 > MAX_TEXT_BYTES {
+					return Err("The answer is larger than expected.".to_owned());
+				}
+				Ok(())
+			},
+		)
+	})
+	.map_err(|reason| format!("Unable to read GitHub Releases: {reason}"))?;
+
+	let text = String::from_utf8_lossy(&body);
+	if text.trim().is_empty() {
+		return Err("GitHub Releases sent an empty answer.".to_owned());
+	}
+	Ok(text.into_owned())
+}
+
+fn fetch_to_file(plan: &UpdatePlan, dest: &Path, progress: &dyn Fn(u64)) -> Result<(), String> {
+	follow_trusted(&plan.url, |url| {
+		curl(
+			url,
+			&["--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60"],
+			&mut |stdout| stream_to_file(stdout, dest, plan.size, progress),
+		)
+	})
 }
 
 fn create_download_file(path: &Path) -> std::io::Result<std::fs::File> {
@@ -844,14 +908,7 @@ fn spawn_installer_helper(run: &InstallerRun<'_>) -> Result<Child, String> {
 		.env("STUARTY_UPDATE_SETUP_ARGS", run.setup_args)
 		.env("STUARTY_UPDATE_APP", run.app)
 		.env("STUARTY_UPDATE_FALLBACK", run.fallback_app)
-		.env(
-			"STUARTY_UPDATE_APP_ARGS",
-			run.args
-				.iter()
-				.map(|a| a.to_string_lossy().into_owned())
-				.collect::<Vec<_>>()
-				.join(" "),
-		)
+		.env("STUARTY_UPDATE_APP_ARGS", relaunch_arguments(run.args))
 		.stdin(Stdio::null())
 		.stdout(Stdio::null())
 		.stderr(Stdio::null())
@@ -859,12 +916,48 @@ fn spawn_installer_helper(run: &InstallerRun<'_>) -> Result<Child, String> {
 		.map_err(|err| format!("Cannot schedule installer: {err}"))
 }
 
-fn setup_arguments(dir: &Path, all_users: bool) -> String {
+/// The command line of the Inno Setup program. A folder that could end its quoted value is refused, because the rest of
+/// it would be read as more options.
+fn setup_arguments(dir: &Path, all_users: bool) -> Result<String, String> {
+	let folder = dir
+		.to_str()
+		.filter(|folder| !folder.contains(|c: char| c == '"' || c.is_control()))
+		.ok_or_else(|| format!("Cannot update the app in the folder {}.", dir.display()))?;
 	let scope = if all_users { "/ALLUSERS" } else { "/CURRENTUSER" };
-	format!(
-		"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- {scope} /DIR=\"{}\"",
-		dir.display()
-	)
+
+	Ok(format!(
+		"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- {scope} /DIR=\"{folder}\""
+	))
+}
+
+/// The command line that starts the new version with the arguments of this one. `Start-Process` puts what it is given on
+/// the command line as it is, also the items of an array, so the quoting is done here.
+fn relaunch_arguments(args: &[OsString]) -> String {
+	args.iter()
+		.map(|arg| quote_argument(&arg.to_string_lossy()))
+		.collect::<Vec<_>>()
+		.join(" ")
+}
+
+/// Quotes one argument so that a Windows program reads it back unchanged (the rules of `CommandLineToArgvW`): a quote
+/// is escaped, and backslashes are doubled only where they come before a quote.
+fn quote_argument(arg: &str) -> String {
+	if !arg.is_empty() && !arg.contains(|c: char| c == '"' || c.is_whitespace()) {
+		return arg.to_owned();
+	}
+
+	let mut quoted = String::from('"');
+	let mut backslashes = 0;
+	for c in arg.chars() {
+		if c == '"' {
+			quoted.extend(std::iter::repeat_n('\\', backslashes + 1));
+		}
+		backslashes = if c == '\\' { backslashes + 1 } else { 0 };
+		quoted.push(c);
+	}
+	quoted.extend(std::iter::repeat_n('\\', backslashes));
+	quoted.push('"');
+	quoted
 }
 
 fn is_leftover(file_name: &str, exe_name: &str) -> bool {
@@ -977,5 +1070,220 @@ mod tests {
 		assert_eq!(progress_label(total / 2, total, false), "50% · 32.5 / 65.0 MB");
 		assert_eq!(progress_label(total, total, true), "100%");
 		assert_eq!(progress_label(0, 0, false), "0%");
+	}
+
+	/// SDD-007 T-35: a header, a comment or a broken line of `checksums.txt` does not hide the digest below it.
+	#[test]
+	fn checksums_txt_skips_what_is_not_an_entry() {
+		let other = "0".repeat(64);
+		let txt = format!(
+			"\n# SHA-256 of the release\n\t\nbroken\n{other}  other.exe\nshort  app.exe\n{SHA256_ABC}  app.exe extra\n{}  *app.exe\n",
+			SHA256_ABC.to_ascii_uppercase()
+		);
+
+		assert_eq!(parse_checksums_txt(&txt, "app.exe").as_deref(), Some(SHA256_ABC));
+		assert_eq!(parse_checksums_txt(&txt, "missing.exe"), None);
+		assert_eq!(parse_checksums_txt("", "app.exe"), None);
+		assert_eq!(parse_checksums_txt(&format!("#{SHA256_ABC}  app.exe"), "app.exe"), None);
+	}
+
+	/// The page of a release opens in the system browser, so an address of the answer is used only when it is the page
+	/// of this very release.
+	#[test]
+	fn the_release_page_is_the_official_one_or_the_latest() {
+		let page = |html_url: &str| {
+			let body = serde_json::json!({"tag_name": "v0.68.0", "html_url": html_url}).to_string();
+			match plan_update(&body, "0.67.0") {
+				Ok(Some(plan)) => plan.html_url,
+				other => panic!("expected a plan for {html_url:?}, got {other:?}"),
+			}
+		};
+		let official = "https://github.com/AlexGalhardo/stuarty/releases/tag/v0.68.0";
+
+		assert_eq!(page(official), official);
+		for hostile in [
+			"",
+			"file:///C:/Windows/System32/calc.exe",
+			"javascript:alert(1)",
+			"http://github.com/AlexGalhardo/stuarty/releases/tag/v0.68.0",
+			"https://evil.example/AlexGalhardo/stuarty/releases/tag/v0.68.0",
+			"https://github.com.evil.example/AlexGalhardo/stuarty/releases/tag/v0.68.0",
+			"https://github.com/evil/stuarty/releases/tag/v0.68.0",
+			"https://github.com/AlexGalhardo/stuarty/releases/tag/v0.68.1",
+			"https://github.com/AlexGalhardo/stuarty/releases/tag/v0.68.0?next=//evil.example",
+		] {
+			assert_eq!(page(hostile), GITHUB_LATEST_RELEASE_PAGE, "{hostile}");
+		}
+	}
+
+	#[test]
+	fn only_https_addresses_of_github_are_requested() {
+		for url in [
+			GITHUB_LATEST_RELEASE_API,
+			"https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/checksums.txt",
+			"https://objects.githubusercontent.com/a?sig=b%2Fc&x=1",
+			"https://release-assets.githubusercontent.com/a?sig=b",
+		] {
+			assert!(is_trusted_url(url), "{url}");
+		}
+		for url in [
+			"",
+			"http://github.com/a",
+			"file:///etc/passwd",
+			"https://evil.example/a",
+			"https://github.com.evil.example/a",
+			"https://evil.example/github.com",
+			"https://github.com@evil.example/a",
+			"https://github.com\\@evil.example/a",
+			"https://github.com:444/a",
+			"https://raw.githubusercontent.com/evil/repo/main/a",
+			"https://github.com/a b",
+			"https://github.com/a\nb",
+		] {
+			assert!(!is_trusted_url(url), "{url:?}");
+		}
+	}
+
+	/// SDD-007 T-35: a redirect to another host is refused before anything is sent there.
+	#[test]
+	fn a_redirect_leaves_no_trusted_host() {
+		let storage = "https://release-assets.githubusercontent.com/file?sig=1";
+		let mut requested = Vec::new();
+		let followed = follow_trusted("https://github.com/file", |url| {
+			requested.push(url.to_owned());
+			Ok(if url == storage {
+				Hop::Done
+			} else {
+				Hop::Redirect(storage.to_owned())
+			})
+		});
+		assert_eq!(followed, Ok(()));
+		assert_eq!(requested, ["https://github.com/file", storage]);
+
+		for hostile in ["https://evil.example/file", "http://github.com/file", "/relative"] {
+			let mut requests = 0;
+			let refused = follow_trusted("https://github.com/file", |_| {
+				requests += 1;
+				Ok(Hop::Redirect(hostile.to_owned()))
+			});
+			assert!(refused.is_err(), "{hostile}");
+			assert_eq!(requests, 1, "{hostile}");
+		}
+	}
+
+	#[test]
+	fn a_redirect_loop_ends() {
+		let mut requests = 0;
+		let looped = follow_trusted("https://github.com/file", |url| {
+			requests += 1;
+			Ok(Hop::Redirect(url.to_owned()))
+		});
+
+		assert!(looped.is_err());
+		assert_eq!(requests, MAX_REDIRECTS + 1);
+	}
+
+	/// The options that keep a request on HTTPS, away from a proxy and from the redirects curl would follow by itself.
+	#[test]
+	fn curl_ignores_the_configuration_of_the_machine() {
+		let args = curl_arguments("https://github.com/file", &["--max-time", "12"]);
+		let value_of = |name: &str| args.iter().skip_while(|arg| **arg != name).nth(1).copied();
+
+		assert_eq!(
+			args.first(),
+			Some(&"-q"),
+			"curl reads .curlrc unless -q is the first argument"
+		);
+		assert_eq!(value_of("--proto"), Some("=https"));
+		assert_eq!(value_of("--proxy"), Some(""));
+		assert_eq!(value_of("--max-time"), Some("12"));
+		assert_eq!(args.last(), Some(&"https://github.com/file"));
+		assert!(value_of("-w").is_some_and(|format| format.contains(CURL_REPORT)));
+		assert!(
+			!args.iter().any(
+				|arg| *arg == "--location" || (arg.starts_with('-') && !arg.starts_with("--") && arg.contains('L'))
+			),
+			"{args:?}"
+		);
+	}
+
+	#[test]
+	fn reads_how_a_request_ended() {
+		assert_eq!(parse_curl_report("\nstuarty-curl-report 200 \n"), Ok(Hop::Done));
+		assert_eq!(
+			parse_curl_report("\nstuarty-curl-report 302 https://github.com/a?b=1\n"),
+			Ok(Hop::Redirect("https://github.com/a?b=1".to_owned()))
+		);
+		for report in [
+			"",
+			"\nstuarty-curl-report 304 \n",
+			"\nstuarty-curl-report 000 \n",
+			"\nstuarty-curl-report",
+		] {
+			assert!(parse_curl_report(report).is_err(), "{report:?}");
+		}
+	}
+
+	#[test]
+	fn setup_arguments_refuse_a_folder_that_adds_options() {
+		assert_eq!(
+			setup_arguments(Path::new(r"C:\Program Files\Stuarty"), true).as_deref(),
+			Ok(r#"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /DIR="C:\Program Files\Stuarty""#)
+		);
+		for folder in ["C:\\a\" /LOG=\"C:\\b", "C:\\a\nb", "C:\\a\rb", "C:\\a\0b"] {
+			assert!(setup_arguments(Path::new(folder), false).is_err(), "{folder:?}");
+		}
+	}
+
+	#[test]
+	fn relaunch_arguments_survive_the_command_line() {
+		let args = [
+			"--route",
+			"project:a b",
+			"",
+			r"C:\dir with space\",
+			r#"say "hi""#,
+			r"plain\path",
+		]
+		.map(OsString::from);
+
+		assert_eq!(
+			relaunch_arguments(&args),
+			r#"--route "project:a b" "" "C:\dir with space\\" "say \"hi\"" plain\path"#
+		);
+		assert_eq!(relaunch_arguments(&[]), "");
+	}
+
+	/// The whole request path against the public releases: the API, then a download that redirects to the storage host.
+	#[test]
+	#[ignore = "reaches GitHub"]
+	fn reads_a_published_release_through_its_redirect() -> Result<(), String> {
+		let release = fetch_https_text(GITHUB_LATEST_RELEASE_API)?;
+		assert!(plan_update(&release, "0.0.1")?.is_some());
+
+		let base = format!("https://github.com/{GITHUB_REPO}/releases/download/v0.66.0");
+		let checksums = fetch_https_text(&format!("{base}/checksums.txt"))?;
+		assert!(parse_checksums_txt(&checksums, "stuarty_0.66.0_linux_amd64.deb").is_some());
+
+		let missing = fetch_https_text(&format!("{base}/no-such-file"));
+		assert!(missing.is_err_and(|reason| reason.contains("404")));
+
+		let plan = UpdatePlan {
+			tag: "v0.66.0".to_owned(),
+			version: "0.66.0".to_owned(),
+			asset_name: "checksums.txt".to_owned(),
+			url: format!("{base}/checksums.txt"),
+			html_url: String::new(),
+			size: checksums.len() as u64,
+			sha256: None,
+			checksums_url: None,
+		};
+		let dir = create_staging_dir(&std::env::temp_dir())?;
+		let file = dir.join("checksums.txt");
+		let downloaded = fetch_to_file(&plan, &file, &|_| {})
+			.and_then(|()| verify_file(&file, plan.size, &hex(&Sha256::digest(checksums.as_bytes()))));
+		discard_download(&file, InstallKind::Installer { all_users: false });
+
+		downloaded
 	}
 }
