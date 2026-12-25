@@ -398,6 +398,11 @@ func (s *svc) runBatchChild(
 	for {
 		select {
 		case rerr := <-done:
+			// The child never ran, or its run was cut short: one that is still queued follows its parent.
+			if rerr != nil && ctx.Err() != nil {
+				return s.parentStopped(ctx, parent.ID, id)
+			}
+
 			if rerr != nil {
 				return rerr
 			}

@@ -30,6 +30,8 @@ type memJobs struct {
 	// full, when set, hears of every creation refused because the ceiling is reached, so a test waits for the
 	// refusal instead of for a duration.
 	full chan struct{}
+	// read, when set, hears the id of every row that is read, so a test knows how far a run went.
+	read chan string
 }
 
 func (m *memJobs) refused() {
@@ -88,6 +90,13 @@ func (m *memJobs) Get(_ context.Context, id string) (JobRow, error) {
 	r, ok := m.rows[id]
 	if !ok {
 		return JobRow{}, ErrNotFound
+	}
+
+	if m.read != nil {
+		select {
+		case m.read <- id:
+		default:
+		}
 	}
 
 	return *r, nil
@@ -638,6 +647,107 @@ func TestExportBatchCancelCancelsTheRest(t *testing.T) {
 
 	if _, ok := env.jobs.states()[batchChildID(job.JobID, 1)]; ok {
 		t.Error("a child was made after the cancellation")
+	}
+}
+
+// batchWaitingForAnEncoder starts a batch of two while the encoders of the server are all taken, and returns when its
+// first child exists and is waiting for one. stop ends the context of the worker, as a shutdown does.
+func batchWaitingForAnEncoder(t *testing.T) (env *batchEnv, parent string, stop func(), done chan error) {
+	t.Helper()
+
+	env = newBatchEnv(t, 10, Limits{MaxExports: 2}, nil)
+	env.jobs.read = make(chan string, 256)
+
+	for range cap(env.s.sems[JobExport]) {
+		env.s.sems[JobExport] <- struct{}{}
+	}
+
+	job, err := env.s.ExportBatch(renderCtx(), ExportBatchRequest{
+		ProjectID: batchProject, Items: batchItems("tiktok", "youtube-shorts"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	done = make(chan error, 1)
+
+	go func() { done <- env.s.RunJob(ctx, job.JobID) }()
+
+	// The row of the child is first read by its own run, after the parent made it and went on to wait for it.
+	limit := time.After(30 * time.Second)
+
+	for {
+		select {
+		case id := <-env.jobs.read:
+			if id == batchChildID(job.JobID, 0) {
+				return env, job.JobID, cancel, done
+			}
+		case err := <-done:
+			t.Fatalf("the batch ended while the encoders were taken: %v", err)
+		case <-limit:
+			t.Fatal("the batch never ran its first child")
+		}
+	}
+}
+
+func batchEnd(t *testing.T, done <-chan error) error {
+	t.Helper()
+
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(30 * time.Second):
+		t.Fatal("the batch did not end")
+
+		return nil
+	}
+}
+
+// TestExportBatchCancelReachesAChildThatWaitsForAnEncoder: a cancellation looks for the children first and marks the
+// parent after, so a child made between the two is cancelled by the parent. Left queued it would hold a slot of the
+// exports, and the next start would encode it.
+func TestExportBatchCancelReachesAChildThatWaitsForAnEncoder(t *testing.T) {
+	t.Parallel()
+
+	env, parent, _, done := batchWaitingForAnEncoder(t)
+
+	// Only the mark on the parent, as when the look for the children came before this child existed.
+	if _, err := env.jobs.RequestCancel(context.Background(), parent, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := batchEnd(t, done); err != nil {
+		t.Errorf("RunJob of a cancelled batch = %v", err)
+	}
+
+	got := env.jobs.states()
+	if len(got) != 2 || got[parent] != JobCancelled || got[batchChildID(parent, 0)] != JobCancelled {
+		t.Errorf("jobs after the cancellation: %v, want the parent and its child cancelled", got)
+	}
+
+	if n := env.calls.Load(); n != 0 {
+		t.Errorf("the exporter ran %d times", n)
+	}
+}
+
+// TestExportBatchShutdownKeepsAChildThatWaitsForAnEncoder: a server that stops cancels nothing: the batch and its
+// child are queued for the next start.
+func TestExportBatchShutdownKeepsAChildThatWaitsForAnEncoder(t *testing.T) {
+	t.Parallel()
+
+	env, parent, stop, done := batchWaitingForAnEncoder(t)
+	stop()
+
+	if err := batchEnd(t, done); !errors.Is(err, context.Canceled) {
+		t.Errorf("RunJob of an interrupted batch = %v", err)
+	}
+
+	got := env.jobs.states()
+	if len(got) != 2 || got[parent] != JobQueued || got[batchChildID(parent, 0)] != JobQueued {
+		t.Errorf("jobs after the shutdown: %v, want the parent and its child queued", got)
 	}
 }
 
