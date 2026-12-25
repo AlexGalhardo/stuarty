@@ -273,6 +273,16 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 		return err
 	}
 
+	if restored, err := workspace.ApplyPendingRestore(ctx, o.Dir); err != nil {
+		return err
+	} else if restored != nil {
+		o.log.Info(
+			"workspace restored from staged backup",
+			"files", len(restored.Manifest.Files),
+			"replaced_to", restored.ReplacedTo,
+		)
+	}
+
 	st, err := store.Open(ctx, o.Dir, store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
 	if err != nil {
 		return err
@@ -463,6 +473,7 @@ func (o *Owner) build(ctx context.Context, cfg Config) error {
 		Sessions: auth.NewSessions(cfg.Now), Launch: auth.NewLaunch(cfg.Now), Now: cfg.Now,
 		Events: o.Events, Version: o.version, Network: o.network, Auth: o.netAuth, RateLimits: rates,
 		Chat: o.chatStreams(), AgentTokens: o.agentLookup(), Account: o.Account, AccountApply: o.accountApply(),
+		BackupSnapshot: store.SnapshotDatabase,
 	}
 	o.deps.LocalKeys = o.localKeys // the keys of local mode (SDD-007 section 3.11); nil in network mode
 

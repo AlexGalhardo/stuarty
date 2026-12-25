@@ -67,6 +67,7 @@ func clone(r Record) Record {
 	r.KeyByRecovery = slices.Clone(r.KeyByRecovery)
 	r.VaultKey = slices.Clone(r.VaultKey)
 	r.KDF.Salt = slices.Clone(r.KDF.Salt)
+	r.TOTPSecret = slices.Clone(r.TOTPSecret)
 
 	return r
 }

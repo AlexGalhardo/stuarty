@@ -1373,7 +1373,27 @@ var Endpoints = []Endpoint{
 	},
 	{
 		ID: "account.settings.get", Method: http.MethodGet, Path: "/auth/account/settings", Root: true, Status: 200,
-		Summary: "Read the idle lock, the e-mail and the backup codes left (a person only; local mode)",
+		Summary: "Read the idle lock, the e-mail, two-factor state and the backup codes left (a person only; local mode)",
+	},
+	{
+		ID: "account.totp.setup", Method: http.MethodPost, Path: "/auth/account/totp/setup", Root: true, Status: 200,
+		Summary: "Generate a pending TOTP secret and otpauth URI (a person only; local mode)",
+	},
+	{
+		ID: "account.totp.enable", Method: http.MethodPost, Path: "/auth/account/totp/enable", Root: true, Status: 200,
+		Summary: "Verify a 6-digit TOTP code and enable two-factor authentication (a person only; local mode)",
+	},
+	{
+		ID: "account.totp.disable", Method: http.MethodPost, Path: "/auth/account/totp/disable", Root: true, Status: 200,
+		Summary: "Disable two-factor authentication with the current password (a person only; local mode)",
+	},
+	{
+		ID: "account.backup.export", Method: http.MethodPost, Path: "/auth/account/backup/export", Root: true, Status: 200,
+		Summary: "Export a full verified workspace backup (.zip) including database, settings and media (a person only; local mode)",
+	},
+	{
+		ID: "account.backup.restore", Method: http.MethodPost, Path: "/auth/account/backup/restore", Root: true, Status: 200,
+		Summary: "Verify and stage a workspace backup (.zip) to be applied on next restart (a person only; local mode)",
 	},
 	// The image documents of SDD-021.
 	{

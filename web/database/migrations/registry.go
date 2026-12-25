@@ -68,5 +68,6 @@ func All() []schema.Migration {
 		m20261128110100CreateAudioCheckpoints(),
 		m20261128120000ArtifactsVideoanalysisKind(),
 		m20261128200000ChatProviderSessions(),
+		m20261224100000AccountsTOTP(),
 	}
 }

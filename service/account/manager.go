@@ -40,6 +40,20 @@ type RateLimitedError struct{ RetryAfter time.Duration }
 
 func (e *RateLimitedError) Error() string { return "account: too many failed attempts" }
 
+// TOTP errors.
+var (
+	// ErrTOTPRequired indicates password authentication succeeded and a 6-digit TOTP code is needed.
+	ErrTOTPRequired = errors.New("account: a 6-digit authenticator code is required")
+	// ErrInvalidTOTP indicates a TOTP verification code did not match.
+	ErrInvalidTOTP = errors.New("account: the 6-digit authenticator code is not right")
+	// ErrTOTPAlreadyEnabled indicates TOTP is already active on this account.
+	ErrTOTPAlreadyEnabled = errors.New("account: two-factor authentication is already enabled")
+	// ErrTOTPNotSetup indicates EnableTOTP was called without an active SetupTOTP challenge.
+	ErrTOTPNotSetup = errors.New("account: start two-factor setup first")
+)
+
+const aadTOTP = "stuarty/totp/v1"
+
 // Apply creates the account in a workspace that may hold data (SDD-005 section 5.17.3). It receives the
 // record to insert, a sealer over the new data key and the new vault master key; it makes the copy, seals the
 // existing fields, re-seals the vault, verifies, inserts the record and removes the copy, or restores the copy
@@ -67,17 +81,19 @@ type Manager struct {
 	state State
 	// creating closes the studio while the account is being made: the state is still none, but a write now
 	// would land in clear text in a column that is being sealed.
-	creating   bool
-	username   string
-	email      string
-	idleLock   int
-	keys       Keys
-	sealer     *KeySealer
-	lastActive time.Time
-	failures   []time.Time
-	onLock     []func()
-	beforeLock []func()
-	onUnlock   []func()
+	creating    bool
+	username    string
+	email       string
+	idleLock    int
+	totpEnabled bool
+	pendingTOTP string
+	keys        Keys
+	sealer      *KeySealer
+	lastActive  time.Time
+	failures    []time.Time
+	onLock      []func()
+	beforeLock  []func()
+	onUnlock    []func()
 	// opening closes the gate of the Service while the OnUnlock functions run: the keys are in place and the store is
 	// being sealed or its index built, and a request now would race that work.
 	opening bool
@@ -106,7 +122,7 @@ func (m *Manager) Load(ctx context.Context) error {
 	switch {
 	case errors.Is(err, ErrNoAccount):
 		m.lockLocked()
-		m.state, m.username, m.email, m.idleLock = StateNone, "", "", 0
+		m.state, m.username, m.email, m.idleLock, m.totpEnabled = StateNone, "", "", 0, false
 
 		return nil
 	case err != nil:
@@ -114,12 +130,12 @@ func (m *Manager) Load(ctx context.Context) error {
 	}
 
 	if m.state == StateUnlocked {
-		m.username, m.email, m.idleLock = rec.Username, rec.Email, rec.IdleLockMinutes
+		m.username, m.email, m.idleLock, m.totpEnabled = rec.Username, rec.Email, rec.IdleLockMinutes, rec.TOTPEnabled
 
 		return nil
 	}
 
-	m.state, m.username, m.email, m.idleLock = StateLocked, rec.Username, rec.Email, rec.IdleLockMinutes
+	m.state, m.username, m.email, m.idleLock, m.totpEnabled = StateLocked, rec.Username, rec.Email, rec.IdleLockMinutes, rec.TOTPEnabled
 
 	return nil
 }
@@ -154,6 +170,14 @@ func (m *Manager) IdleLockMinutes() int {
 	defer m.mu.Unlock()
 
 	return m.idleLock
+}
+
+// TOTPEnabled reports whether two-factor TOTP authentication is enabled.
+func (m *Manager) TOTPEnabled() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.totpEnabled
 }
 
 // Check is the gate of the Service: ErrLocked when an account exists and nobody is signed in.
@@ -348,6 +372,11 @@ func (m *Manager) endCreate() {
 // Login opens the account with a username or an e-mail address and the password. An unknown name and a wrong
 // password cost the same and are the same error (ErrWrongPassword).
 func (m *Manager) Login(ctx context.Context, identity, password string) error {
+	return m.LoginWithTOTP(ctx, identity, password, "")
+}
+
+// LoginWithTOTP opens the account with credentials and, when TOTP is enabled, a 6-digit authenticator code.
+func (m *Manager) LoginWithTOTP(ctx context.Context, identity, password, totpCode string) error {
 	// The limit is read after waiting for the derivation: read before, every request of a burst would pass it.
 	m.derive.Lock()
 	defer m.derive.Unlock()
@@ -380,6 +409,31 @@ func (m *Manager) Login(ctx context.Context, identity, password string) error {
 		return err
 	}
 
+	if rec.TOTPEnabled {
+		if strings.TrimSpace(totpCode) == "" {
+			keys.Wipe()
+
+			return ErrTOTPRequired
+		}
+
+		secret, uerr := unwrap(keys.Data, []byte(aadTOTP), rec.TOTPSecret)
+		if uerr != nil {
+			keys.Wipe()
+
+			return ErrCorrupt
+		}
+
+		ok := rules.VerifyTOTP(string(secret), totpCode, m.now())
+		clear(secret)
+
+		if !ok {
+			keys.Wipe()
+			m.fail()
+
+			return ErrInvalidTOTP
+		}
+	}
+
 	// An account made before the normalization (VV-380) opened with the bytes as typed: the verifier is rewritten
 	// from the composed form, so the next sign-in is the ordinary one. A failure here changes nothing for this
 	// sign-in and is tried again at the next.
@@ -394,6 +448,109 @@ func (m *Manager) Login(ctx context.Context, identity, password string) error {
 	}
 
 	return m.unlock(rec, keys)
+}
+
+// SetupTOTP starts two-factor enrollment for the unlocked account and returns a Base32 secret and otpauth URI.
+func (m *Manager) SetupTOTP() (secret, uri string, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.state != StateUnlocked {
+		if m.state == StateNone {
+			return "", "", ErrNoAccount
+		}
+
+		return "", "", ErrLocked
+	}
+
+	if m.totpEnabled {
+		return "", "", ErrTOTPAlreadyEnabled
+	}
+
+	secret, err = rules.GenerateTOTPSecret()
+	if err != nil {
+		return "", "", err
+	}
+
+	m.pendingTOTP = secret
+
+	return secret, rules.OTPAuthURI(rules.TOTPIssuer, m.username, secret), nil
+}
+
+// EnableTOTP verifies code against the pending secret, seals the secret with the account data key and enables TOTP.
+func (m *Manager) EnableTOTP(ctx context.Context, code string) error {
+	if err := m.Check(); err != nil {
+		return err
+	}
+
+	m.derive.Lock()
+	defer m.derive.Unlock()
+
+	m.mu.Lock()
+	pending := m.pendingTOTP
+	enabled := m.totpEnabled
+	dataKey := slices.Clone(m.keys.Data)
+	m.mu.Unlock()
+	defer clear(dataKey)
+
+	if enabled {
+		return ErrTOTPAlreadyEnabled
+	}
+
+	if pending == "" {
+		return ErrTOTPNotSetup
+	}
+
+	if !rules.VerifyTOTP(pending, code, m.now()) {
+		m.fail()
+
+		return ErrInvalidTOTP
+	}
+
+	sealed, err := wrap(dataKey, []byte(aadTOTP), []byte(pending))
+	if err != nil {
+		return err
+	}
+
+	rec, err := m.store.Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	rec.TOTPSecret = sealed
+	rec.TOTPEnabled = true
+	rec.UpdatedMs = m.now().UnixMilli()
+
+	if err := m.store.Update(ctx, rec); err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	m.totpEnabled = true
+	m.pendingTOTP = ""
+	m.mu.Unlock()
+
+	return nil
+}
+
+// DisableTOTP verifies the current password and removes the sealed TOTP secret.
+func (m *Manager) DisableTOTP(ctx context.Context, password string) error {
+	err := m.changeWithPassword(ctx, password, func(rec *Record, _ []byte) error {
+		rec.TOTPSecret = nil
+		rec.TOTPEnabled = false
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	m.totpEnabled = false
+	m.pendingTOTP = ""
+	m.mu.Unlock()
+
+	return nil
 }
 
 func sameIdentity(rec Record, identity string) bool {
@@ -442,6 +599,8 @@ func (m *Manager) Recover(ctx context.Context, code, newPassword, confirmation s
 		return err
 	}
 
+	next.TOTPSecret = nil
+	next.TOTPEnabled = false
 	next.UpdatedMs = m.now().UnixMilli()
 
 	if err := m.store.Update(ctx, next); err != nil {
@@ -644,7 +803,8 @@ func (m *Manager) unlock(rec Record, keys Keys) error {
 
 	m.lockLocked()
 	m.keys, m.sealer = keys, sealer
-	m.state, m.username, m.email, m.idleLock = StateUnlocked, rec.Username, rec.Email, rec.IdleLockMinutes
+	m.state, m.username, m.email, m.idleLock, m.totpEnabled = StateUnlocked, rec.Username, rec.Email, rec.IdleLockMinutes, rec.TOTPEnabled
+	m.pendingTOTP = ""
 	m.lastActive = m.now()
 	m.failures = nil
 
@@ -708,6 +868,7 @@ func (m *Manager) Lock() {
 // lockLocked zeroes the keys. The caller holds m.mu.
 func (m *Manager) lockLocked() {
 	m.keys.Wipe()
+	m.pendingTOTP = ""
 
 	if m.sealer != nil {
 		m.sealer.Close()

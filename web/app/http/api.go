@@ -56,6 +56,8 @@ type Deps struct {
 	// AccountApply creates the account in a workspace that holds data (SDD-005 section 5.17.3); nil only stores
 	// the record.
 	AccountApply account.Apply
+	// BackupSnapshot writes a consistent copy of the SQLite database for workspace backup exports.
+	BackupSnapshot func(ctx context.Context, dbPath, dest string) error
 	// LoginLimits replaces the limits of the login route; nil is the defaults.
 	LoginLimits *LoginLimits
 	// RateLimits are the per-credential limits of SDD-007 section 4.4.

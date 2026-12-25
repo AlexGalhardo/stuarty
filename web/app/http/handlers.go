@@ -237,6 +237,11 @@ func (h *apiHandler) registerAll() {
 	register(h, "account.username", h.accountUsername)
 	register(h, "account.settings", h.accountSettings)
 	register(h, "account.settings.get", h.accountSettingsGet)
+	register(h, "account.totp.setup", h.accountTOTPSetup)
+	register(h, "account.totp.enable", h.accountTOTPEnable)
+	register(h, "account.totp.disable", h.accountTOTPDisable)
+	register(h, "account.backup.export", h.accountBackupExport)
+	register(h, "account.backup.restore", h.accountBackupRestore)
 	register(h, "keys.create", h.keysCreate)
 	register(h, "keys.list", func(c *web.Ctx, _ noIn) (service.KeyListResult, error) {
 		res, err := h.Service.KeyList(c.Context(), service.KeyListRequest{})
