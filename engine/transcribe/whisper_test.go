@@ -288,3 +288,22 @@ func TestSecurity_T15_WhisperRefusesRelativePaths(t *testing.T) {
 		}
 	}
 }
+
+// The transcribe jobs run at the same time when STUARTY_MAX_TRANSCRIBES allows it: one provider serves them all, and
+// the race detector must find nothing.
+func TestHelperIsResolvedByConcurrentJobs(t *testing.T) {
+	w := &Whisper{Helper: fakeWhisper(t)}
+
+	var wg sync.WaitGroup
+
+	for range 4 {
+		wg.Go(func() {
+			tool, err := w.helper(context.Background())
+			if err != nil || tool.Path() != w.Helper {
+				t.Errorf("helper = %v, %v", tool, err)
+			}
+		})
+	}
+
+	wg.Wait()
+}
