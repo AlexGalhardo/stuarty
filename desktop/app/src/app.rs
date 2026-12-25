@@ -273,9 +273,15 @@ impl Studio {
 		.detach();
 	}
 
+	fn release_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if let Some(screen) = self.screen.take() {
+			screens::release(&screen, window, cx);
+		}
+	}
+
 	pub fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		self.gate = Gate::Connecting;
-		self.screen = None;
+		self.release_screen(window, cx);
 		self.chat = None;
 		cx.notify();
 
@@ -328,7 +334,7 @@ impl Studio {
 	/// The studio was locked (by the idle lock or from elsewhere): back to the password.
 	pub fn lock(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		self.start = self.route.clone();
-		self.screen = None;
+		self.release_screen(window, cx);
 		self.chat = None;
 		self.chat_open = false;
 		window.close_all_dialogs(cx);
@@ -344,6 +350,7 @@ impl Studio {
 		state::set_document(cx, None);
 		state::set_next_step(cx, None);
 
+		self.release_screen(window, cx);
 		self.screen = Some(screens::build(&route, window, cx));
 		self.route = route;
 		window.focus(&self.focus, cx);
@@ -522,5 +529,36 @@ mod tests {
 		cx.run_until_parked();
 
 		cx.update(|_, cx| assert!(matches!(state::read(cx).update.phase, UpdatePhase::Idle)));
+	}
+
+	#[gpui_kit::test]
+	fn releasing_screens_on_switch_never_panics(cx: &mut TestAppContext) {
+		cx.update(|cx| {
+			gpui_kit::init(cx);
+			theme::init(ThemeMode::Dark, cx);
+			cx.set_global(AppState::default());
+		});
+
+		let routes = [
+			Route::Projects,
+			Route::Assets,
+			Route::BrandKit,
+			Route::Video(Some("p1".to_owned())),
+			Route::Image(Some("i1".to_owned())),
+			Route::Home,
+		];
+
+		cx.add_window_view(|window, cx| {
+			for route in &routes {
+				let view = screens::build(route, window, cx);
+				screens::release(&view, window, cx);
+			}
+			let studio = cx.new(|cx| {
+				let offline: Connector = || Err(ApiError::Offline("no server in this test".to_owned()));
+				Studio::with_connector(Options::default(), offline, window, cx)
+			});
+			Root::new(studio, window, cx)
+		});
+		cx.run_until_parked();
 	}
 }

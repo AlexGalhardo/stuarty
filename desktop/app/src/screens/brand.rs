@@ -94,6 +94,10 @@ impl BrandScreen {
 		screen
 	}
 
+	pub fn release_resources(&mut self, window: &mut Window, cx: &mut App) {
+		self.thumbs.clear(window, cx);
+	}
+
 	fn reload(&mut self, cx: &mut Context<Self>) {
 		load::call(cx, read, |screen, result, cx| {
 			// A failed refresh keeps the kit already on screen.
