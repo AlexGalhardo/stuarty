@@ -115,11 +115,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, shard: export-1, export_n: 5 }
-          - { os: ubuntu-latest, shard: export-2, export_n: 5 }
-          - { os: ubuntu-latest, shard: export-3, export_n: 5 }
-          - { os: ubuntu-latest, shard: export-4, export_n: 5 }
-          - { os: ubuntu-latest, shard: export-5, export_n: 5 }
+          - { os: ubuntu-latest, shard: export-1, export_n: 6 }
+          - { os: ubuntu-latest, shard: export-2, export_n: 6 }
+          - { os: ubuntu-latest, shard: export-3, export_n: 6 }
+          - { os: ubuntu-latest, shard: export-4, export_n: 6 }
+          - { os: ubuntu-latest, shard: export-5, export_n: 6 }
+          - { os: ubuntu-latest, shard: export-6, export_n: 6 }
           - { os: ubuntu-latest, shard: engine }
           - { os: ubuntu-latest, shard: web-app }
           - { os: ubuntu-latest, shard: web-owner-1, named_n: 2 }
@@ -312,7 +313,7 @@ jobs:
         run: |
           {
             go test -run '^$' -bench 'ComposeRotated|ComposeColorMatrix|ComposeFilter|ComposeBlur$' -benchtime=20x -count=1 -timeout=5m ./engine/export/
-            go test -run '^$' -bench 'Commit200Items$' -benchtime=3x -count=1 -timeout=5m ./web/app/servicetest/
+            go test -run '^$' -bench 'Commit200Items$' -benchtime=40x -count=1 -timeout=5m ./web/app/servicetest/
             go test -run '^$' -bench 'CaptionMiss$|CaptionHit$' -benchtime=300ms -count=1 -timeout=5m ./engine/rasterize/
           } | tee limits-bench.txt
           status=0
@@ -349,7 +350,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, shards: 23 }
+          - { os: ubuntu-latest, shards: 24 }
           - { os: windows-latest, shards: 25 }
           - { os: macos-latest, shards: 21 }
     runs-on: ubuntu-latest
