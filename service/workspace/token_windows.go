@@ -3,6 +3,7 @@ package workspace
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -44,6 +45,52 @@ func restrictTokenFile(path string) error {
 		return fmt.Errorf("current user: %w", err)
 	}
 	return setProtectedDACL(path, []*windows.SID{user})
+}
+
+// RestrictFile gives a file a protected DACL, with no inherited entry, that grants full control to the current
+// user, SYSTEM and Administrators (SDD-007 section 3.2). The last two can take any file anyway; naming them lets
+// a person copy a backup with the consent of an administrator after a new installation of Windows, where their
+// account has another SID. A file system that keeps no ACL (a USB stick with exFAT) has nothing to set, and that
+// is no error.
+func RestrictFile(path string) error {
+	sids, err := allowedSIDs()
+	if err == nil {
+		err = setProtectedDACL(path, sids)
+	}
+
+	if err == nil {
+		return nil
+	}
+
+	if _, serr := os.Stat(path); serr == nil && !keepsACLs(path) {
+		return nil
+	}
+
+	return fmt.Errorf("workspace: make a file private to its owner: %w", err)
+}
+
+// keepsACLs reports whether the volume of path stores ACLs. When the volume does not say, it is taken to.
+func keepsACLs(path string) bool {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return true
+	}
+
+	root := make([]uint16, windows.MAX_PATH+1)
+	if abs, aerr := filepath.Abs(path); aerr != nil || len(abs) > windows.MAX_PATH {
+		return true
+	}
+
+	if err := windows.GetVolumePathName(name, &root[0], windows.MAX_PATH+1); err != nil {
+		return true
+	}
+
+	var flags uint32
+	if err := windows.GetVolumeInformation(&root[0], nil, 0, nil, nil, &flags, nil, 0); err != nil {
+		return true
+	}
+
+	return flags&windows.FILE_PERSISTENT_ACLS != 0
 }
 
 func setProtectedDACL(path string, sids []*windows.SID) error {

@@ -93,6 +93,10 @@ func Backup(ctx context.Context, o BackupOptions) (*Manifest, error) {
 		return nil, err
 	}
 
+	if err := RestrictFile(db); err != nil {
+		return nil, err
+	}
+
 	e, err := hashFile(db, backupDBFile)
 	if err != nil {
 		return nil, err
@@ -253,7 +257,7 @@ func hashFile(p, name string) (BackupFileEntry, error) {
 	return BackupFileEntry{Path: name, Size: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
 }
 
-// copyHashed copies src to dst, mode 0600, and hashes what it wrote in the same pass, so the checksum is
+// copyHashed copies src to dst, readable by its owner only, and hashes what it wrote in the same pass, so the checksum is
 // the one of the bytes of the copy even when the source changes meanwhile.
 func copyHashed(src, dst, name string) (BackupFileEntry, error) {
 	in, err := os.Open(src)
@@ -269,6 +273,12 @@ func copyHashed(src, dst, name string) (BackupFileEntry, error) {
 
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
+		return BackupFileEntry{}, err
+	}
+
+	if err := RestrictFile(dst); err != nil {
+		_ = out.Close()
+
 		return BackupFileEntry{}, err
 	}
 

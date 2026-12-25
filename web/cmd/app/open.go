@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -382,17 +383,20 @@ func errOrExit(err error) string {
 // APP_KEY the server refuses to boot.
 func ensureAppKey(ws workspace.Dir) (string, error) {
 	path := ws.Path("app.key")
-	if b, err := os.ReadFile(path); err == nil {
-		if k := strings.TrimSpace(string(b)); k != "" {
-			return k, nil
-		}
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("cannot read the application key: %w", err)
+	}
+	if k := strings.TrimSpace(string(b)); k != "" {
+		// A key made by an earlier version may still be readable by others.
+		return k, workspace.RestrictFile(path)
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
 	key := "base64:" + base64.StdEncoding.EncodeToString(raw)
-	if err := os.WriteFile(path, []byte(key+"\n"), 0o600); err != nil {
+	if err := workspace.WritePrivate(path, []byte(key+"\n")); err != nil {
 		return "", fmt.Errorf("cannot write the application key: %w", err)
 	}
 	return key, nil

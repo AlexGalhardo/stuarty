@@ -3,6 +3,7 @@
 package workspace
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
@@ -10,6 +11,25 @@ import (
 
 // restrictTokenFile has nothing to add: the file was created with mode 0600.
 func restrictTokenFile(string) error { return nil }
+
+// RestrictFile makes a file readable and writable by its owner only (SDD-007 section 3.2). A file system that
+// keeps no permissions (a USB stick with exFAT, some network mounts) has nothing to set, and that is no error.
+func RestrictFile(path string) error {
+	err := os.Chmod(path, 0o600)
+	if err == nil || errors.Is(err, errors.ErrUnsupported) {
+		return nil
+	}
+
+	// The owner of a file may always change its mode where modes exist: a refusal to the owner is the file
+	// system saying that it has none.
+	if fi, serr := os.Stat(path); serr == nil && errors.Is(err, os.ErrPermission) {
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok && int(st.Uid) == os.Geteuid() {
+			return nil
+		}
+	}
+
+	return fmt.Errorf("workspace: make a file private to its owner: %w", err)
+}
 
 // checkTokenFile requires a regular file (not a symlink) owned by the
 // effective user with no group or other access (SDD-007 section 3.2).

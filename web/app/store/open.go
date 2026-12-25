@@ -84,6 +84,11 @@ func Open(ctx context.Context, dir workspace.Dir, o Options) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open database: %w", err)
 	}
+	// SQLite has made the log and its index by now, and on Windows they took the ACL of the folder.
+	if err := restrictDatabase(dir); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	s := newStore(db)
 	if err := s.start(ctx, dir, migs, o); err != nil {
 		_ = db.Close()
@@ -92,14 +97,37 @@ func Open(ctx context.Context, dir workspace.Dir, o Options) (*Store, error) {
 	return s, nil
 }
 
-// touchPrivate creates the database file with mode 0600 before it is first
-// opened; the -wal and -shm files inherit it on Unix (SDD-007 section 3.2).
+// restrictDatabase makes the files of the database private to their owner: the log holds the last changes in
+// the same form as the database. The writer keeps its connection open, so SQLite does not make them again
+// while the store is open. The copies of the earlier migrations are included, for the ones made before they
+// were private.
+func restrictDatabase(dir workspace.Dir) error {
+	copies, err := filepath.Glob(dir.Path("backups", "db-*.sqlite"))
+	if err != nil {
+		return err
+	}
+	for _, path := range append(copies, dir.Path("db.sqlite-wal"), dir.Path("db.sqlite-shm")) {
+		if err := workspace.RestrictFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("store: %s: %w", filepath.Base(path), err)
+		}
+	}
+	return nil
+}
+
+// touchPrivate creates the database file, private to its owner, before it is first
+// opened; the -wal and -shm files inherit its mode on Unix (SDD-007 section 3.2).
 func touchPrivate(path string) error {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return fmt.Errorf("store: create database file: %w", err)
 	}
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := workspace.RestrictFile(path); err != nil {
+		return fmt.Errorf("store: %s: %w", filepath.Base(path), err)
+	}
+	return nil
 }
 
 func (s *Store) start(ctx context.Context, dir workspace.Dir, migs []schema.Migration, o Options) error {
@@ -203,6 +231,9 @@ func (s *Store) backup(ctx context.Context, dir workspace.Dir, firstPending stri
 		return nil // one backup per second and pending set is enough
 	}
 	if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?", target); err != nil {
+		return fmt.Errorf("store: back up the database before migrating: %w", err)
+	}
+	if err := workspace.RestrictFile(target); err != nil {
 		return fmt.Errorf("store: back up the database before migrating: %w", err)
 	}
 	return pruneBackups(dir.Path("backups"))
