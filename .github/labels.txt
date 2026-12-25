@@ -72,3 +72,6 @@ area:auth|c5def5|auth
 area:secrets|c5def5|secrets
 area:agents|c5def5|agents
 area:design|c5def5|design
+area:account|c5def5|account
+area:rpa|c5def5|rpa
+area:status|c5def5|status

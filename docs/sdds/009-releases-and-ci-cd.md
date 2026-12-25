@@ -368,6 +368,9 @@ Conventional Commits 1.0 in English (`docs/tooling.md:57-74`, vukem `.claude/rul
 | `secrets` | secret-scanning configuration (`.betterleaks.toml`, `.github/workflows/secrets.yml`) |
 | `agents` | `.agents/` rules, skills, workflows and agent session configuration |
 | `design` | `design/` native GPUI Kit desktop screens and visual design system assets |
+| `account` | `core/account`, `service/account`, local studio account and data sealing |
+| `rpa` | `rpa/`, the desktop QA robot |
+| `status` | `STATUS.md`, desktop development status updates |
 
 On 2026-11-16 the 18 scopes the project already used in its commits (`desktop`, `http`, `ffmpeg`, `renderer`, `docker`, `library`, `events`, `cmd`, `contract`, `pathguard`, `remote`, `timeval`, `store`, `notices`, `projects`, `preview`, `owner`, `e2e`) were added, because the commits were already on the release branch and cannot be reworded without a force push. For the same reason `upgrade`, `servicetest` and `auth` were added on 2026-11-16 for release v0.21.0. The subject length limit of 100 characters is unchanged; three older subjects are known exceptions (`af3252cc`, `5cf1eba3`, and `5144ea0d` of release v0.21.0).
 
