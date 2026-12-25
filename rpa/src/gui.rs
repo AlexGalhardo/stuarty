@@ -91,6 +91,7 @@ impl App {
             pace: Duration::from_millis(if self.slow { 450 } else { 150 }),
             keep_open: self.keep_open,
             logs: self.repo.join("rpa/logs"),
+            open_issues: false,
         };
         let (sender, receiver) = mpsc::channel();
         let (repo, stop, repaint) = (

@@ -2,9 +2,10 @@
 //! the screen to answer. Controls are found through UI Automation; input goes through the real mouse and keyboard,
 //! or, in background mode, through messages posted to the window so that the computer stays usable.
 
+use std::collections::BTreeSet;
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -156,6 +157,9 @@ pub struct Driver {
     enigo: Option<Enigo>,
     /// The last click or typing: notifications cover the top right corner for some seconds after it.
     acted: Instant,
+    /// Booby-style coverage tracking: every interactive control seen and used during the run.
+    seen: Mutex<BTreeSet<String>>,
+    used: Mutex<BTreeSet<String>>,
 }
 
 impl Driver {
@@ -187,6 +191,8 @@ impl Driver {
             automation,
             enigo,
             acted: Instant::now(),
+            seen: Mutex::new(BTreeSet::new()),
+            used: Mutex::new(BTreeSet::new()),
         };
         // The first read turns accessibility on; the redraw that follows publishes the controls.
         sleep(Duration::from_millis(800));
@@ -241,7 +247,35 @@ impl Driver {
             .collect();
         nodes.sort_by_key(|node| (node.rect[1], node.rect[0]));
 
+        if let Ok(mut seen) = self.seen.lock() {
+            for node in &nodes {
+                if !node.name.is_empty()
+                    && matches!(
+                        node.role.as_str(),
+                        "Button" | "Edit" | "CheckBox" | "TabItem" | "Hyperlink" | "MenuItem"
+                    )
+                {
+                    seen.insert(format!("{}:{}", node.role, node.name));
+                }
+            }
+        }
+
         Ok(nodes)
+    }
+
+    /// Returns `(seen_controls, used_controls)` captured during this driver's session.
+    pub fn coverage(&self) -> (BTreeSet<String>, BTreeSet<String>) {
+        let seen = self
+            .seen
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let used = self
+            .used
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        (seen, used)
     }
 
     fn look(&self, query: &Query) -> Result<Option<Node>> {
@@ -308,7 +342,18 @@ impl Driver {
     /// Waits for the control, scrolls it into view and clicks its middle.
     pub fn click(&mut self, query: &Query) -> Result<()> {
         let mut node = self.wait(query)?;
-        let (width, height) = win32::client_size(self.window);
+        let (mut width, mut height) = win32::client_size(self.window);
+        if width <= 0 || height <= 0 {
+            win32::maximize(self.window);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while (width <= 0 || height <= 0) && Instant::now() < deadline {
+                sleep(POLL);
+                (width, height) = win32::client_size(self.window);
+            }
+        }
+        if width <= 0 || height <= 0 {
+            bail!("window client area is unavailable ({width}x{height}) while clicking {query}");
+        }
 
         if node.rect[0] > width - 440 && node.rect[1] < 150 {
             self.pause(Duration::from_secs(6).saturating_sub(self.acted.elapsed()))?;
@@ -329,7 +374,9 @@ impl Driver {
                 break;
             }
 
-            let at = footer.map_or(height / 2, |top| top - 80);
+            let at = footer
+                .map_or(height / 2, |top| top - 80)
+                .clamp(1, height - 1);
             self.scroll_at(x.clamp(0, width - 1), at, if y >= bottom { 2 } else { -2 })?;
             // The tree follows the scroll with a delay: a position read too soon is the old one.
             sleep(Duration::from_millis(700));
@@ -337,6 +384,12 @@ impl Driver {
         }
 
         let node = self.settled(query, node)?;
+        if !node.name.is_empty() {
+            self.used
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(format!("{}:{}", node.role, node.name));
+        }
         let (x, y) = node.center();
 
         if x < 0 || y < 0 || x >= width || y >= height {

@@ -8,6 +8,7 @@ use anyhow::{Context as _, Result, bail};
 use clap::{Parser, Subcommand};
 
 use stuarty_rpa::driver::InputMode;
+use stuarty_rpa::issues;
 use stuarty_rpa::runner::{self, Event, Options};
 use stuarty_rpa::sandbox::Binaries;
 use stuarty_rpa::{gui, inspect, scenarios, win32};
@@ -44,6 +45,14 @@ enum Command {
         /// Leave the app open at the end.
         #[arg(long)]
         keep_open: bool,
+        /// Automatically file deduplicated GitHub issues via `gh` CLI for any failing scenarios.
+        #[arg(long)]
+        open_issues: bool,
+    },
+    /// Files deduplicated GitHub issues from a completed run directory's `issues.json`.
+    ReportIssues {
+        /// Path to an `rpa/logs/<run>` directory containing `issues.json`.
+        dir: PathBuf,
     },
     /// Shows the controls of a screen, to write or repair a scenario: `inspect route:projects "click:New project"`.
     Inspect { steps: Vec<String> },
@@ -80,11 +89,24 @@ fn execute() -> Result<bool> {
             }
         }
         Command::Inspect { steps } => inspect::run(Binaries::of(&repo)?, &steps)?,
+        Command::ReportIssues { dir } => {
+            let raw = std::fs::read_to_string(dir.join("issues.json"))
+                .with_context(|| format!("missing issues.json in {}", dir.display()))?;
+            let drafts: Vec<issues::IssueDraft> = serde_json::from_str(&raw)?;
+            if drafts.is_empty() {
+                println!("No issue drafts to file.");
+            } else {
+                for outcome in issues::file_drafts(&drafts)? {
+                    println!("{outcome}");
+                }
+            }
+        }
         Command::Run {
             only,
             background,
             pace_ms,
             keep_open,
+            open_issues,
         } => {
             if let Some(unknown) = only
                 .iter()
@@ -103,6 +125,7 @@ fn execute() -> Result<bool> {
                 pace: Duration::from_millis(pace_ms),
                 keep_open,
                 logs: repo.join("rpa/logs"),
+                open_issues,
             };
             let mut failed = 0;
             runner::run(

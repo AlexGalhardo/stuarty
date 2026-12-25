@@ -174,8 +174,14 @@ fn projects(c: &mut Context) -> Result<()> {
         Ok(())
     })?;
     c.step("Import the file back", |c| {
+        // Wait for the export success toast in the top-right corner to clear before clicking Import bundle.
+        c.ui.pause(Duration::from_secs(4))?;
         c.click(&button("Import bundle"))?;
-        c.ui.file_dialog(&bundle)?;
+        if c.ui.file_dialog(&bundle).is_err() {
+            c.ui.pause(Duration::from_secs(3))?;
+            c.click(&button("Import bundle"))?;
+            c.ui.file_dialog(&bundle)?;
+        }
         c.ui.pause(Duration::from_secs(5))?;
         c.press(Press::Escape)?;
         c.nav("Projects")?;
@@ -286,8 +292,10 @@ fn record(c: &mut Context) -> Result<()> {
         c.click(&button("Off"))
     })?;
     c.step("Load a text into the teleprompter", |c| {
-        // The chooser is the first button of the right pane; its label is whichever script is newest.
-        c.click(&button("").containing().right_of(1000).on_screen())?;
+        // The chooser is the top button inside the right-hand Teleprompter pane (aligned with Pop out teleprompter).
+        let popout = c.ui.wait(&button("Pop out teleprompter"))?;
+        let left = (popout.rect[0] - 20).max(0);
+        c.click(&button("").containing().right_of(left).on_screen())?;
         c.click(&role("MenuItem", "QA script"))?;
         c.see(&button("Scroll"))
     })?;

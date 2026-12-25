@@ -23,6 +23,8 @@ function Invoke-Build([string]$What, [string]$Folder, [string]$Command) {
 }
 
 Invoke-Build "the server" "." "go build -o rpa\target\bin\stuarty.exe ./web/cmd/app"
+Invoke-Build "the capture helper" "capture" "`"$cargo`" build"
+Copy-Item -Force (Join-Path $repo "capture\target\debug\stuarty-capture.exe") (Join-Path $repo "rpa\target\bin\stuarty-capture.exe")
 Invoke-Build "the desktop app" "desktop\app" "`"$cargo`" build"
 Invoke-Build "the robot" "rpa" "`"$cargo`" build --release"
 
