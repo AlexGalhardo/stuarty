@@ -2,6 +2,7 @@
 
 use core::fmt;
 use std::mem::size_of;
+use std::sync::Mutex;
 
 use stuarty_renderer::blend::BlendMode;
 use stuarty_renderer::compose::{
@@ -11,7 +12,7 @@ use stuarty_renderer::effects::Direction;
 use stuarty_renderer::error::{Error, Reason};
 use stuarty_renderer::host::Renderer;
 use stuarty_renderer::mask::MaskGeometry;
-use stuarty_renderer::plan::decode;
+use stuarty_renderer::plan::{RenderInput, decode};
 use wgpu::util::{BufferInitDescriptor, DeviceExt, TextureDataOrder};
 
 use crate::block::block_on;
@@ -66,6 +67,23 @@ pub enum Adapter {
 	Software,
 }
 
+struct BackdropTarget {
+	texture: wgpu::Texture,
+	view: wgpu::TextureView,
+}
+
+/// Reusable per-frame GPU resources keyed by `(width, height)`.
+struct FrameCache {
+	width: usize,
+	height: usize,
+	pitch: usize,
+	frame: wgpu::Buffer,
+	target: wgpu::Texture,
+	target_view: wgpu::TextureView,
+	backdrop: Option<BackdropTarget>,
+	readback: wgpu::Buffer,
+}
+
 /// A device with the pipeline of the GPU path. Rendering blocks the calling thread.
 pub struct GpuRenderer {
 	device: wgpu::Device,
@@ -74,6 +92,8 @@ pub struct GpuRenderer {
 	pipeline: wgpu::RenderPipeline,
 	blend_pipeline: wgpu::RenderPipeline,
 	layout: wgpu::BindGroupLayout,
+	dummy_backdrop_view: wgpu::TextureView,
+	cache: Mutex<Option<FrameCache>>,
 }
 
 impl GpuRenderer {
@@ -165,6 +185,18 @@ impl GpuRenderer {
 			Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
 		);
 		let blend_pipeline = make("fs_blend", None);
+		let dummy_backdrop = device.create_texture(&wgpu::TextureDescriptor {
+			label: Some("backdrop_dummy"),
+			size: extent(1, 1),
+			mip_level_count: 1,
+			sample_count: 1,
+			dimension: wgpu::TextureDimension::D2,
+			format: FORMAT,
+			usage: wgpu::TextureUsages::TEXTURE_BINDING,
+			view_formats: &[],
+		});
+		let dummy_backdrop_view =
+			dummy_backdrop.create_view(&wgpu::TextureViewDescriptor::default());
 
 		Ok(Self {
 			device,
@@ -173,6 +205,8 @@ impl GpuRenderer {
 			pipeline,
 			blend_pipeline,
 			layout,
+			dummy_backdrop_view,
+			cache: Mutex::new(None),
 		})
 	}
 
@@ -186,7 +220,19 @@ impl GpuRenderer {
 	/// as on the CPU path.
 	pub fn render(&self, host: &Renderer, input: &[u8], out: &mut [u8]) -> Result<(), GpuError> {
 		let r = decode(input)?;
-		if r.output.cols != (0..r.output.width) {
+		self.render_input(host, &r, out)
+	}
+
+	/// Draws an already-decoded render input with the stored textures and bitmaps of `host` into
+	/// `out`, which must be exactly `width x height x 4` bytes; only the rows of the band of the
+	/// input are written, as on the CPU path.
+	pub fn render_input(
+		&self,
+		host: &Renderer,
+		input: &RenderInput,
+		out: &mut [u8],
+	) -> Result<(), GpuError> {
+		if input.output.cols != (0..input.output.width) {
 			// The window of an edit is a CPU path feature (SDD-013 section 2.1); the preview never sends one.
 			return Err(Error::new(
 				Reason::InvalidArgument,
@@ -194,20 +240,82 @@ impl GpuRenderer {
 			)
 			.into());
 		}
-		let layers = host.layers(&r)?;
+		let layers = host.layers(input)?;
 		let mut target = Target {
 			pix: out,
-			width: r.output.width,
-			height: r.output.height,
-			rows: r.output.rows.clone(),
-			cols: 0..r.output.width,
+			width: input.output.width,
+			height: input.output.height,
+			rows: input.output.rows.clone(),
+			cols: 0..input.output.width,
 		};
 		self.compose(
 			&mut target,
-			frame_fill(&r.background, r.transparent),
+			frame_fill(&input.background, input.transparent),
 			&layers,
-			r.output.scale,
+			input.output.scale,
 		)
+	}
+
+	fn create_frame_texture(
+		&self,
+		label: &'static str,
+		width: usize,
+		height: usize,
+		usage: wgpu::TextureUsages,
+	) -> wgpu::Texture {
+		self.device.create_texture(&wgpu::TextureDescriptor {
+			label: Some(label),
+			size: extent(width, height),
+			mip_level_count: 1,
+			sample_count: 1,
+			dimension: wgpu::TextureDimension::D2,
+			format: FORMAT,
+			usage,
+			view_formats: &[],
+		})
+	}
+
+	fn create_backdrop(&self, width: usize, height: usize) -> BackdropTarget {
+		let texture = self.create_frame_texture(
+			"backdrop",
+			width,
+			height,
+			wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+		);
+		let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+		BackdropTarget { texture, view }
+	}
+
+	fn create_frame_cache(&self, width: usize, height: usize) -> FrameCache {
+		let frame = self.device.create_buffer_init(&BufferInitDescriptor {
+			label: Some("frame"),
+			contents: &f32_bytes(&[width as f32, height as f32, 0.0, 0.0]),
+			usage: wgpu::BufferUsages::UNIFORM,
+		});
+		let target = self.create_frame_texture(
+			"frame",
+			width,
+			height,
+			wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+		);
+		let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
+		let pitch = (width * 4).div_ceil(ROW_ALIGN) * ROW_ALIGN;
+		let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+			label: Some("readback"),
+			size: (pitch * height) as u64,
+			usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+			mapped_at_creation: false,
+		});
+		FrameCache {
+			width,
+			height,
+			pitch,
+			frame,
+			target,
+			target_view,
+			backdrop: None,
+			readback,
+		}
 	}
 
 	/// The GPU counterpart of `stuarty_renderer::compose::compose`: fills the rows of `dst` with the
@@ -220,7 +328,18 @@ impl GpuRenderer {
 		out_scale: f64,
 	) -> Result<(), GpuError> {
 		let (width, height) = (dst.width, dst.height);
-		if dst.pix.len() != width * height * 4 {
+		if width == 0 || height == 0 {
+			return Err(Error::new(
+				Reason::InvalidArgument,
+				"output dimensions must be non-zero",
+			)
+			.into());
+		}
+		let limit = self.device.limits().max_texture_dimension_2d as usize;
+		if width > limit || height > limit {
+			return Err(Error::new(Reason::LimitExceeded, "render_texture_side").into());
+		}
+		if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(dst.pix.len()) {
 			return Err(
 				Error::new(Reason::InvalidArgument, "out_len is not the frame size").into(),
 			);
@@ -246,7 +365,6 @@ impl GpuRenderer {
 				}
 			})
 			.collect();
-		let limit = self.device.limits().max_texture_dimension_2d as usize;
 		if prepared
 			.iter()
 			.any(|p| p.image.w > limit || p.image.h > limit)
@@ -254,60 +372,47 @@ impl GpuRenderer {
 			return Err(Error::new(Reason::LimitExceeded, "render_texture_side").into());
 		}
 
-		let frame = self.device.create_buffer_init(&BufferInitDescriptor {
-			label: Some("frame"),
-			contents: &f32_bytes(&[width as f32, height as f32, 0.0, 0.0]),
-			usage: wgpu::BufferUsages::UNIFORM,
-		});
-		let frame_texture = |label, usage| {
-			self.device.create_texture(&wgpu::TextureDescriptor {
-				label: Some(label),
-				size: extent(width, height),
-				mip_level_count: 1,
-				sample_count: 1,
-				dimension: wgpu::TextureDimension::D2,
-				format: FORMAT,
-				usage,
-				view_formats: &[],
-			})
-		};
-		let target = frame_texture(
-			"frame",
-			wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-		);
-		// The frame as it was before a blend layer: the shader reads the backdrop here and writes
-		// the mixed pixel to the target, which a texture cannot be at the same time.
-		let backdrop = frame_texture(
-			"backdrop",
-			wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-		);
-		let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-		let backdrop_view = backdrop.create_view(&wgpu::TextureViewDescriptor::default());
+		let needs_backdrop = prepared.iter().any(|p| p.blend != BlendMode::Normal);
+		let mut cache_slot = self.cache.lock().expect("frame cache lock poisoned");
+		let needs_alloc = cache_slot
+			.as_ref()
+			.is_none_or(|c| c.width != width || c.height != height);
+		if needs_alloc {
+			*cache_slot = Some(self.create_frame_cache(width, height));
+		}
+		let cache = cache_slot.as_mut().expect("frame cache initialized");
+		if needs_backdrop && cache.backdrop.is_none() {
+			cache.backdrop = Some(self.create_backdrop(width, height));
+		}
+		let backdrop_view = cache
+			.backdrop
+			.as_ref()
+			.map_or(&self.dummy_backdrop_view, |b| &b.view);
+
 		let drawn: Vec<(wgpu::BindGroup, wgpu::Buffer)> = prepared
 			.iter()
-			.map(|p| self.layer(&frame, &backdrop_view, p))
+			.map(|p| self.layer(&cache.frame, backdrop_view, p))
 			.collect();
-		let pitch = (width * 4).div_ceil(ROW_ALIGN) * ROW_ALIGN;
-		let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
-			label: Some("readback"),
-			size: (pitch * height) as u64,
-			usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-			mapped_at_creation: false,
-		});
 
+		let clear = wgpu::Color {
+			r: f64::from(bg[0]) / 255.0,
+			g: f64::from(bg[1]) / 255.0,
+			b: f64::from(bg[2]) / 255.0,
+			a: f64::from(bg[3]) / 255.0,
+		};
 		let mut encoder = self
 			.device
 			.create_command_encoder(&wgpu::CommandEncoderDescriptor {
 				label: Some("frame"),
 			});
-		// One pass clears the frame, then one pass per layer loads it: a blend layer needs the frame
-		// copied to the backdrop first, and a copy cannot happen inside a pass.
-		let pass = |encoder: &mut wgpu::CommandEncoder, load: wgpu::LoadOp<wgpu::Color>| {
+		// Consecutive Normal-blend layers share one render pass; a non-Normal blend layer splits the
+		// pass so the target can be copied to the backdrop texture first.
+		let begin_pass = |encoder: &mut wgpu::CommandEncoder, load: wgpu::LoadOp<wgpu::Color>| {
 			encoder
 				.begin_render_pass(&wgpu::RenderPassDescriptor {
 					label: Some("frame"),
 					color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-						view: &view,
+						view: &cache.target_view,
 						depth_slice: None,
 						resolve_target: None,
 						ops: wgpu::Operations {
@@ -322,47 +427,72 @@ impl GpuRenderer {
 				})
 				.forget_lifetime()
 		};
-		drop(pass(
-			&mut encoder,
-			wgpu::LoadOp::Clear(wgpu::Color {
-				r: f64::from(bg[0]) / 255.0,
-				g: f64::from(bg[1]) / 255.0,
-				b: f64::from(bg[2]) / 255.0,
-				a: f64::from(bg[3]) / 255.0,
-			}),
-		));
-		for ((group, vertices), p) in drawn.iter().zip(&prepared) {
-			let mixes = p.blend != BlendMode::Normal;
-			if mixes {
+
+		let mut cleared = false;
+		let mut i = 0;
+		while i < prepared.len() {
+			if prepared[i].blend == BlendMode::Normal {
+				let load = if cleared {
+					wgpu::LoadOp::Load
+				} else {
+					cleared = true;
+					wgpu::LoadOp::Clear(clear)
+				};
+				let mut pass = begin_pass(&mut encoder, load);
+				pass.set_pipeline(&self.pipeline);
+				pass.set_scissor_rect(
+					0,
+					rows.start as u32,
+					width as u32,
+					(rows.end - rows.start) as u32,
+				);
+				while i < prepared.len() && prepared[i].blend == BlendMode::Normal {
+					let (group, vertices) = &drawn[i];
+					pass.set_bind_group(0, group, &[]);
+					pass.set_vertex_buffer(0, vertices.slice(..));
+					pass.draw(0..6, 0..1);
+					i += 1;
+				}
+			} else {
+				if !cleared {
+					drop(begin_pass(&mut encoder, wgpu::LoadOp::Clear(clear)));
+					cleared = true;
+				}
+				let backdrop = cache
+					.backdrop
+					.as_ref()
+					.expect("backdrop allocated for non-normal blend");
 				encoder.copy_texture_to_texture(
-					target.as_image_copy(),
-					backdrop.as_image_copy(),
+					cache.target.as_image_copy(),
+					backdrop.texture.as_image_copy(),
 					extent(width, height),
 				);
+				let (group, vertices) = &drawn[i];
+				let mut pass = begin_pass(&mut encoder, wgpu::LoadOp::Load);
+				pass.set_pipeline(&self.blend_pipeline);
+				pass.set_scissor_rect(
+					0,
+					rows.start as u32,
+					width as u32,
+					(rows.end - rows.start) as u32,
+				);
+				pass.set_bind_group(0, group, &[]);
+				pass.set_vertex_buffer(0, vertices.slice(..));
+				pass.draw(0..6, 0..1);
+				i += 1;
 			}
-			let mut pass = pass(&mut encoder, wgpu::LoadOp::Load);
-			pass.set_pipeline(if mixes {
-				&self.blend_pipeline
-			} else {
-				&self.pipeline
-			});
-			pass.set_scissor_rect(
-				0,
-				rows.start as u32,
-				width as u32,
-				(rows.end - rows.start) as u32,
-			);
-			pass.set_bind_group(0, group, &[]);
-			pass.set_vertex_buffer(0, vertices.slice(..));
-			pass.draw(0..6, 0..1);
 		}
+		if !cleared {
+			drop(begin_pass(&mut encoder, wgpu::LoadOp::Clear(clear)));
+		}
+
 		encoder.copy_texture_to_buffer(
-			target.as_image_copy(),
+			cache.target.as_image_copy(),
 			wgpu::TexelCopyBufferInfo {
-				buffer: &readback,
+				buffer: &cache.readback,
 				layout: wgpu::TexelCopyBufferLayout {
 					offset: 0,
-					bytes_per_row: Some(pitch as u32),
+					bytes_per_row: Some(cache.pitch as u32),
 					rows_per_image: Some(height as u32),
 				},
 			},
@@ -370,25 +500,36 @@ impl GpuRenderer {
 		);
 		self.queue.submit([encoder.finish()]);
 
-		let (tx, rx) = std::sync::mpsc::channel();
-		readback
-			.slice(..)
-			.map_async(wgpu::MapMode::Read, move |res| {
-				let _ = tx.send(res);
-			});
-		self.device
-			.poll(wgpu::PollType::wait_indefinitely())
-			.map_err(device_err)?;
-		rx.recv().map_err(device_err)?.map_err(device_err)?;
-		{
-			let data = readback.slice(..).get_mapped_range().map_err(device_err)?;
-			for y in rows {
-				out[y * width * 4..(y + 1) * width * 4]
-					.copy_from_slice(&data[y * pitch..y * pitch + width * 4]);
+		let readback_res: Result<(), GpuError> = (|| {
+			let (tx, rx) = std::sync::mpsc::channel();
+			cache
+				.readback
+				.slice(..)
+				.map_async(wgpu::MapMode::Read, move |res| {
+					let _ = tx.send(res);
+				});
+			self.device
+				.poll(wgpu::PollType::wait_indefinitely())
+				.map_err(device_err)?;
+			rx.recv().map_err(device_err)?.map_err(device_err)?;
+			{
+				let data = cache
+					.readback
+					.slice(..)
+					.get_mapped_range()
+					.map_err(device_err)?;
+				for y in rows {
+					out[y * width * 4..(y + 1) * width * 4]
+						.copy_from_slice(&data[y * cache.pitch..y * cache.pitch + width * 4]);
+				}
 			}
+			cache.readback.unmap();
+			Ok(())
+		})();
+		if readback_res.is_err() {
+			*cache_slot = None;
 		}
-		readback.unmap();
-		Ok(())
+		readback_res
 	}
 
 	/// The bind group and the vertex buffer of one prepared layer.

@@ -27,7 +27,7 @@ use stuarty_renderer::error::{Error, Reason};
 use stuarty_renderer::host::{
 	BitmapMetrics, DEFAULT_MAX_BITMAP_BYTES, DEFAULT_MAX_TEXTURE_BYTES, Limits, Renderer,
 };
-use stuarty_renderer::plan::decode;
+use stuarty_renderer::plan::{RenderInput, decode};
 
 use crate::GpuError;
 
@@ -51,11 +51,34 @@ pub const STATUS_PROTOCOL: u8 = 9;
 pub trait Draw {
 	/// Draws the render input with the stored pixels of `host` into `out` (`GpuRenderer::render`).
 	fn draw(&self, host: &Renderer, input: &[u8], out: &mut [u8]) -> Result<(), GpuError>;
+
+	/// Draws an already-decoded render input with the stored pixels of `host` into `out`.
+	/// The default implementation falls back to [`Draw::draw`] with the raw bytes.
+	fn draw_decoded(
+		&self,
+		host: &Renderer,
+		raw: &[u8],
+		decoded: &RenderInput,
+		out: &mut [u8],
+	) -> Result<(), GpuError> {
+		let _ = decoded;
+		self.draw(host, raw, out)
+	}
 }
 
 impl Draw for crate::GpuRenderer {
 	fn draw(&self, host: &Renderer, input: &[u8], out: &mut [u8]) -> Result<(), GpuError> {
 		self.render(host, input, out)
+	}
+
+	fn draw_decoded(
+		&self,
+		host: &Renderer,
+		_raw: &[u8],
+		decoded: &RenderInput,
+		out: &mut [u8],
+	) -> Result<(), GpuError> {
+		self.render_input(host, decoded, out)
 	}
 }
 
@@ -229,8 +252,14 @@ fn release(host: &mut Renderer, payload: &[u8]) -> Result<(), Error> {
 }
 
 fn render(draw: &impl Draw, host: &Renderer, input: &[u8]) -> Result<Vec<u8>, GpuError> {
-	let size = decode(input)?.output;
-	let mut frame = vec![0_u8; size.width * size.height * 4];
-	draw.draw(host, input, &mut frame)?;
+	let decoded = decode(input)?;
+	let byte_len = decoded
+		.output
+		.width
+		.checked_mul(decoded.output.height)
+		.and_then(|n| n.checked_mul(4))
+		.ok_or_else(|| Error::new(Reason::LimitExceeded, "render_output_size"))?;
+	let mut frame = vec![0_u8; byte_len];
+	draw.draw_decoded(host, input, &decoded, &mut frame)?;
 	Ok(frame)
 }
