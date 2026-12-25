@@ -159,7 +159,7 @@ main[data-page="home"] p {
 	justify-content: center;
 }
 .l-hero-head .l-downloads {
-	align-self: stretch;
+	align-self: center;
 	margin-top: 16px;
 	text-align: start;
 }
@@ -640,7 +640,7 @@ html:not(.dark) .shot-zoom .shot-light {
 	background: var(--l-surface);
 }
 
-/* Downloads: five cards, in the hero and in the closing section. */
+/* Downloads: three desktop cards, centred in the hero and in the closing section. */
 #download {
 	padding-block: 88px;
 }
@@ -648,6 +648,7 @@ html:not(.dark) .shot-zoom .shot-light {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 16px;
+	align-self: center;
 	width: 100%;
 	max-width: 780px;
 	margin-inline: auto;

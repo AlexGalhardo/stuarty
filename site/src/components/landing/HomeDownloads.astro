@@ -15,7 +15,7 @@ const tag = release.confirmed ? `v${release.version}` : "Latest";
 const cards = [
 	{ id: "windows", title: "Windows", sub: `${tag} · .exe`, icon: "monitor", href: release.downloads.find((d) => d.os === "windows")?.href ?? release.url },
 	{ id: "macos", title: "macOS", sub: `${tag} · .dmg`, icon: "laptop", href: release.downloads.find((d) => d.os === "macos")?.href ?? release.url },
-	{ id: "linux", title: "Linux", sub: `${tag} · AppImage / .deb`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url },
+	{ id: "linux", title: "Linux", sub: `${tag} · .AppImage`, icon: "terminal", href: release.downloads.find((d) => d.os === "linux")?.href ?? release.url },
 ] as const;
 ---
 
