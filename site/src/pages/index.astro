@@ -115,8 +115,10 @@ const stepSizes = "(min-width: 64rem) 45rem, 100vw";
 					{
 						areas.items.map((a) => (
 							<li class="l-card" data-reveal>
-								<span class="l-tile"><Icon name={a.icon} size={20} /></span>
-								<h3 class="l-h3">{a.title}</h3>
+								<div class="l-card-head">
+									<span class="l-tile"><Icon name={a.icon} size={20} /></span>
+									<h3 class="l-h3">{a.title}</h3>
+								</div>
 								<p class="l-small">{a.text}</p>
 							</li>
 						))
@@ -149,8 +151,10 @@ const stepSizes = "(min-width: 64rem) 45rem, 100vw";
 					{
 						roadmap.items.map((r) => (
 							<li class="l-card" data-reveal data-state={r.state}>
-								<span class="l-tile"><Icon name={r.icon} size={20} /></span>
-								<h3 class="l-h3">{r.title}</h3>
+								<div class="l-card-head">
+									<span class="l-tile"><Icon name={r.icon} size={20} /></span>
+									<h3 class="l-h3">{r.title}</h3>
+								</div>
 								<p class="l-small">{r.text}</p>
 							</li>
 						))
