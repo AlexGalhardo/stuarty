@@ -58,7 +58,8 @@ pub fn toggle_chat(window: &mut Window, cx: &mut App) {
 	window.dispatch_action(Box::new(ToggleChat), cx);
 }
 
-/// Checks GitHub's public latest release for a newer Stuarty Desktop version.
+/// Checks GitHub's public latest release for a newer Stuarty Desktop version. Only a person asks for it: the app opens
+/// no outbound connection by itself (ADR-0032).
 pub fn check_for_updates(window: &mut Window, cx: &mut App) {
 	let studio = cx.global::<Navigator>().0.clone();
 
@@ -95,6 +96,17 @@ pub struct Options {
 	pub light: bool,
 }
 
+/// Reaches the local server and reads the account. Tests replace it, so that no window of a test finds or starts the
+/// server of the real workspace.
+type Connector = fn() -> Result<(Client, AccountState), ApiError>;
+
+fn connect_to_workspace() -> Result<(Client, AccountState), ApiError> {
+	let client = Client::connect()?;
+	let account = client.auth_get("/account")?;
+
+	Ok((client, account))
+}
+
 pub enum Gate {
 	Connecting,
 	Failed(ApiError),
@@ -111,10 +123,15 @@ pub struct Studio {
 	pub chat_open: bool,
 	start: Route,
 	last_input: Instant,
+	connector: Connector,
 }
 
 impl Studio {
 	pub fn new(options: Options, window: &mut Window, cx: &mut Context<Self>) -> Self {
+		Self::with_connector(options, connect_to_workspace, window, cx)
+	}
+
+	fn with_connector(options: Options, connector: Connector, window: &mut Window, cx: &mut Context<Self>) -> Self {
 		cx.set_global(AppState::default());
 		cx.set_global(Navigator(cx.weak_entity()));
 		theme::set_mode(
@@ -139,12 +156,10 @@ impl Studio {
 			chat_open: false,
 			start,
 			last_input: Instant::now(),
+			connector,
 		};
 		studio.connect(window, cx);
 		studio.poll(window, cx);
-		if std::env::var_os("STUARTY_NO_UPDATE_CHECK").is_none() {
-			studio.check_updates(window, cx);
-		}
 		studio
 	}
 
@@ -264,15 +279,10 @@ impl Studio {
 		self.chat = None;
 		cx.notify();
 
-		cx.spawn_in(window, async move |studio, cx| {
-			let connected = cx
-				.background_spawn(async {
-					let client = Client::connect()?;
-					let account: AccountState = client.auth_get("/account")?;
+		let connector = self.connector;
 
-					Ok::<_, ApiError>((client, account))
-				})
-				.await;
+		cx.spawn_in(window, async move |studio, cx| {
+			let connected = cx.background_spawn(async move { connector() }).await;
 
 			let _ = studio.update_in(cx, |studio, window, cx| match connected {
 				Ok((client, account)) => {
@@ -481,5 +491,36 @@ impl Render for Studio {
 			.when(matches!(self.gate, Gate::Ready), |this| {
 				this.child(shell::status_bar(cx))
 			})
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use gpui_kit::TestAppContext;
+	use gpui_kit::base::Root;
+
+	use super::*;
+
+	/// ADR-0032, SDD-007 T-35: a start opens no outbound connection, so an update check waits for the person.
+	#[gpui_kit::test]
+	fn starting_the_studio_checks_for_no_update(cx: &mut TestAppContext) {
+		cx.update(|cx| {
+			gpui_kit::init(cx);
+			theme::init(ThemeMode::Dark, cx);
+		});
+
+		let (_, cx) = cx.add_window_view(|window, cx| {
+			let studio = cx.new(|cx| {
+				let offline: Connector = || Err(ApiError::Offline("no server in this test".to_owned()));
+				Studio::with_connector(Options::default(), offline, window, cx)
+			});
+			// Asserted before any task runs: a check that started must not reach the network from a test.
+			assert!(matches!(state::read(cx).update.phase, UpdatePhase::Idle));
+
+			Root::new(studio, window, cx)
+		});
+		cx.run_until_parked();
+
+		cx.update(|_, cx| assert!(matches!(state::read(cx).update.phase, UpdatePhase::Idle)));
 	}
 }
