@@ -311,7 +311,7 @@ func recordingNotFound() *Error {
 func captureUnavailable(reason, why string) *Error {
 	return newError(CodeCaptureUnavailable, "screen capture is not available here: %s.", why).
 		withDetail("reason", reason).
-		withHint("recording works in the desktop app on Windows; the web, Docker, macOS and Linux come later")
+		withHint("native screen recording works in the desktop app on Windows; macOS and Linux capture helpers come later")
 }
 
 // noCaptureReason is why a service that has no capture has none.
@@ -343,7 +343,7 @@ func (s *svc) unavailable() *Error {
 
 	why := map[string]string{
 		"platform":       "this system has no capture helper yet",
-		"web":            "the web has no native capture",
+		"web":            "native capture requires the desktop app",
 		"network_mode":   "a server in network mode does not capture its own screen",
 		"helper_missing": "the capture helper is not installed",
 	}[reason]

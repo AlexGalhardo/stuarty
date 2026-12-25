@@ -107,6 +107,12 @@ func (e *Error) HTTPStatus() int {
 		return StatusClientClosed
 	case CodePublish:
 		return http.StatusBadGateway
+	case CodeIngestFailed:
+		if reason, _ := e.Details["reason"].(string); reason == "decode_failed" || reason == "truncated" || reason == "audio_decode_failed" {
+			return http.StatusUnprocessableEntity
+		}
+
+		return http.StatusInternalServerError
 	case CodeWorkspaceLocked, "E_TRANSCRIBE_UNAVAILABLE", "E_FFMPEG_MISSING", "E_NO_ENCODER", CodeVaultLocked,
 		CodeAgentUnavailable, CodeCaptureUnavailable:
 		return http.StatusServiceUnavailable
