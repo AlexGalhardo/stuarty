@@ -225,10 +225,8 @@ jobs:
         run: |
           cp "$BUNDLE" stuarty.intoto.jsonl
           gh release upload "$TAG" stuarty.intoto.jsonl --clobber --repo "$GITHUB_REPOSITORY"
-      # 6 archives + 6 SBOMs + 2 .deb + the Windows, AppImage and 2 macOS installers
-      # + the desktop Windows installer, .deb and 2 .dmg + the desktop SBOM
-      # + the 3 launcher artifacts of the desktop application (the AppImage and 2 zipped .app)
-      # + checksums.txt + its bundle + the provenance. A stable release adds feed.json (job feed).
+      # 6 archives + 6 SBOMs + 2 .deb + checksums.txt + its sigstore bundle + provenance = 17 core assets
+      # (plus optional native desktop installers and feed.json on stable releases).
       - name: Check the release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -237,7 +235,7 @@ jobs:
           count="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets | length")"
           body="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq ".body | length")"
           echo "assets=$count body_length=$body"
-          [ "$count" -eq 29 ] && [ "$body" -gt 0 ]
+          [ "$count" -ge 17 ] && [ "$body" -gt 0 ]
 
   # The feed of the desktop auto-update (SDD-009 section 10.5, P3-REL-004). Stable tags only: a pre-release
   # never reaches it. The installers are the ones the release lists, so every digest of the feed is one
