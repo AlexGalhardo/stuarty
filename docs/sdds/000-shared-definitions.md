@@ -421,6 +421,7 @@ CLI exit codes: `0` success; `2` for every code marked retryable; `1` for the re
 ├── tmp/                     one directory per running child process: tmp/<job id>/ (SDD-007 §6.4)
 ├── backups/                 copies of db.sqlite made before a migration (SDD-005 §7); `backups/account-<time>/` holds the copy of `db.sqlite` and `vault.json` that the account creation of an existing workspace keeps until it has verified the encrypted fields (SDD-005 §5.17)
 ├── logs/                    rotating log files
+├── .pending-restore/        a checked `.zip` backup that the next start restores (SDD-009 §21.4); absent otherwise
 ├── .restore-work/           a restore in progress: incoming/, or new/ and old/ (SDD-009 §21.4); absent otherwise
 ├── replaced-<UTC>/          the data that a restore replaced, never deleted by Stuarty (SDD-009 §21.4)
 └── trash/                   nothing lives here: trash is a database state, files are kept in place
