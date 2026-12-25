@@ -97,10 +97,39 @@ func (s *svc) sweepTemps(dir string, now time.Time, match func(name string) bool
 	return n
 }
 
-// sweepRunDirs removes the run directories tmp/<job id>/ of the jobs that are not queued or running. The folder
-// of a child process of an export, tmp/<job id>-c<n>/, belongs to its job. A folder whose job has no row is
-// removed only when older than exportTempAge: an audio measure or preview names its folder like a job without
-// writing one, and another process on the workspace may be running it.
+// runDirPrefixes are the per-job temporary folder prefixes under tmp/ for media jobs that create their own
+// run directory (transcribe, face tracking, video analysis).
+var runDirPrefixes = []string{"transcribe-", "facetrack-", "videoanalysis-"}
+
+// runDirJobID returns the job id encoded in a temporary run directory name under tmp/:
+//   - job_<id> or job_<id>-c<n> (export and child-process run dirs)
+//   - transcribe-<job id>, facetrack-<job id>, videoanalysis-<job id>
+//
+// Any other directory name returns ("", false) and is never touched.
+func runDirJobID(name string) (string, bool) {
+	if strings.HasPrefix(name, "job_") {
+		// A job id has no '-' (timeline.NewID): what follows one names a child of the job.
+		id, _, _ := strings.Cut(name, "-")
+
+		return id, id != ""
+	}
+
+	for _, prefix := range runDirPrefixes {
+		if rest, ok := strings.CutPrefix(name, prefix); ok && rest != "" {
+			id, _, _ := strings.Cut(rest, "-")
+
+			return id, id != ""
+		}
+	}
+
+	return "", false
+}
+
+// sweepRunDirs removes the run directories under tmp/ of jobs that are not queued or running:
+// tmp/<job id>/, tmp/<job id>-c<n>/, tmp/transcribe-<job id>/, tmp/facetrack-<job id>/, and
+// tmp/videoanalysis-<job id>/. A folder whose job has no row is removed only when older than exportTempAge:
+// an audio measure or preview names its folder like a job without writing one, and another process on the
+// workspace may be running it.
 func (s *svc) sweepRunDirs(ctx context.Context, now time.Time) int {
 	root, ok := s.sweepRoot("tmp")
 	if !ok {
@@ -115,7 +144,12 @@ func (s *svc) sweepRunDirs(ctx context.Context, now time.Time) int {
 	n := 0
 
 	for _, d := range dirs {
-		if !d.IsDir() || !strings.HasPrefix(d.Name(), "job_") {
+		if !d.IsDir() {
+			continue
+		}
+
+		id, ok := runDirJobID(d.Name())
+		if !ok {
 			continue
 		}
 
@@ -123,9 +157,6 @@ func (s *svc) sweepRunDirs(ctx context.Context, now time.Time) int {
 		if ierr != nil || !info.ModTime().Before(s.startedAt) {
 			continue
 		}
-
-		// A job id has no '-' (timeline.NewID): what follows one names a child of the job.
-		id, _, _ := strings.Cut(d.Name(), "-")
 
 		row, gerr := s.store.Jobs().Get(ctx, id)
 

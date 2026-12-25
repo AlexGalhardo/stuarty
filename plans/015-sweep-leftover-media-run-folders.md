@@ -1,6 +1,6 @@
 # Plan 015: Sweep the leftover run folders of media jobs that never run again
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Implemented in `service/sweep_exports.go` with unit tests in `service/sweep_exports_test.go`. (`plans/README.md` left to the coordinator.)
 >
 > **Executor instructions**: Follow this plan step by step, run the verification command, and update the status row of this plan in `plans/README.md` when done.
 
