@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"os"
@@ -469,4 +471,49 @@ func TestPendingRestoreThatIsCancelledStaysPending(t *testing.T) {
 	}
 
 	requireRestoredAndKept(t, d)
+}
+
+// People attach this log to a public issue.
+func TestSecurity_BackupErrorLogHoldsNoFolderOrCredential(t *testing.T) {
+	t.Parallel()
+
+	d := newDir(t)
+	archives := t.TempDir()
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	LogBackupError(d, "test", fmt.Errorf(
+		"open %s: %q: %s: %s: Bearer abc.def vvk_0123456789abcdef: disk full",
+		d.Path(
+			"db.sqlite",
+		),
+		filepath.Join(home, "secret project", "x"),
+		strings.ToUpper(filepath.Join(archives, "b.zip")),
+		filepath.ToSlash(d.Path("vault.json")),
+	), archives)
+
+	log := readFile(t, string(d), backupErrorLogRel)
+
+	var rec backupErrorRecord
+	if err := json.Unmarshal([]byte(log), &rec); err != nil {
+		t.Fatal(err)
+	}
+
+	lower := strings.ToLower(rec.Error)
+	for _, private := range []string{string(d), home, archives, filepath.ToSlash(string(d)), "abc.def", "vvk_"} {
+		for _, spelling := range []string{private, strings.ReplaceAll(private, `\`, `\\`)} {
+			if strings.Contains(lower, strings.ToLower(spelling)) {
+				t.Errorf("the log holds %q: %s", spelling, rec.Error)
+			}
+		}
+	}
+
+	for _, kept := range []string{"<workspace>", "db.sqlite", "<home>", "disk full"} {
+		if !strings.Contains(rec.Error, kept) {
+			t.Errorf("the log lost %q: %s", kept, rec.Error)
+		}
+	}
 }

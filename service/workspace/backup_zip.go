@@ -11,6 +11,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -42,8 +44,10 @@ type backupErrorRecord struct {
 }
 
 // LogBackupError appends a timestamped JSONL error record to <workspace>/logs/backup-errors.log
-// so backup/restore failures are always preserved on disk for user feedback and GitHub issues.
-func LogBackupError(dir Dir, operation string, err error) {
+// so backup/restore failures are always preserved on disk for user feedback and GitHub issues. People attach
+// that file to a public issue, so the folders of the person and anything that looks like a credential are left
+// out; folders names the others that the error may hold, such as the one of the archive.
+func LogBackupError(dir Dir, operation string, err error, folders ...string) {
 	if err == nil || string(dir) == "" {
 		return
 	}
@@ -56,7 +60,7 @@ func LogBackupError(dir Dir, operation string, err error) {
 	rec := backupErrorRecord{
 		At:        time.Now().UTC().Format(time.RFC3339),
 		Operation: operation,
-		Error:     err.Error(),
+		Error:     redactBackupError(err.Error(), dir, folders),
 	}
 
 	line, mErr := json.Marshal(rec)
@@ -71,6 +75,50 @@ func LogBackupError(dir Dir, operation string, err error) {
 
 	_, _ = f.Write(append(line, '\n'))
 	_ = f.Close()
+}
+
+// credentialPattern is the shape of the credentials that Stuarty makes or holds.
+var credentialPattern = regexp.MustCompile(
+	`(?i)\b(vv[lk]_[0-9a-z_-]{8,}|sk-[\w-]{8,}|gh[a-z]_\w{16,}|base64:[0-9a-z+/=]{16,}|bearer\s+\S+)`,
+)
+
+// redactBackupError replaces the folders of the person, in every way an error spells them, by a name that says
+// which one it was, and the credentials.
+func redactBackupError(text string, dir Dir, folders []string) string {
+	type place struct{ path, name string }
+
+	places := []place{{string(dir), "<workspace>"}}
+	for _, f := range folders {
+		places = append(places, place{f, "<folder>"})
+	}
+
+	if home, err := os.UserHomeDir(); err == nil {
+		places = append(places, place{home, "<home>"})
+	}
+
+	for _, p := range places {
+		if final, err := filepath.EvalSymlinks(p.path); err == nil && final != p.path {
+			places = append(places, place{final, p.name})
+		}
+	}
+
+	// The longest first: the workspace is usually inside the home folder.
+	slices.SortStableFunc(places, func(a, b place) int { return len(b.path) - len(a.path) })
+
+	for _, p := range places {
+		clean := filepath.Clean(p.path)
+		if p.path == "" || filepath.Dir(clean) == clean {
+			continue // a root names nobody
+		}
+
+		slashed := filepath.ToSlash(clean)
+		for _, spelling := range []string{clean, strings.ReplaceAll(clean, `\`, `\\`), slashed} {
+			// Folded, because Windows and macOS accept a path in any case.
+			text = regexp.MustCompile(`(?i)`+regexp.QuoteMeta(spelling)).ReplaceAllLiteralString(text, p.name)
+		}
+	}
+
+	return credentialPattern.ReplaceAllLiteralString(text, "<credential>")
 }
 
 // ZipBackupSummary describes a portable .zip workspace backup created by BackupZip.
@@ -88,7 +136,7 @@ type ZipBackupSummary struct {
 func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary, retErr error) {
 	defer func() {
 		if retErr != nil {
-			LogBackupError(o.Dir, "backup_export", retErr)
+			LogBackupError(o.Dir, "backup_export", retErr, filepath.Dir(o.Out))
 		}
 	}()
 
@@ -247,7 +295,7 @@ func packDirToZip(ctx context.Context, srcDir, destZip string) error {
 func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Manifest, retErr error) {
 	defer func() {
 		if retErr != nil {
-			LogBackupError(dir, "backup_restore_stage", retErr)
+			LogBackupError(dir, "backup_restore_stage", retErr, filepath.Dir(zipPath))
 		}
 	}()
 
