@@ -337,7 +337,7 @@ func (s *svc) runFaceTrack(ctx context.Context, job *JobRow, pw *progress) (json
 	var runDir *ffmpeg.RunDir
 
 	if s.media.Runner != nil {
-		if runDir, err = s.media.Runner.NewRunDir("facetrack-" + job.ID); err != nil {
+		if runDir, err = s.media.Runner.NewJobRunDir("facetrack-" + job.ID); err != nil {
 			return nil, err
 		}
 

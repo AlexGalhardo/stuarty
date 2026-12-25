@@ -388,7 +388,7 @@ func (s *svc) runTranscribe(ctx context.Context, job *JobRow, pw *progress) (jso
 
 	if s.media.Runner != nil {
 		var rerr error
-		if runDir, rerr = s.media.Runner.NewRunDir("transcribe-" + job.ID); rerr != nil {
+		if runDir, rerr = s.media.Runner.NewJobRunDir("transcribe-" + job.ID); rerr != nil {
 			return nil, rerr
 		}
 
