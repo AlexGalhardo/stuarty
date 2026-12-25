@@ -24,10 +24,11 @@ Execute in the order below unless dependencies say otherwise. Each executor: rea
 | [014](./014-find-the-cause-of-two-flaky-go-tests.md) | Find the cause of the intermittent Go test failures on Windows | P2 | S | tests | — | TODO |
 | [015](./015-sweep-leftover-media-run-folders.md) | Sweep the leftover run folders of media jobs that never run again | P2 | S | bug | 006 | TODO |
 | [016](./016-close-the-remaining-backup-and-restore-gaps.md) | Close the remaining backup and restore gaps | P1 | M | bug | 005 | TODO |
+| [017](./017-make-the-ci-of-main-green.md) | Make the CI of `main` green again and finish the leftovers of the v0.67.0 release | P1 | M | dx | — | TODO |
 
 Status values: `TODO` | `IN PROGRESS` | `DONE` | `BLOCKED` (with one-line reason) | `REJECTED` (with one-line rationale).
 
-**Next session**: 004, 007 and 008 touch different modules and are free to start (all their dependencies are done); then 009, 010 and 011. Plans 012 to 016 were written from problems found while executing the others. A finished plan opens with **FEITO (DONE)**.
+**Next session**: start with 017 (the CI of `main` is red). 004, 007 and 008 touch different modules and are free to start (all their dependencies are done); then 009, 010 and 011. Plans 012 to 017 were written from problems found while executing the others. A finished plan opens with **FEITO (DONE)**.
 
 ## Dependency notes
 
