@@ -38,7 +38,7 @@ fn settings(c: &mut Context) -> Result<()> {
     c.step("Create an API key", |c| {
         c.click(&button("API keys").right_of(230))?;
         c.fill("CI on my server", "Robot key")?;
-        c.tick("read: Read projects and settings")?;
+        c.tick("edit: Change projects, texts and the library")?;
         c.click(&button("Create key"))?;
         c.ui.pause(Duration::from_secs(2))?;
         c.press(Press::Escape)
@@ -47,9 +47,37 @@ fn settings(c: &mut Context) -> Result<()> {
         c.click(&button("Tools & transcription"))?;
         c.see(&button("Install Whisper"))?;
         c.click(&button("Workspace & system"))?;
+        c.see(&button("Export backup (.zip)"))?;
+        c.see(&button("Import backup (.zip)"))?;
         c.click(&button("Run again"))?;
         c.ui.pause(Duration::from_secs(3))
     })?;
+    c.step(
+        "Inspect Diagnostics & Reports and copy sanitized report",
+        |c| {
+            c.click(&button("Diagnostics & Reports"))?;
+            c.see(&button("Copy report"))?;
+            c.see(&button("Save log file"))?;
+            c.see(&button("Open GitHub issue"))?;
+            c.click(&button("Copy report"))?;
+            c.ui.pause(Duration::from_secs(1))?;
+            let copied = c.clipboard()?;
+            if !copied.contains("## Stuarty Diagnostic Report")
+                || !copied.contains("<!-- stuarty-fp:")
+            {
+                anyhow::bail!("unexpected diagnostic report on clipboard: {copied}");
+            }
+            Ok(())
+        },
+    )?;
+    c.step(
+        "Inspect Updates settings (DoClip-style GitHub updater)",
+        |c| {
+            c.click(&button("Updates"))?;
+            c.see(&button("Check for updates"))?;
+            c.see(&button("Open GitHub Releases"))
+        },
+    )?;
     c.step("See the trash and the shortcuts", |c| {
         c.click(&button("Trash").right_of(230))?;
         c.see(&button("Empty trash"))?;

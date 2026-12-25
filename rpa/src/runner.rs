@@ -1,6 +1,7 @@
 //! Runs scenarios one after another in one session of the app, as a person would, and starts the app again after a
 //! failure so that one broken screen does not fail the ones after it.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -11,7 +12,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail};
 
 use crate::driver::{Driver, InputMode, Press, Query, button, field, role};
-use crate::report::{self, ScenarioResult, StepResult};
+use crate::issues;
+use crate::report::{self, CoverageSummary, ScenarioResult, StepResult};
 use crate::sandbox::{Binaries, PASSWORD, Sandbox, USERNAME};
 use crate::scenarios::{self, Scenario};
 use crate::seed::{self, Seed};
@@ -28,6 +30,8 @@ pub struct Options {
     pub keep_open: bool,
     /// Each run writes its report in a folder of its own below this one.
     pub logs: PathBuf,
+    /// When true, automatically files deduplicated GitHub issues via `gh` CLI for any failing scenarios.
+    pub open_issues: bool,
 }
 
 #[derive(Debug)]
@@ -204,6 +208,8 @@ pub fn run(
     );
     fs::create_dir_all(&dir)?;
     let mut results = Vec::new();
+    let mut seen_all = BTreeSet::new();
+    let mut used_all = BTreeSet::new();
     let (mut username, mut password, mut codes) =
         (USERNAME.to_owned(), PASSWORD.to_owned(), Vec::new());
     let mut running: Option<Driver> = None;
@@ -251,6 +257,10 @@ pub fn run(
             }
         }
 
+        let (seen, used) = context.ui.coverage();
+        seen_all.extend(seen);
+        used_all.extend(used);
+
         (username, password, codes) = (
             context.username.clone(),
             context.password.clone(),
@@ -263,6 +273,9 @@ pub fn run(
             running = Some(context.ui);
         }
 
+        sandbox.copy_logs_to(&dir);
+        let coverage = CoverageSummary::from_sets(&seen_all, &used_all);
+
         emit(Event::Result {
             title: scenario.title,
             error: error.clone(),
@@ -274,10 +287,21 @@ pub fn run(
             screenshot,
             error,
         });
-        report::save(&dir, &results)?;
+        report::save(&dir, &results, &coverage)?;
     }
 
-    let page = report::save(&dir, &results)?;
+    sandbox.copy_logs_to(&dir);
+    let coverage = CoverageSummary::from_sets(&seen_all, &used_all);
+    let page = report::save(&dir, &results, &coverage)?;
+    if options.open_issues {
+        let drafts = issues::drafts_from(&dir, &results);
+        if !drafts.is_empty() {
+            let outcomes = issues::file_drafts(&drafts)?;
+            for line in outcomes {
+                eprintln!("GitHub issue: {line}");
+            }
+        }
+    }
     let passed = results.iter().filter(|r| r.passed()).count();
 
     if options.keep_open {

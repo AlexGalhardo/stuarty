@@ -111,8 +111,11 @@ unsafe extern "system" fn visit(window: isize, data: isize) -> i32 {
     };
 
     if owner == search.process && visible {
-        search.found = window;
-        return 0;
+        let (w, h) = client_size(window);
+        if w > 100 && h > 100 {
+            search.found = window;
+            return 0;
+        }
     }
 
     1

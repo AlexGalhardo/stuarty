@@ -8,6 +8,7 @@ mod library;
 mod publish;
 mod studio;
 mod system;
+mod workflows;
 
 use anyhow::Result;
 
@@ -35,6 +36,7 @@ pub fn all() -> Vec<Scenario> {
         agent::SCENARIOS,
         publish::SCENARIOS,
         system::SCENARIOS,
+        workflows::SCENARIOS,
     ]
     .concat()
 }

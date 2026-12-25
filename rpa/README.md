@@ -8,9 +8,12 @@ CI never builds or runs it.
 
 ```powershell
 .\rpa\run.ps1                          # the window: pick the screens and press EXECUTAR
-.\rpa\run.ps1 run                      # every scenario from the terminal
+.\rpa\run.ps1 run                      # every scenario + mini-projects from the terminal
 .\rpa\run.ps1 run --only video,sound   # some of them (ids from `list`)
+.\rpa\run.ps1 run --only mini-blog,mini-short,mini-long-video,mini-image,mini-sound,mini-record
 .\rpa\run.ps1 run --background         # the mouse does not move; you can keep working
+.\rpa\run.ps1 run --background --open-issues  # file deduplicated GitHub issues for failures via `gh`
+.\rpa\run.ps1 report-issues rpa\logs\<run>    # file GitHub issues from an existing run's issues.json
 .\rpa\run.ps1 list
 ```
 
@@ -28,13 +31,14 @@ when another window is in front of the app or covers the point it is about to cl
   or written.
 - Nothing is published and no AI provider is called. The only destination of a publication is a folder of the run.
 - It overwrites the clipboard (it copies the backup codes) and opens Windows file dialogs.
-- Reports stay in `rpa/logs/<run>/`: `report.html`, `report.json` and a picture of the window for each failure.
+- Reports stay in `rpa/logs/<run>/`: `report.html`, `report.md`, `report.json` (with UIA control coverage), `issues.json` (sanitized, fingerprinted GitHub issue drafts), `server.log`, `app.log`, `diagnostics.jsonl`, and a picture of the window for each failure.
+- Real video/audio fixtures downloaded via DoClip MCP (`C:\dev\doclip\exports\stuarty_qa\`, or `STUARTY_RPA_DOCLIP_DIR`) are picked up automatically for the mini-project workflows, with an FFmpeg fallback when DoClip is absent.
+- `run.ps1` also builds `capture/` (`stuarty-capture.exe`) beside `stuarty.exe` so native Windows screen capture is available during QA.
 
 ## Scenarios
 
-One or more per screen, in `src/scenarios/`: sign up, sign in, recovery, account, home, projects, project trail,
-writing, record, video, image and sound editors, history, media library, brand kit, skills and prompts, memory, agent
-chat, publishing, approvals, connections, webhooks, settings and the command palette.
+- **24 screen scenarios** in `src/scenarios/`: sign up (with theme toggle + backup codes + direct studio entry), sign in, recovery, account (with full TOTP 2FA QR/secret/verify/disable), home, projects, project trail, writing, record, video, image and sound editors, history, media library, brand kit, skills and prompts, memory, agent chat, publishing, approvals, connections, webhooks, settings (including Diagnostics & Reports), and the command palette.
+- **6 end-to-end human-like mini-projects** in `src/scenarios/workflows.rs`: `mini-blog`, `mini-short` (75s 9:16 vertical Short), `mini-long-video` (5-minute 16:9 video edit), `mini-image`, `mini-sound`, and `mini-record`.
 
 Not covered: recording the screen (needs the capture helper of `capture/`), paid AI calls, OAuth sign-ins and
 publishing to real networks.
