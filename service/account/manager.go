@@ -81,19 +81,20 @@ type Manager struct {
 	state State
 	// creating closes the studio while the account is being made: the state is still none, but a write now
 	// would land in clear text in a column that is being sealed.
-	creating    bool
-	username    string
-	email       string
-	idleLock    int
-	totpEnabled bool
-	pendingTOTP string
-	keys        Keys
-	sealer      *KeySealer
-	lastActive  time.Time
-	failures    []time.Time
-	onLock      []func()
-	beforeLock  []func()
-	onUnlock    []func()
+	creating     bool
+	username     string
+	email        string
+	idleLock     int
+	totpEnabled  bool
+	pendingTOTP  string
+	lastTOTPStep int64
+	keys         Keys
+	sealer       *KeySealer
+	lastActive   time.Time
+	failures     []time.Time
+	onLock       []func()
+	beforeLock   []func()
+	onUnlock     []func()
 	// opening closes the gate of the Service while the OnUnlock functions run: the keys are in place and the store is
 	// being sealed or its index built, and a request now would race that work.
 	opening bool
@@ -123,6 +124,7 @@ func (m *Manager) Load(ctx context.Context) error {
 	case errors.Is(err, ErrNoAccount):
 		m.lockLocked()
 		m.state, m.username, m.email, m.idleLock, m.totpEnabled = StateNone, "", "", 0, false
+		m.lastTOTPStep = 0
 
 		return nil
 	case err != nil:
@@ -423,10 +425,17 @@ func (m *Manager) LoginWithTOTP(ctx context.Context, identity, password, totpCod
 			return ErrCorrupt
 		}
 
-		ok := rules.VerifyTOTP(string(secret), totpCode, m.now())
+		step, ok := rules.VerifyTOTPStep(string(secret), totpCode, m.now())
 		clear(secret)
 
-		if !ok {
+		m.mu.Lock()
+		replayed := !ok || step <= m.lastTOTPStep
+		if !replayed {
+			m.lastTOTPStep = step
+		}
+		m.mu.Unlock()
+
+		if replayed {
 			keys.Wipe()
 			m.fail()
 
@@ -486,9 +495,20 @@ func (m *Manager) EnableTOTP(ctx context.Context, code string) error {
 	m.derive.Lock()
 	defer m.derive.Unlock()
 
+	if err := m.throttle(); err != nil {
+		return err
+	}
+
 	m.mu.Lock()
+	if m.state != StateUnlocked || m.opening || m.creating || len(m.keys.Data) == 0 {
+		m.mu.Unlock()
+
+		return ErrLocked
+	}
+
 	pending := m.pendingTOTP
 	enabled := m.totpEnabled
+	lastStep := m.lastTOTPStep
 	dataKey := slices.Clone(m.keys.Data)
 	m.mu.Unlock()
 	defer clear(dataKey)
@@ -501,7 +521,8 @@ func (m *Manager) EnableTOTP(ctx context.Context, code string) error {
 		return ErrTOTPNotSetup
 	}
 
-	if !rules.VerifyTOTP(pending, code, m.now()) {
+	step, ok := rules.VerifyTOTPStep(pending, code, m.now())
+	if !ok || step <= lastStep {
 		m.fail()
 
 		return ErrInvalidTOTP
@@ -528,6 +549,9 @@ func (m *Manager) EnableTOTP(ctx context.Context, code string) error {
 	m.mu.Lock()
 	m.totpEnabled = true
 	m.pendingTOTP = ""
+	if step > m.lastTOTPStep {
+		m.lastTOTPStep = step
+	}
 	m.mu.Unlock()
 
 	return nil
@@ -548,6 +572,7 @@ func (m *Manager) DisableTOTP(ctx context.Context, password string) error {
 	m.mu.Lock()
 	m.totpEnabled = false
 	m.pendingTOTP = ""
+	m.lastTOTPStep = 0
 	m.mu.Unlock()
 
 	return nil
@@ -805,6 +830,9 @@ func (m *Manager) unlock(rec Record, keys Keys) error {
 	m.keys, m.sealer = keys, sealer
 	m.state, m.username, m.email, m.idleLock, m.totpEnabled = StateUnlocked, rec.Username, rec.Email, rec.IdleLockMinutes, rec.TOTPEnabled
 	m.pendingTOTP = ""
+	if !rec.TOTPEnabled {
+		m.lastTOTPStep = 0
+	}
 	m.lastActive = m.now()
 	m.failures = nil
 

@@ -95,8 +95,9 @@ func totpAtStep(secret string, step int64) (string, error) {
 	return fmt.Sprintf("%06d", code%1_000_000), nil
 }
 
-// VerifyTOTP checks a 6-digit code against secret across the current 30-second window and ±1 adjacent step.
-func VerifyTOTP(secret, code string, at time.Time) bool {
+// VerifyTOTPStep checks a 6-digit code against secret across the current 30-second window and ±1 adjacent step,
+// returning the matched 30-second counter step and true on match, or (0, false) otherwise.
+func VerifyTOTPStep(secret, code string, now time.Time) (int64, bool) {
 	digits := strings.Map(func(r rune) rune {
 		if r >= '0' && r <= '9' {
 			return r
@@ -105,22 +106,43 @@ func VerifyTOTP(secret, code string, at time.Time) bool {
 		return -1
 	}, code)
 	if len(digits) != TOTPDigits {
-		return false
+		return 0, false
 	}
 
-	step := at.Unix() / TOTPPeriodSeconds
-	matched := 0
+	baseStep := now.Unix() / TOTPPeriodSeconds
+
+	var (
+		matched     int
+		matchedStep int64
+	)
 
 	for _, delta := range []int64{-1, 0, 1} {
-		expected, err := totpAtStep(secret, step+delta)
+		candidate := baseStep + delta
+		if candidate < 0 {
+			continue
+		}
+
+		expected, err := totpAtStep(secret, candidate)
 		if err != nil {
-			return false
+			return 0, false
 		}
 
 		if subtle.ConstantTimeCompare([]byte(digits), []byte(expected)) == 1 {
 			matched = 1
+			matchedStep = candidate
 		}
 	}
 
-	return matched == 1
+	if matched == 1 {
+		return matchedStep, true
+	}
+
+	return 0, false
+}
+
+// VerifyTOTP checks a 6-digit code against secret across the current 30-second window and ±1 adjacent step.
+func VerifyTOTP(secret, code string, at time.Time) bool {
+	_, ok := VerifyTOTPStep(secret, code, at)
+
+	return ok
 }

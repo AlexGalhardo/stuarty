@@ -48,3 +48,51 @@ func TestTOTPGenerateVerifyAndSkew(t *testing.T) {
 		t.Fatalf("VerifyTOTP accepted wrong code")
 	}
 }
+
+func TestVerifyTOTPStepOffsetsAndInvalidCodes(t *testing.T) {
+	t.Parallel()
+
+	secret, err := account.GenerateTOTPSecret()
+	if err != nil {
+		t.Fatalf("GenerateTOTPSecret: %v", err)
+	}
+
+	now := time.Unix(1_760_000_000, 0)
+	baseStep := now.Unix() / account.TOTPPeriodSeconds
+
+	for _, delta := range []int64{-1, 0, 1} {
+		at := now.Add(time.Duration(delta) * account.TOTPPeriodSeconds * time.Second)
+
+		code, err := account.TOTPCode(secret, at)
+		if err != nil {
+			t.Fatalf("TOTPCode(delta=%d): %v", delta, err)
+		}
+
+		step, ok := account.VerifyTOTPStep(secret, code, now)
+		if !ok || step != baseStep+delta {
+			t.Fatalf("VerifyTOTPStep(delta=%d) = (%d, %v), want (%d, true)", delta, step, ok, baseStep+delta)
+		}
+	}
+
+	expiredCode, err := account.TOTPCode(secret, now.Add(-2*account.TOTPPeriodSeconds*time.Second))
+	if err != nil {
+		t.Fatalf("TOTPCode(expired): %v", err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		secret string
+		code   string
+	}{
+		{name: "expired -2 step", secret: secret, code: expiredCode},
+		{name: "too short", secret: secret, code: "12345"},
+		{name: "empty code", secret: secret, code: ""},
+		{name: "non-digits", secret: secret, code: "abcdef"},
+		{name: "invalid secret", secret: "!!!", code: "123456"},
+	} {
+		step, ok := account.VerifyTOTPStep(tc.secret, tc.code, now)
+		if ok || step != 0 {
+			t.Errorf("%s: VerifyTOTPStep = (%d, %v), want (0, false)", tc.name, step, ok)
+		}
+	}
+}
