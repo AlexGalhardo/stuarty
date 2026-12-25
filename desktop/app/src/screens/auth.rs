@@ -364,7 +364,7 @@ impl AuthView {
 					window,
 					cx,
 					move |client| client.auth_post::<Restored>("/account/backup/restore", &body),
-					|view, result, _, _| {
+					|view, result, _, cx| {
 						view.busy = false;
 						match result {
 							Ok(restored) => {
@@ -377,7 +377,11 @@ impl AuthView {
 								);
 							}
 							Err(error) => {
-								crate::diagnostics::record("backup/restore", &error.to_string());
+								let logged = error.to_string();
+								cx.background_spawn(async move {
+									crate::diagnostics::record("backup/restore", &logged);
+								})
+								.detach();
 								view.error = Some(explain(&error));
 							}
 						}

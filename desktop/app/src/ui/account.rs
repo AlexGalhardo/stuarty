@@ -147,9 +147,14 @@ pub fn save_codes<V: 'static>(
 
 	cx.spawn(async move |view, cx| {
 		let saved = match chosen.await {
-			Ok(Ok(Some(path))) => write_private(&path, &text)
-				.map(|()| Some(path))
-				.map_err(|error| error.to_string()),
+			Ok(Ok(Some(path))) => {
+				cx.background_spawn(async move {
+					write_private(&path, &text)
+						.map(|()| Some(path))
+						.map_err(|error| error.to_string())
+				})
+				.await
+			}
 			Ok(Ok(None)) | Err(_) => Ok(None),
 			Ok(Err(error)) => Err(error.to_string()),
 		};

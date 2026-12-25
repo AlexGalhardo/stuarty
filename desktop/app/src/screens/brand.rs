@@ -212,11 +212,17 @@ impl BrandScreen {
 			// Cancelling the file window is not an error.
 			let Ok(Ok(Some(path))) = chosen.await else { return };
 
+			let target = path.clone();
+			let written = cx
+				.background_spawn(async move {
+					serde_json::to_vec_pretty(&kit)
+						.map_err(std::io::Error::from)
+						.and_then(|json| std::fs::write(&target, json))
+				})
+				.await;
+
 			// The screen may be gone by the time the file window closes.
 			let _ = screen.update_in(cx, |_, window, cx| {
-				let written = serde_json::to_vec_pretty(&kit)
-					.map_err(std::io::Error::from)
-					.and_then(|json| std::fs::write(&path, json));
 				let note = match written {
 					Ok(()) => Notification::success(format!("Saved to {}", path.display())),
 					Err(error) => Notification::error(format!("The file was not written: {error}")),

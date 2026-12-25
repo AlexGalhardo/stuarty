@@ -16,15 +16,37 @@ use crate::ui::{Tone, badge, h_divider, muted, section_panel, section_title, tok
 #[derive(Default)]
 pub(super) struct Diagnostics {
 	pub entries: Vec<Entry>,
+	pub report_preview: SharedString,
+	pub loading: bool,
+	pub clearing: bool,
 	pub notice: Option<Result<SharedString, SharedString>>,
 	pub confirm_clear: bool,
 	pub filing: bool,
 }
 
 impl SettingsScreen {
-	pub(super) fn reload_diagnostics(&mut self) {
-		self.diagnostics.entries = diagnostics::entries();
+	pub(super) fn reload_diagnostics(&mut self, cx: &mut Context<Self>) {
 		self.diagnostics.confirm_clear = false;
+		self.diagnostics.loading = true;
+		cx.notify();
+
+		cx.spawn(async move |view, cx| {
+			let (entries, preview) = cx
+				.background_spawn(async {
+					let entries = diagnostics::entries();
+					let preview = diagnostics::report(&entries);
+					(entries, preview)
+				})
+				.await;
+
+			let _ = view.update(cx, |screen, cx| {
+				screen.diagnostics.entries = entries;
+				screen.diagnostics.report_preview = preview.into();
+				screen.diagnostics.loading = false;
+				cx.notify();
+			});
+		})
+		.detach();
 	}
 
 	pub(super) fn diagnostics_section(&self, cx: &mut Context<Self>) -> Div {
@@ -37,11 +59,6 @@ impl SettingsScreen {
 			badge(Tone::Warning, format!("{count} recorded"), cx)
 		};
 
-		let copy_entries = entries.clone();
-		let save_entries = entries.clone();
-		let issue_entries = entries.clone();
-		let gh_entries = entries.clone();
-
 		let actions = h_flex()
 			.gap_2()
 			.flex_wrap()
@@ -50,8 +67,13 @@ impl SettingsScreen {
 				Button::new("diagnostics-copy")
 					.outline()
 					.label("Copy report")
-					.on_click(cx.listener(move |screen, _, _, cx| {
-						let text = diagnostics::report(&copy_entries);
+					.disabled(self.diagnostics.loading)
+					.on_click(cx.listener(|screen, _, _, cx| {
+						let text = if screen.diagnostics.report_preview.is_empty() {
+							diagnostics::report(&screen.diagnostics.entries)
+						} else {
+							screen.diagnostics.report_preview.to_string()
+						};
 						cx.write_to_clipboard(ClipboardItem::new_string(text));
 						screen.diagnostics.notice = Some(Ok("Sanitized report copied to clipboard.".into()));
 						cx.notify();
@@ -61,15 +83,23 @@ impl SettingsScreen {
 				Button::new("diagnostics-save")
 					.outline()
 					.label("Save log file")
-					.on_click(cx.listener(move |_, _, _, cx| {
-						let text = diagnostics::report(&save_entries);
+					.disabled(self.diagnostics.loading)
+					.on_click(cx.listener(|screen, _, _, cx| {
+						let text = if screen.diagnostics.report_preview.is_empty() {
+							diagnostics::report(&screen.diagnostics.entries)
+						} else {
+							screen.diagnostics.report_preview.to_string()
+						};
 						let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
 							.map(PathBuf::from)
 							.unwrap_or_default();
 						let chosen = cx.prompt_for_new_path(&home, Some("stuarty-diagnostics.md"));
 						cx.spawn(async move |view, cx| {
 							let Ok(Ok(Some(path))) = chosen.await else { return };
-							let written = std::fs::write(&path, text.as_bytes());
+							let target = path.clone();
+							let written = cx
+								.background_spawn(async move { std::fs::write(&target, text.as_bytes()) })
+								.await;
 							let _ = view.update(cx, |screen, cx| {
 								screen.diagnostics.notice = Some(match written {
 									Ok(()) => Ok(format!("Diagnostics saved to {}", path.display()).into()),
@@ -85,8 +115,9 @@ impl SettingsScreen {
 				Button::new("diagnostics-issue")
 					.primary()
 					.label("Open GitHub issue")
-					.on_click(cx.listener(move |screen, _, _, cx| {
-						let url = diagnostics::issue_url(&issue_entries);
+					.disabled(self.diagnostics.loading)
+					.on_click(cx.listener(|screen, _, _, cx| {
+						let url = diagnostics::issue_url(&screen.diagnostics.entries);
 						cx.open_url(&url);
 						screen.diagnostics.notice =
 							Some(Ok("Opened GitHub in your browser. Review before submitting.".into()));
@@ -98,12 +129,12 @@ impl SettingsScreen {
 					.outline()
 					.label("File via gh CLI")
 					.loading(self.diagnostics.filing)
-					.disabled(self.diagnostics.filing || entries.is_empty())
-					.on_click(cx.listener(move |screen, _, _, cx| {
+					.disabled(self.diagnostics.loading || self.diagnostics.filing || entries.is_empty())
+					.on_click(cx.listener(|screen, _, _, cx| {
 						screen.diagnostics.filing = true;
 						screen.diagnostics.notice = None;
 						cx.notify();
-						let batch = gh_entries.clone();
+						let batch = screen.diagnostics.entries.clone();
 						cx.spawn(async move |view, cx| {
 							let outcome = cx
 								.background_spawn(async move { diagnostics::file_via_gh(&batch) })
@@ -129,19 +160,40 @@ impl SettingsScreen {
 					} else {
 						"Clear log"
 					})
-					.disabled(entries.is_empty())
+					.loading(self.diagnostics.clearing)
+					.disabled(self.diagnostics.loading || self.diagnostics.clearing || entries.is_empty())
 					.on_click(cx.listener(|screen, _, _, cx| {
 						if !screen.diagnostics.confirm_clear {
 							screen.diagnostics.confirm_clear = true;
-						} else {
-							screen.diagnostics.confirm_clear = false;
-							screen.diagnostics.notice = Some(match diagnostics::clear() {
-								Ok(()) => Ok("Diagnostics log cleared.".into()),
-								Err(err) => Err(format!("Could not clear log: {err}").into()),
-							});
-							screen.diagnostics.entries = diagnostics::entries();
+							cx.notify();
+							return;
 						}
+						screen.diagnostics.confirm_clear = false;
+						screen.diagnostics.clearing = true;
 						cx.notify();
+
+						cx.spawn(async move |view, cx| {
+							let (cleared, entries, preview) = cx
+								.background_spawn(async {
+									let cleared = diagnostics::clear();
+									let entries = diagnostics::entries();
+									let preview = diagnostics::report(&entries);
+									(cleared, entries, preview)
+								})
+								.await;
+
+							let _ = view.update(cx, |screen, cx| {
+								screen.diagnostics.clearing = false;
+								screen.diagnostics.notice = Some(match cleared {
+									Ok(()) => Ok("Diagnostics log cleared.".into()),
+									Err(err) => Err(format!("Could not clear log: {err}").into()),
+								});
+								screen.diagnostics.entries = entries;
+								screen.diagnostics.report_preview = preview.into();
+								cx.notify();
+							});
+						})
+						.detach();
 					})),
 			);
 
@@ -209,7 +261,7 @@ impl SettingsScreen {
 					.font_family(MONO)
 					.text_size(px(11.5))
 					.text_color(p.muted)
-					.child(diagnostics::report(entries)),
+					.child(self.diagnostics.report_preview.clone()),
 			);
 
 		two_col(left_col, right_col, cx)
