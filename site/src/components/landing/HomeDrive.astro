@@ -1,6 +1,6 @@
 ---
-// "Agents drive it too" (epic 95): the tabs Agent, CLI, HTTP API and MCP. The Agent tab is the shortened Claude Code
-// session of the design with the permission card the product shows for the edit it asks for; the other three show the
+// "Agents drive it too" (epic 95): the tabs Agent, CLI and MCP. The Agent tab is the shortened Claude Code
+// session of the design with the permission card the product shows for the edit it asks for; the other two show the
 // real commands of `drive` in lib/landing-pages.ts. The tab switching is the shared [data-tabs] handler of Base.astro,
 // and arrow keys are added by src/landing/tabs.ts.
 import { agents } from "@/src/landing/content";
@@ -20,7 +20,7 @@ const PHONE_LINES = 5;
 ---
 
 <div data-tabs data-drive class="l-drive">
-	<div role="tablist" aria-label="Four ways to drive Stuarty" class="l-tabs">
+	<div role="tablist" aria-label="Three ways to drive Stuarty" class="l-tabs">
 		{
 			drive.map((tab, i) => (
 				<button
@@ -33,14 +33,7 @@ const PHONE_LINES = 5;
 					aria-selected={i === 0 ? "true" : "false"}
 					tabindex={i === 0 ? 0 : -1}
 				>
-					{tab.id === "http" ? (
-						<>
-							<span class="l-tab-full">{tab.label}</span>
-							<span class="l-tab-short">HTTP</span>
-						</>
-					) : (
-						tab.label
-					)}
+					{tab.label}
 				</button>
 			))
 		}

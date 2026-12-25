@@ -303,7 +303,7 @@ export const areas = {
 export const agents = {
 	eyebrow: "Agent-first",
 	title: "Agents drive it too.",
-	lead: "The editor, the CLI, the HTTP API and MCP are thin doors to one command core, tested for parity.",
+	lead: "The desktop editor, the CLI and MCP are thin doors to one command core, tested for parity.",
 	epics: [13, 14],
 	permissionTitle: "Every tool call asks first",
 };

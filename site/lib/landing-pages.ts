@@ -197,7 +197,7 @@ export const features: Feature[] = [
 ];
 
 export type DriveTab = {
-	id: "agent" | "cli" | "http" | "mcp";
+	id: "agent" | "cli" | "mcp";
 	label: string;
 	title: string;
 	text: string;
@@ -212,9 +212,7 @@ export type DriveTab = {
 };
 
 // Every answer below is the real output of a demo workspace (2026-11-20): `stuarty project:show`, `lint`, `history`
-// and `export`, the MCP tools `lint` and `history` and the HTTP routes of web/contract/testdata/surface.txt.
-const curlEdit = `curl -s -X POST "http://127.0.0.1:7878/api/v1/projects/prj_6jzec0m2nn/edit" -H "Authorization: Bearer $STUARTY_KEY" -H "Content-Type: application/json" -d '{"base_revision": 5, "dry_run": true, "operations": [{"op": "caption.add", "args": {"start": "14.5s", "text": "Approve and publish", "duration": "3s"}}]}'`;
-
+// and `export`, and the MCP tools `lint` and `history`.
 export const drive: DriveTab[] = [
 	{
 		id: "agent",
@@ -252,23 +250,6 @@ export const drive: DriveTab[] = [
 			{ kind: "out", text: "job_zv5ar08jeb export succeeded 100% 1080x1920 22s/660f 21.9 MiB" },
 		],
 		copy: ["stuarty history --project prj_6jzec0m2nn", "stuarty export --project prj_6jzec0m2nn --wait"].join("\n"),
-		doc: { label: "CLI reference", href: "/docs/reference/cli/" },
-	},
-	{
-		id: "http",
-		label: "HTTP API",
-		title: "Claude Code calls the HTTP API",
-		text: "The same operations as REST routes under /api/v1, with a bearer token. A batch can be checked with dry_run before it is applied.",
-		lines: [
-			{ kind: "cmd", text: "claude" },
-			{ kind: "prompt", text: "With the HTTP API, try a caption at 14.5 s on Launch teaser without saving it." },
-			{ kind: "tool", text: `Bash(${curlEdit})` },
-			{ kind: "out", text: '{"project_id": "prj_6jzec0m2nn", "revision": 6, "base_revision": 5, "applied": false, "dry_run": true,' },
-			{ kind: "more", text: '"actor": "local:api", "created": ["itm_b2jzp3byyr"], "effective": [...], "diff": [...]}' },
-			{ kind: "tool", text: 'Bash(curl -s "http://127.0.0.1:7878/api/v1/projects" -H "Authorization: Bearer $STUARTY_KEY")' },
-			{ kind: "out", text: '{"projects": [{"id": "prj_6jzec0m2nn", "name": "Launch teaser", "revision": 5, "width": 1080, "height": 1920, "fps": "30", ...}]}' },
-		],
-		copy: [curlEdit, 'curl -s "http://127.0.0.1:7878/api/v1/projects" -H "Authorization: Bearer $STUARTY_KEY"'].join("\n"),
 		doc: { label: "CLI reference", href: "/docs/reference/cli/" },
 	},
 	{
