@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Verify a published release (SDD-009 section 7 step 11, within 15 minutes of the tag):
-#   bash scripts/release-verify.sh vX.Y.Z [--no-image] [--no-pages] [--dispatched]
-# Needs gh (authenticated), cosign, sha256sum and, for the image, docker with buildx.
-# --no-image skips the image checks (a release before the first one that publishes the image,
-# or a pre-release). --no-pages skips the comparison with the feed that GitHub Pages serves (it
+#   bash scripts/release-verify.sh vX.Y.Z [--no-pages] [--dispatched]
+# Needs gh (authenticated), cosign and sha256sum. It knows the releases of the desktop-only product, from v0.67.0;
+# use the copy of this script at the tag of an older release for that release.
+# --no-pages skips the comparison with the feed that GitHub Pages serves (it
 # is deployed a few minutes after the release). A stable release also has feed.json, which is
 # checked against checksums.txt and the public key UPDATE_FEED_PUBLIC_KEY (the repository
 # variable, read with gh when it is not in the environment). --dispatched accepts the signature
@@ -14,13 +14,11 @@ set -euo pipefail
 version="${1:-}"
 shift || true
 
-check_image=1
 check_pages=1
 identity_ref='refs/tags/v'
 
 for flag in "$@"; do
 	case "$flag" in
-	--no-image) check_image=0 ;;
 	--no-pages) check_pages=0 ;;
 	--dispatched) identity_ref='refs/heads/main$' ;;
 	*)
@@ -33,7 +31,7 @@ done
 case "$version" in
 v[0-9]*.[0-9]*.[0-9]*) ;;
 *)
-	echo "usage: release-verify.sh vX.Y.Z [--no-image] [--no-pages] [--dispatched]" >&2
+	echo "usage: release-verify.sh vX.Y.Z [--no-pages] [--dispatched]" >&2
 	exit 2
 	;;
 esac
@@ -49,31 +47,25 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
-# From v0.16.0 the release lists 6 archives, 6 SBOMs, 2 .deb, 4 installers, the 4 installers of the desktop
-# application and their SBOM, checksums.txt, its bundle and the provenance: 26 assets, and a
-# stable release adds feed.json: 27 (release.yml, steps "Check the release assets" and "Attach the feed").
-# Before v0.16.0 there is no desktop application and no feed: v0.15.0 lists 21 assets (the 26 minus the 5 of
-# the desktop application), and the desktop and feed checks below are skipped. Releases older than v0.15.0
-# have other counts and are not verified by this script. From v0.18.0 the release adds the 3 launcher
-# artifacts of the desktop application (the AppImage and one zipped .app per macOS architecture): 29, and
-# 30 for a stable release.
-core="${v%%-*}"
-minor="${core#*.}"
-minor="${minor%%.*}"
-desktop=1
-if [ "${core%%.*}" = "0" ] && [ "$minor" -lt 16 ]; then
-	desktop=0
-fi
-want_assets=26
-[ "$desktop" -eq 1 ] || want_assets=21
-if [ "${core%%.*}" != "0" ] || [ "$minor" -ge 18 ]; then
-	want_assets=29
-fi
+# 6 archives, 6 SBOMs, 2 .deb of the server, checksums.txt, its bundle and the provenance (17), and the desktop
+# application (8): the files below and their SBOM. A stable release adds feed.json (release.yml, steps "Check the
+# release assets" and "Attach the feed").
+dashed="${v//./-}"
+desktop_files=(
+	"stuarty-desktop-$dashed.exe"
+	"stuarty-desktop-$dashed.AppImage"
+	"stuarty-desktop-$dashed-arm64.dmg"
+	"stuarty-desktop-$dashed-amd64.dmg"
+	"stuarty-desktop_${v}_linux_amd64.deb"
+	"stuarty-desktop_${v}_darwin_arm64.app.zip"
+	"stuarty-desktop_${v}_darwin_amd64.app.zip"
+)
+want_assets=25
 stable=0
 case "$v" in
 *-*) ;;
 *)
-	[ "$desktop" -eq 0 ] || want_assets=$((want_assets + 1))
+	want_assets=26
 	stable=1
 	;;
 esac
@@ -83,7 +75,7 @@ echo "release: body=$has_body assets=$assets (want $want_assets)"
 [ "$has_body" = "true" ] && [ "$assets" -eq "$want_assets" ]
 
 downloads=(-p checksums.txt -p checksums.txt.sigstore.json -p "$archive" -p "$archive.sbom.json")
-[ "$desktop" -eq 0 ] || downloads+=(-p 'stuarty-desktop_*')
+for f in "${desktop_files[@]}" "stuarty-desktop_$v.sbom.json"; do downloads+=(-p "$f"); done
 gh release download "$version" -R "$repo" "${downloads[@]}"
 
 cosign verify-blob checksums.txt \
@@ -95,9 +87,8 @@ cosign verify-blob checksums.txt \
 # which cosign signed above, and the provenance attestation of every file.
 sha256sum --ignore-missing -c checksums.txt
 gh attestation verify "$archive" -R "$repo"
-for installer in stuarty-desktop_"${v}"_* stuarty-desktop-"${v//./-}"*; do
-	[ -e "$installer" ] || continue
-	case "$installer" in *.sbom.json) continue ;; esac
+for installer in "${desktop_files[@]}"; do
+	[ -f "$installer" ] || { echo "release-verify: the release has no $installer" >&2; exit 1; }
 	gh attestation verify "$installer" -R "$repo"
 done
 
@@ -122,7 +113,7 @@ fi
 
 # The update feed of the desktop application (SDD-009 section 10.5): every digest in it is the one in
 # checksums.txt, and its signature and the signature of each artifact verify with the public key.
-if [ "$stable" -eq 1 ] && [ "$desktop" -eq 1 ]; then
+if [ "$stable" -eq 1 ]; then
 	public_key="${UPDATE_FEED_PUBLIC_KEY:-$(gh variable get UPDATE_FEED_PUBLIC_KEY -R "$repo")}"
 	gh release download "$version" -R "$repo" -p feed.json
 	bash "$script_dir/update-feed.sh" verify "$public_key" checksums.txt feed.json
@@ -136,27 +127,4 @@ if [ "$stable" -eq 1 ] && [ "$desktop" -eq 1 ]; then
 	fi
 fi
 
-if [ "$check_image" -eq 0 ]; then
-	echo "release-verify: ok (image checks skipped)"
-	exit 0
-fi
-
-digests=()
-
-for image in ghcr.io/alexgalhardo/stuarty alexgalhardo/stuarty; do
-	digest="$(docker buildx imagetools inspect "$image:$v" --format '{{.Manifest.Digest}}')"
-	cosign verify "$image@$digest" \
-		--certificate-identity-regexp "$identity" \
-		--certificate-oidc-issuer "$issuer"
-	echo "$image $digest"
-	digests+=("$digest")
-done
-
-# One build is pushed to both registries, so the digests are the same.
-if [ "${digests[0]}" != "${digests[1]}" ]; then
-	echo "release-verify: the registries serve different digests" >&2
-	exit 1
-fi
-
-docker run --rm "ghcr.io/alexgalhardo/stuarty:$v" version | grep -F -- "$v"
 echo "release-verify: ok"

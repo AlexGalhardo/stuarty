@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Runs the Go tests on Linux inside a pinned official Go image, from any host with Docker (Docker
-# Desktop on Windows or macOS included). Used to see what fails only on Linux, such as the
-# Pdeathsig crash test of desktop/shell (VV-006), without a Linux machine.
+# Desktop on Windows or macOS included). Used to see what fails only on Linux, without a Linux machine.
 #
 #   bash scripts/test-linux-docker.sh                      the default packages, with the pinned FFmpeg
-#   bash scripts/test-linux-docker.sh ./desktop/shell/...  only these packages
+#   bash scripts/test-linux-docker.sh ./desktop/...  only these packages
 #   bash scripts/test-linux-docker.sh --no-ffmpeg          skip the FFmpeg download (ffmpeg-bound tests skip)
 #   bash scripts/test-linux-docker.sh --prune-cache        remove the named cache volume and exit
 #
@@ -22,10 +21,10 @@ set -euo pipefail
 log() { printf '%s\n' "$*" >&2; }
 die() { log "test-linux-docker: error: $*"; exit 1; }
 
-GO_IMAGE="${GO_IMAGE:-golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea}"
+GO_IMAGE="${GO_IMAGE:-golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e}"
 TEST_FLAGS="${TEST_FLAGS:--short -count=1 -timeout 30m}"
 CACHE_VOLUME="${CACHE_VOLUME:-stuarty-linux-cache}"
-default_packages=(./core/... ./service/... ./web/app/... ./desktop/shell/... ./engine/...)
+default_packages=(./core/... ./service/... ./web/app/... ./desktop/... ./engine/...)
 
 use_ffmpeg=1
 packages=()
