@@ -30,6 +30,7 @@ try {
 	Assert ($p.ExitCode -eq 0) 'the installer exits 0'
 	Assert (Test-Path (Join-Path $app 'stuarty-desktop.exe')) 'stuarty-desktop.exe is installed'
 	Assert (Test-Path (Join-Path $app 'stuarty.exe')) 'stuarty.exe is installed next to it'
+	Assert (Test-Path (Join-Path $app 'stuarty-capture.exe')) 'the capture helper stuarty-capture.exe is installed next to it'
 	Assert (Test-Path $lnk) 'the Start menu shortcut exists'
 
 	if ($FFmpegDir) {
