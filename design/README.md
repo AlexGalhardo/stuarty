@@ -9,6 +9,7 @@ Before creating any new screen or changing an existing desktop UI layout in `des
 3. Update this `design/README.md` with the screen inventory before writing or modifying GPUI Rust code.
 
 Layout (mirroring `AlexGalhardo/booby/design/`):
+
 - `design/system/` — shared tokens, scales, component boards, and [`system/README.md`](./system/README.md)
 - `design/desktop/<screen>/<screen>-<theme>-theme.png` — per-screen folders with Ink Dark and Paper Light renders + editable `.figcraft` sources under `design/desktop/`
 
@@ -25,6 +26,7 @@ Layout (mirroring `AlexGalhardo/booby/design/`):
 ## Desktop Screens (GPUI Kit — 25 Screens, Ink Dark & Paper Light)
 
 Editable sources under [`desktop/`](./desktop/):
+
 - [`desktop/stuarty-desktop.figcraft`](./desktop/stuarty-desktop.figcraft) (master desktop suite)
 - [`desktop/stuarty-desktop-dark.figcraft`](./desktop/stuarty-desktop-dark.figcraft) & [`desktop/stuarty-desktop-light.figcraft`](./desktop/stuarty-desktop-light.figcraft)
 - [`desktop/stuarty-desktop-auth-diagnostics.figcraft`](./desktop/stuarty-desktop-auth-diagnostics.figcraft) (Account 2FA & Diagnostics)

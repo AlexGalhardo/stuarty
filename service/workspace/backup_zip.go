@@ -143,6 +143,12 @@ func BackupZip(ctx context.Context, o BackupOptions) (summary *ZipBackupSummary,
 }
 
 func packDirToZip(ctx context.Context, srcDir, destZip string) error {
+	root, err := os.OpenRoot(srcDir)
+	if err != nil {
+		return fmt.Errorf("workspace: open backup root: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+
 	f, err := os.OpenFile(destZip, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("workspace: open backup archive: %w", err)
@@ -192,7 +198,7 @@ func packDirToZip(ctx context.Context, srcDir, destZip string) error {
 			return err
 		}
 
-		in, err := os.Open(p)
+		in, err := root.Open(hdr.Name)
 		if err != nil {
 			return err
 		}
