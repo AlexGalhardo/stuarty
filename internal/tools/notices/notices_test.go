@@ -91,20 +91,18 @@ func TestCheckSPDX(t *testing.T) {
 	}{
 		{"MIT", groupGo, "m", true},
 		{"MIT AND BSD-3-Clause", groupGo, "m", true},
-		{"(MIT OR Apache-2.0)", groupNPM, "m", true},
-		{"GPL-3.0 OR MIT", groupNPM, "m", true},
+		{"(MIT OR Apache-2.0)", groupGo, "m", true},
+		{"GPL-3.0 OR MIT", groupGo, "m", true},
 		{"MIT AND GPL-3.0", groupGo, "m", false},
 		{"GPL-3.0", groupGo, "example.com/gpl", false},
-		{"AGPL-3.0", groupNPM, "x", false},
+		{"AGPL-3.0", groupGo, "x", false},
 		{"OFL-1.1", groupFonts, "Inter", true},
 		{"OFL-1.1", groupGo, "m", false},
-		{"OFL-1.1", groupNPM, "@fontsource-variable/geist", true},
 		{"LGPL-3.0-or-later", groupPrograms, "FFmpeg", true},
 		{"LGPL-3.0-or-later", groupGo, "other", false},
 		{"LGPL-2.0-or-later", groupPrograms, "lame", true},
 		{"LGPL-2.0-or-later", groupPrograms, "FFmpeg", false},
 		{"LGPL-2.0-or-later", groupGo, "lame", false},
-		{"CC-BY-4.0", groupNPM, "caniuse-lite", false},
 		{"CC-BY-4.0", groupGo, "m", false},
 		{"UNKNOWN", groupGo, "m", false},
 		{"(MIT OR Apache-2.0) AND Unicode-3.0", groupCrates, "m", false},
@@ -113,7 +111,7 @@ func TestCheckSPDX(t *testing.T) {
 		{"(MIT OR GPL-3.0) AND (ISC OR GPL-3.0)", groupCrates, "m", true},
 		{"(MIT OR GPL-3.0) AND GPL-3.0", groupCrates, "m", false},
 		{"(MIT OR Apache-2.0) AND Unicode-3.0", groupCrates, "unicode-ident", true},
-		{"(MIT OR Apache-2.0) AND Unicode-3.0", groupNPM, "unicode-ident", false},
+		{"(MIT OR Apache-2.0) AND Unicode-3.0", groupGo, "unicode-ident", false},
 		{"((MIT", groupCrates, "m", false},
 		{"MIT AND", groupCrates, "m", false},
 		{"MIT WITH LLVM-exception", groupCrates, "m", false},
@@ -128,7 +126,7 @@ func TestCheckSPDX(t *testing.T) {
 		}
 	}
 
-	for _, g := range []string{groupGo, groupNPM, groupFonts, groupPrograms, groupVendored, "other"} {
+	for _, g := range []string{groupGo, groupCrates, groupFonts, groupPrograms, groupVendored, "other"} {
 		if groupLabel(g) == "" {
 			t.Errorf("no label for %s", g)
 		}
@@ -148,8 +146,8 @@ func put(t *testing.T, root, rel, content string) {
 	}
 }
 
-// fakeRepo is a repository with one Go module in a fake cache, an npm closure
-// and an inventory. The runner answers go list from the fake cache.
+// fakeRepo is a repository with one Go module in a fake cache and an inventory.
+// The runner answers go list from the fake cache.
 type fakeRepo struct {
 	root    string
 	modules map[string]string // "path\tversion" -> licence text
@@ -162,28 +160,6 @@ func newFakeRepo(t *testing.T) *fakeRepo {
 
 	r := &fakeRepo{root: t.TempDir(), modules: map[string]string{"example.com/lib\tv1.2.3": mitText}}
 
-	put(t, r.root, "web/package.json", `{"dependencies":{"alpha":"1.0.0","@scope/beta":"2.0.0"}}`)
-	put(
-		t,
-		r.root,
-		"web/node_modules/alpha/package.json",
-		`{"name":"alpha","version":"1.0.0","license":"MIT","dependencies":{"gamma":"3.0.0"}}`,
-	)
-	put(t, r.root, "web/node_modules/alpha/LICENSE", mitText)
-	put(
-		t,
-		r.root,
-		"web/node_modules/alpha/node_modules/gamma/package.json",
-		`{"name":"gamma","version":"3.0.1","license":{"type":"ISC"},"author":{"name":"G"}}`,
-	)
-	put(
-		t,
-		r.root,
-		"web/node_modules/@scope/beta/package.json",
-		`{"name":"@scope/beta","version":"2.0.0","licenses":[{"type":"MIT"},{"type":"Apache-2.0"}],"author":"Beta Author"}`,
-	)
-	put(t, r.root, "web/node_modules/@scope/beta/LICENSE.md", mitText)
-	put(t, r.root, "web/node_modules/@scope/beta/NOTICE", "notice text")
 	put(t, r.root, ".config/ffmpeg.env", "# comment\nFFMPEG_VERSION=\"n9.0.2\"\n")
 	put(t, r.root, ".config/whisper.env", "WHISPER_TAG=v9.9.9"+string(rune(10)))
 	put(
@@ -194,7 +170,7 @@ func newFakeRepo(t *testing.T) *fakeRepo {
 	)
 	put(t, r.root, "licenses/fonts/Inter-OFL.txt", ofl)
 	put(t, r.root, ".config/third-party.json", `[
-	 {"group":"programs","name":"FFmpeg","version":"env:FFMPEG_VERSION","spdx":"LGPL-3.0-or-later","copyright":"FFmpeg developers","files":["licenses/programs/ffmpeg/COPYING.LGPLv3"],"note":"separate process","shipped_in":["image"]},
+	 {"group":"programs","name":"FFmpeg","version":"env:FFMPEG_VERSION","spdx":"LGPL-3.0-or-later","copyright":"FFmpeg developers","files":["licenses/programs/ffmpeg/COPYING.LGPLv3"],"note":"separate process","shipped_in":["desktop"]},
 	 {"group":"programs","name":"whisper.cpp","version":"env:WHISPER_TAG","spdx":"MIT","copyright":"ggml","files":["licenses/programs/ffmpeg/COPYING.LGPLv3"],"note":"","shipped_in":[]},
 	 {"group":"fonts","name":"Inter","version":"1","spdx":"OFL-1.1","copyright":"Inter","files":["licenses/fonts/Inter-OFL.txt"],"note":"","shipped_in":["archive"]}
 	]`)
@@ -286,7 +262,7 @@ func TestBuildCollectsEverythingAndIsDeterministic(t *testing.T) {
 	text := string(first[noticesFile])
 
 	for _, want := range []string{
-		"example.com/lib", "alpha", "@scope/beta", "gamma", "FFmpeg", "n9.0.2", "whisper.cpp", "v9.9.9", "Inter",
+		"example.com/lib", "FFmpeg", "n9.0.2", "whisper.cpp", "v9.9.9", "Inter",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the notices must list %q:\n%s", want, text)
@@ -297,19 +273,20 @@ func TestBuildCollectsEverythingAndIsDeterministic(t *testing.T) {
 		t.Error("the file must carry no timestamp")
 	}
 
-	if _, ok := first["licenses/go-modules/example.com/lib@v1.2.3/LICENSE"]; !ok {
-		t.Errorf("the Go licence must be copied: %v", keys(first))
+	if strings.Contains(text, "Base image packages (Debian)") {
+		t.Error("the notices must not mention retired Debian container images")
 	}
 
-	if _, ok := first["licenses/npm/@scope/beta@2.0.0/NOTICE"]; !ok {
-		t.Errorf("the NOTICE file must be copied: %v", keys(first))
+	if _, ok := first["licenses/go-modules/example.com/lib@v1.2.3/LICENSE"]; !ok {
+		t.Errorf("the Go licence must be copied: %v", keys(first))
 	}
 
 	if strings.Contains(text, "\r") {
 		t.Error("the output must use LF")
 	}
 
-	if !strings.Contains(text, "shipped in: image") || !strings.Contains(text, "not shipped: downloaded on first use") {
+	if !strings.Contains(text, "shipped in: desktop") ||
+		!strings.Contains(text, "not shipped: downloaded on first use") {
 		t.Errorf("notes missing:\n%s", text)
 	}
 }
@@ -381,74 +358,6 @@ func TestGoModuleErrors(t *testing.T) {
 
 	if _, _, _, err := licenseOf("Go module", "example.com/none", filepath.Join(r.root, "missing")); err == nil {
 		t.Fatal("a missing directory must fail")
-	}
-}
-
-func TestNPMErrors(t *testing.T) {
-	t.Parallel()
-
-	r := newFakeRepo(t)
-	put(t, r.root, "web/package.json", `{"dependencies":{"missing":"1.0.0"}}`)
-
-	if _, err := npmPackages(r.root); err == nil || !strings.Contains(err.Error(), "bun install") {
-		t.Fatalf("a dependency that is not installed must say how to install it: %v", err)
-	}
-
-	put(t, r.root, "web/package.json", "{")
-
-	if _, err := npmPackages(r.root); err == nil {
-		t.Fatal("a broken package.json must fail")
-	}
-
-	if _, err := npmPackages(filepath.Join(r.root, "nowhere")); err == nil {
-		t.Fatal("a missing package.json must fail")
-	}
-
-	// A package with no license field and no licence file.
-	put(t, r.root, "web/package.json", `{"dependencies":{"bare":"1.0.0"}}`)
-	put(t, r.root, "web/node_modules/bare/package.json", `{"name":"bare","version":"1.0.0"}`)
-
-	if _, err := npmPackages(r.root); err == nil || !strings.Contains(err.Error(), "bare") {
-		t.Fatalf("err = %v", err)
-	}
-
-	// A package with no license field but a licence file: detected from the text.
-	put(t, r.root, "web/node_modules/bare/LICENSE", mitText)
-
-	comps, err := npmPackages(r.root)
-	if err != nil || len(comps) != 1 || comps[0].SPDX != "MIT" || comps[0].Copyright == "" {
-		t.Fatalf("comps = %+v, err = %v", comps, err)
-	}
-
-	// A broken package.json inside node_modules.
-	put(t, r.root, "web/node_modules/bare/package.json", "{")
-
-	if _, err := npmPackages(r.root); err == nil {
-		t.Fatal("a broken dependency package.json must fail")
-	}
-}
-
-func TestNPMVersionsAndResolution(t *testing.T) {
-	t.Parallel()
-
-	r := newFakeRepo(t)
-
-	comps, err := npmPackages(r.root)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	byName := map[string]Component{}
-	for _, c := range comps {
-		byName[c.Name] = c
-	}
-
-	if byName["gamma"].Version != "3.0.1" || byName["gamma"].Copyright != "G" || byName["gamma"].SPDX != "ISC" {
-		t.Errorf("the nested gamma must be resolved from alpha/node_modules: %+v", byName["gamma"])
-	}
-
-	if b := byName["@scope/beta"]; b.SPDX != "MIT OR Apache-2.0" || len(b.Licenses) != 2 {
-		t.Errorf("beta = %+v", b)
 	}
 }
 
@@ -564,7 +473,7 @@ func TestRunWritesChecksAndShowsTheDiff(t *testing.T) {
 	// Stale: a hand edit of the notices, a changed licence copy, an extra file.
 	put(t, r.root, noticesFile, "# stale\n")
 	put(t, r.root, "licenses/go-modules/example.com/lib@v1.2.3/LICENSE", "changed")
-	put(t, r.root, "licenses/npm/extra@1.0.0/LICENSE", "extra")
+	put(t, r.root, "licenses/crates/extra@1.0.0/LICENSE", "extra")
 
 	out.Reset()
 	errOut.Reset()
@@ -573,7 +482,7 @@ func TestRunWritesChecksAndShowsTheDiff(t *testing.T) {
 		t.Fatalf("a stale check must exit 1: %d", code)
 	}
 
-	for _, want := range []string{"--- THIRD_PARTY_NOTICES.md (committed)", "-# stale", "+# Third-party notices", "changed: licenses/go-modules/example.com/lib@v1.2.3/LICENSE", "extra: licenses/npm/extra@1.0.0/LICENSE"} {
+	for _, want := range []string{"--- THIRD_PARTY_NOTICES.md (committed)", "-# stale", "+# Third-party notices", "changed: licenses/go-modules/example.com/lib@v1.2.3/LICENSE", "extra: licenses/crates/extra@1.0.0/LICENSE"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("diff lacks %q:\n%s", want, out.String())
 		}
@@ -588,7 +497,7 @@ func TestRunWritesChecksAndShowsTheDiff(t *testing.T) {
 		t.Fatal("rewrite failed")
 	}
 
-	if _, err := os.Stat(filepath.Join(r.root, "licenses", "npm", "extra@1.0.0")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(r.root, "licenses", "crates", "extra@1.0.0")); !os.IsNotExist(err) {
 		t.Fatal("a rewrite must remove files the generator no longer owns")
 	}
 

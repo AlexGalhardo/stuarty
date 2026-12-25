@@ -10,7 +10,6 @@ import (
 // Group names of the notices file.
 const (
 	groupGo       = "go"
-	groupNPM      = "npm"
 	groupCrates   = "crates"
 	groupFonts    = "fonts"
 	groupPrograms = "programs"
@@ -301,7 +300,7 @@ func checkID(id, group, name string) (bool, string) {
 	switch {
 	case !allowed[id] && !excepted:
 		return false, id + " is not in the allow-list"
-	case id == "OFL-1.1" && group != groupFonts && !strings.HasPrefix(name, "@fontsource"):
+	case id == "OFL-1.1" && group != groupFonts:
 		return false, "OFL-1.1 is for fonts only"
 	case id == "LGPL-3.0-or-later" && (group != groupPrograms || name != "FFmpeg"):
 		return false, "LGPL-3.0-or-later is for FFmpeg only"
@@ -314,8 +313,6 @@ func groupLabel(group string) string {
 	switch group {
 	case groupGo:
 		return "Go module"
-	case groupNPM:
-		return "npm package"
 	case groupCrates:
 		return "Rust crate"
 	case groupFonts:
