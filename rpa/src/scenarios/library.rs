@@ -72,13 +72,17 @@ fn brand(c: &mut Context) -> Result<()> {
         c.saved(&["brand:show"], "robot_red")
     })?;
     c.step("Add a font from this computer", |c| {
+        let font = c.sandbox.files().join("robot-sans.ttf");
+        std::fs::copy(r"C:\Windows\Fonts\arial.ttf", &font)?;
         c.click(&button("Add font"))?;
         c.fill("Brand Sans", "Robot Sans")?;
         c.click(&role("TabItem", "700"))?;
         c.click(&button("Choose font file"))?;
-        c.ui.file_dialog(r"C:\Windows\Fonts\arial.ttf")?;
-        c.click(&button("Add font").nth(1))?;
-        c.saved(&["brand:show"], "obot")
+        c.ui.file_dialog(&font.to_string_lossy())?;
+        c.ui.pause(std::time::Duration::from_millis(600))?;
+        c.click(&button("Save font"))?;
+        c.ui.wait_gone(&button("Choose font file"))?;
+        c.saved(&["brand:show"], "Robot Sans")
     })?;
     c.step("Offer the export of the brand", |c| {
         c.click(&button("Export Brand JSON"))?;

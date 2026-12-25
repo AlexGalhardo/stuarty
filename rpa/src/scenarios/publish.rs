@@ -59,9 +59,11 @@ fn publishing(c: &mut Context) -> Result<()> {
         c.click(&button("New post"))?;
         c.click(&button("project").containing().right_of(900))?;
         c.click(&role("MenuItem", seed::TEXT))?;
+        c.see(&button("Post:").containing())?;
 
-        if c.ui.has(&button("Post: QA post").containing()) {
-            c.click(&button("Post: QA post").containing())?;
+        if !c.ui.has(&button("Post: QA post")) {
+            c.click(&button("Post:").containing())?;
+            c.click(&role("MenuItem", "QA post"))?;
         }
 
         c.ui.replace(&field("Title"), 40, "Robot scheduled post")?;

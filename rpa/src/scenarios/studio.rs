@@ -242,7 +242,11 @@ fn writing(c: &mut Context) -> Result<()> {
         c.ui.fill(&field("Title").nth(1), "Robot article")?;
         c.click(&role("TabItem", "Blog post"))?;
         if !c.ui.has(&button(seed::TEXT).right_of(230)) {
-            c.click(&button(seed::VIDEO).right_of(230))?;
+            let current = ["Robot template project", "Robot project", seed::VIDEO]
+                .into_iter()
+                .find(|name| c.ui.has(&button(*name).right_of(230)))
+                .unwrap_or(seed::VIDEO);
+            c.click(&button(current).right_of(230))?;
             c.click(&any(seed::TEXT).containing().right_of(230))?;
         }
 
@@ -292,12 +296,10 @@ fn record(c: &mut Context) -> Result<()> {
         c.click(&button("Off"))
     })?;
     c.step("Load a text into the teleprompter", |c| {
-        // The chooser is the top button inside the right-hand Teleprompter pane (aligned with Pop out teleprompter).
-        let popout = c.ui.wait(&button("Pop out teleprompter"))?;
-        let left = (popout.rect[0] - 20).max(0);
-        c.click(&button("").containing().right_of(left).on_screen())?;
+        c.click(&button("Script:").containing())?;
         c.click(&role("MenuItem", "QA script"))?;
-        c.see(&button("Scroll"))
+        c.see(&button("Scroll"))?;
+        c.see(&button("Pop out teleprompter"))
     })?;
     // Recording needs the capture helper of `capture/`, which a development build does not carry.
     c.step("Start Recording is offered only with a source", |c| {
