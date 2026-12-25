@@ -11,8 +11,8 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | Name | Version | Licence | Copyright | Licence text | Notes |
 | --- | --- | --- | --- | --- | --- |
 | github.com/AlexGalhardo/vukem | v0.49.0 | MIT | Copyright (c) 2026 Alex Galhardo | [LICENSE](<licenses/go-modules/github.com/AlexGalhardo/vukem@v0.49.0/LICENSE>) | - |
-| github.com/AlexGalhardo/vukem/contrib/engine | v0.2.1-0.20261117155947-c84bd713f586 | MIT | Copyright (c) 2026 Alex Galhardo | [LICENSE](<licenses/go-modules/github.com/AlexGalhardo/vukem/contrib/engine@v0.2.1-0.20261117155947-c84bd713f586/LICENSE>) | - |
-| github.com/AlexGalhardo/vukem/drivers/otel | v0.4.5 | MIT | Copyright (c) 2026 Alex Galhardo | [LICENSE](<licenses/go-modules/github.com/AlexGalhardo/vukem/drivers/otel@v0.4.5/LICENSE>) | - |
+| github.com/AlexGalhardo/vukem/contrib/engine | v0.2.1 | MIT | Copyright (c) 2026 Alex Galhardo | [LICENSE](<licenses/go-modules/github.com/AlexGalhardo/vukem/contrib/engine@v0.2.1/LICENSE>) | - |
+| github.com/AlexGalhardo/vukem/drivers/otel | v0.4.6 | MIT | Copyright (c) 2026 Alex Galhardo | [LICENSE](<licenses/go-modules/github.com/AlexGalhardo/vukem/drivers/otel@v0.4.6/LICENSE>) | - |
 | github.com/cenkalti/backoff/v5 | v5.0.3 | MIT | Copyright (c) 2014 Cenk Altı | [LICENSE](<licenses/go-modules/github.com/cenkalti/backoff/v5@v5.0.3/LICENSE>) | - |
 | github.com/cespare/xxhash/v2 | v2.3.0 | MIT | Copyright (c) 2016 Caleb Spare | [LICENSE.txt](<licenses/go-modules/github.com/cespare/xxhash/v2@v2.3.0/LICENSE.txt>) | - |
 | github.com/dustin/go-humanize | v1.1.0 | MIT | Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net> | [LICENSE](<licenses/go-modules/github.com/dustin/go-humanize@v1.1.0/LICENSE>) | - |
@@ -22,7 +22,7 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause | Copyright (c) 2009,2014 Google Inc. All rights reserved. | [LICENSE](<licenses/go-modules/github.com/google/uuid@v1.6.0/LICENSE>) | - |
 | github.com/grpc-ecosystem/grpc-gateway/v2 | v2.30.0 | BSD-3-Clause | Copyright (c) 2015, Gengo, Inc. | [LICENSE](<licenses/go-modules/github.com/grpc-ecosystem/grpc-gateway/v2@v2.30.0/LICENSE>) | - |
 | github.com/mattn/go-isatty | v0.0.24 | MIT | Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com> | [LICENSE](<licenses/go-modules/github.com/mattn/go-isatty@v0.0.24/LICENSE>) | - |
-| github.com/modelcontextprotocol/go-sdk | v1.8.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/modelcontextprotocol/go-sdk@v1.8.0/LICENSE>) | - |
+| github.com/modelcontextprotocol/go-sdk | v1.9.1 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/modelcontextprotocol/go-sdk@v1.9.1/LICENSE>) | - |
 | github.com/ncruces/go-strftime | v1.1.0 | MIT | Copyright (c) 2022 Nuno Cruces | [LICENSE](<licenses/go-modules/github.com/ncruces/go-strftime@v1.1.0/LICENSE>) | - |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | Copyright (c) 2012 The Go Authors. All rights reserved. | [LICENSE](<licenses/go-modules/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec/LICENSE>) | - |
 | github.com/santhosh-tekuri/jsonschema/v6 | v6.0.3 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3/LICENSE>) | - |
@@ -41,13 +41,13 @@ Linked into the `stuarty` binary, collected for the six release targets.
 | go.opentelemetry.io/otel/sdk/metric | v1.47.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/go.opentelemetry.io/otel/sdk/metric@v1.47.0/LICENSE>) | - |
 | go.opentelemetry.io/otel/trace | v1.47.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/go.opentelemetry.io/otel/trace@v1.47.0/LICENSE>) | - |
 | go.opentelemetry.io/proto/otlp | v1.11.0 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/go.opentelemetry.io/proto/otlp@v1.11.0/LICENSE>) | - |
-| golang.org/x/crypto | v0.60.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/crypto@v0.60.0/LICENSE>) | - |
-| golang.org/x/image | v0.48.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/image@v0.48.0/LICENSE>) | - |
-| golang.org/x/net | v0.64.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/net@v0.64.0/LICENSE>) | - |
+| golang.org/x/crypto | v0.62.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/crypto@v0.62.0/LICENSE>) | - |
+| golang.org/x/image | v0.49.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/image@v0.49.0/LICENSE>) | - |
+| golang.org/x/net | v0.65.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/net@v0.65.0/LICENSE>) | - |
 | golang.org/x/oauth2 | v0.36.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/oauth2@v0.36.0/LICENSE>) | - |
 | golang.org/x/sync | v0.25.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/sync@v0.25.0/LICENSE>) | - |
-| golang.org/x/sys | v0.50.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/sys@v0.50.0/LICENSE>) | - |
-| golang.org/x/text | v0.44.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/text@v0.44.0/LICENSE>) | - |
+| golang.org/x/sys | v0.51.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/sys@v0.51.0/LICENSE>) | - |
+| golang.org/x/text | v0.45.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/text@v0.45.0/LICENSE>) | - |
 | golang.org/x/time | v0.15.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [LICENSE](<licenses/go-modules/golang.org/x/time@v0.15.0/LICENSE>) | - |
 | google.golang.org/genproto/googleapis/api | v0.0.0-20260928230214-8a89bd6388cc | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/google.golang.org/genproto/googleapis/api@v0.0.0-20260928230214-8a89bd6388cc/LICENSE>) | - |
 | google.golang.org/genproto/googleapis/rpc | v0.0.0-20261012220534-4341edf3f941 | Apache-2.0 | copyright notice that is included in or attached to the work | [LICENSE](<licenses/go-modules/google.golang.org/genproto/googleapis/rpc@v0.0.0-20261012220534-4341edf3f941/LICENSE>) | - |
@@ -84,7 +84,7 @@ Compiled into the WebAssembly renderer and the native GPU host of `renderer/`, a
 | font-types | 0.12.7 | MIT OR Apache-2.0 | Copyright (c) 2019 Fontations Developers | [LICENSE-APACHE](<licenses/crates/font-types@0.12.7/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/font-types@0.12.7/LICENSE-MIT>) | - |
 | gpu-allocator | 0.28.0 | MIT OR Apache-2.0 | Copyright (c) 2021 Traverse Research B.V. | [LICENSE-APACHE](<licenses/crates/gpu-allocator@0.28.0/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/gpu-allocator@0.28.0/LICENSE-MIT>) | - |
 | half | 2.7.1 | MIT OR Apache-2.0 | - | [LICENSE-APACHE](<licenses/crates/half@2.7.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/half@2.7.1/LICENSE-MIT>) | - |
-| harfrust | 0.16.0 | MIT | Copyright (c) HarfBuzz developers | [LICENSE](<licenses/crates/harfrust@0.16.0/LICENSE>) | - |
+| harfrust | 0.16.2 | MIT | Copyright (c) HarfBuzz developers | [LICENSE](<licenses/crates/harfrust@0.16.2/LICENSE>), [LICENSE-UNICODE](<licenses/crates/harfrust@0.16.2/LICENSE-UNICODE>) | - |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.16.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.16.1/LICENSE-MIT>) | - |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras | [LICENSE-APACHE](<licenses/crates/hashbrown@0.17.1/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/hashbrown@0.17.1/LICENSE-MIT>) | - |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | Copyright (c) 2016--2017 | [LICENSE-APACHE](<licenses/crates/indexmap@2.14.2/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/indexmap@2.14.2/LICENSE-MIT>) | - |
@@ -142,7 +142,7 @@ Compiled into the WebAssembly renderer and the native GPU host of `renderer/`, a
 | unicode-linebreak | 0.1.5 | Apache-2.0 | - | [LICENSE](<licenses/crates/unicode-linebreak@0.1.5/LICENSE>) | - |
 | unicode-script | 0.5.9 | MIT OR Apache-2.0 | Copyright (c) 2019 Manish Goregaokar | [LICENSE-APACHE](<licenses/crates/unicode-script@0.5.9/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-script@0.5.9/LICENSE-MIT>) | - |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 | Copyright (c) 2015 The Rust Project Developers | [LICENSE-APACHE](<licenses/crates/unicode-width@0.2.3/LICENSE-APACHE>), [LICENSE-MIT](<licenses/crates/unicode-width@0.2.3/LICENSE-MIT>) | - |
-| wasapi | 0.27.0 | MIT | Copyright (c) 2020 Henrik Enquist | [LICENSE.txt](<licenses/crates/wasapi@0.27.0/LICENSE.txt>) | - |
+| wasapi | 0.28.0 | MIT | Copyright (c) 2020 Henrik Enquist | [LICENSE.txt](<licenses/crates/wasapi@0.28.0/LICENSE.txt>) | - |
 | wgpu | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu@30.0.2/LICENSE.MIT>) | - |
 | wgpu-core | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core@30.0.2/LICENSE.MIT>) | - |
 | wgpu-core-deps-apple | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-core-deps-apple@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-core-deps-apple@30.0.2/LICENSE.MIT>) | - |
@@ -150,16 +150,27 @@ Compiled into the WebAssembly renderer and the native GPU host of `renderer/`, a
 | wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-hal@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-hal@30.0.2/LICENSE.MIT>) | - |
 | wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-naga-bridge@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-naga-bridge@30.0.2/LICENSE.MIT>) | - |
 | wgpu-types | 30.0.2 | MIT OR Apache-2.0 | Copyright (c) 2025 The gfx-rs developers | [LICENSE.APACHE](<licenses/crates/wgpu-types@30.0.2/LICENSE.APACHE>), [LICENSE.MIT](<licenses/crates/wgpu-types@30.0.2/LICENSE.MIT>) | - |
+| windows | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.101.0/license-mit>) | - |
 | windows | 0.62.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows@0.62.2/license-apache-2.0>), [license-mit](<licenses/crates/windows@0.62.2/license-mit>) | - |
 | windows-capture | 2.0.1 | MIT | Copyright (c) 2023 NiiightmareXD | [LICENCE](<licenses/crates/windows-capture@2.0.1/LICENCE>) | - |
+| windows-collections | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-collections@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-collections@0.101.0/license-mit>) | - |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-collections@0.3.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-collections@0.3.2/license-mit>) | - |
+| windows-core | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.101.0/license-mit>) | - |
 | windows-core | 0.62.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-core@0.62.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-core@0.62.2/license-mit>) | - |
+| windows-future | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-future@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-future@0.101.0/license-mit>) | - |
 | windows-future | 0.3.2 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-future@0.3.2/license-apache-2.0>), [license-mit](<licenses/crates/windows-future@0.3.2/license-mit>) | - |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-link@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-link@0.101.0/license-mit>) | - |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-link@0.2.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-link@0.2.1/license-mit>) | - |
+| windows-numerics | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-numerics@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-numerics@0.101.0/license-mit>) | - |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-numerics@0.3.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-numerics@0.3.1/license-mit>) | - |
+| windows-reference | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-reference@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-reference@0.101.0/license-mit>) | - |
+| windows-result | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.101.0/license-mit>) | - |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-result@0.4.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-result@0.4.1/license-mit>) | - |
+| windows-strings | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-strings@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-strings@0.101.0/license-mit>) | - |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-strings@0.5.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-strings@0.5.1/license-mit>) | - |
+| windows-threading | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-threading@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-threading@0.101.0/license-mit>) | - |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-threading@0.2.1/license-apache-2.0>), [license-mit](<licenses/crates/windows-threading@0.2.1/license-mit>) | - |
+| windows-time | 0.101.0 | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. | [license-apache-2.0](<licenses/crates/windows-time@0.101.0/license-apache-2.0>), [license-mit](<licenses/crates/windows-time@0.101.0/license-mit>) | - |
 | yoke | 0.8.4 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/yoke@0.8.4/LICENSE>) | - |
 | zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | Copyright 2019 The Fuchsia Authors. | [LICENSE-APACHE](<licenses/crates/zerocopy@0.8.63/LICENSE-APACHE>), [LICENSE-BSD](<licenses/crates/zerocopy@0.8.63/LICENSE-BSD>), [LICENSE-MIT](<licenses/crates/zerocopy@0.8.63/LICENSE-MIT>) | - |
 | zerofrom | 0.1.8 | Unicode-3.0 | COPYRIGHT AND PERMISSION NOTICE | [LICENSE](<licenses/crates/zerofrom@0.1.8/LICENSE>) | - |

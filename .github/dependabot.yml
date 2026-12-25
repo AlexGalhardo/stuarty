@@ -24,19 +24,6 @@ updates:
       prefix: ci
       include: scope
 
-  # web/ has only bun.lock; the bun ecosystem updates it (Dependabot supports
-  # the text bun.lock of Bun 1.1.39 and later).
-  - package-ecosystem: bun
-    directory: /web
-    schedule:
-      interval: weekly
-    groups:
-      web-deps:
-        patterns: ["*"]
-    commit-message:
-      prefix: build
-      include: scope
-
   - package-ecosystem: bun
     directory: /site
     schedule:
@@ -48,12 +35,12 @@ updates:
       prefix: build
       include: scope
 
-  - package-ecosystem: gomod
-    directory: /desktop/shell/app
+  - package-ecosystem: cargo
+    directory: /desktop/app
     schedule:
       interval: weekly
     groups:
-      desktop-go-deps:
+      desktop-cargo-deps:
         patterns: ["*"]
     commit-message:
       prefix: build
@@ -88,22 +75,6 @@ updates:
     groups:
       capture-cargo-deps:
         patterns: ["*"]
-    commit-message:
-      prefix: build
-      include: scope
-
-  - package-ecosystem: docker
-    directory: /.config/docker
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: build
-      include: scope
-
-  - package-ecosystem: docker-compose
-    directory: /deploy
-    schedule:
-      interval: weekly
     commit-message:
       prefix: build
       include: scope

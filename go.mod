@@ -4,15 +4,15 @@ go 1.27.5
 
 require (
 	github.com/AlexGalhardo/vukem v0.49.0
-	github.com/AlexGalhardo/vukem/contrib/engine v0.2.1-0.20261117155947-c84bd713f586
-	github.com/AlexGalhardo/vukem/drivers/otel v0.4.5
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/AlexGalhardo/vukem/contrib/engine v0.2.1
+	github.com/AlexGalhardo/vukem/drivers/otel v0.4.6
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/tetratelabs/wazero v1.12.0
-	golang.org/x/crypto v0.60.0
-	golang.org/x/image v0.48.0
-	golang.org/x/sys v0.50.0
-	golang.org/x/text v0.44.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/image v0.49.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/text v0.45.0
 )
 
 require (
@@ -41,7 +41,7 @@ require (
 	go.opentelemetry.io/otel/sdk/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.11.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
