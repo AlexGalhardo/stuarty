@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the Debian package of the desktop application without installing it (the dependencies of the
-# window, GTK and WebKitGTK, are large and a CI runner has no screen). SDD-009 section 10.4.
+# Checks the Debian package of the desktop application without installing it (a CI runner has no screen to show
+# the window). SDD-009 section 10.4.
 #
 #   smoke-test.sh <stuarty-desktop_..._linux_amd64.deb>
 set -euo pipefail
@@ -16,7 +16,11 @@ trap 'rm -rf "$work"' EXIT
 dpkg-deb -x "$deb" "$work"
 
 [ "$(dpkg-deb -f "$deb" Package)" = stuarty-desktop ] || fail "the package name is not stuarty-desktop"
-dpkg-deb -f "$deb" Depends | grep -q libwebkit2gtk-4.1-0 || fail "the package does not depend on WebKitGTK"
+# The libraries the window links or loads at run time.
+depends="$(dpkg-deb -f "$deb" Depends)"
+for library in libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 libxcb1 libwayland-client0 libvulkan1; do
+	grep -qw -- "$library" <<<"$depends" || fail "the package does not depend on $library"
+done
 pass "the control file names the package and the window dependencies"
 
 lib="$work/usr/lib/stuarty-desktop"
