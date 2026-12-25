@@ -758,6 +758,9 @@ func (o *Owner) Close() error {
 	// A recording in progress is ended gracefully, so its file is complete (SDD-025 section 10).
 	service.ShutdownRecordings(o.Service)
 
+	// The renders of the audio preview run beside the requests: their FFmpeg ends with the server.
+	service.ShutdownAudioPreviews(o.Service)
+
 	// No agent process is left behind: every tree is killed before the store closes (SDD-017 section 4).
 	if o.Agents != nil {
 		o.Agents.Shutdown()
