@@ -245,7 +245,11 @@ impl SettingsScreen {
 								done(window, cx, message);
 							}
 							Err(error) => {
-								crate::diagnostics::record("backup/export", &error.to_string());
+								let logged = error.to_string();
+								cx.background_spawn(async move {
+									crate::diagnostics::record("backup/export", &logged);
+								})
+								.detach();
 								screen.system.backup_notice = Some(Err(error.to_string().into()));
 								failed(window, cx, &error);
 							}
@@ -312,7 +316,11 @@ impl SettingsScreen {
 						done(window, cx, message);
 					}
 					Err(error) => {
-						crate::diagnostics::record("backup/restore", &error.to_string());
+						let logged = error.to_string();
+						cx.background_spawn(async move {
+							crate::diagnostics::record("backup/restore", &logged);
+						})
+						.detach();
 						screen.system.backup_notice = Some(Err(error.to_string().into()));
 						failed(window, cx, &error);
 					}

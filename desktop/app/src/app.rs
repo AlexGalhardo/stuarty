@@ -231,7 +231,11 @@ impl Studio {
 						let _ = cx.update(|window, cx| match installed {
 							Ok(()) => cx.quit(),
 							Err(err) => {
-								diagnostics::record("updater/install", &err);
+								let logged = err.clone();
+								cx.background_spawn(async move {
+									diagnostics::record("updater/install", &logged);
+								})
+								.detach();
 								state::update(cx, |s| s.update.phase = UpdatePhase::Failed(err.clone()));
 								window.push_notification(
 									Notification::error(format!("Update failed: {err}")).title("Update failed"),
@@ -242,7 +246,11 @@ impl Studio {
 						break;
 					}
 					Ok(Err(err)) => {
-						diagnostics::record("updater/download", &err);
+						let logged = err.clone();
+						cx.background_spawn(async move {
+							diagnostics::record("updater/download", &logged);
+						})
+						.detach();
 						let _ = cx.update(|window, cx| {
 							state::update(cx, |s| s.update.phase = UpdatePhase::Failed(err.clone()));
 							window.push_notification(

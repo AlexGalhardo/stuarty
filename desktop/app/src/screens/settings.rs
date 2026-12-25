@@ -124,7 +124,7 @@ impl SettingsScreen {
 			Section::Keys => self.reload_keys(cx),
 			Section::Tools => self.reload_tools(cx),
 			Section::Workspace => self.reload_report(cx),
-			Section::Diagnostics => self.reload_diagnostics(),
+			Section::Diagnostics => self.reload_diagnostics(cx),
 			Section::Trash => self.reload_trash(cx),
 			Section::Appearance | Section::Updates | Section::Shortcuts => {}
 		}
