@@ -158,6 +158,27 @@ else
 	log "install-ffmpeg: SHA-256 verified ($expected)"
 fi
 
+# On Windows, real-time AV scanning of freshly unpacked/executed ffmpeg.exe can briefly hold a handle
+# on the staging directory right after check_tree, making mv fail with Permission denied. Retry
+# transient move failures on Windows before giving up (override with FFMPEG_MV_RETRIES in tests).
+mv_stage() {
+	local src="$1" dst="$2" attempts=1 i=1
+	if [ "$key" = "WINDOWS_AMD64" ]; then
+		attempts="${FFMPEG_MV_RETRIES:-6}"
+	else
+		attempts="${FFMPEG_MV_RETRIES:-1}"
+	fi
+	[ "$attempts" -ge 1 ] 2>/dev/null || attempts=1
+	while [ "$i" -le "$attempts" ]; do
+		if mv "$src" "$dst"; then
+			return 0
+		fi
+		[ "$i" -lt "$attempts" ] && sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
 if [ "$reuse" = 0 ]; then
 	# Unpack beside the target and swap by rename, so a failure or an FFmpeg in use never leaves a
 	# half-written install.
@@ -182,7 +203,7 @@ if [ "$reuse" = 0 ]; then
 		old="$base/.$release_tag-$key.old.$$"
 		mv "$out_dir" "$old" || die "cannot replace $out_dir (is FFmpeg running from it?); it was left untouched"
 	fi
-	if ! mv "$stage" "$out_dir"; then
+	if ! mv_stage "$stage" "$out_dir"; then
 		if [ -n "$old" ]; then
 			mv "$old" "$out_dir" || die "could not move the new install into $out_dir, nor the old one back from $old"
 		fi
