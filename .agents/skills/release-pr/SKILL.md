@@ -36,7 +36,6 @@ After release N is merged, its commits get new hashes on `main`, and branch N+1,
 4. Regenerate everything derived and commit what changes:
    - `go run ./internal/tools/contractgen`
    - `go run ./internal/tools/ffmpegpins`
-   - `cd web && bun run codegen:ts`
    - `UPDATE_OPENAPI=1 go test ./web/contract/ -run OpenAPI`
    - `cd site && bun run reference && bun run last-updated`
    - `go run ./web/cmd/gen-agent-docs`

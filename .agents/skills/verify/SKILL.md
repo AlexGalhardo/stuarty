@@ -26,7 +26,7 @@ Run it from the repository or worktree root, with `STUARTY_TEST_FFMPEG_DIR` set 
 - **Go files changed:** `gofmt`, `go build ./...`, then `go vet`, `go test -count=1 -timeout 40m` and `golangci-lint` on the touched packages. The test limit is 40 minutes, because the `engine/export` suite takes about 23 minutes on a loaded machine; `VERIFY_GO_TEST_TIMEOUT` (a Go duration such as `60m`) changes it.
 - **Only `go.mod` or `go.sum` changed** (a module added, edited or deleted): `go build ./...` of the root module and of each changed module that still exists.
 - **`web/app`, `core/schema` or agent docs changed:** `go run ./web/cmd/gen-agent-docs -check`.
-- **`web/` UI changed:** `bun run lint`, `typecheck`, `check:thin-client`, `check:i18n`, `bunx vitest run`.
+- **A Rust crate changed** (`desktop/app`, `renderer`, `aihelper`, and `capture` on Windows; all of them for `rust-toolchain.toml`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and `cargo deny check` in it.
 - **`site/` or the reference changed:** `check:last-updated` and `reference:check`.
 - **`--full` adds four steps:**
   - `scripts/gate.sh`, the whole local release gate;

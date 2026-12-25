@@ -4,7 +4,7 @@
 #   bash .agents/skills/verify/scripts/verify.sh [--quick|--full] [--base <ref>]
 #
 # --quick (default): commit messages, flaky patterns, and the lint, build and tests of what the change
-#                    touches (Go packages, web/, site/ and the generated docs).
+#                    touches (Go packages, Rust crates, site/ and the generated docs).
 # --full:            --quick plus the full local gate (scripts/gate.sh), the end-to-end smoke test
 #                    (scripts/smoke-e2e.sh) and the two scripted recipes (scripts/recipe-commercial.sh and
 #                    scripts/recipe-long-video.sh). Required before opening or updating a pull request.
@@ -87,7 +87,7 @@ mb="$(git merge-base "$base" HEAD)"
 changed="$( (git diff --name-only "$mb"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard) | sort -u)"
 echo "verify: $mode, base $base ($(git rev-parse --short "$mb")), $(echo "$changed" | grep -c .) file(s) changed"
 
-protected='^(\.agents/skills/verify/|\.agents/skills/ci-preflight/|\.agents/rules/|REVIEW\.md$|\.github/workflows/|\.github/CODEOWNERS$|scripts/gate\.sh$|scripts/smoke-e2e\.sh$|web/e2e/playwright\.config\.ts$|web/vitest\.config\.ts$)'
+protected='^(\.agents/skills/verify/|\.agents/skills/ci-preflight/|\.agents/rules/|REVIEW\.md$|\.github/workflows/|\.github/CODEOWNERS$|scripts/gate\.sh$|scripts/smoke-e2e\.sh$)'
 touched_checks="$(echo "$changed" | grep -E "$protected" || true)"
 if [ -n "$touched_checks" ]; then
 	echo "CHECKS_CHANGED: this change edits the checks themselves; a human must review it:"
@@ -139,13 +139,14 @@ fi
 if echo "$changed" | grep -qE '^(web/app/|core/schema/|web/app/agentdocs/)'; then
 	step agent-docs go run ./web/cmd/gen-agent-docs -check
 fi
-if echo "$changed" | grep -qE '^web/(resources|scripts|e2e|package\.json|biome\.json)'; then
-	step web-lint bash -c "cd web && bun run lint"
-	step web-typecheck bash -c "cd web && bun run typecheck"
-	step web-thin-client bash -c "cd web && bun run check:thin-client"
-	step web-i18n bash -c "cd web && bun run check:i18n"
-	step web-unit bash -c "cd web && bunx vitest run"
-fi
+crates="desktop/app renderer aihelper"
+# The capture helper has a Windows backend only (ADR-0049).
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) crates="$crates capture" ;; esac
+for crate in $crates; do
+	if echo "$changed" | grep -qE "^($crate/|rust-toolchain\.toml$)"; then
+		step "rust-${crate//\//-}" bash -c "cd $crate && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo deny check"
+	fi
+done
 if echo "$changed" | grep -qE '^(site/|web/app/|core/schema/)'; then
 	step site-last-updated bash -c "cd site && bun run --silent check:last-updated"
 	step site-reference bash -c "cd site && bun run --silent reference:check"

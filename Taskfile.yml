@@ -60,6 +60,14 @@ tasks:
     cmds:
       - bunx --bun markdownlint-cli2@{{.MARKDOWNLINT_VERSION}} "**/*.md"
 
+  lint:rust:
+    desc: Check the format, clippy and cargo-deny of the shipped Rust crates (capture on Windows only)
+    vars:
+      CRATES: desktop/app renderer aihelper{{if eq OS "windows"}} capture{{end}}
+    cmds:
+      - for: { var: CRATES }
+        cmd: cd {{.ITEM}} && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo deny check
+
   lint:site:
     desc: Lint the documentation site and check its build (skipped while site/ does not exist)
     status:
@@ -85,6 +93,14 @@ tasks:
     desc: Run the Go tests
     cmds:
       - go test -short -count=1 -timeout 20m ./...
+
+  test:rust:
+    desc: Run the tests of the shipped Rust crates (capture on Windows only)
+    vars:
+      CRATES: desktop/app renderer aihelper{{if eq OS "windows"}} capture{{end}}
+    cmds:
+      - for: { var: CRATES }
+        cmd: cd {{.ITEM}} && cargo test --locked
 
   test:race:
     desc: Run the Go tests of core, service and web/app with the race detector (needs cgo)
@@ -196,7 +212,9 @@ tasks:
     desc: Everything the pull request pipeline runs locally
     cmds:
       - task: lint
+      - task: lint:rust
       - task: vet
       - task: test
+      - task: test:rust
       - task: tidy:check
       - task: notices:check

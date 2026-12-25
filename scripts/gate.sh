@@ -37,7 +37,13 @@ step threat go run ./internal/tools/threatcheck
 step ffpins go run ./internal/tools/ffmpegpins -check
 step agentdocs go run ./web/cmd/gen-agent-docs --check
 if command -v cargo >/dev/null; then
-	step rust bash -c "cd renderer && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo deny check && cd .. && bash scripts/build-renderer.sh verify"
+	crates="desktop/app renderer aihelper"
+	# The capture helper has a Windows backend only (ADR-0049).
+	case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) crates="$crates capture" ;; esac
+	for crate in $crates; do
+		step "rust_${crate//\//_}" bash -c "cd $crate && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && cargo deny check"
+	done
+	step renderer_build bash scripts/build-renderer.sh verify
 else
 	echo "rust: cargo not installed, skipped"
 fi
@@ -48,7 +54,6 @@ step cover bash -c "go test -count=1 -coverpkg=./... -coverprofile='$L/coverage.
 export STUARTY_E2E_HOME="${TEMP:-${TMPDIR:-/tmp}}/gate-e2e-$tag"
 export STUARTY_E2E_PORT=3471
 step sec go test -run TestSecurity_ ./... -count=1
-step web bash -c "cd web && bun run lint && bun run typecheck && bun run check:i18n && bun run check:thin-client && bun run test && bun run check:contrast && bun run check:hooks"
 step md bunx --bun markdownlint-cli2@0.24.1 "**/*.md"
 if command -v betterleaks >/dev/null; then
 	step leaks betterleaks git --log-opts="origin/main..HEAD"
