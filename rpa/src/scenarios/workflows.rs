@@ -84,7 +84,7 @@ fn mini_blog(c: &mut Context) -> Result<()> {
         c.click(&button("Create text"))?;
         c.ui.fill(
             &field("Write in Markdown…"),
-            "# Launching Stuarty Native Desktop\n\nStuarty runs natively with GPUI Kit, keeping your media, vault and edits 100% local.\n\n## Highlights\n- Instant timeline editing\n- Native screen recording\n- Local-first security with 2FA",
+            "---\ntitle: Launching Stuarty Native Desktop\n---\n\n# Launching Stuarty Native Desktop\n\nStuarty runs natively with GPUI Kit, keeping your media, vault and edits 100% local.\n\n## Highlights\n- Instant timeline editing\n- Native screen recording\n- Local-first security with 2FA",
         )?;
         c.click(&button("Save revision"))?;
         c.see(&button("Revision").containing())?;
@@ -96,6 +96,7 @@ fn mini_blog(c: &mut Context) -> Result<()> {
     c.step("Schedule the blog post to the local blog folder", |c| {
         c.nav("Publishing")?;
         c.click(&button("New post"))?;
+        c.see(&button("Post:").containing())?;
         c.ui.replace(&field("Title"), 40, "Launch Post Scheduled")?;
         c.tick("Blog (files) · QA blog folder")?;
         c.ui.replace(&field("YYYY-MM-DD"), 12, &seed::tomorrow()[..10])?;
@@ -359,12 +360,11 @@ fn mini_record(c: &mut Context) -> Result<()> {
             c.click(&button("Display"))?;
             c.click(&button("30"))?;
             c.click(&button("Off"))?;
-            // Load QA script into teleprompter (aligned with Pop out teleprompter regardless of window width).
-            let popout = c.ui.wait(&button("Pop out teleprompter"))?;
-            let left = (popout.rect[0] - 20).max(0);
-            c.click(&button("").containing().right_of(left).on_screen())?;
+            // Load QA script into teleprompter via its accessible dropdown label.
+            c.click(&button("Script:").containing())?;
             c.click(&role("MenuItem", "QA script"))?;
-            c.see(&button("Scroll"))
+            c.see(&button("Scroll"))?;
+            c.see(&button("Pop out teleprompter"))
         },
     )?;
 
