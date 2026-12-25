@@ -356,15 +356,18 @@ func allowedBackupPath(p string) bool {
 	return false
 }
 
-// VerifyBackup checks every file of a backup folder against its manifest: present, the size and the
-// SHA-256 as listed, and no file that the manifest does not list.
+// VerifyBackup checks every file of a backup folder against its manifest: a regular file, present, the size
+// and the SHA-256 as listed, and no file that the manifest does not list.
 func VerifyBackup(from string) (*Manifest, error) {
-	m, err := ReadManifest(from)
+	// First, before any file is opened: a symbolic link would be followed, pointing anywhere, and a pipe
+	// would block the read for ever.
+	held, err := regularFiles(from)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := verifyFiles(from, m); err != nil {
+	m, err := ReadManifest(from)
+	if err != nil {
 		return nil, err
 	}
 
@@ -373,38 +376,50 @@ func VerifyBackup(from string) (*Manifest, error) {
 		listed[f.Path] = true
 	}
 
-	err = filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, rel := range held {
+		if !listed[rel] {
+			return nil, fmt.Errorf("%w: %s is in the backup but not in its manifest", ErrBackupInvalid, rel)
 		}
+	}
 
-		rel, _ := filepath.Rel(from, p)
-
-		// A backup holds regular files only. A symbolic link (or a device, a pipe) would be followed
-		// when hashed and linked as a link into the workspace, pointing anywhere.
-		if !d.Type().IsRegular() {
-			return fmt.Errorf(
-				"%w: %s is not a regular file (a link or a special file)",
-				ErrBackupInvalid,
-				filepath.ToSlash(rel),
-			)
-		}
-
-		if !listed[filepath.ToSlash(rel)] {
-			return fmt.Errorf(
-				"%w: %s is in the backup but not in its manifest",
-				ErrBackupInvalid,
-				filepath.ToSlash(rel),
-			)
-		}
-
-		return nil
-	})
-	if err != nil {
+	if err := verifyFiles(from, m); err != nil {
 		return nil, err
 	}
 
 	return m, nil
+}
+
+// regularFiles lists the files under a backup folder and refuses anything that is not a regular file. It
+// opens no file.
+func regularFiles(from string) ([]string, error) {
+	var out []string
+
+	err := filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrBackupInvalid, err)
+		}
+
+		if d.IsDir() {
+			return nil
+		}
+
+		rel, err := filepath.Rel(from, p)
+		if err != nil {
+			return err
+		}
+
+		rel = filepath.ToSlash(rel)
+
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("%w: %s is not a regular file (a link or a special file)", ErrBackupInvalid, rel)
+		}
+
+		out = append(out, rel)
+
+		return nil
+	})
+
+	return out, err
 }
 
 func verifyFiles(root string, m *Manifest) error {
@@ -420,159 +435,4 @@ func verifyFiles(root string, m *Manifest) error {
 	}
 
 	return nil
-}
-
-// RestoreOptions configures Restore.
-type RestoreOptions struct {
-	Dir          Dir    // the workspace; the caller holds its lock
-	From         string // a backup folder
-	Replace      bool   // move what the workspace holds to replaced-<time>/ instead of refusing
-	WithoutVault bool   // leave the vault out: the accounts are connected again
-	Now          func() time.Time
-	// VerifyVault opens the vault file at the path with the master key at hand and reports whether
-	// it can be read (the key is not in the backup). It is required when the backup has a vault and
-	// WithoutVault is false.
-	VerifyVault func(vaultPath string) error
-}
-
-// RestoreResult is what Restore did.
-type RestoreResult struct {
-	Manifest   *Manifest
-	ReplacedTo string // the folder the old data was moved to, empty when there was none
-	VaultDrop  bool   // the vault of the backup was left out
-}
-
-// Restore puts a backup into a workspace. In this order: every file of the backup is checked against its
-// manifest; the vault of the backup is opened with the key at hand and a key that does not open it
-// refuses the restore before anything is written; a workspace that has data is refused, or with
-// Replace moved aside, never deleted; the files are written; the written files are checked again.
-func Restore(ctx context.Context, o RestoreOptions) (*RestoreResult, error) {
-	if o.Now == nil {
-		o.Now = time.Now
-	}
-
-	m, err := VerifyBackup(o.From)
-	if err != nil {
-		return nil, err
-	}
-
-	res := &RestoreResult{Manifest: m}
-
-	hasVault := false
-
-	for _, f := range m.Files {
-		hasVault = hasVault || f.Path == backupVaultRel
-	}
-
-	if hasVault && o.WithoutVault {
-		res.VaultDrop = true
-	} else if hasVault {
-		if o.VerifyVault == nil {
-			return nil, ErrVaultKey
-		}
-
-		if err := o.VerifyVault(filepath.Join(o.From, backupVaultRel)); err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrVaultKey, err)
-		}
-	}
-
-	moved, err := o.clearWorkspace()
-	if err != nil {
-		return nil, err
-	}
-
-	res.ReplacedTo = moved
-
-	written := make([]BackupFileEntry, 0, len(m.Files))
-
-	for _, f := range m.Files {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-
-		if f.Path == backupVaultRel && res.VaultDrop {
-			continue
-		}
-
-		src := filepath.Join(o.From, filepath.FromSlash(f.Path))
-		dst := o.Dir.Path(filepath.FromSlash(f.Path))
-
-		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-			return nil, err
-		}
-
-		if strings.HasPrefix(f.Path, "store/") && os.Link(src, dst) == nil {
-			written = append(written, f)
-
-			continue
-		}
-
-		if _, err := copyHashed(src, dst, f.Path); err != nil {
-			return nil, fmt.Errorf("workspace: restore %s: %w", f.Path, err)
-		}
-
-		written = append(written, f)
-	}
-
-	if err := verifyFiles(string(o.Dir), &Manifest{Files: written}); err != nil {
-		return nil, fmt.Errorf("workspace: the restored files do not match the manifest: %w", err)
-	}
-
-	return res, nil
-}
-
-// workspaceData are the entries of a workspace that hold what a backup restores.
-var workspaceData = []string{
-	backupDBFile, backupDBFile + "-wal", backupDBFile + "-shm", backupVaultRel,
-	"store", "library", "fonts", "providers",
-}
-
-// clearWorkspace refuses a workspace that has data, or moves it to replaced-<time>/. An empty database
-// file (the workspace was opened and nothing was saved) is not data.
-func (o RestoreOptions) clearWorkspace() (string, error) {
-	var present []string
-
-	for _, name := range workspaceData {
-		info, err := os.Stat(o.Dir.Path(name))
-		if err != nil {
-			continue
-		}
-
-		if info.IsDir() {
-			if left, _ := os.ReadDir(o.Dir.Path(name)); len(left) == 0 {
-				continue
-			}
-		} else if info.Size() == 0 {
-			_ = os.Remove(o.Dir.Path(name))
-
-			continue
-		}
-
-		present = append(present, name)
-	}
-
-	if len(present) == 0 {
-		return "", nil
-	}
-
-	if !o.Replace {
-		return "", fmt.Errorf(
-			"%w (%s): restore into an empty workspace (a new server, or an empty volume), or add --replace "+
-				"to move the data aside to replaced-<time>/ first",
-			ErrNotEmpty, strings.Join(present, ", "),
-		)
-	}
-
-	aside := o.Dir.Path("replaced-" + o.Now().UTC().Format("20060102T150405Z"))
-	if err := os.MkdirAll(aside, 0o700); err != nil {
-		return "", err
-	}
-
-	for _, name := range present {
-		if err := os.Rename(o.Dir.Path(name), filepath.Join(aside, name)); err != nil {
-			return "", fmt.Errorf("workspace: move %s aside: %w", name, err)
-		}
-	}
-
-	return aside, nil
 }

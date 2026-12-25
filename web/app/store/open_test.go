@@ -237,3 +237,33 @@ func TestBackupBeforeMigratingAndRetention(t *testing.T) {
 		t.Errorf("integrity_check = %q", got)
 	}
 }
+
+// A crash in the middle of a restore leaves the database aside: opening the store puts it back first, and does
+// not make an empty one in its place.
+func TestSecurity_OpenRecoversAnInterruptedRestoreFirst(t *testing.T) {
+	d := newDir(t)
+
+	s, err := Open(context.Background(), d, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(context.Background(), "CREATE TABLE mine (x)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	old := d.Path(".restore-work", "old")
+	if err := os.MkdirAll(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(d.Path("db.sqlite"), filepath.Join(old, "db.sqlite")); err != nil {
+		t.Fatal(err)
+	}
+
+	again := openStore(t, d, Options{})
+	if got := scalar[int](t, again, "SELECT count(*) FROM sqlite_master WHERE name = 'mine'"); got != 1 {
+		t.Error("the store opened an empty database over the one that was aside")
+	}
+}
