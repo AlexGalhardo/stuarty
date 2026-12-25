@@ -320,7 +320,7 @@ export const privacy = {
 
 export const downloads = {
 	eyebrow: "Free and open source",
-	title: "Make the next one in one place.",
+	title: "What you'll create next?",
 	lead: "Native desktop studio for Windows, macOS and Linux.",
 	primary: "Get started",
 	secondary: "Read the docs",
