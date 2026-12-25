@@ -72,6 +72,10 @@ func Open(ctx context.Context, dir workspace.Dir, o Options) (*Store, error) {
 	if i := strings.IndexAny(path, "?#%"); i >= 0 {
 		return nil, fmt.Errorf("%w: it holds %q", workspace.ErrUnusablePath, path[i])
 	}
+	// Before the database file is touched: a restore that a crash interrupted may still hold it aside.
+	if err := workspace.RecoverRestore(dir); err != nil {
+		return nil, err
+	}
 	if err := touchPrivate(dir.Path("db.sqlite")); err != nil {
 		return nil, err
 	}
