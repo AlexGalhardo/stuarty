@@ -65,7 +65,7 @@ trap cleanup EXIT
 real_mv="$(command -v mv)"
 mkdir -p "$work/shim"
 printf '#!/usr/bin/env bash\necho "install-ffmpeg-test: curl was called, a download was attempted" >&2\nexit 7\n' >"$work/shim/curl"
-printf '#!/usr/bin/env bash\nif [ -n "${FAKE_MV_FAIL:-}" ]; then case "$1" in $FAKE_MV_FAIL) echo "mv: simulated failure for $1" >&2; exit 1 ;; esac; fi\nexec "%s" "$@"\n' \
+printf '#!/usr/bin/env bash\nif [ -n "${FAKE_MV_FAIL:-}" ]; then case "$1" in $FAKE_MV_FAIL) if [ -n "${FAKE_MV_FAIL_FILE:-}" ] && [ -f "$FAKE_MV_FAIL_FILE" ]; then left="$(cat "$FAKE_MV_FAIL_FILE")"; if [ "$left" -gt 0 ]; then printf "%%s\\n" "$((left - 1))" >"$FAKE_MV_FAIL_FILE"; echo "mv: transient simulated failure for $1" >&2; exit 1; fi; else echo "mv: simulated failure for $1" >&2; exit 1; fi ;; esac; fi\nexec "%s" "$@"\n' \
 	"$real_mv" >"$work/shim/mv"
 chmod +x "$work/shim/curl" "$work/shim/mv"
 
@@ -125,7 +125,8 @@ make_archive() {
 
 # install [base]: runs the bash installer and prints the last line of its stdout.
 install() {
-	PATH="$work/shim:$PATH" FAKE_MV_FAIL="${FAKE_MV_FAIL:-}" \
+	PATH="$work/shim:$PATH" FAKE_MV_FAIL="${FAKE_MV_FAIL:-}" FAKE_MV_FAIL_FILE="${FAKE_MV_FAIL_FILE:-}" \
+		FFMPEG_MV_RETRIES="${FFMPEG_MV_RETRIES:-}" \
 		FFMPEG_ENV_FILE="$work/ffmpeg.env" FFMPEG_INSTALL_DIR="${1:-$base}" GITHUB_PATH="" \
 		bash "$here/install-ffmpeg.sh" 2>"$work/stderr.log" | tail -n 1
 }
@@ -210,13 +211,24 @@ no_staging "$base" "failed move aside"
 ok "a failed move aside leaves the install untouched"
 
 # 6. The new tree cannot be moved in: the old folder is put back as it was.
-if FAKE_MV_FAIL="*.new.*" install >/dev/null; then fail "a failed swap was reported as a success"; fi
+if FAKE_MV_FAIL="*.new.*" FFMPEG_MV_RETRIES=1 install >/dev/null; then fail "a failed swap was reported as a success"; fi
 stderr_has "the installed folder was left as it was" "the failed swap was not reported"
 [ -f "$out/$name/bin/sentinel" ] || fail "a failed swap lost the installed folder"
 [ -f "$out/$name/bin/ffprobe$exe" ] || fail "a failed swap left a broken folder"
 marker_is "$out" "$installed"
 no_staging "$base" "failed swap"
 ok "a failed swap puts the old install back"
+
+# 6b. A transient move failure on the staging directory recovers on retry.
+printf '2\n' >"$work/mv-fail-count"
+if ! FAKE_MV_FAIL="*.new.*" FAKE_MV_FAIL_FILE="$work/mv-fail-count" FFMPEG_MV_RETRIES=4 install >/dev/null; then
+	cat "$work/stderr.log" >&2
+	fail "a transient move failure did not recover on retry"
+fi
+[ ! -e "$out/$name/bin/sentinel" ] || fail "the retried install did not replace the old tree"
+marker_is "$out" "$digest"
+no_staging "$base" "retried swap"
+ok "a transient staging move failure recovers on retry"
 
 if [ "$windows" = 0 ]; then
 	printf 'install-ffmpeg-test: all passed\n' >&2
@@ -225,6 +237,8 @@ fi
 
 # 7. Windows, the case of VV-227: an install while the installed ffmpeg.exe runs leaves a complete tree
 # and the running program untouched.
+printf 'keep\n' >"$out/$name/bin/sentinel"
+make_archive "--disable-gpl,r3b"
 hold "$out"
 install >/dev/null || { cat "$work/stderr.log" >&2; fail "an install while ffmpeg.exe runs failed"; }
 [ -f "$out/$name/bin/ffprobe$exe" ] && [ -f "$out/$name/LICENSE.txt" ] || fail "an install while ffmpeg.exe runs left a broken folder"
