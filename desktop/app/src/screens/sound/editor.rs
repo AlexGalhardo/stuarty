@@ -1,7 +1,7 @@
 //! The sound editor: its state, how it loads and sends commands, the transport bar and the keyboard (design 08).
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -16,7 +16,7 @@ use gpui_kit::{Context, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, S
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::model::{Measure, Peaks, Sound, decibels};
+use super::model::{Clip, Document, Measure, Peaks, Sound, decibels};
 use super::rack::Rack;
 use super::waves::Drag;
 use crate::api::{ApiError, encode};
@@ -55,6 +55,54 @@ struct History {
 	revision: i64,
 }
 
+/// Properties of a clip and its document that determine the waveform returned by `/waveform?clip_id=...`
+/// (see `service/sound_export.go:clipWaveform`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PeakKey {
+	sample_rate: i64,
+	asset: String,
+	source_in: i64,
+	length: i64,
+	speed: i64,
+	reverse: bool,
+}
+
+impl PeakKey {
+	pub(super) fn of(sample_rate: i64, clip: &Clip) -> Self {
+		Self {
+			sample_rate,
+			asset: clip.asset.clone(),
+			source_in: clip.source_in,
+			length: clip.length,
+			speed: clip.speed,
+			reverse: clip.reverse,
+		}
+	}
+}
+
+/// Prunes cached peaks for deleted clips and returns only clips whose waveform inputs changed or are uncached.
+fn plan_peak_fetches(peaks: &mut HashMap<String, (PeakKey, Peaks)>, document: &Document) -> Vec<(String, PeakKey)> {
+	let active: HashSet<&str> = document
+		.tracks
+		.iter()
+		.flat_map(|track| &track.clips)
+		.map(|clip| clip.id.as_str())
+		.collect();
+	peaks.retain(|id, _| active.contains(id.as_str()));
+
+	let rate = document.sample_rate;
+	document
+		.tracks
+		.iter()
+		.flat_map(|track| &track.clips)
+		.filter_map(|clip| {
+			let key = PeakKey::of(rate, clip);
+			let fresh = peaks.get(&clip.id).is_some_and(|(cached, _)| *cached == key);
+			(!fresh).then(|| (clip.id.clone(), key))
+		})
+		.collect()
+}
+
 pub struct Editor {
 	pub(super) focus: FocusHandle,
 	pub(super) id: String,
@@ -66,8 +114,8 @@ pub struct Editor {
 	pub(super) selected: Option<String>,
 	/// The track of the FX rack; `None` is the master.
 	pub(super) track: Option<String>,
-	/// Peaks by clip id, with the revision they were read at.
-	pub(super) peaks: HashMap<String, (i64, Peaks)>,
+	/// Peaks by clip id, keyed by the clip waveform inputs they were computed from.
+	pub(super) peaks: HashMap<String, (PeakKey, Peaks)>,
 	pub(super) measure: Option<(i64, Measure)>,
 	pub(super) rack: Rack,
 	pub(super) drag: Option<Drag>,
@@ -173,29 +221,23 @@ impl Editor {
 
 	fn fetch_peaks(&mut self, cx: &mut Context<Self>) {
 		let Some(sound) = &self.sound else { return };
-		let revision = sound.revision;
 		let base = self.base();
-		let clips: Vec<String> = sound
-			.document
-			.tracks
-			.iter()
-			.flat_map(|track| &track.clips)
-			.map(|clip| clip.id.clone())
-			.collect();
+		let wanted = plan_peak_fetches(&mut self.peaks, &sound.document);
 
-		for id in clips {
-			if self.peaks.get(&id).is_some_and(|(at, _)| *at == revision) {
-				continue;
-			}
-
+		for (id, key) in wanted {
 			let path = format!("{base}/waveform?clip_id={}&buckets={BUCKETS}", encode(&id));
 			load::call(
 				cx,
 				move |client| client.get::<Peaks>(&path),
 				move |editor, result, _| {
-					// A clip without peaks is still drawn as a block.
-					if let Ok(peaks) = result {
-						editor.peaks.insert(id, (revision, peaks));
+					// A clip without peaks is still drawn as a block; ignore stale responses after edits or deletes.
+					if let Ok(peaks) = result
+						&& editor.sound.as_ref().is_some_and(|s| {
+							s.document
+								.clip(&id)
+								.is_some_and(|(_, clip)| PeakKey::of(s.document.sample_rate, clip) == key)
+						}) {
+						editor.peaks.insert(id, (key, peaks));
 					}
 				},
 			);
@@ -699,5 +741,55 @@ mod tests {
 				.skip(4)
 				.all(|c| c.is_ascii_alphanumeric() && !"ilou".contains(c))
 		);
+	}
+
+	#[test]
+	fn waveform_cache_survives_unrelated_edits_and_prunes_deleted_clips() {
+		use super::super::model::Track;
+
+		let clip = |id: &str, asset: &str, source_in, length| Clip {
+			id: id.to_owned(),
+			asset: asset.to_owned(),
+			start: 0,
+			source_in,
+			length,
+			speed: 1000,
+			..Clip::default()
+		};
+		let mut doc = Document {
+			sample_rate: 48_000,
+			tracks: vec![Track {
+				id: "t1".to_owned(),
+				clips: vec![clip("c1", "a1", 0, 48_000), clip("c2", "a2", 1_000, 24_000)],
+				..Track::default()
+			}],
+			..Document::default()
+		};
+
+		let mut peaks = HashMap::new();
+		let initial = plan_peak_fetches(&mut peaks, &doc);
+		assert_eq!(initial.len(), 2);
+		for (id, key) in initial {
+			peaks.insert(id, (key, Peaks::default()));
+		}
+
+		// Unrelated edits (master target LUFS, track gain, clip start move) do not invalidate any waveform.
+		doc.master.target_lufs = Some(-14.0);
+		doc.tracks[0].gain_db = -3.0;
+		doc.tracks[0].clips[0].start = 12_000;
+		assert!(plan_peak_fetches(&mut peaks, &doc).is_empty());
+
+		// Changing waveform-affecting fields invalidates only the affected clips.
+		doc.tracks[0].clips[0].length = 36_000;
+		let refetch = plan_peak_fetches(&mut peaks, &doc);
+		assert_eq!(refetch.len(), 1);
+		assert_eq!(refetch[0].0, "c1");
+		peaks.insert(refetch[0].0.clone(), (refetch[0].1.clone(), Peaks::default()));
+
+		// Deleting a clip prunes its cached entry.
+		doc.tracks[0].clips.retain(|c| c.id != "c2");
+		assert!(plan_peak_fetches(&mut peaks, &doc).is_empty());
+		assert!(peaks.contains_key("c1"));
+		assert!(!peaks.contains_key("c2"));
 	}
 }
