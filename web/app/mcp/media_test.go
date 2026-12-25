@@ -25,7 +25,7 @@ func TestMediaImportWaitsAndReportsFailures(t *testing.T) {
 	}))
 
 	sc := structured(t, res)
-	if sc["failed"] != float64(1) {
+	if intNum(t, sc["failed"]) != 1 {
 		t.Fatalf("failed = %v, want 1: %s", sc["failed"], textOf(t, res))
 	}
 

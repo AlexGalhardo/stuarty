@@ -34,7 +34,7 @@ func TestImageHistoryRevertDiffAndCheckpoints(t *testing.T) {
 	if sc := history(
 		map[string]any{"action": "checkpoint", "name": "good title", "note": "keep"},
 	); sc["name"] != "good title" ||
-		sc["revision"] != float64(2) {
+		intNum(t, sc["revision"]) != 2 {
 		t.Fatalf("checkpoint: %v", sc)
 	}
 
@@ -54,7 +54,8 @@ func TestImageHistoryRevertDiffAndCheckpoints(t *testing.T) {
 	diff := ok(t, call(t, cs, "history", map[string]any{
 		"domain": "image", "image_id": img, "action": "diff", "name": "good title",
 	}))
-	if sc := structured(t, diff); sc["count"] != float64(1) || sc["from"] != float64(2) || sc["to"] != float64(3) {
+	if sc := structured(t, diff); intNum(t, sc["count"]) != 1 ||
+		intNum(t, sc["from"]) != 2 || intNum(t, sc["to"]) != 3 {
 		t.Fatalf("diff: %v", sc)
 	}
 
@@ -75,11 +76,11 @@ func TestImageHistoryRevertDiffAndCheckpoints(t *testing.T) {
 	}
 
 	if sc := history(map[string]any{"action": "revert", "revision": 2}); sc["applied"] != true ||
-		sc["revision"] != float64(4) || sc["target"] != float64(2) {
+		intNum(t, sc["revision"]) != 4 || intNum(t, sc["target"]) != 2 {
 		t.Fatalf("revert: %v", sc)
 	}
 
-	if sc := history(map[string]any{"action": "undo"}); sc["revision"] != float64(5) || sc["kind"] != "undo" {
+	if sc := history(map[string]any{"action": "undo"}); intNum(t, sc["revision"]) != 5 || sc["kind"] != "undo" {
 		t.Fatalf("undo of the revert: %v", sc)
 	}
 

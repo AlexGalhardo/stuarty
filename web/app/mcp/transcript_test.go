@@ -336,7 +336,7 @@ func TestMediaInspectWordsAreBoundedAndEscaped(t *testing.T) {
 
 		for _, w := range listed {
 			m, _ := w.(map[string]any)
-			if index, _ := m["index"].(float64); int(index) != seen {
+			if intNum(t, m["index"]) != seen {
 				t.Fatalf("word %v where %d was due", m["index"], seen)
 			}
 
@@ -423,8 +423,11 @@ func TestMediaInspectWordsAndFillers(t *testing.T) {
 		t.Error(problem)
 	}
 
-	after, _ := structured(t, ok(t, call(t, cs, "project_get", map[string]any{"project_id": project})))["revision"].(float64)
-	if before, _ := revision.(float64); after != before {
+	after := intNum(
+		t,
+		structured(t, ok(t, call(t, cs, "project_get", map[string]any{"project_id": project})))["revision"],
+	)
+	if before := intNum(t, revision); after != before {
 		t.Errorf("asking changed the revision from %v to %v", before, after)
 	}
 }

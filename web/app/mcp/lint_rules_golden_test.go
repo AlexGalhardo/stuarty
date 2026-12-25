@@ -39,8 +39,8 @@ func TestLintArtifactRulesGolden(t *testing.T) {
 		out := structured(t, ok(t, call(t, cs, "edit", map[string]any{
 			"project_id": project, "base_revision": revision, "operations": ops,
 		})))
-		if r, isNum := out["revision"].(float64); isNum {
-			revision = int(r)
+		if out["revision"] != nil {
+			revision = intNum(t, out["revision"])
 		}
 
 		return out

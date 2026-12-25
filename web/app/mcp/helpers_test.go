@@ -130,6 +130,40 @@ func structured(tb testing.TB, res *sdk.CallToolResult) map[string]any {
 	return m
 }
 
+// num reads a numeric field from decoded structured content. go-sdk v1.9+ decodes
+// JSON numbers into json.Number (wire JSON is unchanged), so tests convert through
+// one helper instead of asserting float64 directly.
+func num(tb testing.TB, v any) float64 {
+	tb.Helper()
+
+	switch n := v.(type) {
+	case json.Number:
+		f, err := n.Float64()
+		if err != nil {
+			tb.Fatalf("invalid json.Number %q: %v", n, err)
+		}
+
+		return f
+	case float64:
+		return n
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	default:
+		tb.Fatalf("want number, got %T (%v)", v, v)
+
+		return 0
+	}
+}
+
+// intNum reads an integer field from decoded structured content.
+func intNum(tb testing.TB, v any) int {
+	tb.Helper()
+
+	return int(num(tb, v))
+}
+
 func ok(tb testing.TB, res *sdk.CallToolResult) *sdk.CallToolResult {
 	tb.Helper()
 

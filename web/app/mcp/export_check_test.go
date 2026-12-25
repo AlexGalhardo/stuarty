@@ -31,7 +31,7 @@ func TestLintWithAPresetChecksTheRange(t *testing.T) {
 	part := structured(t, ok(t, call(t, cs, "lint", map[string]any{
 		"project_id": id, "preset": "tiktok", "start": "0s", "end": "60s",
 	})))
-	if part["ok"] != true || part["duration_ms"] != float64(60000) {
+	if part["ok"] != true || intNum(t, part["duration_ms"]) != 60000 {
 		t.Fatalf("the first minute against tiktok: %v", part)
 	}
 
