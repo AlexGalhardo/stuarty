@@ -30,8 +30,8 @@ fn main() {
 		None => return,
 	};
 
-	let version = env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.67.0".to_owned());
-	let (major, minor, patch) = parse_version(&version);
+	let version = env!("CARGO_PKG_VERSION");
+	let (major, minor, patch) = parse_version(version);
 
 	let rc_path = out_dir.join("stuarty-desktop.rc");
 	let rc_content = format!(

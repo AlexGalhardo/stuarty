@@ -112,14 +112,17 @@ write_changelog() {
 }
 
 # Stamps the version into the agent docs (the one version of the binary: `version`, `doctor` and
-# the agent docs read it) and regenerates them, in its own commit.
+# the agent docs read it) and regenerates them, and into the desktop application, whose updater compares
+# it with the latest release. In its own commit.
 stamp_version() {
-	local v=$1 f=web/app/agentdocs/agentdocs.go
-	grep -q "^var Version = \"$v\"$" "$f" && return 0
+	local v=$1 f=web/app/agentdocs/agentdocs.go app=desktop/app
 	sed -i "s/^var Version = \".*\"$/var Version = \"$v\"/" "$f"
 	go run ./web/cmd/gen-agent-docs >/dev/null
-	git add "$f" web/app/agentdocs/out
-	git commit -q -m "docs(cli): stamp the agent docs with version $v" -m "Refs: release $v"
+	sed -i "s/^version = \".*\"$/version = \"$v\"/" "$app/Cargo.toml"
+	cargo update --quiet --workspace --offline --manifest-path "$app/Cargo.toml"
+	git add "$f" web/app/agentdocs/out "$app/Cargo.toml" "$app/Cargo.lock"
+	git diff --cached --quiet && return 0
+	git commit -q -m "docs(cli): stamp the server and the desktop app with version $v" -m "Refs: release $v"
 }
 
 pr_body() { # $1 version, $2 file to write
