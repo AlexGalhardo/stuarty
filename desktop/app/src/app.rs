@@ -1,5 +1,7 @@
 //! The window: the gate (connect, then sign in), the navigation between screens and what is polled for the chrome.
 
+use std::sync::Arc;
+use std::sync::mpsc::{self, TryRecvError};
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::WindowExt;
@@ -14,9 +16,9 @@ use crate::api::{ApiError, Client};
 use crate::route::Route;
 use crate::screens::auth::{AccountState, AuthEvent, AuthView};
 use crate::shell::{self, chat::ChatDock, palette::CommandPalette};
-use crate::state::{self, AppState};
+use crate::state::{self, AppState, UpdatePhase};
 use crate::theme::{self, palette};
-use crate::{load, screens, ui};
+use crate::{diagnostics, load, screens, ui, updater};
 
 actions!(stuarty, [ToggleChat, OpenPalette, ToggleTheme]);
 
@@ -54,6 +56,24 @@ pub fn lock_studio(window: &mut Window, cx: &mut App) {
 /// Toggles the agent chat dock, from a screen that offers it.
 pub fn toggle_chat(window: &mut Window, cx: &mut App) {
 	window.dispatch_action(Box::new(ToggleChat), cx);
+}
+
+/// Checks GitHub's public latest release for a newer Stuarty Desktop version.
+pub fn check_for_updates(window: &mut Window, cx: &mut App) {
+	let studio = cx.global::<Navigator>().0.clone();
+
+	window.defer(cx, move |window, cx| {
+		let _ = studio.update(cx, |studio, cx| studio.check_updates(window, cx));
+	});
+}
+
+/// Starts downloading (`0%..100%`) and installing the available GitHub release.
+pub fn start_update(window: &mut Window, cx: &mut App) {
+	let studio = cx.global::<Navigator>().0.clone();
+
+	window.defer(cx, move |window, cx| {
+		let _ = studio.update(cx, |studio, cx| studio.download_and_install_update(window, cx));
+	});
 }
 
 pub fn bind_keys(cx: &mut App) {
@@ -122,7 +142,120 @@ impl Studio {
 		};
 		studio.connect(window, cx);
 		studio.poll(window, cx);
+		if std::env::var_os("STUARTY_NO_UPDATE_CHECK").is_none() {
+			studio.check_updates(window, cx);
+		}
 		studio
+	}
+
+	pub fn check_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		if matches!(
+			state::read(cx).update.phase,
+			UpdatePhase::Checking | UpdatePhase::Downloading { .. } | UpdatePhase::Installing { .. }
+		) {
+			return;
+		}
+		state::update(cx, |s| s.update.phase = UpdatePhase::Checking);
+		cx.spawn_in(window, async move |_, cx| {
+			let result = cx.background_spawn(async { updater::check_latest_release() }).await;
+			let _ = cx.update(|_, cx| {
+				state::update(cx, |s| match result {
+					Ok(Some(plan)) => s.update.phase = UpdatePhase::Available(plan),
+					Ok(None) => s.update.phase = UpdatePhase::UpToDate,
+					Err(err) => s.update.phase = UpdatePhase::Failed(err),
+				});
+			});
+		})
+		.detach();
+	}
+
+	pub fn download_and_install_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		let plan = match &state::read(cx).update.phase {
+			UpdatePhase::Available(plan) => plan.clone(),
+			_ => return,
+		};
+
+		if !updater::IN_APP_UPDATE_SUPPORTED || plan.url.is_empty() {
+			let url = if plan.url.is_empty() { plan.html_url } else { plan.url };
+			cx.open_url(&url);
+			return;
+		}
+
+		let progress = Arc::new(updater::Progress::default());
+		let version = plan.version.clone();
+		state::update(cx, |s| {
+			s.update.phase = UpdatePhase::Downloading {
+				version: version.clone(),
+				progress: Arc::clone(&progress),
+			};
+		});
+
+		let (tx, rx) = mpsc::channel();
+		let dl_progress = Arc::clone(&progress);
+		std::thread::spawn(move || {
+			let _ = tx.send(updater::download_update(&plan, &dl_progress));
+		});
+
+		cx.spawn_in(window, async move |_, cx| {
+			loop {
+				cx.background_executor().timer(Duration::from_millis(100)).await;
+				match rx.try_recv() {
+					Ok(Ok(staged)) => {
+						let install_version = staged.version.clone();
+						let _ = cx.update(|_, cx| {
+							state::update(cx, |s| {
+								s.update.phase = UpdatePhase::Installing {
+									version: install_version,
+								};
+							});
+						});
+						let args: Vec<_> = std::env::args_os().skip(1).collect();
+						let installed = cx
+							.background_spawn(async move { updater::install(staged, &args) })
+							.await;
+						let _ = cx.update(|window, cx| match installed {
+							Ok(()) => cx.quit(),
+							Err(err) => {
+								diagnostics::record("updater/install", &err);
+								state::update(cx, |s| s.update.phase = UpdatePhase::Failed(err.clone()));
+								window.push_notification(
+									Notification::error(format!("Update failed: {err}")).title("Update failed"),
+									cx,
+								);
+							}
+						});
+						break;
+					}
+					Ok(Err(err)) => {
+						diagnostics::record("updater/download", &err);
+						let _ = cx.update(|window, cx| {
+							state::update(cx, |s| s.update.phase = UpdatePhase::Failed(err.clone()));
+							window.push_notification(
+								Notification::error(format!("Update download failed: {err}")).title("Update failed"),
+								cx,
+							);
+						});
+						break;
+					}
+					Err(TryRecvError::Empty) => {
+						if cx.update(|_, cx| cx.refresh_windows()).is_err() {
+							updater::cancel();
+							break;
+						}
+					}
+					Err(TryRecvError::Disconnected) => {
+						let _ = cx.update(|_, cx| {
+							state::update(cx, |s| {
+								s.update.phase =
+									UpdatePhase::Failed("Update download stopped unexpectedly.".to_owned());
+							});
+						});
+						break;
+					}
+				}
+			}
+		})
+		.detach();
 	}
 
 	pub fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {

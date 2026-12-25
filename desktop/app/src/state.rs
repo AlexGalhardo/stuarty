@@ -1,8 +1,34 @@
 //! What every view can read: the server connection and what the chrome (title bar and status bar) shows.
 
+use std::sync::Arc;
+
 use gpui_kit::{App, BorrowAppContext, Global, SharedString};
 
 use crate::api::{ApiError, Client};
+use crate::updater::{Progress, UpdatePlan};
+
+/// State of the DoClip-style in-app auto-updater (`0%..100%`).
+#[derive(Debug, Clone, Default)]
+pub enum UpdatePhase {
+	#[default]
+	Idle,
+	Checking,
+	Available(UpdatePlan),
+	Downloading {
+		version: String,
+		progress: Arc<Progress>,
+	},
+	Installing {
+		version: String,
+	},
+	UpToDate,
+	Failed(String),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct UpdateState {
+	pub phase: UpdatePhase,
+}
 
 /// The agent activity shown in the status bar. The product requirement is that the skill and the tool in use are
 /// always visible while an agent works.
@@ -42,6 +68,7 @@ pub struct AppState {
 	pub next_step: Option<SharedString>,
 	pub document: Option<DocumentHeader>,
 	pub pending_approvals: usize,
+	pub update: UpdateState,
 }
 
 impl Global for AppState {}

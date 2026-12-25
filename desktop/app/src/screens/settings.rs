@@ -1,9 +1,11 @@
 //! Settings (design 16). Only what really does something is here: the theme, the API keys of this workspace, the
 //! helper tools, the workspace and its checks, and the trash. The account has its own screen.
 
+mod diagnostics;
 mod keys;
 mod system;
 mod trash;
+mod updates;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::InputState;
@@ -11,6 +13,7 @@ use gpui_kit::component::{Icon, StyledExt, ThemeMode, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Entity, FontWeight, SharedString, TestSupportExt, Window, div, px};
 
+use self::diagnostics::Diagnostics;
 use self::keys::Keys;
 use self::system::System;
 use self::trash::Trash;
@@ -19,7 +22,7 @@ use super::history::clock::Clock;
 use crate::state;
 use crate::theme::{self, MONO, palette};
 use crate::ui::Named as _;
-use crate::ui::{Tone, badge, card, muted, row};
+use crate::ui::{Tone, badge, h_divider, muted, row, section_panel, section_title, tokens, two_col};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
@@ -27,11 +30,13 @@ pub enum Section {
 	Keys,
 	Tools,
 	Workspace,
+	Diagnostics,
+	Updates,
 	Trash,
 	Shortcuts,
 }
 
-const SECTIONS: [(Section, IconName, &str, &str); 6] = [
+const SECTIONS: [(Section, IconName, &str, &str); 8] = [
 	(
 		Section::Appearance,
 		IconName::Palette,
@@ -57,6 +62,18 @@ const SECTIONS: [(Section, IconName, &str, &str); 6] = [
 		"Where your files are, and whether everything they need works.",
 	),
 	(
+		Section::Diagnostics,
+		IconName::ShieldCheck,
+		"Diagnostics & Reports",
+		"Sanitized local error log. Copy or open a GitHub issue for agents to fix.",
+	),
+	(
+		Section::Updates,
+		IconName::Download,
+		"Updates",
+		"Check GitHub Releases for newer desktop builds with 0%..100% SHA-256 verified updates.",
+	),
+	(
 		Section::Trash,
 		IconName::Trash,
 		"Trash",
@@ -75,6 +92,7 @@ pub struct SettingsScreen {
 	clock: Clock,
 	keys: Keys,
 	system: System,
+	diagnostics: Diagnostics,
 	trash: Trash,
 	key_name: Entity<InputState>,
 	key_days: Entity<InputState>,
@@ -90,6 +108,7 @@ impl SettingsScreen {
 			clock: Clock::default(),
 			keys: Keys::default(),
 			system: System::default(),
+			diagnostics: Diagnostics::default(),
 			trash: Trash::default(),
 			key_name: input(window, cx, "CI on my server", ""),
 			key_days: input(window, cx, "90", "90"),
@@ -105,8 +124,9 @@ impl SettingsScreen {
 			Section::Keys => self.reload_keys(cx),
 			Section::Tools => self.reload_tools(cx),
 			Section::Workspace => self.reload_report(cx),
+			Section::Diagnostics => self.reload_diagnostics(),
 			Section::Trash => self.reload_trash(cx),
-			Section::Appearance | Section::Shortcuts => {}
+			Section::Appearance | Section::Updates | Section::Shortcuts => {}
 		}
 
 		cx.notify();
@@ -116,15 +136,22 @@ impl SettingsScreen {
 		let p = palette(cx);
 
 		v_flex()
-			.w(px(253.))
+			.w(tokens::SETTINGS_NAV_WIDTH)
 			.flex_shrink_0()
 			.h_full()
-			.p(px(14.))
-			.gap(px(4.))
+			.p(tokens::SPACE_3)
+			.gap(tokens::SPACE_1)
 			.bg(p.sunken)
 			.border_r_1()
 			.border_color(p.border)
-			.child(div().px_1().pb_2().text_size(px(16.)).font_semibold().child("Settings"))
+			.child(
+				div()
+					.px_1()
+					.pb_2()
+					.text_size(tokens::TYPE_SECTION)
+					.font_semibold()
+					.child("Settings"),
+			)
 			.children(SECTIONS.map(|(section, icon, title, _)| {
 				let selected = section == self.section;
 
@@ -162,13 +189,13 @@ impl SettingsScreen {
 					.id(id)
 					.named(title)
 					.cursor_pointer()
-					.flex_1()
-					.p_3()
-					.gap_1()
-					.rounded(px(8.))
-					.border_2()
-					.border_color(if active { p.accent } else { p.border })
-					.bg(if active { p.selected } else { p.raised })
+					.w_full()
+					.p(tokens::SPACE_4)
+					.gap(tokens::SPACE_1)
+					.rounded(tokens::CONTROL_RADIUS)
+					.border_1()
+					.border_color(if active { p.accent } else { p.border_strong })
+					.bg(if active { p.selected } else { p.background })
 					.child(
 						h_flex()
 							.justify_between()
@@ -184,11 +211,12 @@ impl SettingsScreen {
 					.test_support()
 			};
 
-		card(cx)
-			.child(div().font_semibold().child("Interface theme"))
+		section_panel()
+			.child(section_title("Interface theme"))
+			.child(muted("Choose between Ink Dark and Paper Light surfaces.", cx))
 			.child(
-				h_flex()
-					.gap_3()
+				v_flex()
+					.gap(tokens::SPACE_3)
 					.child(choice(
 						"theme-ink",
 						ThemeMode::Dark,
@@ -209,21 +237,23 @@ impl SettingsScreen {
 
 	fn shortcuts(cx: &mut Context<Self>) -> Div {
 		let modifier = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
-		let mut list = card(cx);
+		let mut items = Vec::new();
 
 		for (keys, what) in [
 			(format!("{modifier} K"), "Open the command palette"),
 			(format!("{modifier} J"), "Open or close the agent chat"),
 		] {
-			list = list.child(
+			items.push(
 				row(cx)
 					.justify_between()
 					.child(what)
-					.child(div().font_family(MONO).text_size(px(12.)).child(keys)),
+					.child(div().font_family(MONO).text_size(tokens::TYPE_CAPTION).child(keys)),
 			);
 		}
 
-		list
+		section_panel()
+			.child(section_title("Global shortcuts"))
+			.child(div().grid().grid_cols(2).gap(tokens::SPACE_3).children(items))
 	}
 }
 
@@ -233,29 +263,32 @@ impl Render for SettingsScreen {
 			.iter()
 			.find(|(section, ..)| *section == self.section)
 			.map_or(("Settings", ""), |(_, _, title, note)| (title, note));
-		let content = match self.section {
-			Section::Appearance => vec![Self::appearance(cx), self.summary_card(cx)],
-			Section::Keys => self.keys_cards(cx),
-			Section::Tools => self.tools_cards(cx),
-			Section::Workspace => self.workspace_cards(cx),
-			Section::Trash => self.trash_cards(cx),
-			Section::Shortcuts => vec![Self::shortcuts(cx)],
+		let body = match self.section {
+			Section::Appearance => two_col(Self::appearance(cx), self.summary_section(cx), cx),
+			Section::Keys => self.keys_section(cx),
+			Section::Tools => self.tools_section(cx),
+			Section::Workspace => self.workspace_section(cx),
+			Section::Diagnostics => self.diagnostics_section(cx),
+			Section::Updates => self.updates_section(cx),
+			Section::Trash => self.trash_section(cx),
+			Section::Shortcuts => Self::shortcuts(cx),
 		};
 
 		h_flex().size_full().items_stretch().child(self.nav(cx)).child(
 			column("settings-content")
 				.flex_1()
 				.min_w_0()
-				.p(px(32.))
-				.gap_4()
+				.p(tokens::SPACE_7)
+				.gap(tokens::SPACE_5)
 				.child(
 					v_flex()
-						.gap_1()
+						.gap(tokens::SPACE_1)
 						.flex_shrink_0()
-						.child(div().text_size(px(22.)).font_bold().child(title))
+						.child(div().text_size(tokens::TYPE_PAGE).font_bold().child(title))
 						.child(muted(note, cx)),
 				)
-				.children(content.into_iter().map(|card| card.flex_shrink_0())),
+				.child(h_divider(cx).flex_shrink_0())
+				.child(body.flex_shrink_0()),
 		)
 	}
 }

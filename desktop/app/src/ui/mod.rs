@@ -2,6 +2,8 @@
 //! instead of styling their own cards, badges and headers, so the two themes stay consistent.
 
 pub mod account;
+pub mod qr;
+pub mod tokens;
 mod trail;
 
 use gpui_kit::assets::IconName;
@@ -53,7 +55,12 @@ impl Tone {
 
 /// The scrolling body of a screen.
 pub fn page(id: impl Into<ElementId>) -> Stateful<Div> {
-	v_flex().id(id).size_full().overflow_y_scroll().p(px(28.)).gap(px(16.))
+	v_flex()
+		.id(id)
+		.size_full()
+		.overflow_y_scroll()
+		.p(tokens::PAGE_PADDING)
+		.gap(tokens::PAGE_GAP)
 }
 
 pub fn page_header(
@@ -67,15 +74,20 @@ pub fn page_header(
 	h_flex()
 		.justify_between()
 		.items_start()
-		.gap_4()
+		.gap(tokens::SPACE_4)
 		.child(
 			v_flex()
-				.gap_1()
+				.gap(tokens::SPACE_1)
 				.min_w_0()
-				.child(div().text_size(px(24.)).font_bold().child(title.into()))
-				.child(div().text_color(p.muted).child(subtitle.into())),
+				.child(div().text_size(tokens::TYPE_PAGE).font_bold().child(title.into()))
+				.child(
+					div()
+						.text_size(tokens::TYPE_BODY)
+						.text_color(p.muted)
+						.child(subtitle.into()),
+				),
 		)
-		.child(h_flex().gap_2().flex_shrink_0().child(actions))
+		.child(h_flex().gap(tokens::SPACE_2).flex_shrink_0().child(actions))
 }
 
 pub fn card(cx: &App) -> Div {
@@ -85,9 +97,71 @@ pub fn card(cx: &App) -> Div {
 		.bg(p.surface)
 		.border_1()
 		.border_color(p.border)
-		.rounded(px(8.))
-		.p(px(16.))
-		.gap(px(10.))
+		.rounded(tokens::CARD_RADIUS)
+		.p(tokens::CARD_PADDING)
+		.gap(tokens::CARD_INNER_GAP)
+}
+
+/// A flat structural section (no card background or box border) used in sidebar + multi-column layouts.
+pub fn section_panel() -> Div {
+	v_flex().gap(tokens::SPACE_3)
+}
+
+/// Thin horizontal hairline separating sections inside a structured panel.
+pub fn h_divider(cx: &App) -> Div {
+	div().w_full().h(px(1.)).bg(palette(cx).border)
+}
+
+/// Balanced two-column flat layout with a crisp vertical hairline divider between columns.
+pub fn two_col(left: impl IntoElement, right: impl IntoElement, cx: &App) -> Div {
+	let p = palette(cx);
+
+	h_flex()
+		.w_full()
+		.items_start()
+		.gap(tokens::SPACE_6)
+		.child(
+			v_flex()
+				.flex_1()
+				.min_w_0()
+				.pr(tokens::SPACE_6)
+				.border_r_1()
+				.border_color(p.border)
+				.gap(tokens::SPACE_4)
+				.child(left),
+		)
+		.child(v_flex().flex_1().min_w_0().gap(tokens::SPACE_4).child(right))
+}
+
+/// Balanced three-column flat layout with crisp vertical hairline dividers between columns.
+pub fn three_col(c1: impl IntoElement, c2: impl IntoElement, c3: impl IntoElement, cx: &App) -> Div {
+	let p = palette(cx);
+
+	h_flex()
+		.w_full()
+		.items_start()
+		.gap(tokens::SPACE_5)
+		.child(
+			v_flex()
+				.flex_1()
+				.min_w_0()
+				.pr(tokens::SPACE_5)
+				.border_r_1()
+				.border_color(p.border)
+				.gap(tokens::SPACE_3)
+				.child(c1),
+		)
+		.child(
+			v_flex()
+				.flex_1()
+				.min_w_0()
+				.pr(tokens::SPACE_5)
+				.border_r_1()
+				.border_color(p.border)
+				.gap(tokens::SPACE_3)
+				.child(c2),
+		)
+		.child(v_flex().flex_1().min_w_0().gap(tokens::SPACE_3).child(c3))
 }
 
 /// A row inside a card: a list item, a setting, an approval.
@@ -98,20 +172,23 @@ pub fn row(cx: &App) -> Div {
 		.bg(p.raised)
 		.border_1()
 		.border_color(p.border)
-		.rounded(px(6.))
-		.px(px(12.))
-		.py(px(10.))
-		.gap(px(10.))
+		.rounded(tokens::CONTROL_RADIUS)
+		.px(tokens::SPACE_3)
+		.py(tokens::SPACE_2)
+		.gap(tokens::SPACE_3)
 }
 
 pub fn section_title(title: impl Into<SharedString>) -> Div {
-	div().text_size(px(16.)).font_semibold().child(title.into())
+	div()
+		.text_size(tokens::TYPE_SECTION)
+		.font_semibold()
+		.child(title.into())
 }
 
 /// The small capitals heading of a group of fields.
 pub fn overline(text: impl Into<SharedString>, cx: &App) -> Div {
 	div()
-		.text_size(px(11.))
+		.text_size(tokens::TYPE_OVERLINE)
 		.font_semibold()
 		.text_color(palette(cx).muted)
 		.child(text.into())
@@ -119,14 +196,17 @@ pub fn overline(text: impl Into<SharedString>, cx: &App) -> Div {
 
 pub fn muted(text: impl Into<SharedString>, cx: &App) -> Div {
 	div()
-		.text_size(px(12.))
+		.text_size(tokens::TYPE_CAPTION)
 		.text_color(palette(cx).muted)
 		.child(text.into())
 }
 
 /// Identifiers, times and measures.
 pub fn mono(text: impl Into<SharedString>) -> Div {
-	div().font_family(MONO).text_size(px(12.)).child(text.into())
+	div()
+		.font_family(MONO)
+		.text_size(tokens::TYPE_CAPTION)
+		.child(text.into())
 }
 
 pub fn badge(tone: Tone, label: impl Into<SharedString>, cx: &App) -> Div {
@@ -135,15 +215,15 @@ pub fn badge(tone: Tone, label: impl Into<SharedString>, cx: &App) -> Div {
 
 	h_flex()
 		.flex_shrink_0()
-		.h(px(22.))
-		.px(px(8.))
-		.gap_1()
+		.h(tokens::BADGE_HEIGHT)
+		.px(tokens::SPACE_2)
+		.gap(tokens::SPACE_1)
 		.rounded_full()
 		.border_1()
 		.border_color(foreground.opacity(0.4))
 		.bg(background)
 		.text_color(foreground)
-		.text_size(px(12.))
+		.text_size(tokens::TYPE_CAPTION)
 		.child(label.into())
 }
 
@@ -167,10 +247,10 @@ pub fn icon_tile(icon: IconName, tone: Tone, cx: &App) -> Div {
 /// A labelled form control.
 pub fn field(label: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
 	v_flex()
-		.gap_1()
+		.gap(tokens::SPACE_1)
 		.child(
 			div()
-				.text_size(px(12.))
+				.text_size(tokens::TYPE_CAPTION)
 				.text_color(palette(cx).muted)
 				.child(label.into()),
 		)
@@ -199,7 +279,7 @@ pub fn empty(icon: IconName, title: impl Into<SharedString>, hint: impl Into<Sha
 		.child(div().font_semibold().child(title.into()))
 		.child(
 			div()
-				.text_size(px(12.))
+				.text_size(tokens::TYPE_CAPTION)
 				.text_color(p.muted)
 				.text_center()
 				.child(hint.into()),

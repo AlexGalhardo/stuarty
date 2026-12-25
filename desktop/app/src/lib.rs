@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod app;
+pub mod diagnostics;
 pub mod load;
 pub mod route;
 pub mod screens;
@@ -12,6 +13,7 @@ pub mod shell;
 pub mod state;
 pub mod theme;
 pub mod ui;
+pub mod updater;
 
 use gpui_kit::component::{ThemeMode, TitleBar};
 use gpui_kit::prelude::*;
@@ -20,6 +22,9 @@ use gpui_kit::{Bounds, WindowBounds, WindowOptions, px, size};
 pub use app::Options;
 
 pub fn run(options: Options) {
+	diagnostics::install_panic_hook();
+	updater::cleanup_in_background();
+
 	gpui_kit::application()
 		.with_assets(gpui_kit::assets::AllAssets)
 		.run(move |cx| {

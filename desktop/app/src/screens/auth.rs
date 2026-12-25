@@ -1,22 +1,25 @@
 //! Create the local account, sign in and recover it. Only a password sign-in makes the session of a person, who
 //! may approve, publish and talk to agents (ADR-0052, SDD-007 section 3.9 item 5).
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{Disableable, StyledExt, h_flex, v_flex};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{Disableable, Icon, StyledExt, ThemeMode, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EventEmitter, SharedString, Subscription, Window, div, px};
+use gpui_kit::{Context, Entity, EventEmitter, PathPromptOptions, SharedString, Subscription, Window, div, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api::ApiError;
 use crate::load;
-use crate::theme::palette;
+use crate::theme::{self, palette};
 use crate::ui::account::{
 	code_list, copy_codes, keep_username_clean, password_checklist, redraw_on_change, save_codes,
 };
-use crate::ui::{card, field, muted};
+use crate::ui::tokens;
+use crate::ui::{field, muted};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,6 +34,8 @@ pub struct AccountState {
 	state: AccountStatus,
 	#[serde(default)]
 	username: String,
+	#[serde(default)]
+	two_factor_required: bool,
 }
 
 impl AccountState {
@@ -38,6 +43,7 @@ impl AccountState {
 		Self {
 			state: AccountStatus::Locked,
 			username,
+			two_factor_required: false,
 		}
 	}
 }
@@ -52,6 +58,8 @@ enum Step {
 	/// The backup codes of a new account, shown once.
 	Saved(Vec<String>),
 	SignIn,
+	/// Six-digit TOTP verification after the password matched (design 23).
+	TwoFactor,
 	Recover,
 }
 
@@ -65,6 +73,8 @@ pub struct AuthView {
 	password: Entity<InputState>,
 	confirmation: Entity<InputState>,
 	backup_code: Entity<InputState>,
+	totp_code: Entity<InputState>,
+	remember_me: bool,
 	/// The person says the new codes are kept somewhere safe.
 	codes_saved: bool,
 	/// What became of "Save as file".
@@ -105,6 +115,8 @@ impl AuthView {
 			password,
 			confirmation,
 			backup_code: input(window, cx, "XXXXX-XXXXX-XXXXX-XXXXX", false),
+			totp_code: input(window, cx, "123456", false),
+			remember_me: true,
 			codes_saved: false,
 			notice: None,
 			busy: false,
@@ -164,7 +176,11 @@ impl AuthView {
 		self.error = None;
 
 		match self.step {
-			Step::SignIn => self.login(cx),
+			Step::SignIn => self.login(cx, None),
+			Step::TwoFactor => {
+				let code = Self::text(&self.totp_code, cx);
+				self.login(cx, Some(code));
+			}
 			Step::Create => self.create(cx),
 			Step::Recover => self.recover(cx),
 			// Leaving the codes takes a click on "Continue", after the box is ticked.
@@ -174,8 +190,17 @@ impl AuthView {
 		cx.notify();
 	}
 
-	fn login(&mut self, cx: &mut Context<Self>) {
-		let body = json!({"identity": Self::text(&self.identity, cx), "password": Self::text(&self.password, cx)});
+	fn login(&mut self, cx: &mut Context<Self>, totp_code: Option<String>) {
+		let mut body = json!({
+			"identity": Self::text(&self.identity, cx),
+			"password": Self::text(&self.password, cx),
+			"remember_me": self.remember_me,
+		});
+		if let Some(code) = totp_code
+			&& let Some(obj) = body.as_object_mut()
+		{
+			obj.insert("totp_code".to_owned(), json!(code));
+		}
 
 		load::call(
 			cx,
@@ -228,6 +253,10 @@ impl AuthView {
 		self.busy = false;
 
 		match result {
+			Ok(account) if account.two_factor_required => {
+				self.error = None;
+				self.step = Step::TwoFactor;
+			}
 			Ok(account) => cx.emit(AuthEvent::SignedIn {
 				username: account.username,
 			}),
@@ -237,17 +266,23 @@ impl AuthView {
 		cx.notify();
 	}
 
-	/// The codes are kept: on to the sign-in, with the name of the new account filled in.
+	/// The codes are kept: sign in directly with the newly created account (Booby flow), falling back to SignIn
+	/// if credentials are empty.
 	fn finish_codes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		let username = Self::text(&self.username, cx);
+		let password = Self::text(&self.password, cx);
 		self.identity
 			.update(cx, |state, cx| state.set_value(username, window, cx));
 
-		for secret in [&self.password, &self.confirmation] {
-			secret.update(cx, |state, cx| state.set_value("", window, cx));
+		if password.is_empty() {
+			self.go(Step::SignIn, cx);
+			return;
 		}
 
-		self.go(Step::SignIn, cx);
+		self.busy = true;
+		self.error = None;
+		self.login(cx, None);
+		cx.notify();
 	}
 
 	fn codes_view(&self, codes: &[String], cx: &mut Context<Self>) -> gpui_kit::Div {
@@ -255,11 +290,12 @@ impl AuthView {
 		let saved = codes.to_vec();
 
 		v_flex()
-			.gap_3()
+			.gap(tokens::SPACE_3)
 			.child(code_list(codes, cx))
 			.child(
 				h_flex()
-					.gap_2()
+					.justify_center()
+					.gap(tokens::SPACE_2)
 					.child(
 						Button::new("copy-codes")
 							.outline()
@@ -279,22 +315,77 @@ impl AuthView {
 							})),
 					),
 			)
-			.children(self.notice.clone().map(|notice| muted(notice, cx)))
+			.children(self.notice.clone().map(|notice| muted(notice, cx).text_center()))
 			.child(
-				Checkbox::new("codes-saved")
-					.checked(self.codes_saved)
-					.label("I saved these codes somewhere safe")
-					.on_click(cx.listener(|view, checked: &bool, _, cx| {
-						view.codes_saved = *checked;
-						cx.notify();
-					})),
+				h_flex().justify_center().child(
+					Checkbox::new("codes-saved")
+						.checked(self.codes_saved)
+						.label("I saved these codes somewhere safe")
+						.on_click(cx.listener(|view, checked: &bool, _, cx| {
+							view.codes_saved = *checked;
+							cx.notify();
+						})),
+				),
 			)
 	}
 
 	fn go(&mut self, step: Step, cx: &mut Context<Self>) {
 		self.step = step;
 		self.error = None;
+		self.notice = None;
 		cx.notify();
+	}
+
+	fn restore_from_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		#[derive(Deserialize)]
+		struct Restored {
+			files: usize,
+		}
+
+		let chosen = cx.prompt_for_paths(PathPromptOptions {
+			files: true,
+			directories: false,
+			multiple: false,
+			prompt: Some("Choose a Stuarty backup (.zip)".into()),
+		});
+
+		cx.spawn_in(window, async move |view, cx| {
+			let Ok(Ok(Some(paths))) = chosen.await else { return };
+			let Some(path) = paths.into_iter().next() else { return };
+
+			let _ = view.update_in(cx, |view, window, cx| {
+				view.busy = true;
+				view.error = None;
+				view.notice = None;
+				cx.notify();
+
+				let body = json!({ "path": path.to_string_lossy().into_owned() });
+				load::call_in(
+					window,
+					cx,
+					move |client| client.auth_post::<Restored>("/account/backup/restore", &body),
+					|view, result, _, _| {
+						view.busy = false;
+						match result {
+							Ok(restored) => {
+								view.notice = Some(
+									format!(
+										"Backup verified ({} files). Close and reopen Stuarty to load your workspace.",
+										restored.files
+									)
+									.into(),
+								);
+							}
+							Err(error) => {
+								crate::diagnostics::record("backup/restore", &error.to_string());
+								view.error = Some(explain(&error));
+							}
+						}
+					},
+				);
+			});
+		})
+		.detach();
 	}
 }
 
@@ -321,40 +412,33 @@ fn explain(error: &ApiError) -> SharedString {
 	format!("{error}{fields}").into()
 }
 
-/// The create form is a quarter narrower than the others (design 19).
-const CREATE_WIDTH: f32 = 330.;
-const CARD_WIDTH: f32 = 440.;
-
 impl Render for AuthView {
 	fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
 		let p = palette(cx);
-		let (title, note, action) = match self.step {
-			Step::Create => (
-				"Create your local account",
-				"It stays on this computer and locks your studio. No cloud, no email is sent.",
-				"Create account",
-			),
-			Step::Saved(_) => (
-				"Save your backup codes",
-				"These codes are shown only now. Each one lets you set a new password once, if you forget yours.",
-				"Continue to sign in",
-			),
-			Step::SignIn => ("Sign in", "Your password opens the studio on this computer.", "Sign in"),
-			Step::Recover => (
-				"Reset your password",
-				"Type one of your backup codes and choose a new password. That code stops working.",
-				"Set new password",
-			),
+		let (title, action) = match self.step {
+			Step::Create => ("Create your local account", "Create account"),
+			Step::Saved(_) => ("Save your backup codes", "Continue to studio"),
+			Step::SignIn => ("Sign in", "Sign in"),
+			Step::TwoFactor => ("Enter 6-digit code", "Verify & open"),
+			Step::Recover => ("Reset your password", "Set new password"),
 		};
-		let creating = self.step == Step::Create;
+		let saved_step = matches!(self.step, Step::Saved(_));
+		let form_width = if saved_step {
+			px(400.)
+		} else {
+			tokens::AUTH_CREATE_WIDTH
+		};
+		let dark = theme::is_dark(cx);
 
-		let secret = |label, state: &Entity<InputState>| field(label, Input::new(state).mask_toggle(), cx);
-		let plain = |label, state: &Entity<InputState>| field(label, Input::new(state), cx);
+		// Flat inputs matching the page background (no card or raised surface behind auth controls).
+		let secret =
+			|label, state: &Entity<InputState>| field(label, Input::new(state).mask_toggle().bg(p.background), cx);
+		let plain = |label, state: &Entity<InputState>| field(label, Input::new(state).bg(p.background), cx);
 		let checklist = || password_checklist(&self.password.read(cx).value(), &self.confirmation.read(cx).value(), cx);
 
 		let fields = match &self.step {
 			Step::Create => v_flex()
-				.gap_3()
+				.gap(tokens::SPACE_3)
 				.child(plain("Username (4 to 16 lowercase letters)", &self.username))
 				.child(plain("Email", &self.email))
 				.child(secret("Password", &self.password))
@@ -365,23 +449,51 @@ impl Render for AuthView {
 				self.codes_view(&codes, cx)
 			}
 			Step::SignIn => v_flex()
-				.gap_3()
+				.gap(tokens::SPACE_3)
 				.child(plain("Username or email", &self.identity))
-				.child(secret("Password", &self.password)),
+				.child(secret("Password", &self.password))
+				.child(
+					h_flex()
+						.justify_between()
+						.items_center()
+						.pt(tokens::SPACE_1)
+						.child(
+							div()
+								.text_size(tokens::TYPE_CAPTION)
+								.text_color(p.muted)
+								.child("Stay signed in on this computer"),
+						)
+						.child(
+							Switch::new("remember-me")
+								.checked(self.remember_me)
+								.on_click(cx.listener(|view, checked: &bool, _, cx| {
+									view.remember_me = *checked;
+									cx.notify();
+								})),
+						),
+				),
+			Step::TwoFactor => v_flex()
+				.gap(tokens::SPACE_3)
+				.child(plain("Authenticator code", &self.totp_code)),
 			Step::Recover => v_flex()
-				.gap_3()
+				.gap(tokens::SPACE_3)
 				.child(plain("Backup code", &self.backup_code))
 				.child(secret("New password", &self.password))
 				.child(secret("New password again", &self.confirmation))
 				.child(checklist()),
 		};
 
-		let other = match self.step {
+		let primary_link = match self.step {
+			Step::Create => Some(("Already have an account? Sign in", Step::SignIn)),
 			Step::SignIn => Some(("I forgot my password", Step::Recover)),
-			Step::Recover => Some(("Back to sign in", Step::SignIn)),
-			Step::Create | Step::Saved(_) => None,
+			Step::TwoFactor | Step::Recover => Some(("Back to sign in", Step::SignIn)),
+			Step::Saved(_) => None,
 		};
-		let saved_step = matches!(self.step, Step::Saved(_));
+		let secondary_link = match self.step {
+			Step::SignIn => Some(("Create a local account", Step::Create)),
+			_ => None,
+		};
+		let is_create = self.step == Step::Create;
 		let submit = Button::new("submit")
 			.primary()
 			.label(action)
@@ -394,51 +506,105 @@ impl Render for AuthView {
 					view.submit(cx);
 				}
 			}));
-		let footer = h_flex()
-			.when(creating, |this| this.justify_center())
-			.when(!creating, |this| this.justify_between())
-			.when(!creating, |this| {
-				this.child(h_flex().children(other.map(|(label, step)| {
-					Button::new("other")
+		let actions = v_flex()
+			.items_center()
+			.gap(tokens::SPACE_2)
+			.pt(tokens::SPACE_2)
+			.child(submit)
+			.children(primary_link.map(|(label, step)| {
+				Button::new("other")
+					.link()
+					.label(label)
+					.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
+			}))
+			.children(secondary_link.map(|(label, step)| {
+				Button::new("switch-auth")
+					.link()
+					.label(label)
+					.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
+			}))
+			.when(is_create, |this| {
+				this.child(
+					Button::new("auth-restore-backup")
 						.link()
-						.label(label)
-						.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
-				})))
-			})
-			.child(submit);
+						.label("Restore from backup (.zip)")
+						.disabled(self.busy)
+						.on_click(cx.listener(|view, _, window, cx| view.restore_from_backup(window, cx))),
+				)
+			});
 
 		v_flex()
 			.id("auth")
+			.relative()
 			.size_full()
 			.overflow_y_scroll()
-			.items_center()
-			.justify_center()
+			.bg(p.background)
 			.on_key_down(cx.listener(|view, event: &gpui_kit::KeyDownEvent, _, cx| {
 				if event.keystroke.key == "enter" {
 					view.submit(cx);
 				}
 			}))
 			.child(
-				card(cx)
-					.flex_shrink_0()
-					.w(px(if creating { CREATE_WIDTH } else { CARD_WIDTH }))
-					.p(px(20.))
-					.gap(px(14.))
+				h_flex()
+					.w_full()
+					.justify_end()
+					.px(tokens::SPACE_5)
+					.pt(tokens::SPACE_4)
 					.child(
-						div()
-							.text_size(px(20.))
-							.font_bold()
-							.when(creating, |this| this.text_center())
-							.child(title),
-					)
-					.child(muted(note, cx).when(creating, |this| this.text_center()))
-					.child(fields)
-					.children(
-						self.error
-							.clone()
-							.map(|error| div().text_size(px(12.)).text_color(p.danger).child(error)),
-					)
-					.child(footer),
+						Button::new("auth-toggle-theme")
+							.outline()
+							.icon(Icon::new(if dark { IconName::Sun } else { IconName::Moon }))
+							.label(if dark { "Paper Light" } else { "Ink Dark" })
+							.on_click(cx.listener(|_, _, window, cx| {
+								let next = if theme::is_dark(cx) {
+									ThemeMode::Light
+								} else {
+									ThemeMode::Dark
+								};
+								theme::set_mode(next, cx);
+								window.refresh();
+								cx.notify();
+							})),
+					),
+			)
+			.child(
+				v_flex()
+					.flex_1()
+					.w_full()
+					.items_center()
+					.justify_center()
+					.px(tokens::SPACE_5)
+					.pb(tokens::SPACE_8)
+					.child(
+						v_flex()
+							.flex_shrink_0()
+							.w(form_width)
+							.gap(tokens::SPACE_5)
+							.child(
+								div()
+									.w_full()
+									.text_size(tokens::TYPE_PAGE)
+									.font_bold()
+									.text_center()
+									.child(title),
+							)
+							.child(fields)
+							.children(self.notice.clone().filter(|_| !saved_step).map(|notice| {
+								div()
+									.text_size(tokens::TYPE_CAPTION)
+									.text_color(p.success)
+									.text_center()
+									.child(notice)
+							}))
+							.children(self.error.clone().map(|error| {
+								div()
+									.text_size(tokens::TYPE_CAPTION)
+									.text_color(p.danger)
+									.text_center()
+									.child(error)
+							}))
+							.child(actions),
+					),
 			)
 	}
 }

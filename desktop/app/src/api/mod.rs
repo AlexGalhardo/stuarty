@@ -148,7 +148,13 @@ impl Client {
 			(None, None) => {}
 		}
 
-		let response = http::send(self.addr, method, target, &headers, body.unwrap_or_default(), TIMEOUT)?;
+		let response = match http::send(self.addr, method, target, &headers, body.unwrap_or_default(), TIMEOUT) {
+			Ok(response) => response,
+			Err(error) => {
+				crate::diagnostics::record(&format!("http {method} {target}"), &error.to_string());
+				return Err(error.into());
+			}
+		};
 
 		if let Some(cookie) = response.header("set-cookie").and_then(|value| value.split(';').next()) {
 			*self.cookie.lock().unwrap_or_else(PoisonError::into_inner) =
@@ -161,6 +167,13 @@ impl Client {
 
 			if problem.message.is_empty() {
 				problem.message = format!("the server answered {}", response.status);
+			}
+
+			if response.status >= 500 {
+				crate::diagnostics::record(
+					&format!("{method} {target}"),
+					&format!("HTTP {} {}: {}", response.status, problem.code, problem.message),
+				);
 			}
 
 			return Err(ApiError::Problem(Box::new(problem)));
