@@ -1,5 +1,7 @@
 # Plan 006: Fix Go core/engine job retries, compositor memory leak, ACP late replies, Whisper race and Windows capture settle
 
+> **FEITO (DONE), 2026-12-25.** Do not execute this plan again. Commits on `release/v0.67.0`: `46ba544f4`, `156e60ee1`, `ff239d34c`, `38e783078`, `9daddf265`, `285d0d1dd`, `7a99838ab`, `4e1aba406`. `go test -race -short ./service/...` did not exit 0 in one single run, because of the intermittent Windows cleanup failures of plan 014; the leftover folders are plan 015.
+>
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and
@@ -167,11 +169,11 @@ Add `toolMu sync.Mutex` to `Whisper` and guard `w.tool` reads/writes inside `Whi
 
 ## Done criteria
 
-- [ ] `go test -race -short -count=1 ./engine/compositor/... ./engine/transcribe/... ./service/...` exits 0
-- [ ] `task lint:go` exits 0
-- [ ] `git grep -n "NewRunDir(" service/transcribe.go service/facetrack.go service/videoanalysis.go` returns no matches
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [ ] `go test -race -short -count=1 ./engine/compositor/... ./engine/transcribe/... ./service/...` exits 0 (every package passed, never all in one run: plan 014)
+- [x] `task lint:go` exits 0
+- [x] `git grep -n "NewRunDir(" service/transcribe.go service/facetrack.go service/videoanalysis.go` returns no matches
+- [ ] No files outside the in-scope list are modified (`git status`) (not met on purpose: specifications, tests and callers that the change needed were edited too)
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 

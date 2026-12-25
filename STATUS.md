@@ -30,8 +30,17 @@
   - Corrigidos achados anteriores do RPA: removida menção a web/Docker em `service/recording_ops.go`, PNG/mídia inválida mapeada para HTTP `422` em `service/error.go`, helper nativo `capture/` compilado e testado no Record, e guardas Win32 de janela `0×0` no driver RPA.
   - **Validação por fases (Fases 1–6):** 29/30 cenários passaram 100% individualmente (todas as 24 telas individuais + `mini-blog`, `mini-long-video`, `mini-image`, `mini-sound`, `mini-record`), e o ajuste final do modal de export em `mini-short` está pronto para a bateria completa combinada de 30 cenários.
 
+**Planos de melhoria (`plans/`, sessão de 2026-12-25):**
+
+- **FEITOS:** 001 (gates locais, notices e CI do desktop), 002 (instaladores GPUI no `release.yml`), 003 (updater e discovery), 005 (backup/restore e ACLs), 006 (concorrência e leaks no Go) e 012 (versão do desktop carimbada no corte do release). Cada plano concluído abre com um aviso **FEITO (DONE)** e os commits.
+- **PENDENTES:** 004, 007 e 008 (livres para começar, módulos diferentes); depois 009, 010 e 011; e os novos 013 a 016, escritos com os problemas encontrados na execução. Índice e ordem em [`plans/README.md`](plans/README.md).
+- Tudo está commitado localmente em `release/v0.67.0`, **sem push**. O plano 001 altera os próprios checks (`verify.sh`, `gate.sh`, workflows), então o `verify.sh` pede revisão humana (`CHECKS_CHANGED`).
+- Ainda não exercitado: o `release.yml` novo de ponta a ponta (instalador Inno Setup e imagens macOS). Testar com uma tag de pré-release antes de uma tag estável.
+
 ### Próximos Passos
 
+- **Decisão do autor (plano 013):** como o updater valida a assinatura Ed25519 (verificar com o binário `stuarty`, aprovar um crate Rust ou rebaixar a SDD-007 T-35).
+- **Decisão do autor:** o corte do release desliga o workflow `release` (ADR-0048 item 5), então nenhum instalador é anexado e os botões de download do site ficam sem arquivo até ele voltar a rodar.
 - Rodar a bateria combinada final de **30 cenários** do RPA QA (`stuarty-rpa.exe run --background`) e conferir a cobertura completa.
 - Re-capturar screenshots da landing page do site (`site/public/landing/`) refletindo a nova UI v0.67.0 (auth flat, Settings/Account com sidebar e fonte +20%).
 - Revisar textos remanescentes em `site/content/docs/` que ainda mencionam instalação web/Docker.

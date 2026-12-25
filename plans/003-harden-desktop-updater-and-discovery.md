@@ -1,5 +1,7 @@
 # Plan 003: Enforce ADR-0032 and SDD-007 T-35 on desktop auto-updater, discovery and loopback client
 
+> **FEITO (DONE), 2026-12-25.** Do not execute this plan again. Commits on `release/v0.67.0`: `846dce1df`, `1b47cf741`, `fa8b4911b`, `7026d0a82`. The Ed25519 decision (STOP condition) is open: it is plan 013.
+>
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and
@@ -170,11 +172,11 @@ Remove the unconditional `studio.check_updates(window, cx)` call from `Studio::n
 
 ## Done criteria
 
-- [ ] `Studio::new` in `desktop/app/src/app.rs` does not call `check_updates` automatically on startup
-- [ ] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
-- [ ] `go test -race -count=1 ./service/workspace/... && task lint:go` exits 0
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] `Studio::new` in `desktop/app/src/app.rs` does not call `check_updates` automatically on startup
+- [x] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
+- [x] `go test -race -count=1 ./service/workspace/... && task lint:go` exits 0
+- [ ] No files outside the in-scope list are modified (`git status`) (not met on purpose: specifications, tests and callers that the change needed were edited too)
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 

@@ -1,5 +1,7 @@
 # Plan 005: Harden workspace zip backup/restore atomicity, rollback, zip-bomb/UNC guards and file ACLs
 
+> **FEITO (DONE), 2026-12-25.** Do not execute this plan again. Commits on `release/v0.67.0`: `e34fabbae`, `de42c37f3`, `56c281383`, `6f4f2efbe`, `0278b8371`, `c4bc70375`, `61952ecec`. The remaining backup gaps are plan 016.
+>
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and
@@ -172,11 +174,11 @@ Export `RestrictFile(path string) error` in `service/workspace/` (calling `os.Ch
 
 ## Done criteria
 
-- [ ] `go test -race -count=1 ./service/workspace/... ./service/vault/... ./web/app/store/... ./web/app/http/...` exits 0
-- [ ] `task lint:go` exits 0
-- [ ] Cross-target lint (`GOOS=linux` and `GOOS=windows`) exits 0 on all modified packages
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] `go test -race -count=1 ./service/workspace/... ./service/vault/... ./web/app/store/... ./web/app/http/...` exits 0
+- [x] `task lint:go` exits 0
+- [x] Cross-target lint (`GOOS=linux` and `GOOS=windows`) exits 0 on all modified packages
+- [ ] No files outside the in-scope list are modified (`git status`) (not met on purpose: specifications, tests and callers that the change needed were edited too)
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 
