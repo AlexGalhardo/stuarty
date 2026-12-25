@@ -225,6 +225,9 @@ impl Conversation {
 pub struct ChatDock {
 	open: bool,
 	polling: bool,
+	session_gen: u64,
+	refreshing: bool,
+	refresh_gen: u64,
 	profiles: Load<Profiles>,
 	projects: Vec<Project>,
 	project: Option<Project>,
@@ -244,6 +247,9 @@ impl ChatDock {
 		Self {
 			open: false,
 			polling: false,
+			session_gen: 0,
+			refreshing: false,
+			refresh_gen: 0,
 			profiles: Load::Loading,
 			projects: Vec::new(),
 			project: None,
@@ -303,8 +309,55 @@ impl ChatDock {
 		);
 	}
 
+	fn next_session_gen(&mut self) -> u64 {
+		self.session_gen = self.session_gen.wrapping_add(1);
+		self.reset_refresh();
+		self.session_gen
+	}
+
+	fn apply_found_session(&mut self, generation: u64, profile: &str, result: Result<Sessions, ApiError>) -> bool {
+		if self.session_gen != generation {
+			return false;
+		}
+
+		match result {
+			Ok(found) => {
+				self.session = found.sessions.into_iter().find(|s| s.profile == profile);
+				true
+			}
+			Err(error) => {
+				self.error = Some(error);
+				false
+			}
+		}
+	}
+
+	fn reset_refresh(&mut self) {
+		self.refresh_gen = self.refresh_gen.wrapping_add(1);
+		self.refreshing = false;
+	}
+
+	fn try_begin_refresh(&mut self) -> Option<(String, i64, u64)> {
+		if self.refreshing {
+			return None;
+		}
+		let id = self.session.as_ref().map(|s| s.id.clone())?;
+		self.refreshing = true;
+		self.refresh_gen = self.refresh_gen.wrapping_add(1);
+		Some((id, self.conversation.last, self.refresh_gen))
+	}
+
+	fn finish_refresh(&mut self, generation: u64, id: &str) -> bool {
+		if self.refresh_gen != generation {
+			return false;
+		}
+		self.refreshing = false;
+		self.session.as_ref().is_some_and(|s| s.id == id)
+	}
+
 	/// Picks up the newest session of the chosen project and agent.
 	fn find_session(&mut self, cx: &mut Context<Self>) {
+		let generation = self.next_session_gen();
 		self.session = None;
 		self.conversation = Conversation::default();
 		self.error = None;
@@ -316,12 +369,10 @@ impl ChatDock {
 		load::call(
 			cx,
 			move |client| client.get::<Sessions>(&format!("/projects/{}/chat/sessions", encode(&project.id))),
-			move |dock, result, cx| match result {
-				Ok(found) => {
-					dock.session = found.sessions.into_iter().find(|s| s.profile == profile);
+			move |dock, result, cx| {
+				if dock.apply_found_session(generation, &profile, result) {
 					dock.refresh(cx);
 				}
-				Err(error) => dock.error = Some(error),
 			},
 		);
 	}
@@ -335,7 +386,7 @@ impl ChatDock {
 					// A session at rest says nothing new, and asking would keep the idle lock from closing the studio.
 					let working = dock.session.as_ref().is_some_and(|s| s.live && s.state != "idle");
 
-					if dock.open && working {
+					if dock.open && working && !dock.refreshing {
 						dock.refresh(cx);
 					}
 
@@ -356,10 +407,9 @@ impl ChatDock {
 	}
 
 	fn refresh(&mut self, cx: &mut Context<Self>) {
-		let Some(id) = self.session.as_ref().map(|s| s.id.clone()) else {
+		let Some((id, after, generation)) = self.try_begin_refresh() else {
 			return;
 		};
-		let after = self.conversation.last;
 		let asked = id.clone();
 
 		load::call(
@@ -374,7 +424,7 @@ impl ChatDock {
 			},
 			move |dock, result, cx| {
 				// The person may have switched project or agent meanwhile.
-				if dock.session.as_ref().is_none_or(|s| s.id != id) {
+				if !dock.finish_refresh(generation, &id) {
 					return;
 				}
 
@@ -464,6 +514,7 @@ impl ChatDock {
 
 						dock.session = Some(session);
 						dock.input.update(cx, |input, cx| input.set_value("", window, cx));
+						dock.reset_refresh();
 						dock.refresh(cx);
 					}
 					Err(error) => dock.error = Some(error),
@@ -493,6 +544,7 @@ impl ChatDock {
 					dock.error = Some(error);
 				}
 
+				dock.reset_refresh();
 				dock.refresh(cx);
 			},
 		);
@@ -838,5 +890,74 @@ mod tests {
 			..event(2, "permission_answer", "")
 		});
 		assert!(conversation.asking.is_empty());
+	}
+
+	fn session(id: &str, profile: &str) -> Session {
+		Session {
+			id: id.to_owned(),
+			profile: profile.to_owned(),
+			state: "running".to_owned(),
+			live: true,
+			budget_left_micros: None,
+			budget_currency: String::new(),
+		}
+	}
+
+	#[gpui_kit::test]
+	fn ignores_stale_find_session_response_and_skips_overlapping_refresh(cx: &mut gpui_kit::TestAppContext) {
+		cx.update(|cx| {
+			gpui_kit::init(cx);
+			crate::theme::init(gpui_kit::component::ThemeMode::Dark, cx);
+		});
+
+		let (dock, cx) = cx.add_window_view(ChatDock::new);
+
+		dock.update(cx, |dock, _| {
+			let stale_gen = dock.next_session_gen();
+			let current_gen = dock.next_session_gen();
+			assert!(current_gen > stale_gen);
+
+			// Current session response arrives first.
+			assert!(dock.apply_found_session(
+				current_gen,
+				"claude",
+				Ok(Sessions {
+					sessions: vec![session("sess-new", "claude")],
+				}),
+			));
+			assert_eq!(dock.session.as_ref().map(|s| s.id.as_str()), Some("sess-new"));
+
+			// Stale response from an earlier project/profile switch is ignored.
+			assert!(!dock.apply_found_session(
+				stale_gen,
+				"claude",
+				Ok(Sessions {
+					sessions: vec![session("sess-old", "claude")],
+				}),
+			));
+			assert!(!dock.apply_found_session(stale_gen, "claude", Err(ApiError::Offline("stale".to_owned())),));
+			assert_eq!(dock.session.as_ref().map(|s| s.id.as_str()), Some("sess-new"));
+			assert!(dock.error.is_none());
+
+			// Overlapping refresh is skipped while refreshing == true.
+			let started = dock.try_begin_refresh();
+			let Some((id, _, rgen)) = started else {
+				panic!("expected first refresh to begin");
+			};
+			assert!(dock.refreshing);
+			assert!(dock.try_begin_refresh().is_none());
+
+			// Completing the refresh clears the guard and allows the next poll.
+			assert!(dock.finish_refresh(rgen, &id));
+			assert!(!dock.refreshing);
+
+			// Switching sessions invalidates any in-flight refresh callback.
+			let Some((id2, _, rgen2)) = dock.try_begin_refresh() else {
+				panic!("expected second refresh to begin");
+			};
+			let _ = dock.next_session_gen();
+			assert!(!dock.refreshing);
+			assert!(!dock.finish_refresh(rgen2, &id2));
+		});
 	}
 }
