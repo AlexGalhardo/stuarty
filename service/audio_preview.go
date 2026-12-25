@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ const (
 	maxQueuedPreviews    = 16
 	previewRetryAfter    = 30 * time.Second
 	previewRenderTimeout = 30 * time.Minute
+	previewStopTimeout   = 10 * time.Second
 	previewMaxAge        = 31536000
 )
 
@@ -54,7 +56,11 @@ type audioPreviews struct {
 	inflight map[string]bool
 	failed   map[string]time.Time
 	queued   int
-	active   int
+	closed   bool // no render starts any more; set under mu before renders is waited for
+
+	renders sync.WaitGroup  // the goroutines of the renders, added to under mu while not closed
+	ctx     context.Context // ends with the service, and every render with it
+	stop    context.CancelFunc
 
 	once    sync.Once
 	windows chan struct{} // one window is rendered at a time, and one whole item: two renders at most
@@ -65,7 +71,42 @@ func (p *audioPreviews) setup() {
 	p.once.Do(func() {
 		p.inflight, p.failed = map[string]bool{}, map[string]time.Time{}
 		p.windows, p.whole = make(chan struct{}, 1), make(chan struct{}, 1)
+		p.ctx, p.stop = context.WithCancel(context.Background())
 	})
+}
+
+// close refuses new renders, ends the ones in progress and waits for them at most limit; it says whether all ended.
+func (p *audioPreviews) close(limit time.Duration) bool {
+	p.setup()
+
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+
+	p.stop()
+
+	ended := make(chan struct{})
+
+	go func() {
+		defer close(ended)
+
+		p.renders.Wait()
+	}()
+
+	select {
+	case <-ended:
+		return true
+	case <-time.After(limit):
+		return false
+	}
+}
+
+// ShutdownAudioPreviews ends the audio renders of a Service made by New when the process closes, so no FFmpeg is
+// left behind. Like ShutdownRecordings it is not an operation.
+func ShutdownAudioPreviews(s Service) {
+	if impl, ok := s.(*svc); ok && !impl.previews.close(previewStopTimeout) {
+		impl.log.Warn("an audio preview render did not end in time")
+	}
 }
 
 // knownPreview is the item of a key: the key of its whole file, a document that holds only that item
@@ -326,6 +367,12 @@ func (s *svc) startPreview(store *cache.Store, known *knownPreview, t *previewTa
 
 	p.mu.Lock()
 
+	if p.closed {
+		p.mu.Unlock()
+
+		return newError(command.CodeInternal, "the server is stopping.")
+	}
+
 	if p.inflight[t.key] {
 		p.mu.Unlock()
 
@@ -347,13 +394,12 @@ func (s *svc) startPreview(store *cache.Store, known *knownPreview, t *previewTa
 	}
 
 	p.queued++
-	p.active++
 	p.inflight[t.key] = true
 	// Made here, under the lock: the id generator of a service is not asked to be safe for two renders at once.
 	t.job = s.newIDs("job")
+	target := *t
+	p.renders.Go(func() { s.renderPreview(renderer, store, known, target, lane) })
 	p.mu.Unlock()
-
-	go s.renderPreview(renderer, store, known, *t, lane)
 
 	return nil
 }
@@ -365,39 +411,12 @@ func (s *svc) renderPreview(
 	t previewTarget,
 	lane chan struct{},
 ) {
-	defer func() {
-		s.previews.mu.Lock()
-		s.previews.active--
-		s.previews.mu.Unlock()
-	}()
+	err := s.renderInLane(renderer, store, &t, lane)
 
-	lane <- struct{}{}
-
-	err := s.renderPreviewFile(renderer, store, &t)
-
-	<-lane
-
-	p := &s.previews
-
-	p.mu.Lock()
-	p.queued--
-	delete(p.inflight, t.key)
-
-	if err != nil {
-		// The failures that may be tried again are forgotten, so that a caller who asks for one window after another
-		// of a source that cannot be decoded does not grow the map without end.
-		now := s.now()
-		for key, until := range p.failed {
-			if !now.Before(until) {
-				delete(p.failed, key)
-			}
-		}
-
-		p.failed[t.key] = now.Add(previewRetryAfter)
-	} else {
-		delete(p.failed, t.key)
+	// The service is closing: the render was cut short, which is no failure of the source.
+	if s.previews.ctx.Err() != nil {
+		return
 	}
-	p.mu.Unlock()
 
 	if err != nil {
 		s.log.Warn("audio preview render failed", "key", t.key, "error", err.Error())
@@ -411,6 +430,59 @@ func (s *svc) renderPreview(
 			_ = s.startPreview(store, known, whole)
 		}
 	}
+}
+
+// renderInLane waits for the lane, renders and gives back all that the render held, however it ends. A panic of the
+// render is its failure, as it is for a job: this goroutine has no other caller to stop it from ending the process.
+func (s *svc) renderInLane(
+	renderer AudioPreviewRenderer,
+	store *cache.Store,
+	t *previewTarget,
+	lane chan struct{},
+) (err error) {
+	p := &s.previews
+
+	defer func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+
+		p.queued--
+		delete(p.inflight, t.key)
+
+		if err == nil {
+			delete(p.failed, t.key)
+
+			return
+		}
+
+		// The failures that may be tried again are forgotten, so that a caller who asks for one window after another
+		// of a source that cannot be decoded does not grow the map without end.
+		now := s.now()
+		for key, until := range p.failed {
+			if !now.Before(until) {
+				delete(p.failed, key)
+			}
+		}
+
+		p.failed[t.key] = now.Add(previewRetryAfter)
+	}()
+
+	select {
+	case lane <- struct{}{}:
+		defer func() { <-lane }()
+	case <-p.ctx.Done():
+		return p.ctx.Err()
+	}
+
+	defer func() {
+		if v := recover(); v != nil {
+			s.log.Error("audio preview render panicked", "key", t.key, "panic", v, "stack", string(debug.Stack()))
+
+			err = internalError()
+		}
+	}()
+
+	return s.renderPreviewFile(renderer, store, t)
 }
 
 func (s *svc) renderPreviewFile(
@@ -428,7 +500,7 @@ func (s *svc) renderPreviewFile(
 	// A leftover of a render that was cut short: the render creates its file new.
 	_ = os.Remove(part)
 
-	ctx, cancel := context.WithTimeout(context.Background(), previewRenderTimeout)
+	ctx, cancel := context.WithTimeout(s.previews.ctx, previewRenderTimeout)
 	defer cancel()
 
 	if err := renderer.RenderAudioPreview(ctx, AudioPreviewInput{

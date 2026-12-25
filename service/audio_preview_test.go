@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,11 +35,30 @@ type fakePreviewer struct {
 	sources []plan.AudioSource
 	fail    bool
 	gate    chan struct{} // when set, a render waits for it to be closed
+	// hang, when set, hears that a render began, which then lasts until its context ends.
+	hang chan struct{}
+	// panics makes the first render panic.
+	panics atomic.Bool
 }
 
-func (f *fakePreviewer) RenderAudioPreview(_ context.Context, in AudioPreviewInput) error {
+func (f *fakePreviewer) RenderAudioPreview(ctx context.Context, in AudioPreviewInput) error {
 	if f.gate != nil {
 		<-f.gate
+	}
+
+	if f.hang != nil {
+		select {
+		case f.hang <- struct{}{}:
+		default:
+		}
+
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+
+	if f.panics.CompareAndSwap(true, false) {
+		panic("a decoder bug")
 	}
 
 	f.mu.Lock()
@@ -100,18 +120,8 @@ func previewEnv(t *testing.T, fake *fakePreviewer) *batchEnv {
 
 	// The background renders end before the folder is removed (cleanups run last in, first out).
 	t.Cleanup(func() {
-		deadline := time.Now().Add(20 * time.Second)
-
-		for time.Now().Before(deadline) {
-			env.s.previews.mu.Lock()
-			idle := env.s.previews.active == 0
-			env.s.previews.mu.Unlock()
-
-			if idle {
-				return
-			}
-
-			runtime.Gosched()
+		if !env.s.previews.close(20 * time.Second) {
+			t.Error("a render outlived the test")
 		}
 	})
 
@@ -576,6 +586,106 @@ func TestSecurity_T91_AudioPreviewRendersAreBounded(t *testing.T) {
 
 	// Released, the waiting renders all end (the cleanup of previewEnv waits for them).
 	close(gate)
+}
+
+// The server that stops ends the render in progress and the ones that wait for their turn, and starts no other.
+func TestAudioPreviewShutdownEndsTheRenders(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakePreviewer{hang: make(chan struct{}, 1)}
+	env := previewEnv(t, fake)
+	a := previewKeys(t, env)[previewItemA]
+
+	for _, from := range []string{"0", "10", "20"} {
+		if _, err := openPreview(env, batchProject, a.Key, from); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	select {
+	case <-fake.hang:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no render began")
+	}
+
+	ended := make(chan struct{})
+
+	go func() {
+		defer close(ended)
+
+		ShutdownAudioPreviews(env.s)
+		ShutdownAudioPreviews(env.s) // a second close finds nothing to end
+	}()
+
+	select {
+	case <-ended:
+	case <-time.After(previewStopTimeout + 20*time.Second):
+		t.Fatal("the shutdown did not end")
+	}
+
+	env.s.previews.mu.Lock()
+	queued, inflight := env.s.previews.queued, len(env.s.previews.inflight)
+	env.s.previews.mu.Unlock()
+
+	if queued != 0 || inflight != 0 {
+		t.Errorf("%d renders queued and %d in flight after the shutdown", queued, inflight)
+	}
+
+	if _, err := openPreview(env, batchProject, a.Key, "30"); err == nil {
+		t.Error("a render was accepted after the shutdown")
+	}
+}
+
+// A render that ignores its context cannot hold the server open: the shutdown gives up on it.
+func TestAudioPreviewShutdownIsBounded(t *testing.T) {
+	t.Parallel()
+
+	gate := make(chan struct{})
+	env := previewEnv(t, &fakePreviewer{gate: gate})
+	a := previewKeys(t, env)[previewItemA]
+
+	if _, err := openPreview(env, batchProject, a.Key, "0"); err != nil {
+		t.Fatal(err)
+	}
+
+	if env.s.previews.close(time.Millisecond) {
+		t.Error("the shutdown says that a render that still runs has ended")
+	}
+
+	close(gate)
+
+	if !env.s.previews.close(20 * time.Second) {
+		t.Error("the render did not end")
+	}
+}
+
+// A panic in a render is a render that failed: the process goes on and the next window gets the lane.
+func TestAudioPreviewPanicFreesTheLane(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakePreviewer{}
+	fake.panics.Store(true)
+
+	env := previewEnv(t, fake)
+	a := previewKeys(t, env)[previewItemA]
+
+	if _, err := openPreview(env, batchProject, a.Key, "0"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The request is refused, as after any failure, once the render has ended.
+	for deadline := time.Now().Add(20 * time.Second); ; runtime.Gosched() {
+		f, err := openPreview(env, batchProject, a.Key, "0")
+		if err != nil {
+			break
+		}
+
+		if !f.Pending || time.Now().After(deadline) {
+			t.Fatalf("the render that panicked did not fail: %+v", f)
+		}
+	}
+
+	waitReady(t, env, a.Key, "30")
 }
 
 // A source with its asset's content hash in the key: the plan's key is the one of plan.PreviewKey.
