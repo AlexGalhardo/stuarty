@@ -12,7 +12,9 @@ func m20261224100000AccountsTOTP() schema.Migration {
 				return err
 			}
 
-			return s.Raw(`ALTER TABLE accounts ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0 CHECK (totp_enabled IN (0, 1))`)
+			return s.Raw(
+				`ALTER TABLE accounts ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0 CHECK (totp_enabled IN (0, 1))`,
+			)
 		},
 		Down: func(s *schema.Schema) error {
 			if err := s.Raw(`ALTER TABLE accounts DROP COLUMN totp_enabled`); err != nil {

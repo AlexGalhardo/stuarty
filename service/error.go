@@ -108,7 +108,8 @@ func (e *Error) HTTPStatus() int {
 	case CodePublish:
 		return http.StatusBadGateway
 	case CodeIngestFailed:
-		if reason, _ := e.Details["reason"].(string); reason == "decode_failed" || reason == "truncated" || reason == "audio_decode_failed" {
+		if reason, _ := e.Details["reason"].(string); reason == "decode_failed" ||
+			reason == "truncated" || reason == "audio_decode_failed" {
 			return http.StatusUnprocessableEntity
 		}
 

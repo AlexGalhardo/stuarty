@@ -268,19 +268,31 @@ func (o *Owner) take(cfg Config) error {
 	return nil
 }
 
+func (o *Owner) applyPendingRestore(ctx context.Context) error {
+	restored, err := workspace.ApplyPendingRestore(ctx, o.Dir)
+	if err != nil {
+		return err
+	}
+
+	if restored != nil {
+		o.log.InfoContext(
+			ctx,
+			"workspace restored from staged backup",
+			"files", len(restored.Manifest.Files),
+			"replaced_to", restored.ReplacedTo,
+		)
+	}
+
+	return nil
+}
+
 func (o *Owner) build(ctx context.Context, cfg Config) error {
 	if err := o.Dir.RemoveRuntime(); err != nil {
 		return err
 	}
 
-	if restored, err := workspace.ApplyPendingRestore(ctx, o.Dir); err != nil {
+	if err := o.applyPendingRestore(ctx); err != nil {
 		return err
-	} else if restored != nil {
-		o.log.Info(
-			"workspace restored from staged backup",
-			"files", len(restored.Manifest.Files),
-			"replaced_to", restored.ReplacedTo,
-		)
 	}
 
 	st, err := store.Open(ctx, o.Dir, store.Options{SchemaVersion: timeline.CurrentSchemaVersion})

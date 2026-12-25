@@ -144,3 +144,11 @@ condition = "AND"
 paths = ['''^site/content/generated/api/[^/]+\.mdx$''']
 regexTarget = "secret"
 regexes = ['''^string$''']
+
+# Synthetic passwords used solely in the local RPA recovery scenario and the local account TOTP unit test.
+[[allowlists]]
+description = "synthetic test passwords in RPA access scenario and account TOTP unit test"
+condition = "AND"
+paths = ['''^(?:rpa/src/scenarios/access\.rs|service/account/totp_manager_test\.go)$''']
+regexTarget = "secret"
+regexes = ['''^(?:Recovered-Pass-2!|Secret-2026!)$''']
