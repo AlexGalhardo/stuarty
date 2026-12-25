@@ -1,6 +1,15 @@
 name: Desktop (Rust & GPUI Kit)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "renderer/**"
+      - "capture/**"
+      - "aihelper/**"
+      - "rust-toolchain.toml"
+      - ".github/workflows/desktop.yml"
   pull_request:
     paths:
       - "desktop/**"
@@ -18,6 +27,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_DENY_VERSION: 0.20.2
+
 jobs:
   rust-desktop-checks:
     name: Rust & GPUI Kit Checks (${{ matrix.os }})
@@ -26,12 +38,34 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    # A cold cache also builds cargo-deny.
+    timeout-minutes: 45
+    # Not the default PowerShell of Windows, which only reports the exit code of the last command of a step.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The registry, cargo-deny and the build output of each crate. The key holds every Cargo.lock, so a new
+      # dependency saves a new entry; a pull request restores what main saved.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/cargo-deny*
+            desktop/app/target
+            renderer/target
+            aihelper/target
+            capture/target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust-toolchain.toml', 'desktop/app/Cargo.lock', 'renderer/Cargo.lock', 'aihelper/Cargo.lock', 'capture/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.CARGO_DENY_VERSION }}-
       # rustup installs the toolchain and components of rust-toolchain.toml on the first cargo call.
+      - name: Install cargo-deny
+        run: command -v cargo-deny || cargo install --locked cargo-deny --version "$CARGO_DENY_VERSION"
       - name: Install software Vulkan adapter (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
@@ -43,6 +77,7 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo deny check
       - name: Check capture crate (Windows)
         if: runner.os == 'Windows'
         working-directory: capture
@@ -50,12 +85,14 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo deny check
       - name: Check aihelper crate
         working-directory: aihelper
         run: |
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo deny check
       # The window, text and keyboard libraries GPUI links against on Linux.
       - name: Install GPUI system libraries (Linux)
         if: runner.os == 'Linux'
@@ -69,3 +106,4 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo deny check
