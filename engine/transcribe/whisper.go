@@ -108,9 +108,6 @@ type Whisper struct {
 	Limits engine.Limits
 	// HelperItem and ModelItem are what Check reports as missing: the manifest's name, host and size.
 	HelperItem, ModelItem Item
-
-	// tool is the resolved helper; tests set it to run a fake one.
-	tool *engine.Tool
 }
 
 // Name implements Provider.
@@ -144,10 +141,9 @@ func isFile(path string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
+// helper resolves whisper-cli for one run. It keeps nothing in w, which concurrent jobs may share: with no version
+// probe it only looks at the file, so there is nothing worth keeping.
 func (w *Whisper) helper(ctx context.Context) (*engine.Tool, error) {
-	if w.tool != nil {
-		return w.tool, nil
-	}
 	t, err := engine.Find(ctx, engine.Config{
 		Name:        "whisper-cli",
 		Path:        w.Helper,
@@ -160,7 +156,6 @@ func (w *Whisper) helper(ctx context.Context) (*engine.Tool, error) {
 	if err != nil {
 		return nil, &MissingError{Items: []Item{w.HelperItem}, DownloadBytes: w.HelperItem.Bytes}
 	}
-	w.tool = t
 	return t, nil
 }
 
