@@ -506,32 +506,39 @@ impl Render for AuthView {
 					view.submit(cx);
 				}
 			}));
+		let has_footer_links = primary_link.is_some() || secondary_link.is_some() || is_create;
+		let footer_links = has_footer_links.then(|| {
+			v_flex()
+				.items_center()
+				.gap(tokens::SPACE_2)
+				.children(primary_link.map(|(label, step)| {
+					Button::new("other")
+						.link()
+						.label(label)
+						.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
+				}))
+				.children(secondary_link.map(|(label, step)| {
+					Button::new("switch-auth")
+						.link()
+						.label(label)
+						.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
+				}))
+				.when(is_create, |this| {
+					this.child(
+						Button::new("auth-restore-backup")
+							.link()
+							.label("Restore from backup (.zip)")
+							.disabled(self.busy)
+							.on_click(cx.listener(|view, _, window, cx| view.restore_from_backup(window, cx))),
+					)
+				})
+		});
 		let actions = v_flex()
 			.items_center()
-			.gap(tokens::SPACE_2)
+			.gap(tokens::AUTH_FOOTER_GAP)
 			.pt(tokens::SPACE_2)
 			.child(submit)
-			.children(primary_link.map(|(label, step)| {
-				Button::new("other")
-					.link()
-					.label(label)
-					.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
-			}))
-			.children(secondary_link.map(|(label, step)| {
-				Button::new("switch-auth")
-					.link()
-					.label(label)
-					.on_click(cx.listener(move |view, _, _, cx| view.go(step.clone(), cx)))
-			}))
-			.when(is_create, |this| {
-				this.child(
-					Button::new("auth-restore-backup")
-						.link()
-						.label("Restore from backup (.zip)")
-						.disabled(self.busy)
-						.on_click(cx.listener(|view, _, window, cx| view.restore_from_backup(window, cx))),
-				)
-			});
+			.children(footer_links);
 
 		v_flex()
 			.id("auth")

@@ -251,7 +251,7 @@ impl Render for FontForm {
 				cx.notify();
 			}));
 		let file = self.path.clone().unwrap_or_else(|| "No file chosen".to_owned());
-		let submit = dialog::submit_button("Add font", cx);
+		let submit = dialog::submit_button("Save font", cx);
 		let error = self.error.clone().map(|text| {
 			div()
 				.text_size(px(12.))

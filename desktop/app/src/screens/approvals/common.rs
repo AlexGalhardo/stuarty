@@ -148,10 +148,7 @@ pub fn failed(window: &mut Window, cx: &mut App, error: &ApiError) {
 		None => error.to_string(),
 	};
 
-	window.push_notification(
-		Notification::error(message).title("It did not work").autohide(false),
-		cx,
-	);
+	window.push_notification(Notification::error(message).title("It did not work"), cx);
 }
 
 /// Asks once more before something that cannot be taken back.
