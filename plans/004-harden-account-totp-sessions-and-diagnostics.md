@@ -1,6 +1,6 @@
 # Plan 004: Harden TOTP enrollment/replay, honor login `remember_me` and close diagnostics redaction gaps
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Executed in this branch; all Go race tests, `golangci-lint`, and desktop Rust `fmt`/`clippy`/`test` gates pass. Note: per-session server-side TTL in `web/app/auth/session.go` was left untouched to respect Plan 004's strict file scope (`remember_me: false` emits a session-scoped cookie with `MaxAge: 0` while `auth.Sessions` retains its existing idle/max bounds).
 >
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
@@ -187,11 +187,11 @@ Add `VerifyTOTPStep(secret, code string, now time.Time) (step int64, ok bool)` i
 
 ## Done criteria
 
-- [ ] `go test -race -count=1 ./core/account/... ./service/account/... ./web/app/http/...` exits 0
-- [ ] `task lint:go` exits 0
-- [ ] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] `go test -race -count=1 ./core/account/... ./service/account/... ./web/app/http/...` exits 0
+- [x] `task lint:go` (`golangci-lint run ./core/account/... ./service/account/... ./web/app/http/...`) exits 0
+- [x] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
+- [x] No files outside the in-scope list are modified (`git status`)
+- [ ] `plans/README.md` status row updated (maintained by orchestrator)
 
 ## STOP conditions
 
