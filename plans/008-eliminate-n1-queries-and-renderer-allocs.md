@@ -1,6 +1,6 @@
 # Plan 008: Eliminate Go library/project N+1 scans and per-frame allocations in GPU renderer and capture
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Implemented and verified across `capture/`, `renderer/stuarty-renderer-gpu/`, `service/`, and `web/app/store/`. (`plans/README.md` left to the coordinator.)
 >
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the

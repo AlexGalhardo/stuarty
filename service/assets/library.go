@@ -115,6 +115,9 @@ type Query struct {
 	Text   string
 	Offset int
 	Limit  int
+	// CheckStored, when non-nil, verifies each matching entry against the content store after
+	// metadata filters have run, avoiding filesystem stats on filtered-out files.
+	CheckStored func(*Held)
 }
 
 // Page is a page of the library: Next is the offset of the following page, or -1.
@@ -297,6 +300,12 @@ func (l *Library) List(ctx context.Context, held []Held, q *Query) (Page, error)
 	slices.SortFunc(kept, func(a, b *Held) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Hash, b.Hash))
 	})
+
+	if q.CheckStored != nil {
+		for _, h := range kept {
+			q.CheckStored(h)
+		}
+	}
 
 	sizes := make([]asset.SizeItem, len(kept))
 	for i, h := range kept {

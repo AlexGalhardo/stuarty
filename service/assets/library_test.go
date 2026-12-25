@@ -752,3 +752,37 @@ func TestRecordImportSoundKindExplicitReplacesAndDefaultOnlyFills(t *testing.T) 
 		t.Error("an unknown sound kind on import must be refused")
 	}
 }
+
+// Plan 008 Step 3: CheckStored runs only after metadata filters have eliminated non-matching entries.
+func TestListAppliesMetadataFiltersBeforeCheckStored(t *testing.T) {
+	t.Parallel()
+
+	st := newStore()
+	lib := assets.Library{Store: st}
+
+	entries := []assets.Held{
+		held("sha256:img1", "logo.png", "image", "prj_a", "tl_a"),
+		held("sha256:vid1", "clip.mp4", "video", "prj_a", "tl_a"),
+		held("sha256:vid2", "other.mp4", "video", "prj_b", "tl_b"),
+	}
+
+	var checked []string
+
+	page, err := lib.List(context.Background(), entries, &assets.Query{
+		Filter: asset.Filter{Kind: "video", Project: "prj_a"},
+		CheckStored: func(h *assets.Held) {
+			checked = append(checked, h.Hash)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := hashesOf(page); !slices.Equal(got, []string{"sha256:vid1"}) {
+		t.Fatalf("page hashes = %v, want [sha256:vid1]", got)
+	}
+
+	if !slices.Equal(checked, []string{"sha256:vid1"}) {
+		t.Fatalf("CheckStored called for %v, want only [sha256:vid1]", checked)
+	}
+}

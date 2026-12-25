@@ -537,6 +537,63 @@ func (r productionRepo) Items(ctx context.Context, projectID string) ([]service.
 	return out, rows.Err()
 }
 
+// ItemsForProjects reads the items of every named project in batched IN queries, ordered by position and id per
+// project. It satisfies the optional batch interface used by ProjectList to avoid N+1 reads.
+func (r productionRepo) ItemsForProjects(
+	ctx context.Context, projectIDs []string,
+) (map[string][]service.ItemRow, error) {
+	out := make(map[string][]service.ItemRow, len(projectIDs))
+	if len(projectIDs) == 0 {
+		return out, nil
+	}
+
+	const chunkSize = 500
+
+	sl := sealerOf(r.ex)
+
+	for start := 0; start < len(projectIDs); start += chunkSize {
+		chunk := projectIDs[start:min(start+chunkSize, len(projectIDs))]
+		if err := r.itemsForProjectChunk(ctx, sl, chunk, out); err != nil {
+			return nil, err
+		}
+	}
+
+	return out, nil
+}
+
+func (r productionRepo) itemsForProjectChunk(
+	ctx context.Context, sl account.Sealer, chunk []string, out map[string][]service.ItemRow,
+) error {
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(chunk)), ",")
+	args := make([]any, len(chunk))
+
+	for i, id := range chunk {
+		args[i] = id
+	}
+
+	rows, err := r.ex.QueryContext(
+		ctx,
+		"SELECT "+itemColumns+" FROM project_items i WHERE i.project_id IN ("+marks+")"+
+			" AND (i.kind <> 'timeline' OR "+ownTimeline+") ORDER BY i.project_id, i.position, i.id",
+		args...,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		it, serr := scanItem(rows, sl)
+		if serr != nil {
+			return serr
+		}
+
+		out[it.ProjectID] = append(out[it.ProjectID], it)
+	}
+
+	return rows.Err()
+}
+
 func (r productionRepo) Item(ctx context.Context, itemID string) (service.ItemRow, error) {
 	it, err := scanItem(
 		r.ex.QueryRowContext(ctx, "SELECT "+itemColumns+" FROM project_items WHERE id = ?", itemID), sealerOf(r.ex),
