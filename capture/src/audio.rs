@@ -130,6 +130,7 @@ struct Writer {
 	timeline: Timeline,
 	channels: u16,
 	peak: Arc<AtomicU32>,
+	zeros: Vec<u8>,
 }
 
 impl Writer {
@@ -138,10 +139,17 @@ impl Writer {
 	}
 
 	fn silence(&mut self, mut frames: u64) -> std::io::Result<()> {
-		let zeros = vec![0u8; SILENCE_CHUNK_FRAMES as usize * self.frame_bytes()];
+		if frames == 0 {
+			return Ok(());
+		}
+		let fb = self.frame_bytes();
+		let chunk_bytes = SILENCE_CHUNK_FRAMES as usize * fb;
+		if self.zeros.len() < chunk_bytes {
+			self.zeros.resize(chunk_bytes, 0);
+		}
 		while frames > 0 {
 			let n = frames.min(SILENCE_CHUNK_FRAMES);
-			self.wav.write(&zeros[..n as usize * self.frame_bytes()])?;
+			self.wav.write(&self.zeros[..n as usize * fb])?;
 			frames -= n;
 		}
 		Ok(())
@@ -185,6 +193,7 @@ pub fn run(
 		timeline: Timeline::new(RATE),
 		channels: input.channels(),
 		peak,
+		zeros: Vec::new(),
 	};
 	let mut out = Outcome::default();
 
@@ -591,6 +600,82 @@ mod tests {
 			last = Some(i);
 		}
 		assert!((2..=3).contains(&bursts), "{bursts} bursts in 2.3 s");
+		std::fs::remove_file(path).unwrap();
+	}
+
+	#[test]
+	fn feed_with_zero_silence_does_not_allocate_and_reuses_buffer_on_gap() {
+		let clock = Clock::new();
+		clock.start(0);
+		let path = tmp("zero-silence");
+		let wav = WavWriter::create(&path, RATE, 2).unwrap();
+		let mut w = Writer {
+			wav,
+			timeline: Timeline::new(RATE),
+			channels: 2,
+			peak: Arc::new(AtomicU32::new(0)),
+			zeros: Vec::new(),
+		};
+
+		// Contiguous 10 ms stereo packets starting at t = 0: no silence needed, so zeros stays unallocated.
+		let pcm: Vec<u8> = (0..PACKET_FRAMES * 2)
+			.flat_map(|i| ((i as i16).wrapping_mul(17)).to_le_bytes())
+			.collect();
+		let p0 = Packet {
+			wall_ns: 0,
+			pcm: pcm.clone(),
+		};
+		let p1 = Packet {
+			wall_ns: 10_000_000,
+			pcm: pcm.clone(),
+		};
+		w.feed(&p0, &clock).unwrap();
+		w.feed(&p1, &clock).unwrap();
+		assert_eq!(
+			w.zeros.capacity(),
+			0,
+			"no silence chunk should be allocated"
+		);
+		assert_eq!(w.timeline.written(), (PACKET_FRAMES * 2) as u64);
+
+		// A 50 ms gap allocates the reusable chunk once and writes exact zero samples before the packet.
+		let p2 = Packet {
+			wall_ns: 70_000_000,
+			pcm: pcm.clone(),
+		};
+		w.feed(&p2, &clock).unwrap();
+		let cap = w.zeros.capacity();
+		assert!(cap >= SILENCE_CHUNK_FRAMES as usize * w.frame_bytes());
+		let ptr = w.zeros.as_ptr();
+
+		// A second gap reuses the exact same allocation.
+		let p3 = Packet {
+			wall_ns: 130_000_000,
+			pcm: pcm.clone(),
+		};
+		w.feed(&p3, &clock).unwrap();
+		assert_eq!(w.zeros.as_ptr(), ptr);
+		assert_eq!(w.zeros.capacity(), cap);
+
+		let out = finish(w, Outcome::default());
+		assert!(out.error.is_none(), "{out:?}");
+		let raw = std::fs::read(&path).unwrap();
+		let payload = &raw[44..];
+		// First two packets must match pcm verbatim with no silence between them.
+		assert_eq!(&payload[..pcm.len()], pcm.as_slice());
+		assert_eq!(&payload[pcm.len()..pcm.len() * 2], pcm.as_slice());
+		// Gap of 50 ms (2400 stereo frames = 9600 bytes) must be all zeros, followed by p2.
+		let gap_bytes = 2400 * 4;
+		let gap_start = pcm.len() * 2;
+		assert!(
+			payload[gap_start..gap_start + gap_bytes]
+				.iter()
+				.all(|&b| b == 0)
+		);
+		assert_eq!(
+			&payload[gap_start + gap_bytes..gap_start + gap_bytes + pcm.len()],
+			pcm.as_slice()
+		);
 		std::fs::remove_file(path).unwrap();
 	}
 }
