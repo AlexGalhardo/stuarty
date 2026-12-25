@@ -102,4 +102,15 @@ func TestHTTPStatusTable(t *testing.T) {
 			}
 		})
 	}
+
+	for _, reason := range []string{"decode_failed", "truncated", "audio_decode_failed"} {
+		t.Run("E_INGEST_FAILED_"+reason, func(t *testing.T) {
+			t.Parallel()
+
+			err := &Error{Code: CodeIngestFailed, Details: map[string]any{"reason": reason}}
+			if got := err.HTTPStatus(); got != http.StatusUnprocessableEntity {
+				t.Errorf("E_INGEST_FAILED(%s) = %d, want %d", reason, got, http.StatusUnprocessableEntity)
+			}
+		})
+	}
 }
