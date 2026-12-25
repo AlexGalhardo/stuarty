@@ -18,6 +18,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/AlexGalhardo/stuarty/internal/outbound"
 )
 
 // Force selects how Open behaves (SDD-005 section 6.4).
@@ -103,9 +105,8 @@ func Open(ctx context.Context, o Options) (*Session, error) {
 		o.Poll = PollEvery
 	}
 	if o.Client == nil {
-		o.Client = &http.Client{
-			Timeout: ProbeTimeout,
-		}
+		// Loopback only, no proxy, no redirect: the probe and the handshake never leave the machine.
+		o.Client = outbound.LocalServer(ProbeTimeout)
 	}
 
 	if raw := o.Getenv(EnvURL); raw != "" {
@@ -212,6 +213,16 @@ func tryServer(ctx context.Context, d Dir, o Options) (*Session, error) {
 	if err != nil {
 		return nil, nil //nolint:nilerr // a malformed address is a stale file
 	}
+	// Checked before anything is dialled. A network owner may listen on every interface: it is reached
+	// on loopback, which is what baseURL answers. The key of any other address would cross the network
+	// in clear (SDD-007 section 4.3).
+	target := rt.Addr
+	if rt.Mode == ModeNetwork {
+		target = strings.TrimPrefix(base, "http://")
+	}
+	if !isLoopback(target) {
+		return nil, refuseNonLoopback(d, rt)
+	}
 	if !probeUp(ctx, o.Client, base) {
 		return nil, nil
 	}
@@ -246,12 +257,6 @@ func tryServer(ctx context.Context, d Dir, o Options) (*Session, error) {
 		return &Session{Mode: ModeHTTP, Dir: d, BaseURL: base, Token: key}, nil
 	}
 
-	if !isLoopback(rt.Addr) {
-		return nil, &Error{
-			Code:    CodeUnauthorized,
-			Message: "runtime.json advertises a local owner on a non-loopback address; refusing to send the token",
-		}
-	}
 	token, err := d.LoadToken()
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil // the owner is still starting
@@ -266,6 +271,23 @@ func tryServer(ctx context.Context, d Dir, o Options) (*Session, error) {
 		return nil, err
 	}
 	return &Session{Mode: ModeHTTP, Dir: d, BaseURL: base, Token: token}, nil
+}
+
+// refuseNonLoopback is the answer to a runtime.json with an address that is not loopback: an error while
+// an owner holds the workspace, and nil when the file is stale, so that a pid reused by another process
+// does not keep the workspace closed.
+func refuseNonLoopback(d Dir, rt Runtime) error {
+	if l, err := d.TryLock(); err == nil {
+		return l.Release()
+	} else if !errors.Is(err, ErrLocked) {
+		return err
+	}
+	msg := "runtime.json advertises a local owner on a non-loopback address; refusing to send the token"
+	if rt.Mode == ModeNetwork {
+		msg = "the server of this workspace listens on " + rt.Addr + ", which is not a loopback address; refusing to " +
+			"send the API key in clear: set " + EnvURL + " to its https address"
+	}
+	return &Error{Code: CodeUnauthorized, Message: msg}
 }
 
 // waitForServer is the wait of Force == Server: it never takes the lock, and
