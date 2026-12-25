@@ -31,6 +31,10 @@ const (
 	codeInternal       = -32603
 )
 
+// maxCancelledCalls is how many requests whose caller stopped waiting may still be answered late. The oldest is
+// forgotten first, so an agent that never answers them does not grow the connection without end.
+const maxCancelledCalls = 256
+
 // The errors of the connection. ErrProtocol wraps what the agent did wrong on the wire.
 var (
 	ErrClosed       = errors.New("agenthost: the connection is closed")
@@ -79,8 +83,10 @@ type Conn struct {
 	inflight atomic.Int64
 	mu       sync.Mutex
 	pending  map[int64]chan *message
-	closed   bool
-	err      error
+	// cancelled holds the requests that were sent and whose caller stopped waiting: their answer is dropped.
+	cancelled map[int64]struct{}
+	closed    bool
+	err       error
 
 	done   chan struct{}
 	cancel context.CancelFunc
@@ -91,7 +97,10 @@ type Conn struct {
 // or when Close is called; Done is closed then and Err says why.
 func NewConn(r io.Reader, w io.Writer, h Handler) *Conn {
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &Conn{w: w, h: h, pending: map[int64]chan *message{}, done: make(chan struct{}), ctx: ctx, cancel: cancel}
+	c := &Conn{
+		w: w, h: h, pending: map[int64]chan *message{}, cancelled: map[int64]struct{}{},
+		done: make(chan struct{}), ctx: ctx, cancel: cancel,
+	}
 
 	go c.read(r)
 
@@ -218,7 +227,13 @@ func (c *Conn) dispatch(m *message) error {
 		c.mu.Lock()
 		ch, ok := c.pending[id]
 		delete(c.pending, id)
+		_, late := c.cancelled[id]
+		delete(c.cancelled, id)
 		c.mu.Unlock()
+
+		if late {
+			return nil
+		}
 
 		if !ok {
 			return errUnknownReply
@@ -281,6 +296,11 @@ func (c *Conn) write(m *message) error {
 // Call sends a request and waits for its response, for the context to end or for the connection
 // to close. result may be nil.
 func (c *Conn) Call(ctx context.Context, method string, params, result any) error {
+	raw, err := json.Marshal(params)
+	if err != nil {
+		return err
+	}
+
 	id := c.next.Add(1)
 	ch := make(chan *message, 1)
 
@@ -294,11 +314,6 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 
 	c.pending[id] = ch
 	c.mu.Unlock()
-
-	raw, err := json.Marshal(params)
-	if err != nil {
-		return err
-	}
 
 	idRaw := json.RawMessage(strconv.FormatInt(id, 10))
 
@@ -325,7 +340,7 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 
 		return nil
 	case <-ctx.Done():
-		c.forget(id)
+		c.abandon(id)
 		return ctx.Err()
 	}
 }
@@ -334,6 +349,30 @@ func (c *Conn) forget(id int64) {
 	c.mu.Lock()
 	delete(c.pending, id)
 	c.mu.Unlock()
+}
+
+// abandon stops waiting for the answer of a request that was sent. One that was answered meanwhile is not waited
+// for any more.
+func (c *Conn) abandon(id int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if _, ok := c.pending[id]; !ok {
+		return
+	}
+
+	delete(c.pending, id)
+
+	if len(c.cancelled) >= maxCancelledCalls {
+		oldest := id
+		for k := range c.cancelled {
+			oldest = min(oldest, k)
+		}
+
+		delete(c.cancelled, oldest)
+	}
+
+	c.cancelled[id] = struct{}{}
 }
 
 // Notify sends a notification.
