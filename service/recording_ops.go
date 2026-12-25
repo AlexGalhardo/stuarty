@@ -671,9 +671,14 @@ func (s *svc) failRecording(ctx context.Context, id, code, message string) {
 
 // superviseRecording follows the events of a running recording to its end: it keeps the counters, stops the
 // recording at a limit and settles the row when the helper ends, in every way it can end.
+//
+// The helper is gone before the recording is settled: it, or the FFmpeg it runs, can still hold the files, and Windows
+// removes no open file and gives a reader one that is not complete.
 func (s *svc) superviseRecording(ctx context.Context, id string, sess *recSession, limits recording.Limits) {
+	release := sync.OnceFunc(func() { _ = sess.cs.Close() })
+
 	defer func() {
-		_ = sess.cs.Close()
+		release()
 
 		s.recMu.Lock()
 		delete(s.recSessions, id)
@@ -716,10 +721,13 @@ func (s *svc) superviseRecording(ctx context.Context, id string, sess *recSessio
 		case capturehost.Paused, capturehost.Resumed, capturehost.Rejected:
 			// The row moved when the call was made; a refusal leaves the recording as it is.
 		case capturehost.Finished:
+			release()
 			s.settleRecording(ctx, id, sess, &e, nil, last)
 		case capturehost.Failed:
+			release()
 			s.settleRecording(ctx, id, sess, nil, &e, last)
 		case capturehost.Lost:
+			release()
 			s.settleRecording(
 				ctx,
 				id,
