@@ -41,6 +41,9 @@ type RestoreOptions struct {
 	// it can be read (the key is not in the backup). It is required when the backup has a vault and
 	// WithoutVault is false.
 	VerifyVault func(vaultPath string) error
+	// VerifyDatabase checks the backup's db.sqlite (integrity, migration version, schema version)
+	// before any workspace data is moved. Nil skips the check.
+	VerifyDatabase func(dbPath string) error
 
 	// fault makes a step fail in a test; the name is the one of the step.
 	fault func(step string) error
@@ -82,6 +85,12 @@ func Restore(ctx context.Context, o RestoreOptions) (*RestoreResult, error) {
 	m, err := VerifyBackup(o.From)
 	if err != nil {
 		return nil, err
+	}
+
+	if o.VerifyDatabase != nil {
+		if err := o.VerifyDatabase(filepath.Join(o.From, backupDBFile)); err != nil {
+			return nil, err
+		}
 	}
 
 	res := &RestoreResult{Manifest: m}

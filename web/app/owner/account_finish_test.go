@@ -6,8 +6,10 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -356,5 +358,49 @@ func TestSecurity_T109_TheCopyOfTheAdoptionIsRemovedWithTheAccount(t *testing.T)
 
 	if _, err := os.Stat(adopted); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the backup of the adoption, with every word in clear, is still there: %v", err)
+	}
+}
+
+// Plan 016 Step 4: replaced-<time>/ and .pending-restore-failed-<time>/ may hold the user's only copy from
+// before a restore, so account creation must NOT delete them silently and instead emit a clear warning.
+func TestAccountCreationPreservesRestoreCopiesAndWarns(t *testing.T) {
+	getenv := accountEnv(t)
+	home := getenv(workspace.EnvHome)
+	ctx := context.Background()
+
+	var logs bytes.Buffer
+
+	o, _, _ := existingWorkspace(t, getenv)
+	o.log = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn}))
+
+	defer func() { _ = o.Close() }()
+
+	replaced := filepath.Join(home, "replaced-20261225T100000Z")
+	failed := filepath.Join(home, ".pending-restore-failed-20261225T100001.000Z")
+
+	for _, dir := range []string{replaced, failed} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(dir, "db.sqlite"), []byte("clear copy"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := o.Account.Create(ctx, migrateInput, o.createAccount); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dir := range []string{replaced, failed} {
+		if _, err := os.Stat(filepath.Join(dir, "db.sqlite")); err != nil {
+			t.Errorf("restore folder %s was deleted silently: %v", dir, err)
+		}
+	}
+
+	out := logs.String()
+	if !strings.Contains(out, "replaced-20261225T100000Z") ||
+		!strings.Contains(out, ".pending-restore-failed-20261225T100001.000Z") {
+		t.Errorf("expected warning log naming pre-account restore folders, got: %q", out)
 	}
 }

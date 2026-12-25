@@ -27,6 +27,7 @@ import (
 	assetlib "github.com/AlexGalhardo/stuarty/service/assets"
 	"github.com/AlexGalhardo/stuarty/service/crashpoint"
 	"github.com/AlexGalhardo/stuarty/service/textview"
+	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
 // The limits of a bundle (SDD-005 section 16.3 step 1, SDD-007 section 7.6).
@@ -37,7 +38,7 @@ const (
 	bundleDocumentMax    = 64 << 20
 	bundleOperationsMax  = 2 << 30
 	bundleLineMax        = 64 << 20
-	bundleBombRatio      = 1000
+	bundleBombRatio      = workspace.MaxDeflateRatio
 	bundleBombFloor      = 64 << 10
 	bundleDiskMarginPerc = 10
 )

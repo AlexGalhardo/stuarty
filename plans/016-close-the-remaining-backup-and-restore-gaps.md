@@ -1,6 +1,6 @@
 # Plan 016: Close the remaining backup and restore gaps
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Steps 1, 2, 3, and 5 are implemented with regression tests; Step 4 (`removeClearBackups` / `warnClearRestoreCopies`) preserves `replaced-<time>/` and `.pending-restore-failed-<time>/` without silent deletion and logs a clear warning naming them (author decision on any interactive prompt/cleanup policy remains open). (`plans/README.md` left to the coordinator.)
 >
 > **Executor instructions**: Follow this plan step by step, run every verification command, and update the status row of this plan in `plans/README.md` when done.
 

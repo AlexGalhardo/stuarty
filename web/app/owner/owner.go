@@ -270,15 +270,20 @@ func (o *Owner) take(cfg Config) error {
 }
 
 func (o *Owner) applyPendingRestore(ctx context.Context, getenv func(string) string) error {
-	restored, err := workspace.ApplyPendingRestore(ctx, o.Dir, func(vaultPath string) error {
-		// With an account the vault is sealed by a key that only the password opens (ADR-0052), so nothing can be
-		// asked of the key of this machine; without one, that key must open it.
-		has, err := store.DatabaseHasAccount(ctx, filepath.Join(filepath.Dir(vaultPath), "db.sqlite"))
-		if err != nil || has {
-			return err
-		}
+	restored, err := workspace.ApplyPendingRestoreWith(ctx, o.Dir, workspace.ApplyPendingRestoreOptions{
+		VerifyDatabase: func(dbPath string) error {
+			return store.CheckBackupDatabase(ctx, dbPath, store.Options{SchemaVersion: timeline.CurrentSchemaVersion})
+		},
+		VerifyVault: func(vaultPath string) error {
+			// With an account the vault is sealed by a key that only the password opens (ADR-0052), so nothing can be
+			// asked of the key of this machine; without one, that key must open it.
+			has, err := store.DatabaseHasAccount(ctx, filepath.Join(filepath.Dir(vaultPath), "db.sqlite"))
+			if err != nil || has {
+				return err
+			}
 
-		return VerifyVault(getenv, string(o.Dir), vaultPath)
+			return VerifyVault(getenv, string(o.Dir), vaultPath)
+		},
 	})
 	if err != nil {
 		return err
