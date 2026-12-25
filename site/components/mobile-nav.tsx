@@ -48,13 +48,6 @@ export function MobileNav({ groups }: { groups: NavGroup[] }) {
 							{t.docs}
 						</Link>
 						<Link
-							href="/docs/api/overview"
-							onClick={() => setOpen(false)}
-							className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-muted transition-colors hover:bg-hover hover:text-fg"
-						>
-							{t.apiReference}
-						</Link>
-						<Link
 							href="/docs/mcp/overview"
 							onClick={() => setOpen(false)}
 							className="flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-muted transition-colors hover:bg-hover hover:text-fg"

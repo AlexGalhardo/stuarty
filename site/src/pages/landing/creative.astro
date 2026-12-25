@@ -15,10 +15,10 @@ import SplitTitle from "../../components/landing/SplitTitle.astro";
 import StageCanvas from "../../components/landing/StageCanvas.astro";
 import TimelineEditor from "../../components/landing/TimelineEditor.astro";
 import { cta, trust } from "@/lib/landing-pages";
-import { dockerRunCommand } from "@/lib/latest-release";
+import { desktopQuickStartCommand } from "@/lib/latest-release";
 import { withBase } from "@/lib/site";
 
-const install = dockerRunCommand();
+const install = desktopQuickStartCommand();
 ---
 
 <Base title={landing.title} description={landing.description} noindex nofollow headerVariant="landing">
@@ -81,7 +81,7 @@ const install = dockerRunCommand();
 		<section aria-labelledby="cli-title" class="site-container relative py-16 lg:py-24">
 			<div class="mx-auto max-w-3xl">
 			<h2 id="cli-title" class="display-title text-center text-fg">{cta.title}</h2>
-			<form class="terminal mt-12 overflow-hidden" data-cli data-install={install} data-quick={withBase("/docs/getting-started/quick-start/")}>
+			<form class="terminal mt-12 overflow-hidden" data-cli data-install={install} data-quick={withBase("/docs/quick-start/")}>
 				<div class="border-b border-white/10 px-4 py-2 font-sans text-xs text-white/70">Try a command: <code class="font-mono">help</code>, <code class="font-mono">features</code> or <code class="font-mono">install</code></div>
 				<div class="max-h-72 overflow-y-auto px-4 py-3" data-cli-out role="log" aria-live="polite" aria-label="Command output"></div>
 				<div class="flex items-center gap-2 border-t border-white/10 px-4 py-2">

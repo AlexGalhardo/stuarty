@@ -12,7 +12,7 @@ description: "What the desktop application asks on first use, the one connection
 
 ## The idea
 
-The desktop application is the only part of the product that can look for a newer version. The server binary, the archives and the container image never do (see [Privacy](/docs/self-hosting/privacy)). The check is the one outbound connection of the desktop application, and it happens only with your consent.
+The desktop application is the only part of the product that can look for a newer version. The CLI binary and archives never do (see [Privacy](/docs/self-hosting/privacy)). The check is the one outbound connection of the desktop application, and it happens only with your consent.
 
 The first time you start the application it shows a native question, **Check for updates automatically?**, with **Yes** selected and **No** beside it. The text says that the application connects only to the update server, only for this check, and sends nothing about you. Nothing connects before you answer, and your answer is saved. If you close the dialog without answering, that counts as No for this start and is not saved, so the question comes back at the next start.
 
@@ -67,7 +67,7 @@ With `true` the check is on. When the file is missing, has no such key or is dam
 
 ## Common mistakes
 
-- Expecting the server binary or the Docker image to check for updates: they never do. Only the desktop application has this channel.
+- Expecting the CLI binary to check for updates: it never does. Only the desktop application has this channel.
 - Turning the setting off and expecting **Check for updates** to be gone: that menu entry is a check you ask for, so it stays.
 - Updating from v0.20.0 or older by the menu: those applications ask the old address and will not find the new feed. Install once by hand, as described in [The desktop application](/docs/guide/desktop).
 - Updating on macOS from v0.29.0 or older (the former name, Vukem Video) by the menu: those versions refuse v0.62.0 and later. Install the disk image once by hand.

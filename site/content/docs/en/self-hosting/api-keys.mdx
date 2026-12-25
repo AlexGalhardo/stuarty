@@ -1,6 +1,6 @@
 ---
 title: "API keys and scopes"
-description: "Create, use and revoke the API keys that let agents and scripts use a network-mode server."
+description: "Create, use and revoke scoped API keys that let agents and scripts access your local Stuarty workspace."
 ---
 
 ## You will learn
@@ -11,7 +11,7 @@ description: "Create, use and revoke the API keys that let agents and scripts us
 
 ## The idea
 
-In [network mode](/docs/self-hosting/network-mode) an agent or a script uses an **API key** that a signed-in user creates. The key has a secret of the form `vvk_<id>.<secret>`; only a hash is stored, and the secret is shown once, at creation. Its actor in the audit trail is `key:<key id>`.
+An agent or a local script can use a scoped **API key** that a signed-in user creates in **Settings → API keys**. The key has a secret of the form `vvk_<id>.<secret>`; only a hash is stored, and the secret is shown once, at creation. Its actor in the audit trail is `key:<key id>`.
 
 | Scope | Allows |
 | --- | --- |

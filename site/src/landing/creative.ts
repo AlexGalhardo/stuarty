@@ -121,15 +121,15 @@ function setupCli(root: HTMLElement): void {
 		out.scrollTop = out.scrollHeight;
 	};
 	const answers: Record<string, () => string[]> = {
-		help: () => ["Commands of this page:", "  help       this list", "  features   what Stuarty does", "  install    start the latest release with Docker", "  clear      empty the screen", "The real binary has many more: run stuarty --help."],
+		help: () => ["Commands of this page:", "  help       this list", "  features   what Stuarty does", "  install    verify the desktop install and connect MCP", "  clear      empty the screen", "The real binary has many more: run stuarty --help."],
 		features: () => [
 			"create    a guided brief, scripts with revisions, copy and blog posts",
 			"edit      a video editor (captions, cuts, colour, keyframes) and an image editor",
 			"manage    projects as productions, a library of assets, prompts, skills and memory",
 			"publish   a calendar for your own accounts; every post waits for your approval",
-			"agents    everything above through MCP, the CLI and the HTTP API",
+			"agents    everything above through MCP and the CLI",
 		],
-		install: () => ["Start the latest release with Docker:", install, `Then read the quick start: ${location.origin}${quick}`],
+		install: () => ["Download the native desktop app from GitHub Releases, then check the CLI & MCP:", install, `Then read the quick start: ${location.origin}${quick}`],
 	};
 	form.addEventListener("submit", (e) => {
 		e.preventDefault();

@@ -3,14 +3,11 @@
 // (core/schema/errors.json and SDD-000 section 8), the timeline schema, the CLI declarations of the
 // binary (go run ./internal/tools/clidoc -> generated/cli.json) and the configuration table of SDD-000
 // section 10. The shortcuts page (content/generated/guide/) is read from the editor keymap (shortcuts-reference.ts). Run from site/: `bun run reference`. `bun run reference:check` fails on any difference.
-// The API reference (content/generated/api/) comes from site/generated/openapi.json, which `UPDATE_OPENAPI=1 go test
-// ./web/contract/ -run OpenAPI` writes from the running API. The MCP reference (content/generated/mcp/) comes from
-// web/app/mcp/definitions/ and from the command registry. Both write generated/reference-nav.json, the order of
-// their sidebar groups. Bun runs the TypeScript directly.
+// The MCP reference (content/generated/mcp/) comes from web/app/mcp/definitions/ and from the command registry, and
+// writes generated/reference-nav.json, the order of its sidebar groups. Bun runs the TypeScript directly.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { apiPages, type OpenApi } from "./api-reference.ts";
 import { topicPages } from "./glossary-pages.ts";
 import { mcpPages } from "./mcp-reference.ts";
 import { networkPage, networksOverview, readNetworks, readSetup } from "./network-reference.ts";
@@ -24,7 +21,6 @@ const root = path.join(siteDir, "..");
 const outDir = path.join(siteDir, "content", "generated", "reference");
 const agentsDir = path.join(siteDir, "content", "generated", "agents");
 const glossaryDir = path.join(siteDir, "content", "generated", "glossary");
-const apiDir = path.join(siteDir, "content", "generated", "api");
 const mcpDir = path.join(siteDir, "content", "generated", "mcp");
 const guideDir = path.join(siteDir, "content", "generated", "guide");
 const publishDir = path.join(siteDir, "content", "generated", "publish");
@@ -416,13 +412,11 @@ async function main() {
 	write("skill.mdx", skillPage(), written, agentsDir);
 	for (const p of domainPages()) write(p.file, p.text, written, agentsDir);
 
-	const api = apiPages(readJson<OpenApi>("site/generated/openapi.json"), root, new Map(commands.map((c) => [c.name, c.example])));
-	for (const [file, text] of api.files) write(file, text, written, apiDir);
 	const mcp = mcpPages(root, commands);
 	for (const [file, text] of mcp.files) write(file, text, written, mcpDir);
 	fs.writeFileSync(
 		path.join(siteDir, "generated", "reference-nav.json"),
-		JSON.stringify({ api: api.nav, mcp: { tools: mcp.tools, operations: mcp.operations } }, null, 2) + "\n",
+		JSON.stringify({ mcp: { tools: mcp.tools, operations: mcp.operations } }, null, 2) + "\n",
 	);
 	const { keymap, labels } = await readKeymap(root);
 	write("keyboard-shortcuts-list.mdx", shortcutsPage(keymap, labels), written, guideDir);
@@ -433,7 +427,7 @@ async function main() {
 		fs.existsSync(dir)
 			? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]))
 			: [];
-	for (const dir of [outDir, agentsDir, glossaryDir, apiDir, mcpDir, guideDir, publishDir, startDir]) for (const file of walk(dir)) if (!written.has(path.resolve(file))) fs.rmSync(file);
+	for (const dir of [outDir, agentsDir, glossaryDir, mcpDir, guideDir, publishDir, startDir]) for (const file of walk(dir)) if (!written.has(path.resolve(file))) fs.rmSync(file);
 
 	console.log(`reference: ${written.size} pages`);
 }

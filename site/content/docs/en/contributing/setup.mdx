@@ -11,7 +11,7 @@ description: "The tools you need to build, test and lint the repository, and how
 
 ## The idea
 
-The repository is one Go module with a front end in `web/` and the documentation site in `site/`. [Task](https://taskfile.dev) is the single entry point: the commands you run on your machine are the ones the pull request pipeline runs. Indentation is a tab of width 4 (`.editorconfig`), except in files whose format needs spaces, and Git expects LF line endings.
+The repository combines a Go command core and local service with a native GPUI desktop application in Rust (`desktop/app/`), a Rust pixel renderer (`renderer/`), native capture and AI helpers, and the documentation site in `site/`. [Task](https://taskfile.dev) is the single entry point: the commands you run on your machine are the ones the pull request pipeline runs. Indentation is a tab of width 4 (`.editorconfig`), except in files whose format needs spaces, and Git expects LF line endings.
 
 ## Quick start
 
@@ -19,11 +19,12 @@ Install these tools:
 
 | Tool | Used for |
 | --- | --- |
-| Go, the version in `go.mod` | the core, the engine, the service and the program |
+| Go, the version in `go.mod` | the core, the engine, the service and the CLI/local server |
+| Rust, pinned in `rust-toolchain.toml` | `desktop/app/`, `renderer/`, `capture/` and `aihelper/` |
 | Task | the commands below |
 | golangci-lint | `task lint` for Go |
 | Bun 1.5 (`.bun-version`) | `site/` (the project uses Bun, not npm) |
-| FFmpeg 9 | the tests that encode; the container image carries a pinned one |
+| FFmpeg 9 | the tests that encode and media processing |
 
 Then, from the root of the clone:
 
@@ -34,15 +35,15 @@ task ci
 
 `task setup` checks the tools and activates the hooks of `.githooks/`: the pre-commit hook checks staged Go and Markdown files, and the pre-push hook refreshes the "Last updated" dates of the site. `task ci` runs `task lint`, `task vet`, `task test`, `task tidy:check` and `task notices:check`.
 
-To run the program from the clone, build the front end with `bun install` and `bun run build` in `web/` (the program embeds the files that the build writes), then `go run ./web/cmd/app serve` from the root. It behaves as [the binary](/docs/self-hosting/binary), with one difference: a build from the clone is not a release, so it does not open the default workspace `~/.stuarty`, which belongs to the installed application. Set `STUARTY_HOME` to a folder of its own, or `STUARTY_ALLOW_DEFAULT_HOME=1` to open the default one on purpose; `go test` follows the same rule.
+To run the desktop application from a clone, build the local `stuarty` binary with `go build -o dist/stuarty ./web/cmd/app`, then run `cargo run --manifest-path desktop/app/Cargo.toml` with `STUARTY_BIN` pointing at that binary and `STUARTY_HOME` set to a development workspace folder. A build from a clone is not a release, so it does not open the default workspace `~/.stuarty`, which belongs to the installed application (`STUARTY_ALLOW_DEFAULT_HOME=1` opens it on purpose; `go test` follows the same rule).
 
 | Command | Does |
 | --- | --- |
-| `task lint` | Go, Markdown, the web front end and the site |
+| `task lint` | Go and Markdown linters + MCP surface budget check |
 | `task test` | the Go tests (`go test -short`) |
-| `task codegen` | regenerates the contracts, the TypeScript types and the FFmpeg pins |
+| `task codegen` | regenerates the contracts, agent docs and FFmpeg pins |
 | `task site:build` | builds the site and runs its checks |
-| `bun run check:thin-client` (in `web/`) | the rules of the thin client |
+| `cargo test` (in `desktop/app/`, `renderer/`, `capture/`, `aihelper/`) | Rust tests and clippy checks |
 
 ### The agent harness
 
@@ -50,9 +51,9 @@ To run the program from the clone, build the front end with `bun install` and `b
 
 ## Common mistakes
 
-- Running `npm install` in `web/` or in `site/`. Both folders use Bun and have one lockfile, `bun.lock`.
+- Running `npm install` in `site/`. The site uses Bun and has one lockfile, `bun.lock`.
 - Skipping `task codegen` after changing a registry or schema: the `Generated files` check fails with a diff. Run it and commit the result.
-- Changing `go.mod`, `web/package.json` or a lockfile without `task notices`: `task notices:check` fails until the notices are regenerated.
+- Changing `go.mod`, `Cargo.lock` or `site/package.json` without `task notices`: `task notices:check` fails until the notices are regenerated.
 - Building the site with a Bun version other than the one the pipeline uses (1.5.0): a different version can change the output of the build checks.
 
 ## Next steps

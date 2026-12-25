@@ -3,7 +3,7 @@ title: "Introduction"
 description: "What Stuarty is, what stays on your machine, and where each part of it is documented."
 ---
 
-Stuarty is a place to create, edit, manage and publish your content. It is open source (MIT), you run it on your own computer or your own server, and it is built so that an AI agent can do anything a person does in it: everything in the interface is also in the command line, the HTTP API and MCP.
+Stuarty is a local-first native desktop studio to create, edit, manage and publish your content. It is open source (MIT), runs directly on your own computer, and is built so that an AI agent can do anything a person does in it: everything in the desktop interface is also in the command line and MCP.
 
 ## What it does
 
@@ -20,7 +20,7 @@ Your files, your projects, your tokens and your credentials. A credential lives 
 
 ## How it fits together
 
-An agent edits through **MCP**, the **CLI** or the **HTTP API**. A person edits the same project in a **browser** or in the **desktop application**, which is a window over the same interface. All of them go through one command core written in Go, so a person and an agent see the same result and the same history. The interface never computes the result of an edit: it draws what the core says and sends commands.
+An agent edits through **MCP** or the **CLI**. A person edits the same project in the native **desktop application** built with GPUI in Rust. All of them go through one command core written in Go, so a person and an agent see the same result and the same history. The interface never computes the result of an edit: it draws what the core says and sends commands.
 
 ## What is documented here
 
@@ -28,15 +28,15 @@ An agent edits through **MCP**, the **CLI** or the **HTTP API**. A person edits 
 | --- | --- |
 | The dashboard, the sidebar, projects and their briefing | documented |
 | Video editor, export presets, batch export | documented |
-| Screen recording, in the browser and on Windows, with automatic zoom and a smooth cursor | documented |
+| Screen recording on Windows, with automatic zoom and a smooth cursor | documented |
 | Image editor, filters, masks, lookup tables, checkpoints and revert | documented |
 | Writing | documented |
 | AI providers, Sign in with ChatGPT, the agent chat, memory, skills and prompts | documented |
 | Publishing to YouTube, Instagram, Facebook, X and TikTok, the calendar, the approval queue, webhooks | documented |
 | Blog posts and their destinations: files for a static site, WordPress, a webhook, the read API | documented |
 | Recipes for a product commercial and a long talking video | documented |
-| MCP, CLI and HTTP API, with a generated reference of every operation | documented |
-| Installation on Windows, with Docker and on a server | documented |
+| MCP and CLI, with a generated reference of every operation | documented |
+| Native desktop installation on Windows, macOS and Linux | documented |
 
 Still in progress, and documented when each is merged:
 
@@ -51,5 +51,5 @@ The site is in English. Para quem lê português, há guias no repositório: [co
 ## Next steps
 
 1. [What leaves your machine](/docs/what-leaves-your-machine)
-2. [Install it](/docs/installation): on Windows, with Docker, or on a server
+2. [Install it](/docs/installation)
 3. [Make your first short video](/docs/guide/first-short-video)

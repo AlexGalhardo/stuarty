@@ -32,8 +32,6 @@
 
 Stuarty is an open source (MIT), local-first **native desktop studio** for video, images, audio, and text, powered by **[GPUI Kit](https://gpui-kit.com/)** (Rust GPU-accelerated UI) over a Go command core and Rust media engine. Your AI agent works beside you, and nothing is published until you say yes. Files, tokens and credentials stay on your machine.
 
-> **Desktop-only focus (v0.66.0+):** Stuarty is focused exclusively on the native desktop experience using **GPUI Kit**. The legacy web-browser UI and Wails shell are preserved on the [`legacy-web`](https://github.com/AlexGalhardo/stuarty/tree/legacy-web) branch. See [`design/`](design/README.md) for the Light & Dark desktop screen designs and [`STATUS.md`](STATUS.md) for current progress.
-
 ## How it works
 
 Every project follows one path, from the idea to the post, and the home shows which step is done and which is next.
@@ -196,20 +194,7 @@ Read more: [what leaves your machine](https://stuarty.com/docs/what-leaves-your-
 
 ### Everything an agent can do too
 
-Everything you do in the UI, an agent can do through the [CLI](https://stuarty.com/docs/agents/cli/), the [HTTP API](https://stuarty.com/docs/api/overview/) or the [MCP server](https://stuarty.com/docs/mcp/overview/). They are thin adapters over one command core, and a parity test keeps them equal. See the [agents overview](https://stuarty.com/docs/agents/overview/).
-
-## Install
-
-Stuarty is in alpha: expect rough edges. The native desktop app has no installer yet. To run it from source you need Go (see `go.mod`), the Rust toolchain pinned in `rust-toolchain.toml` and an LGPL FFmpeg on your `PATH`. In a POSIX shell (Git Bash on Windows):
-
-```sh
-go build -o "stuarty$(go env GOEXE)" ./web/cmd/app
-export STUARTY_BIN="$PWD/stuarty$(go env GOEXE)"
-export STUARTY_HOME="$HOME/.stuarty-dev"
-cargo run --manifest-path desktop/app/Cargo.toml
-```
-
-The app starts the server by itself and asks you to create a local account. Follow progress in [`STATUS.md`](STATUS.md).
+Everything you do in the desktop UI, an agent can do through the [CLI](https://stuarty.com/docs/agents/cli/) or the [MCP server](https://stuarty.com/docs/mcp/overview/). They are thin adapters over one command core, and a parity test keeps them equal. See the [agents overview](https://stuarty.com/docs/agents/overview/).
 
 ## Stability
 
