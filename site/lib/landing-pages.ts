@@ -347,7 +347,7 @@ export const homeYours = {
 };
 
 export const cta = {
-	title: "Make the next one in one place.",
+	title: "What you'll create next?",
 	lead: "Free and open source. Native desktop studio for Windows, macOS and Linux.",
 	primary: { label: "Install Stuarty", href: "/docs/quick-start/" },
 	secondary: { label: "View on GitHub" },
