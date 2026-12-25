@@ -266,43 +266,8 @@ func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Ma
 		}
 	}()
 
-	var totalBytes int64
-	var fileCount int
-
-	for _, zf := range zr.File {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-
-		if zf.FileInfo().IsDir() {
-			continue
-		}
-
-		fileCount++
-		if fileCount > maxRestoreFiles {
-			return nil, fmt.Errorf("%w: archive holds more than %d files", ErrBackupInvalid, maxRestoreFiles)
-		}
-
-		name := filepath.ToSlash(zf.Name)
-		if !allowedZipEntry(name) {
-			return nil, fmt.Errorf("%w: unexpected path %q inside archive", ErrBackupInvalid, zf.Name)
-		}
-
-		if zf.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("%w: symbolic link %q is not allowed in a backup", ErrBackupInvalid, zf.Name)
-		}
-
-		dst := filepath.Join(stageDir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-			return nil, err
-		}
-
-		written, err := extractZipEntry(zf, dst, maxRestoreBytes-totalBytes)
-		if err != nil {
-			return nil, err
-		}
-
-		totalBytes += written
+	if err := extractArchiveToStage(ctx, zr, stageDir); err != nil {
+		return nil, err
 	}
 
 	manifest, err = VerifyBackup(stageDir)
@@ -322,6 +287,75 @@ func StageRestoreZip(ctx context.Context, dir Dir, zipPath string) (manifest *Ma
 	return manifest, nil
 }
 
+func extractArchiveToStage(ctx context.Context, zr *zip.ReadCloser, stageDir string) error {
+	stageRoot, err := os.OpenRoot(stageDir)
+	if err != nil {
+		return fmt.Errorf("workspace: open restore staging root: %w", err)
+	}
+
+	defer func() { _ = stageRoot.Close() }()
+
+	cleanStage := filepath.Clean(stageDir) + string(os.PathSeparator)
+
+	var totalBytes int64
+	var fileCount int
+
+	for _, zf := range zr.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		if zf.FileInfo().IsDir() {
+			continue
+		}
+
+		fileCount++
+		if fileCount > maxRestoreFiles {
+			return fmt.Errorf("%w: archive holds more than %d files", ErrBackupInvalid, maxRestoreFiles)
+		}
+
+		name, dst, err := validateZipEntry(zf, stageDir, cleanStage)
+		if err != nil {
+			return err
+		}
+
+		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+			return err
+		}
+
+		written, err := extractZipEntry(stageRoot, zf, name, maxRestoreBytes-totalBytes)
+		if err != nil {
+			return err
+		}
+
+		totalBytes += written
+	}
+
+	return nil
+}
+
+func validateZipEntry(zf *zip.File, stageDir, cleanStage string) (string, string, error) {
+	if strings.Contains(zf.Name, "..") || filepath.IsAbs(zf.Name) {
+		return "", "", fmt.Errorf("%w: path traversal %q is not allowed in archive", ErrBackupInvalid, zf.Name)
+	}
+
+	name := filepath.ToSlash(zf.Name)
+	if !allowedZipEntry(name) {
+		return "", "", fmt.Errorf("%w: unexpected path %q inside archive", ErrBackupInvalid, zf.Name)
+	}
+
+	if zf.Mode()&os.ModeSymlink != 0 {
+		return "", "", fmt.Errorf("%w: symbolic link %q is not allowed in a backup", ErrBackupInvalid, zf.Name)
+	}
+
+	dst := filepath.Clean(filepath.Join(stageDir, filepath.FromSlash(name)))
+	if !strings.HasPrefix(dst, cleanStage) {
+		return "", "", fmt.Errorf("%w: path %q escapes staging directory", ErrBackupInvalid, zf.Name)
+	}
+
+	return name, dst, nil
+}
+
 func allowedZipEntry(name string) bool {
 	if name == ManifestFile || name == SumsFile {
 		return true
@@ -330,7 +364,7 @@ func allowedZipEntry(name string) bool {
 	return allowedBackupPath(name)
 }
 
-func extractZipEntry(zf *zip.File, dst string, remaining int64) (int64, error) {
+func extractZipEntry(root *os.Root, zf *zip.File, relName string, remaining int64) (int64, error) {
 	if remaining < 0 {
 		return 0, fmt.Errorf("%w: archive exceeds maximum restore size", ErrBackupInvalid)
 	}
@@ -342,7 +376,7 @@ func extractZipEntry(zf *zip.File, dst string, remaining int64) (int64, error) {
 
 	defer func() { _ = rc.Close() }()
 
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	out, err := root.OpenFile(relName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, err
 	}
