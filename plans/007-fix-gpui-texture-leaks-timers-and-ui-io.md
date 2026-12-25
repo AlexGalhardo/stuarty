@@ -1,6 +1,6 @@
 # Plan 007: Fix GPUI decoded-image leaks, duplicate timers, ChatDock races and main-thread disk I/O
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Implemented on branch `subagent-Plan-007-GPUI-Stability-self-2f831529`.
 >
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
