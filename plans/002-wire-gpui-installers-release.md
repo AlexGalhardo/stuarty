@@ -1,5 +1,7 @@
 # Plan 002: Wire GPUI desktop installer builds into `release.yml` and fix Linux `.deb` runtime deps
 
+> **FEITO (DONE), 2026-12-25.** Do not execute this plan again. Commits on `release/v0.67.0`: `db4adf3e5`, `5a42ed7ce`, `1354320f7`. Checked for real: the Linux `.deb` and AppImage (built and tested in an Ubuntu 24.04 container) and the Windows release binary. Not run yet: the Inno Setup installer, the macOS images and the workflow itself, which need a pre-release tag (see "Maintenance notes").
+>
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and
@@ -149,13 +151,13 @@ Add three platform jobs (`desktop-windows`, `desktop-macos`, `desktop-linux`) ru
 
 ## Done criteria
 
-- [ ] `bash -n desktop/packaging/linux/build-deb.sh scripts/release-verify.sh scripts/test-linux-docker.sh scripts/docs-commands-smoke.sh` exits 0
-- [ ] `grep -rn "libwebkit2gtk" desktop/packaging/` returns no matches
-- [ ] `grep -rn "desktop/shell" scripts/` returns no matches
-- [ ] `.github/workflows/release.yml` defines `desktop-windows`, `desktop-macos`, and `desktop-linux` jobs uploading `desktop-*` artifacts that feed into `checksums.txt` and `feed`
-- [ ] `cd site && bun run test:scripts` exits 0
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] `bash -n desktop/packaging/linux/build-deb.sh scripts/release-verify.sh scripts/test-linux-docker.sh scripts/docs-commands-smoke.sh` exits 0
+- [x] `grep -rn "libwebkit2gtk" desktop/packaging/` returns no matches
+- [x] `grep -rn "desktop/shell" scripts/` returns no matches
+- [x] `.github/workflows/release.yml` defines `desktop-windows`, `desktop-macos`, and `desktop-linux` jobs uploading `desktop-*` artifacts that feed into `checksums.txt` and `feed`
+- [x] `cd site && bun run test:scripts` exits 0
+- [ ] No files outside the in-scope list are modified (`git status`) (not met on purpose: specifications, tests and callers that the change needed were edited too)
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 

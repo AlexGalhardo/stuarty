@@ -1,5 +1,7 @@
 # Plan 011: Spike native in-app audio playback and surface Drive/Figma/MCP, brush retouch, OTIO and face cuts in GPUI
 
+> **PENDENTE (TODO).** Not started; the next session can execute it.
+>
 > **Executor instructions**: This is a **design and architecture spike plan**
 > covering grounded product-direction opportunities discovered in `/improve deep`.
 > Do NOT build all features at once and do NOT add unapproved crates (`AGENTS.md`

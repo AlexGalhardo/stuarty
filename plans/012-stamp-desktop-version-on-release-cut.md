@@ -1,5 +1,7 @@
 # Plan 012: Stamp the desktop application version when the release train cuts a release
 
+> **FEITO (DONE), 2026-12-25.** Do not execute this plan again. Commits on `release/v0.67.0`: `8238068a8`. The stamp was checked on copies of `Cargo.toml` and `Cargo.lock`, not in a real release cut.
+>
 > **Executor instructions**: Follow this plan step by step, run every verification command, and update the status row of this plan in `plans/README.md` when done.
 >
 > **Drift check (run first)**: `git diff --stat f5d97244e..HEAD -- .agents/skills/release-pr/scripts/release-train.sh desktop/app/Cargo.toml`
@@ -45,9 +47,9 @@ Cargo always sets `CARGO_PKG_VERSION` for a build script: read it with `env!` or
 
 ## Done criteria
 
-- [ ] `stamp_version` changes the crate version and its lock entry, and is idempotent
-- [ ] `grep -n '0.67.0' desktop/app/build.rs` returns no match
-- [ ] `plans/README.md` status row updated
+- [x] `stamp_version` changes the crate version and its lock entry, and is idempotent
+- [x] `grep -n '0.67.0' desktop/app/build.rs` returns no match
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 

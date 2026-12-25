@@ -1,5 +1,7 @@
 # Plan 007: Fix GPUI decoded-image leaks, duplicate timers, ChatDock races and main-thread disk I/O
 
+> **PENDENTE (TODO).** Not started; the next session can execute it.
+>
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
 > next step. If anything in the "STOP conditions" section occurs, stop and
