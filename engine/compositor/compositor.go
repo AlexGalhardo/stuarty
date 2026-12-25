@@ -265,7 +265,8 @@ func windowDrawable(src Image, l *plan.Layer, p placement) bool {
 
 // shrunk is src box-filtered down to w by h when it is at least twice as large in both directions, as a
 // bitmap is when a small frame (an agent's view) is composed from the full-size spec: bilinear alone
-// would point-sample the text and make it shimmer. The result is cached with the bitmap.
+// would point-sample the text and make it shimmer. The result is cached with the bitmap, unless the two do not
+// fit in the budget together: it would then push the bitmap out and both would be made again for every frame.
 func (c *Compositor) shrunk(key string, src Image, w, h int) Image {
 	if w < 1 || h < 1 || src.W < 2*w || src.H < 2*h {
 		return src
@@ -275,9 +276,20 @@ func (c *Compositor) shrunk(key string, src Image, w, h int) Image {
 		return img
 	}
 	img := Resize(src, w, h)
+	if len(src.Pix)+len(img.Pix) <= premulBudget {
+		c.keep(key, img)
+	}
+	return img
+}
+
+// keep caches a picture between frames. The cache starts again when the picture would take it over the budget: what
+// it held is made again when a layer needs it, with the same pixels.
+func (c *Compositor) keep(key string, img Image) {
+	if c.premul == nil || c.premulN+len(img.Pix) > premulBudget {
+		c.premul, c.premulN = map[string]Image{}, 0
+	}
 	c.premul[key] = img
 	c.premulN += len(img.Pix)
-	return img
 }
 
 // round is round-half-up, which is what the copy path uses for offsets and sizes.
@@ -328,12 +340,8 @@ func (c *Compositor) premultiplied(key string, bm bitmap.Bitmap) Image {
 		pix[i+2] = u8(div255(uint32(bm.Pix[i+2]) * a))
 		pix[i+3] = bm.Pix[i+3]
 	}
-	if c.premul == nil || c.premulN+len(pix) > premulBudget {
-		c.premul, c.premulN = map[string]Image{}, 0
-	}
 	img := Image{Pix: pix, W: bm.Width, H: bm.Height}
-	c.premul[key] = img
-	c.premulN += len(pix)
+	c.keep(key, img)
 	return img
 }
 
