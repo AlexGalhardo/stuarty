@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-25
+
+### Added
+
+- **desktop:** Give every clickable element an accessible name ([212ab25](https://github.com/AlexGalhardo/stuarty/commit/212ab253ac23fa0b9641f4f6360096865e85b64c))
+- **account:** Add TOTP 2FA and verified zip workspace backup and restore ([76374aa](https://github.com/AlexGalhardo/stuarty/commit/76374aaf21a7c936df66dd6e10da655646376108))
+- **desktop:** Add flat auth, 2FA QR, sidebar account/settings, backup, diagnostics, updater and Windows icon ([293aa7b](https://github.com/AlexGalhardo/stuarty/commit/293aa7ba91e4faf292af8148a4373a5757e470a1))
+- **site:** Update downloads to v0.67.0 desktop-only GPUI installers ([3631fa0](https://github.com/AlexGalhardo/stuarty/commit/3631fa0f7235be3adae4490197b3d4275ea45479))
+- **notices:** List the crates of the desktop app and keep the licence lists in sync ([e6b90b8](https://github.com/AlexGalhardo/stuarty/commit/e6b90b83a829e4e0f9d5a64c67d36134e32a6418))
+
+### Fixed
+
+- **desktop:** Load the recorder script and drop the repeated sound toolbar buttons ([bd30cff](https://github.com/AlexGalhardo/stuarty/commit/bd30cff260b288e7dfdf89b1fab24f8541223602))
+- **service:** Return 422 on malformed ingest media and drop web capture hint ([fe82afb](https://github.com/AlexGalhardo/stuarty/commit/fe82afbc1de2b1b86e556f92dfab3036fe21dd26))
+- **lint:** Resolve Go, Markdown, Betterleaks and commit CI checks ([51cf923](https://github.com/AlexGalhardo/stuarty/commit/51cf9237bee8850d130039d4b59197167311eb79))
+- **desktop:** Remove Desktop GPUI label from sidebar footer ([bdd50b3](https://github.com/AlexGalhardo/stuarty/commit/bdd50b35d9627b9032c6136f6b8b98f22466b16b))
+- **site:** Show only the three desktop download buttons on landing ([f05921a](https://github.com/AlexGalhardo/stuarty/commit/f05921a5ee70824da8e7c251eef999546565c28f))
+- **site:** Center landing download buttons and focus Linux on AppImage ([15beb6f](https://github.com/AlexGalhardo/stuarty/commit/15beb6f4e51e526590275083afb29d72d607839d))
+- **site:** Remove HTTP API tab from Agents drive it too section ([2092bcf](https://github.com/AlexGalhardo/stuarty/commit/2092bcf6c63c04ffb116046c5191631bfdaa5372))
+- **site:** Align landing feature card icons with titles and equalize grid heights ([785aea2](https://github.com/AlexGalhardo/stuarty/commit/785aea24e04cd089820d658eec3748755a0c0843))
+- **ci:** Update release asset count check to match desktop-only release ([772ec3b](https://github.com/AlexGalhardo/stuarty/commit/772ec3bafb497aac3c0c45b0c2c48a1aa8a8d3d8))
+- **desktop:** Space auth footer links, auto-hide error toasts and label modals ([20fc771](https://github.com/AlexGalhardo/stuarty/commit/20fc771cc44e9ed8d1dbbf6aae9cc2186d1c37ea))
+- **desktop:** Declare the GPUI Kit libraries in the debian package ([f3ed01c](https://github.com/AlexGalhardo/stuarty/commit/f3ed01c73c6ba81f7557c33486a7fe05d3f44fcc))
+- **release:** Stamp the desktop version when the release train cuts a release ([d96a6db](https://github.com/AlexGalhardo/stuarty/commit/d96a6db81aeaa68f9a4eb44a605fd3c49487e626))
+- **desktop:** Check for updates only when the person asks ([d42b2fd](https://github.com/AlexGalhardo/stuarty/commit/d42b2fd1e7c361f3bdd56c68722a71d7a331be44))
+- **desktop:** Keep the updater on the official GitHub release ([a329cfa](https://github.com/AlexGalhardo/stuarty/commit/a329cfab8f4c8259493a73bb37f89e039523975d))
+- **desktop:** Give the workspace token only to a proven loopback server ([a2afbd9](https://github.com/AlexGalhardo/stuarty/commit/a2afbd9fc467ff744ee090a9308ead93f3dcece2))
+- **workspace:** Send the api key and the token to a loopback owner only ([55d0019](https://github.com/AlexGalhardo/stuarty/commit/55d0019d914d7d7f7226dd5d68782793ef37678b))
+- **service:** Run a requeued media job over the folder a crash left ([e0e0c7f](https://github.com/AlexGalhardo/stuarty/commit/e0e0c7fbda9091c0500b6ba320ab6cf8ced8fed3))
+- **engine:** Keep the shrunk bitmaps of the compositor in the budget ([3c7ca7c](https://github.com/AlexGalhardo/stuarty/commit/3c7ca7ceba200b757d5511ee985426f1b310dd8d))
+- **agents:** Accept the late answer of a request that was cancelled ([ccfcbfa](https://github.com/AlexGalhardo/stuarty/commit/ccfcbfa8d38ec2755e57516f478798e464eecce8))
+- **transcribe:** Resolve the whisper helper without shared state ([073d5f7](https://github.com/AlexGalhardo/stuarty/commit/073d5f7142ca0e413ac5c439bae7fbe9cdd01a19))
+- **export:** Cancel the batch child that has not started with its batch ([fb286b9](https://github.com/AlexGalhardo/stuarty/commit/fb286b90bc1e652f6673aae8f54373804b01b686))
+- **service:** Close the capture helper before settling a recording ([7079a92](https://github.com/AlexGalhardo/stuarty/commit/7079a922da09aec4540ab287846ac2aa63133d83))
+- **preview:** End the audio renders when the server closes ([3610d71](https://github.com/AlexGalhardo/stuarty/commit/3610d71df7d624be662a9c2faedc2551798f02f6))
+- **workspace:** Undo a restore that fails and recover one that a crash interrupted ([04539a6](https://github.com/AlexGalhardo/stuarty/commit/04539a69f5ae19fbbdd2321bb72951b7a0fb549f))
+- **workspace:** Try a staged restore once and check its vault ([c1c0e41](https://github.com/AlexGalhardo/stuarty/commit/c1c0e418c4cd3355e687270ea1b2aaeef47ac0cc))
+
+### Security
+
+- **security:** Harden zip restore staging against zip slip ([0125463](https://github.com/AlexGalhardo/stuarty/commit/01254633f3ae76e9c5f7aa5b2dacd75bdf381563))
+- **security:** Guard the archive path of the backup export and restore ([74e23a4](https://github.com/AlexGalhardo/stuarty/commit/74e23a49f565fbbe50e8be35db0c7cc30ccec1d8))
+- **security:** Refuse archives with impossible sizes and stage one restore at a time ([71d48c8](https://github.com/AlexGalhardo/stuarty/commit/71d48c8e7986f2052496f34059bbdba1d027f0be))
+- **security:** Leave folders and credentials out of the backup error log ([5603d42](https://github.com/AlexGalhardo/stuarty/commit/5603d4238763bec73063f3633acc4e9e03fe419f))
+- **security:** Make every file that holds data or a key private to its owner ([12a17b3](https://github.com/AlexGalhardo/stuarty/commit/12a17b3f504122ecbe7ca3e24d2beef3f3c2710b))
+
 ## [0.66.0] - 2026-12-23
 
 ### Added
@@ -3198,7 +3244,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.66.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.67.0...HEAD
+[0.67.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.63.0...v0.64.0
