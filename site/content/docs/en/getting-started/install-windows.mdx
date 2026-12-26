@@ -1,44 +1,36 @@
 ---
 title: "Install on Windows"
-description: "Install Stuarty on Windows 11, start it, and check that it runs."
+description: "Install the native Stuarty desktop application on Windows 11, start it, and check that it runs."
 ---
 
 ## You will learn
 
 - which Windows file to download;
 - how to get past the SmartScreen warning, and how to check the file first;
-- how to start Stuarty and where your workspace lives.
+- how to start Stuarty Desktop and check the bundled CLI.
 
 ## The idea
 
-A release carries two Windows files. Pick one:
+Download the Windows desktop installer from the latest release:
 
-- `stuarty-desktop-X-Y-Z.exe`: the **desktop application**. One window that starts the server for you and shows the editor. This is the one most people want.
-- `stuarty-web-localhost-X-Y-Z.exe`: the **web localhost server**. It adds `stuarty` to your path and a shortcut that starts the local server and opens the studio in your browser. Choose it for the command line, for agents and for scripts.
+- `stuarty-desktop-X-Y-Z.exe`: the **native GPUI Kit desktop application**. It installs `stuarty-desktop.exe` together with the local `stuarty.exe` service/CLI binary and starts the local service automatically when you launch the studio.
+- `stuarty_X.Y.Z_windows_amd64.zip`: optional standalone CLI and local server archive for headless scripting and MCP agents.
 
-Both run only on your computer. Stuarty listens on `127.0.0.1` and nowhere else, and on first launch you create a local password [account](/docs/account) with a recovery key to unlock your workspace. Uninstalling removes the program and keeps your workspace.
+Both run strictly on your computer. Stuarty listens on `127.0.0.1` and nowhere else, and on first launch you create a local password [account](/docs/account) with backup codes to unlock your encrypted workspace. Uninstalling removes the program and keeps your workspace.
 
 ## Quick start
 
-1. Download the file from the [releases page](https://github.com/AlexGalhardo/stuarty/releases).
+1. Download `stuarty-desktop-X-Y-Z.exe` from the [releases page](https://github.com/AlexGalhardo/stuarty/releases).
 2. Run it. Windows shows **Windows protected your PC** because the installers are not signed with a paid certificate: choose **More info**, then **Run anyway**. What proves the file is genuine is its checksum and signature; [check them first](/docs/self-hosting/verify-a-release) if you want proof.
-3. With the desktop application, open it from the Start menu: you are done. With the local server, open a new terminal and check the installation:
+3. Open **Stuarty** from the Start menu and create your local account on the first screen.
+4. To use the CLI or connect an MCP agent from a terminal, check the installed `stuarty` binary:
 
    ```bash
    stuarty version
    stuarty doctor
    ```
 
-   `stuarty version` prints the version, which tells you the program is installed. `stuarty doctor` checks the workspace, FFmpeg and the encoders, and says what to fix.
-
-4. Start the server, and in a second terminal open the editor:
-
-   ```console
-   stuarty serve
-   stuarty open
-   ```
-
-   `stuarty serve` keeps running in its terminal. `stuarty open` finds the running server and opens the editor in your browser, signed in with a one-time code.
+   `stuarty version` prints the installed version. `stuarty doctor` checks the workspace, FFmpeg and the encoders, and says what to fix. While Stuarty Desktop is open, CLI commands and MCP automatically connect to its running local server; for headless terminal sessions without the window open, run `stuarty serve`.
 
 ### FFmpeg
 
@@ -51,12 +43,12 @@ Even then, H.264 software encoding needs Cisco's OpenH264, which Stuarty never c
 
 ### Where your files are
 
-Everything Stuarty stores is in one folder, the [workspace](/docs/workspace): `.stuarty` in your user folder, unless `STUARTY_HOME` says otherwise. Back it up with `stuarty workspace:backup <folder>`.
+Everything Stuarty stores is in one folder, the [workspace](/docs/workspace): `.stuarty` in your user folder, unless `STUARTY_HOME` says otherwise. Back it up from **Settings**, **Workspace & system** or with `stuarty workspace:backup <folder>`.
 
 ## Common mistakes
 
-- Starting two servers on the same workspace. One process owns it and the second reports `E_WORKSPACE_LOCKED`. Use `stuarty open`: it finds the one that runs.
-- Expecting the application to update itself without asking. It asks once, and checks only if you say Yes: [Desktop updates](/docs/self-hosting/desktop-updates).
+- Starting a second `stuarty serve` while Stuarty Desktop is already open on the same workspace. One process owns the workspace and the second reports `E_WORKSPACE_LOCKED`; CLI commands automatically reuse the running instance.
+- Expecting the application to update itself automatically. Stuarty Desktop never checks for updates in the background; open **Settings**, **Updates** and click **Check for updates** when you want to check: [Desktop updates](/docs/self-hosting/desktop-updates).
 
 ## Next steps
 

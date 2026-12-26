@@ -1,23 +1,23 @@
 ---
 title: "The desktop application"
-description: "Run the editor in its own window on Windows: build it, start it, use the menu and the native file picker."
+description: "Run Stuarty in its native GPUI Kit window: build it, start it, navigate the studio, import files natively and update manually."
 ---
 
-<Callout type="warning" title="New">
-The desktop application is new. A release lists an installer for Windows 11, a disk image for macOS and a package for Debian and Ubuntu, none signed with a paid certificate (see [Installation](/docs/installation)); you can also build it from source. It has been run by hand on Windows 11 only; macOS and Linux are built and their files are checked in CI, but the window has not been run there, so this page does not describe them.
+<Callout type="warning" title="Platform verification">
+A release publishes installers for Windows 11, macOS disk images and Linux packages, none signed with a paid certificate (see [Installation](/docs/installation)); you can also build from source. Primary interactive verification has been done on Windows 11; macOS and Linux are built and checked in CI.
 </Callout>
 
 ## You will learn
 
-- what the desktop application is and what it adds to `stuarty serve`;
-- how to build and start it on Windows;
-- what the menu, the file picker and full screen do.
+- what the native desktop application is and what it adds to `stuarty serve`;
+- how to build and start it from source;
+- how the title bar, native file picker, workspace tools and manual updates work.
 
 ## The idea
 
-The desktop application is a native GPU-accelerated Rust client built with GPUI (`stuarty-desktop`). It starts the local `stuarty` service on a free loopback port of `127.0.0.1`, waits until it is ready, and opens the studio in one native window over your [workspace](/docs/workspace), protected by your local [account](/docs/account).
+The desktop application is a native GPU-accelerated Rust client built with **GPUI Kit** (`stuarty-desktop`). It starts the local `stuarty` service on a free loopback port of `127.0.0.1`, waits until it is ready, and opens the studio in one native window over your [workspace](/docs/workspace), protected by your local [account](/docs/account).
 
-Closing the window, choosing Quit, or a crash of the desktop app stops the local service it started. All editing rules stay in the Go command core, so the desktop UI, the CLI and MCP always see the same project state and history.
+Closing the window or quitting stops the local service it started. All editing rules stay in the Go command core, so the native desktop UI, the CLI and MCP always see the same project state and history.
 
 ## Quick start
 
@@ -32,25 +32,24 @@ Place `stuarty.exe` beside `stuarty-desktop.exe` (or set `STUARTY_BIN`) and set 
 
 The workspace is `~/.stuarty` for release builds, or the folder in `STUARTY_HOME` if you set it before you start the application.
 
-## The menu, the file picker and full screen
+## Window controls, navigation and native file import
 
-| Menu | Entry | What it does |
+| Control | Shortcut or location | What it does |
 | --- | --- | --- |
-| File | Open workspace folder | opens the workspace folder in the file manager |
-| File | Quit | stops the server and closes the window |
-| View | Reload | reloads the editor |
-| View | Toggle full screen | full screen on and off; the key is `F11` |
-| Help | About | shows the version |
-
-In a browser you paste a file path to import media. In the desktop window the editor shows **Choose files**, which opens the native file dialog and imports the files you pick. Dropping files on the window imports them in the same way. The editor sends only the paths to the server, which copies the files into the workspace, so nothing is uploaded anywhere.
+| Command Palette | `Ctrl+K` or title bar trigger | jumps to any screen, project or action |
+| Agent Chat dock | `Ctrl+J` or title bar toggle | opens or hides the docked agent chat beside the active screen |
+| Theme toggle | title bar | switches between Ink (Dark) and Paper (Light) themes |
+| Collapsible sidebar | left rail | switches between Home, Create, Assets, Agent, Publish, Connect and Settings; collapses to a compact tool rail inside full-window editors |
+| Native file picker | **Choose files** or drag and drop | opens the operating system file dialog and passes only local paths to the local server, which imports them into your workspace without uploading anything |
+| Workspace & diagnostics | **Settings**, **Workspace & system** / **Diagnostics & Reports** | inspects doctor checks, exports or restores encrypted workspace `.zip` backups, and saves sanitized local diagnostic logs |
 
 ## Updates
 
-The application can look for a newer version, and only with your consent. The first time you start it, it asks **Check for updates automatically?** with **Yes** selected; nothing connects before you answer. With Yes it checks at start-up and every 24 hours; with No, or with **Help**, **Check for updates automatically** cleared, it opens no connection at all, and **Help**, **Check for updates** makes one check for that action. A check is one HTTPS request for a signed file, `feed.json`, on the GitHub Pages site of the project; the installer it offers is downloaded from the same address, and the application checks its SHA-256 and its signature before it runs it. A file that does not match is refused and the application keeps running. On Windows the installer is started for you and the application quits; on macOS and Linux the application shows the release page instead. A build made without the signing key built in (for example one you compiled yourself) has no update check and says so in the menu. What the request carries and how to turn it off are on [Desktop updates and how to turn them off](/docs/self-hosting/desktop-updates); how the feed is signed is on [Verify a release](/docs/self-hosting/verify-a-release).
+Stuarty Desktop never checks for updates automatically and opens no outbound connection on start-up. There is no first-start update dialog and no 24-hour background timer.
 
-<Callout type="warning" title="Moving from v0.20.0 or older: one manual install">
-The site moved to `https://stuarty.com` in v0.21.0, and the feed moved with it (`https://stuarty.com/updates/feed.json`). The update address is built into each application, and the update client follows no redirect. Applications up to v0.20.0 still ask the old address (`alexgalhardo.github.io/stuarty`), so they will not find v0.21.0 or later. Download the installer of the latest release from the [release page](https://github.com/AlexGalhardo/stuarty/releases) and install it once. From v0.21.0 on, updates work again as described above, except on macOS from v0.21.0 to v0.29.0 (the former name, Vukem Video): those versions refuse v0.62.0 and later, so install the disk image once by hand.
-</Callout>
+When you want to check for a newer version, open **Settings**, **Updates** and click **Check for updates**. That makes one HTTPS request to the public GitHub Releases endpoint for `AlexGalhardo/stuarty`. When a newer stable version is available and you choose to download it, the application verifies the file size, SHA-256 digest (`checksums.txt`), and Ed25519 signature via the colocated `stuarty` binary before applying the update. On Windows it updates in place and relaunches; on macOS and Linux it opens the official release page.
+
+See [Desktop updates](/docs/self-hosting/desktop-updates) for every detail of the request and [Verify a release](/docs/self-hosting/verify-a-release) for manual verification.
 
 ## Keep running in the background
 
@@ -71,5 +70,5 @@ The background mode opens no connection of its own: only the connections you set
 ## Next steps
 
 - [Installation](/docs/installation)
-- [Desktop updates and how to turn them off](/docs/self-hosting/desktop-updates)
+- [Desktop updates](/docs/self-hosting/desktop-updates)
 - [Verify a release](/docs/self-hosting/verify-a-release)
