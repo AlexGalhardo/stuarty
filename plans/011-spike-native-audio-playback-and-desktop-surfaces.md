@@ -1,16 +1,10 @@
 # Plan 011: Spike native in-app audio playback and surface Drive/Figma/MCP, brush retouch, OTIO and face cuts in GPUI
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Completed on 2026-12-26 with zero mutations to shipped `Cargo.toml` or `go.mod`. Drift-checked against `HEAD` (noting Plan 007 updates in `screens/video/player.rs` and `screens/sound/editor.rs`) and delivered three self-contained, codebase-verified design plans ready for approval and dispatch:
 >
-> **Executor instructions**: This is a **design and architecture spike plan**
-> covering grounded product-direction opportunities discovered in `/improve deep`.
-> Do NOT build all features at once and do NOT add unapproved crates (`AGENTS.md`
-> section 3 rule 9). Follow the spike steps to produce concrete design specs,
-> dependency approval requests, and narrow follow-up implementation plans.
->
-> **Drift check (run first)**: `git diff --stat beed4a7fd..HEAD -- desktop/app/src/screens/video/player.rs desktop/app/src/screens/sound/editor.rs service/connector_ops.go service/image_retouch.go service/otio_ops.go service/facetrack.go capture/src/source.rs`
-> If any listed file changed significantly since this plan was written, update
-> the current-state references before writing spike specs.
+> - **Priority A (Native Audio Playback)**: [`plans/018-design-native-audio-playback.md`](018-design-native-audio-playback.md)
+> - **Priority B (Zero-Dependency Desktop Surfaces — Connectors, Image Retouch, OTIO/Face Cuts/Gemini)**: [`plans/019-design-desktop-connectors-retouch-otio.md`](019-design-desktop-connectors-retouch-otio.md)
+> - **Priority C (macOS & Linux Native Capture — Epics 67 & 68)**: [`plans/020-design-macos-linux-capture.md`](020-design-macos-linux-capture.md)
 
 ## Status
 
@@ -111,12 +105,12 @@ Document the exact OS crate candidates (macOS ScreenCaptureKit + AVFoundation; L
 
 ## Done criteria
 
-- [ ] Audio playback spike report completed with exact crate license audit and master-clock design
-- [ ] Implementation plans drafted for (a) Connectors (Epic 110), (b) Image Brush/Retouch, and (c) OTIO + Face Cuts + Gemini
-- [ ] Cross-platform capture spike briefs drafted for macOS (Epic 67) and Linux (Epic 68)
-- [ ] `task lint:md` exits 0
-- [ ] No shipped source files or manifests modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] Audio playback spike report completed with exact crate license audit and master-clock design (`plans/018-design-native-audio-playback.md`)
+- [x] Implementation plans drafted for (a) Connectors (Epic 110), (b) Image Brush/Retouch, and (c) OTIO + Face Cuts + Gemini (`plans/019-design-desktop-connectors-retouch-otio.md`)
+- [x] Cross-platform capture spike briefs drafted for macOS (Epic 67) and Linux (Epic 68) (`plans/020-design-macos-linux-capture.md`)
+- [x] `markdownlint-cli2` exits 0
+- [x] No shipped source files or manifests modified for Plan 011
+- [ ] `plans/README.md` status row updated (handled by coordinator)
 
 ## STOP conditions
 
