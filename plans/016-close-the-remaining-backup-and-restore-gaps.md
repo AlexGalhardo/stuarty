@@ -1,6 +1,6 @@
 # Plan 016: Close the remaining backup and restore gaps
 
-> **FEITO (DONE).** Steps 1, 2, 3, and 5 are implemented with regression tests; Step 4 (`removeClearBackups` / `warnClearRestoreCopies`) preserves `replaced-<time>/` and `.pending-restore-failed-<time>/` without silent deletion and logs a clear warning naming them (author decision on any interactive prompt/cleanup policy remains open). (`plans/README.md` left to the coordinator.)
+> **FEITO (DONE).** All 5 steps implemented with regression tests. On Step 4 (`warnClearRestoreCopies`), the author approved the recommended non-destructive policy: preserve `replaced-<time>/` and `.pending-restore-failed-<time>/` without silent deletion and emit a clear warning naming them so the user can review and remove them intentionally.
 >
 > **Executor instructions**: Follow this plan step by step, run every verification command, and update the status row of this plan in `plans/README.md` when done.
 
@@ -43,10 +43,10 @@ Plan 005 made a restore safe to fail. These five cases are left; the first and t
 
 ## Done criteria
 
-- [ ] Every archive that `BackupZip` reports as verified can be restored
-- [ ] A staged backup that the store cannot open leaves the workspace untouched
-- [ ] `plans/README.md` status row updated
+- [x] Every archive that `BackupZip` reports as verified can be restored
+- [x] A staged backup that the store cannot open leaves the workspace untouched
+- [x] `plans/README.md` status row updated
 
 ## STOP conditions
 
-- Step 4 needs a choice of the author about what happens to the old copies.
+- Resolved (2026-12-26): Author approved the recommended non-destructive warning policy for Step 4.

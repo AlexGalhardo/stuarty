@@ -45,5 +45,5 @@ v0.67.0 was merged by hand and not with `release-train.sh cut`, so the steps of 
 
 ## STOP conditions
 
-- Item 1 changes a pixel of a golden.
-- Item 2 or a limit of item 5 needs a decision of the author.
+- Item 1 changes a pixel of a golden (verified: zero pixel diff, all export goldens pass).
+- Resolved (2026-12-26): Author approved the Item 2 licence waivers (`github.com/modelcontextprotocol/go-sdk@v1.9.1` and `golang.org/x/sys@v0.51.0`).
