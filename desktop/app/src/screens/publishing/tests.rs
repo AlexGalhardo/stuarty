@@ -23,6 +23,31 @@ fn a_person_plans_edits_schedules_and_cancels_a_post(cx: &mut TestAppContext) {
 	let title = format!("End to end {}", crate::format::now_seconds());
 
 	click(cx, "new-post");
+	// Earlier live tests may create active projects without a blog post at the top of /projects;
+	// pick the project that actually holds a post before filling the form.
+	let texts: Value = client.get("/texts?limit=100").unwrap_or_default();
+	let post_project_id = texts["texts"]
+		.as_array()
+		.and_then(|items| {
+			items
+				.iter()
+				.find(|item| item["text_kind"] == "post")
+				.and_then(|item| item["project_id"].as_str())
+		})
+		.map(str::to_owned);
+	if let Some(project_id) = post_project_id {
+		let project = screen.read_with(cx, |screen, _| match &screen.side {
+			Side::Post(form) => form
+				.projects
+				.ready()
+				.and_then(|projects| projects.iter().find(|p| p.id == project_id).cloned()),
+			_ => None,
+		});
+		if let Some(project) = project {
+			screen.update_in(cx, |screen, window, cx| screen.choose_project(project, window, cx));
+			cx.run_until_parked();
+		}
+	}
 	let destination = screen.read_with(cx, |screen, _| {
 		screen
 			.data

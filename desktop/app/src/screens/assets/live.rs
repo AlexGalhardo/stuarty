@@ -18,7 +18,7 @@ fn imports_tags_and_renames_a_file(cx: &mut TestAppContext) {
 	let (client, cx) = window(cx);
 	// A small picture of its own, so that the import is not a duplicate of another run.
 	let name = unique("asset").replace(' ', "-");
-	let path = std::env::temp_dir().join(format!("{name}.svg"));
+	let path = std::env::temp_dir().join(format!("{name}.png"));
 	let file = std::env::var("STUARTY_TEST_IMAGE").expect("STUARTY_TEST_IMAGE is an image file");
 	std::fs::copy(file, &path).expect("copied");
 
