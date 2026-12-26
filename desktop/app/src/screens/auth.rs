@@ -39,11 +39,33 @@ pub struct AccountState {
 }
 
 impl AccountState {
+	/// Represents a workspace with no local account created yet.
+	#[must_use]
+	pub fn none() -> Self {
+		Self {
+			state: AccountStatus::None,
+			username: String::new(),
+			two_factor_required: false,
+		}
+	}
+
+	/// Represents a locked local account waiting for password sign-in.
+	#[must_use]
 	pub fn locked(username: String) -> Self {
 		Self {
 			state: AccountStatus::Locked,
 			username,
 			two_factor_required: false,
+		}
+	}
+
+	/// Represents a locked local account waiting for its 6-digit TOTP verification code.
+	#[must_use]
+	pub fn two_factor(username: String) -> Self {
+		Self {
+			state: AccountStatus::Locked,
+			username,
+			two_factor_required: true,
 		}
 	}
 }
@@ -99,7 +121,11 @@ impl AuthView {
 			Step::Create
 		} else {
 			identity.update(cx, |state, cx| state.set_value(account.username.clone(), window, cx));
-			Step::SignIn
+			if account.two_factor_required {
+				Step::TwoFactor
+			} else {
+				Step::SignIn
+			}
 		};
 		let subscriptions = vec![
 			keep_username_clean(&username, window, cx),
@@ -617,5 +643,192 @@ impl Render for AuthView {
 							.child(actions),
 					),
 			)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use gpui_kit::TestAppContext;
+	use gpui_kit::component::Root;
+
+	use super::*;
+	use crate::api::Problem;
+	use crate::state::AppState;
+
+	fn setup_cx(cx: &mut TestAppContext) {
+		cx.update(|cx| {
+			gpui_kit::init(cx);
+			theme::init(ThemeMode::Dark, cx);
+			cx.set_global(AppState::default());
+		});
+	}
+
+	#[test]
+	fn explain_appends_formatted_field_reasons() {
+		let error = ApiError::Problem(Box::new(Problem {
+			status: 422,
+			code: "E_VALIDATION".to_owned(),
+			message: "Invalid account".to_owned(),
+			details: json!({
+				"fields": [
+					{"field": "username", "reason": "too_short"},
+					{"field": "password", "reason": "missing_upper_case"},
+					{"field": "ignored_without_reason"}
+				]
+			}),
+			..Problem::default()
+		}));
+
+		assert_eq!(
+			explain(&error).as_ref(),
+			"Invalid account\nusername: too short\npassword: missing upper case"
+		);
+	}
+
+	#[test]
+	fn explain_falls_back_to_error_message_without_field_details() {
+		let local = ApiError::Local("Password is required.".to_owned());
+		assert_eq!(explain(&local).as_ref(), "Password is required.");
+
+		let problem = ApiError::Problem(Box::new(Problem {
+			status: 401,
+			code: "E_UNAUTHORIZED".to_owned(),
+			message: "Wrong password".to_owned(),
+			details: json!({"fields": "not-an-array"}),
+			..Problem::default()
+		}));
+		assert_eq!(explain(&problem).as_ref(), "Wrong password");
+	}
+
+	#[test]
+	fn account_state_deserializes_statuses_and_defaults() {
+		let none: AccountState = match serde_json::from_str(r#"{"state":"none"}"#) {
+			Ok(value) => value,
+			Err(err) => panic!("deserialize none: {err}"),
+		};
+		assert_eq!(none.state, AccountStatus::None);
+		assert!(none.username.is_empty());
+		assert!(!none.two_factor_required);
+
+		let locked: AccountState =
+			match serde_json::from_str(r#"{"state":"locked","username":"alice","two_factor_required":true}"#) {
+				Ok(value) => value,
+				Err(err) => panic!("deserialize locked: {err}"),
+			};
+		assert_eq!(locked.state, AccountStatus::Locked);
+		assert_eq!(locked.username, "alice");
+		assert!(locked.two_factor_required);
+
+		let unlocked: AccountState = match serde_json::from_str(r#"{"state":"unlocked","username":"alice"}"#) {
+			Ok(value) => value,
+			Err(err) => panic!("deserialize unlocked: {err}"),
+		};
+		assert_eq!(unlocked.state, AccountStatus::Unlocked);
+	}
+
+	#[gpui_kit::test]
+	fn auth_view_initial_step_and_transitions(cx: &mut TestAppContext) {
+		setup_cx(cx);
+
+		// AccountStatus::None starts on Create.
+		let mut created = None;
+		let (_, visual) = cx.add_window_view(|window, cx| {
+			let view = cx.new(|cx| AuthView::new(AccountState::none(), window, cx));
+			created = Some(view.clone());
+			Root::new(view, window, cx)
+		});
+		let Some(view) = created else {
+			panic!("missing AuthView");
+		};
+		assert_eq!(view.read_with(visual, |v, _| v.step.clone()), Step::Create);
+
+		// go() transitions step and clears error & notice.
+		view.update(visual, |v, cx| {
+			v.error = Some("stale error".into());
+			v.notice = Some("stale notice".into());
+			v.go(Step::Recover, cx);
+		});
+		assert_eq!(view.read_with(visual, |v, _| v.step.clone()), Step::Recover);
+		assert!(view.read_with(visual, |v, _| v.error.is_none() && v.notice.is_none()));
+
+		// signed_in with two_factor_required enters TwoFactor and clears busy/error.
+		view.update(visual, |v, cx| {
+			v.busy = true;
+			v.error = Some("old".into());
+			v.signed_in(Ok(AccountState::two_factor("alice".to_owned())), cx);
+		});
+		assert_eq!(view.read_with(visual, |v, _| v.step.clone()), Step::TwoFactor);
+		assert!(view.read_with(visual, |v, _| !v.busy && v.error.is_none()));
+
+		// signed_in error records explained message and clears busy.
+		view.update(visual, |v, cx| {
+			v.busy = true;
+			v.signed_in(
+				Err(ApiError::Problem(Box::new(Problem {
+					status: 401,
+					message: "Invalid code".to_owned(),
+					details: json!({"fields": [{"field": "totp_code", "reason": "wrong_code"}]}),
+					..Problem::default()
+				}))),
+				cx,
+			);
+		});
+		assert_eq!(
+			view.read_with(visual, |v, _| v.error.as_ref().map(|s| s.to_string())),
+			Some("Invalid code\ntotp_code: wrong code".to_owned())
+		);
+		assert!(view.read_with(visual, |v, _| !v.busy));
+
+		// Saved step with empty password falls back to SignIn via finish_codes.
+		view.update_in(visual, |v, window, cx| {
+			v.username.update(cx, |input, cx| input.set_value("alice", window, cx));
+			v.step = Step::Saved(vec!["AAAA-BBBB-CCCC-DDDD".to_owned()]);
+			v.finish_codes(window, cx);
+		});
+		assert_eq!(view.read_with(visual, |v, _| v.step.clone()), Step::SignIn);
+		assert_eq!(
+			view.read_with(visual, |v, cx| v.identity.read(cx).value().to_string()),
+			"alice"
+		);
+	}
+
+	#[gpui_kit::test]
+	fn auth_view_emits_signed_in_event_and_prefills_locked_username(cx: &mut TestAppContext) {
+		setup_cx(cx);
+
+		let emitted = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
+		let mut created = None;
+		let (_, visual) = cx.add_window_view(|window, cx| {
+			let view = cx.new(|cx| AuthView::new(AccountState::locked("bob".to_owned()), window, cx));
+			let captured = std::rc::Rc::clone(&emitted);
+			cx.subscribe(&view, move |_, _, event: &AuthEvent, _| match event {
+				AuthEvent::SignedIn { username } => *captured.borrow_mut() = Some(username.clone()),
+			})
+			.detach();
+			created = Some(view.clone());
+			Root::new(view, window, cx)
+		});
+		let Some(view) = created else {
+			panic!("missing AuthView");
+		};
+
+		assert_eq!(view.read_with(visual, |v, _| v.step.clone()), Step::SignIn);
+		assert_eq!(
+			view.read_with(visual, |v, cx| v.identity.read(cx).value().to_string()),
+			"bob"
+		);
+
+		view.update(visual, |v, cx| {
+			v.signed_in(
+				Ok(AccountState {
+					state: AccountStatus::Unlocked,
+					username: "bob".to_owned(),
+					two_factor_required: false,
+				}),
+				cx,
+			);
+		});
+		visual.run_until_parked();
+		assert_eq!(emitted.borrow().as_deref(), Some("bob"));
 	}
 }

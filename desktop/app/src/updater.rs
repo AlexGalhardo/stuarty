@@ -1655,6 +1655,422 @@ mod tests {
 		assert!(parse_verify_output(b"not-json", "0.68.0", SHA256_ABC).is_err());
 	}
 
+	static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+	static CANCEL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+	struct TestDir(PathBuf);
+
+	impl TestDir {
+		fn new(label: &str) -> Result<Self, String> {
+			let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
+			let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+			let path = std::env::temp_dir().join(format!(
+				"stuarty-updater-test-{label}-{}-{seq}-{nanos}",
+				std::process::id()
+			));
+			std::fs::create_dir_all(&path).map_err(|err| format!("create test dir: {err}"))?;
+			Ok(Self(path))
+		}
+
+		fn join(&self, name: &str) -> PathBuf {
+			self.0.join(name)
+		}
+	}
+
+	impl Drop for TestDir {
+		fn drop(&mut self) {
+			let _ = std::fs::remove_dir_all(&self.0);
+		}
+	}
+
+	struct ResetCancel;
+
+	impl Drop for ResetCancel {
+		fn drop(&mut self) {
+			CANCELLED.store(false, Ordering::SeqCst);
+		}
+	}
+
+	/// A reader that yields fixed chunks and invokes an optional hook after the first chunk.
+	struct ChunkedReader<'a, F: FnMut()> {
+		chunks: &'a [&'a [u8]],
+		index: usize,
+		after_first: Option<F>,
+	}
+
+	impl<F: FnMut()> Read for ChunkedReader<'_, F> {
+		fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+			let Some(chunk) = self.chunks.get(self.index) else {
+				return Ok(0);
+			};
+			self.index += 1;
+			let count = chunk.len().min(buf.len());
+			buf[..count].copy_from_slice(&chunk[..count]);
+			if self.index == 1
+				&& let Some(hook) = self.after_first.as_mut()
+			{
+				hook();
+			}
+			Ok(count)
+		}
+	}
+
+	#[test]
+	fn stream_to_file_handles_exact_size_overflow_and_cancellation() -> Result<(), String> {
+		let _serial = match CANCEL_LOCK.lock() {
+			Ok(guard) => guard,
+			Err(err) => panic!("cancel lock poisoned: {err}"),
+		};
+		let _reset = ResetCancel;
+		CANCELLED.store(false, Ordering::SeqCst);
+
+		let dir = TestDir::new("stream")?;
+		let exact = dir.join("exact.bin");
+		let reported = std::cell::RefCell::new(Vec::new());
+		let mut reader = ChunkedReader::<fn()> {
+			chunks: &[b"ab", b"c"],
+			index: 0,
+			after_first: None,
+		};
+		stream_to_file(&mut reader, &exact, 3, &|received| {
+			reported.borrow_mut().push(received);
+		})?;
+		assert_eq!(*reported.borrow(), [2, 3]);
+		assert_eq!(std::fs::read(&exact).map_err(|err| err.to_string())?, b"abc");
+
+		let overflow = dir.join("overflow.bin");
+		let mut oversized = std::io::Cursor::new(b"abcd");
+		let Err(err) = stream_to_file(&mut oversized, &overflow, 3, &|_| {}) else {
+			panic!("stream_to_file must reject streams larger than expected");
+		};
+		assert!(err.contains("exceeded"), "unexpected overflow error: {err}");
+
+		let cancelled = dir.join("cancelled.bin");
+		let mut cancelling = ChunkedReader {
+			chunks: &[b"ab", b"c"],
+			index: 0,
+			after_first: Some(cancel),
+		};
+		let Err(err) = stream_to_file(&mut cancelling, &cancelled, 3, &|_| {}) else {
+			panic!("stream_to_file must stop on mid-stream cancellation");
+		};
+		assert!(err.contains("cancelled"), "unexpected cancel error: {err}");
+		assert_eq!(cancelling.index, 1, "must not read further chunks after cancel");
+
+		Ok(())
+	}
+
+	#[test]
+	fn lock_verified_detects_truncation_and_sha256_mismatch() -> Result<(), String> {
+		let dir = TestDir::new("lock-verified")?;
+		let valid = dir.join("valid.bin");
+		std::fs::write(&valid, b"abc").map_err(|err| err.to_string())?;
+		let _guard = lock_verified(&valid, 3, &SHA256_ABC.to_ascii_uppercase())?;
+		drop(_guard);
+
+		let wrong = dir.join("wrong.bin");
+		std::fs::write(&wrong, b"abd").map_err(|err| err.to_string())?;
+		let Err(err) = lock_verified(&wrong, 3, SHA256_ABC) else {
+			panic!("lock_verified must reject a SHA-256 mismatch");
+		};
+		assert!(err.contains("SHA-256"), "unexpected mismatch error: {err}");
+
+		let truncated = dir.join("truncated.bin");
+		std::fs::write(&truncated, b"ab").map_err(|err| err.to_string())?;
+		let Err(err) = lock_verified(&truncated, 3, SHA256_ABC) else {
+			panic!("lock_verified must reject a truncated file");
+		};
+		assert!(err.contains("incomplete"), "unexpected truncation error: {err}");
+
+		let missing = dir.join("missing.bin");
+		assert!(lock_verified(&missing, 3, SHA256_ABC).is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	fn swap_and_launch_succeeds_rolls_back_and_falls_back_on_locked_old() -> Result<(), String> {
+		let dir = TestDir::new("swap")?;
+
+		// Success path: exe becomes new bytes, previous exe moves to .old.
+		let exe = dir.join("app-ok.exe");
+		let dl = dir.join("app-ok.exe.download");
+		std::fs::write(&exe, b"old-build").map_err(|err| err.to_string())?;
+		std::fs::write(&dl, b"abc").map_err(|err| err.to_string())?;
+		let mut launched_path = None;
+		swap_and_launch(&exe, &dl, 3, SHA256_ABC, |path| {
+			launched_path = Some(path.to_path_buf());
+			Ok(())
+		})?;
+		assert_eq!(launched_path.as_deref(), Some(exe.as_path()));
+		assert_eq!(std::fs::read(&exe).map_err(|err| err.to_string())?, b"abc");
+		assert_eq!(
+			std::fs::read(sibling(&exe, ".old")).map_err(|err| err.to_string())?,
+			b"old-build"
+		);
+		assert!(!dl.exists());
+
+		// Launch-failure rollback: exe restored to old bytes, download returned.
+		let exe_rb = dir.join("app-rb.exe");
+		let dl_rb = dir.join("app-rb.exe.download");
+		std::fs::write(&exe_rb, b"old-build").map_err(|err| err.to_string())?;
+		std::fs::write(&dl_rb, b"abc").map_err(|err| err.to_string())?;
+		let Err(err) = swap_and_launch(&exe_rb, &dl_rb, 3, SHA256_ABC, |_| Err("boom".to_owned())) else {
+			panic!("launch failure must return Err");
+		};
+		assert_eq!(err, "boom");
+		assert_eq!(std::fs::read(&exe_rb).map_err(|err| err.to_string())?, b"old-build");
+		assert_eq!(std::fs::read(&dl_rb).map_err(|err| err.to_string())?, b"abc");
+		assert!(!sibling(&exe_rb, ".old").exists());
+
+		// Existing locked/unremovable .old falls back to .<pid>.old.
+		let exe_lock = dir.join("app-lock.exe");
+		let dl_lock = dir.join("app-lock.exe.download");
+		let stuck_old = sibling(&exe_lock, ".old");
+		std::fs::write(&exe_lock, b"old-build").map_err(|err| err.to_string())?;
+		std::fs::write(&dl_lock, b"abc").map_err(|err| err.to_string())?;
+		#[cfg(windows)]
+		let _held_old = {
+			use std::os::windows::fs::OpenOptionsExt as _;
+			std::fs::write(&stuck_old, b"previous-old").map_err(|err| err.to_string())?;
+			std::fs::OpenOptions::new()
+				.read(true)
+				.share_mode(0)
+				.open(&stuck_old)
+				.map_err(|err| err.to_string())?
+		};
+		#[cfg(not(windows))]
+		std::fs::create_dir(&stuck_old).map_err(|err| err.to_string())?;
+
+		swap_and_launch(&exe_lock, &dl_lock, 3, SHA256_ABC, |_| Ok(()))?;
+		let pid_old = sibling(&exe_lock, &format!(".{}.old", std::process::id()));
+		assert_eq!(std::fs::read(&exe_lock).map_err(|err| err.to_string())?, b"abc");
+		assert_eq!(std::fs::read(&pid_old).map_err(|err| err.to_string())?, b"old-build");
+
+		Ok(())
+	}
+
+	#[test]
+	fn staged_update_drop_discards_only_when_not_handed_over() -> Result<(), String> {
+		let dir = TestDir::new("staged-drop")?;
+
+		// Portable + not handed over -> removes file, keeps parent directory.
+		let portable_file = dir.join("stuarty-desktop.exe.1.download");
+		std::fs::write(&portable_file, b"abc").map_err(|err| err.to_string())?;
+		{
+			let _staged = StagedUpdate {
+				version: "0.68.0".to_owned(),
+				kind: InstallKind::Portable,
+				exe: dir.join("stuarty-desktop.exe"),
+				file: portable_file.clone(),
+				size: 3,
+				sha256: SHA256_ABC.to_owned(),
+				handed_over: false,
+			};
+		}
+		assert!(!portable_file.exists());
+		assert!(dir.0.exists());
+
+		// Installer + not handed over -> removes file and empty staging subfolder.
+		let staging = dir.join("staging");
+		std::fs::create_dir(&staging).map_err(|err| err.to_string())?;
+		let installer_file = staging.join("setup.exe");
+		std::fs::write(&installer_file, b"abc").map_err(|err| err.to_string())?;
+		{
+			let _staged = StagedUpdate {
+				version: "0.68.0".to_owned(),
+				kind: InstallKind::Installer { all_users: false },
+				exe: dir.join("stuarty-desktop.exe"),
+				file: installer_file.clone(),
+				size: 3,
+				sha256: SHA256_ABC.to_owned(),
+				handed_over: false,
+			};
+		}
+		assert!(!installer_file.exists());
+		assert!(!staging.exists());
+
+		// Handed over -> keeps file on disk.
+		let kept = dir.join("kept.exe");
+		std::fs::write(&kept, b"abc").map_err(|err| err.to_string())?;
+		{
+			let _staged = StagedUpdate {
+				version: "0.68.0".to_owned(),
+				kind: InstallKind::Portable,
+				exe: dir.join("stuarty-desktop.exe"),
+				file: kept.clone(),
+				size: 3,
+				sha256: SHA256_ABC.to_owned(),
+				handed_over: true,
+			};
+		}
+		assert!(kept.exists());
+
+		Ok(())
+	}
+
+	#[test]
+	fn one_at_a_time_blocks_concurrent_acquisition_until_dropped() -> Result<(), String> {
+		let first = OneAtATime::acquire()?;
+		let Err(err) = OneAtATime::acquire() else {
+			panic!("second concurrent acquisition must fail");
+		};
+		assert!(err.contains("already being downloaded"), "unexpected error: {err}");
+		drop(first);
+
+		let _second = OneAtATime::acquire()?;
+		Ok(())
+	}
+
+	#[test]
+	fn detect_install_kind_distinguishes_portable_and_inno_setup() -> Result<(), String> {
+		let dir = TestDir::new("install-kind")?;
+		let exe = dir.join(INSTALLED_EXE_NAME);
+		std::fs::write(&exe, b"exe").map_err(|err| err.to_string())?;
+
+		// Writable dir without unins*.dat -> Portable.
+		assert_eq!(detect_install_kind(&exe), InstallKind::Portable);
+
+		// Unrelated unins*.dat -> still Portable.
+		let unins = dir.join("unins000.dat");
+		std::fs::write(&unins, b"some other app id").map_err(|err| err.to_string())?;
+		assert_eq!(detect_install_kind(&exe), InstallKind::Portable);
+
+		// Matching INSTALLER_APP_ID in unins*.dat -> Installer (current user because dir is writable).
+		let mut header = b"Inno Setup Uninstall Log ".to_vec();
+		header.extend_from_slice(INSTALLER_APP_ID);
+		std::fs::write(&unins, header).map_err(|err| err.to_string())?;
+		assert_eq!(detect_install_kind(&exe), InstallKind::Installer { all_users: false });
+
+		// Different executable name even beside unins*.dat -> Portable.
+		let custom_exe = dir.join("custom-name.exe");
+		std::fs::write(&custom_exe, b"exe").map_err(|err| err.to_string())?;
+		assert_eq!(detect_install_kind(&custom_exe), InstallKind::Portable);
+
+		// Path without parent falls back to Installer { all_users: true }.
+		assert_eq!(
+			detect_install_kind(Path::new("")),
+			InstallKind::Installer { all_users: true }
+		);
+
+		Ok(())
+	}
+
+	#[test]
+	fn plan_update_handles_checksums_fallback_draft_prerelease_and_oversized() -> Result<(), String> {
+		let asset_name = if cfg!(target_os = "windows") {
+			"stuarty-desktop-0-68-0.exe"
+		} else if cfg!(target_os = "macos") {
+			"stuarty-desktop-0-68-0-arm64.dmg"
+		} else {
+			"stuarty-desktop-0-68-0.AppImage"
+		};
+		let url = format!("https://github.com/{GITHUB_REPO}/releases/download/v0.68.0/{asset_name}");
+		let checksums_url = format!("https://github.com/{GITHUB_REPO}/releases/download/v0.68.0/checksums.txt");
+
+		// Draft and prerelease releases are ignored.
+		for flag in ["draft", "prerelease"] {
+			let body = serde_json::json!({
+				"tag_name": "v0.68.0",
+				flag: true,
+				"assets": [{ "name": asset_name, "browser_download_url": url, "size": 1024 }]
+			})
+			.to_string();
+			assert_eq!(plan_update(&body, "0.67.0")?, None, "{flag} must be skipped");
+		}
+
+		// Oversized and zero-sized assets are refused.
+		for bad_size in [0_u64, MAX_ASSET_BYTES + 1] {
+			let body = serde_json::json!({
+				"tag_name": "v0.68.0",
+				"assets": [{ "name": asset_name, "browser_download_url": url, "size": bad_size }]
+			})
+			.to_string();
+			assert!(plan_update(&body, "0.67.0").is_err(), "size {bad_size} must fail");
+		}
+
+		// Asset without inline digest falls back to official checksums.txt URL.
+		let fallback_body = serde_json::json!({
+			"tag_name": "v0.68.0",
+			"assets": [
+				{ "name": asset_name, "browser_download_url": url, "size": 2048 },
+				{ "name": "checksums.txt", "browser_download_url": checksums_url, "size": 128 }
+			]
+		})
+		.to_string();
+		let Some(plan) = plan_update(&fallback_body, "0.67.0")? else {
+			panic!("expected update plan with checksums.txt fallback");
+		};
+		assert_eq!(plan.sha256, None);
+		assert_eq!(plan.checksums_url.as_deref(), Some(checksums_url.as_str()));
+
+		// Hostile checksums.txt URL is dropped.
+		let hostile_checksums = serde_json::json!({
+			"tag_name": "v0.68.0",
+			"assets": [
+				{ "name": asset_name, "browser_download_url": url, "size": 2048 },
+				{ "name": "checksums.txt", "browser_download_url": "https://evil.example/checksums.txt", "size": 128 }
+			]
+		})
+		.to_string();
+		let Some(plan) = plan_update(&hostile_checksums, "0.67.0")? else {
+			panic!("expected update plan");
+		};
+		assert_eq!(plan.checksums_url, None);
+
+		// Same or older version returns None.
+		assert_eq!(plan_update(&fallback_body, "0.68.0")?, None);
+		assert_eq!(plan_update(&fallback_body, "0.69.0")?, None);
+
+		Ok(())
+	}
+
+	#[test]
+	fn is_leftover_and_cleanup_leftovers_remove_only_updater_artifacts() -> Result<(), String> {
+		let exe_name = "stuarty-desktop.exe";
+		for matched in [
+			"stuarty-desktop.exe.old",
+			"stuarty-desktop.exe.1234.old",
+			"stuarty-desktop.exe.99.download",
+		] {
+			assert!(is_leftover(matched, exe_name), "{matched} should be a leftover");
+		}
+		for kept in [
+			"stuarty-desktop.exe",
+			"stuarty-desktop.exe.old.bak",
+			"stuarty-desktop.exe..old",
+			"stuarty-desktop.exe.abc.old",
+			"stuarty-desktop.exe.download",
+			"other.exe.old",
+		] {
+			assert!(!is_leftover(kept, exe_name), "{kept} must not be a leftover");
+		}
+
+		let dir = TestDir::new("leftovers")?;
+		let exe = dir.join(exe_name);
+		let keep = dir.join("keep.txt");
+		let old = dir.join("stuarty-desktop.exe.old");
+		let pid_old = dir.join("stuarty-desktop.exe.42.old");
+		let download = dir.join("stuarty-desktop.exe.42.download");
+		for file in [&exe, &keep, &old, &pid_old, &download] {
+			std::fs::write(file, b"x").map_err(|err| err.to_string())?;
+		}
+
+		assert_eq!(cleanup_leftovers(&exe), 0);
+		assert!(exe.exists());
+		assert!(keep.exists());
+		assert!(!old.exists());
+		assert!(!pid_old.exists());
+		assert!(!download.exists());
+
+		// An unremovable leftover (directory) is counted in the remaining return value.
+		let stuck = dir.join("stuarty-desktop.exe.77.old");
+		std::fs::create_dir(&stuck).map_err(|err| err.to_string())?;
+		assert_eq!(cleanup_leftovers(&exe), 1);
+
+		Ok(())
+	}
+
 	/// The whole request path against the public releases: the API, then a download that redirects to the storage host.
 	#[test]
 	#[ignore = "reaches GitHub"]
