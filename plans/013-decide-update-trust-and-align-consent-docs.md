@@ -1,8 +1,6 @@
 # Plan 013: Decide the trust anchor of the desktop updater and align the consent docs
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
->
-> **Executor instructions**: Follow this plan step by step, run every verification command, and update the status row of this plan in `plans/README.md` when done. Step 1 needs a decision of the author: ask it first.
+> **FEITO (DONE).** Completed on 2026-12-26 via **Option 1**: offline Ed25519 verification of `feed.json` through the colocated `stuarty update:verify` command (`desktop/update/verify.go`, `web/cmd/app/update_verify.go`, `desktop/app/src/updater.rs`, `.config/goreleaser.yaml`, `.github/workflows/release.yml`), `web/cmd/app/open.go` switched to `outbound.LocalServer`, obsolete `STUARTY_NO_UPDATE_CHECK` removed from `rpa/src/sandbox.rs`, and `desktop/checklist.md`, `docs/sdds/007-security-model.md` (T-35, §10.1), and `docs/sdds/009-releases-and-ci-cd.md` (§10.5, §10.6) updated to document manual-only checks and Ed25519 verification. (Site MDX and `desktop/README.md` / SDD-012 updates were coordinated in Plan 010.)
 
 ## Status
 

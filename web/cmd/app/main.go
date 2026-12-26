@@ -58,6 +58,9 @@ func main() {
 	case len(args) > 1 && args[1] == "open":
 		// open runs before the application is built: see opener.
 		os.Exit(runOpen(args[2:], os.Stdout, os.Stderr))
+	case len(args) > 1 && args[1] == "update:verify":
+		// Offline Ed25519 verifier for the GPUI desktop updater (SDD-007 T-35, SDD-009 10.5).
+		os.Exit(runUpdateVerify(args[2:], os.Stdout, os.Stderr))
 	case len(args) == 1:
 		// SDD-003 section 5.1: no arguments lists the commands and starts nothing.
 		cli.List(os.Stdout)

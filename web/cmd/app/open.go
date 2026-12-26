@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AlexGalhardo/stuarty/internal/outbound"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
@@ -51,7 +52,7 @@ type opener struct {
 	getenv   func(string) string
 	stdout   io.Writer
 	stderr   io.Writer
-	client   *http.Client //nolint:forbidigo // loopback only: the probe talks to the local server (SDD-007 3.8)
+	client   *http.Client //nolint:forbidigo // constructed via outbound.LocalServer (SDD-007 section 10.2)
 	self     func() (string, error)
 	startSrv func(self string, host, port string, env []string, log string) (exited <-chan error, err error)
 	browse   func(rawURL string) error
@@ -65,7 +66,7 @@ type opener struct {
 func newOpener(stdout, stderr io.Writer) *opener {
 	return &opener{
 		getenv: os.Getenv, stdout: stdout, stderr: stderr,
-		client:   &http.Client{Timeout: 2 * time.Second}, //nolint:forbidigo // loopback only
+		client:   outbound.LocalServer(2 * time.Second),
 		self:     os.Executable,
 		startSrv: startServer,
 		browse:   openBrowser,

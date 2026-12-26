@@ -1,6 +1,8 @@
-//! DoClip-style in-app auto-updater for Stuarty Desktop: checks the public GitHub repository's
-//! `/releases/latest`, streams the download with `0%..100%` progress, verifies exact size and SHA-256 digest,
-//! and applies the update (portable atomic `.old` swap with rollback, or silent Inno Setup upgrade + relaunch).
+//! In-app updater for Stuarty Desktop: checks the public GitHub repository's `/releases/latest` on demand
+//! (Settings -> Updates), verifies the release's signed `feed.json` offline through the colocated
+//! `stuarty update:verify` command (Ed25519 key embedded at build time, SDD-007 T-35 / SDD-009 §10.5),
+//! streams the download with `0%..100%` progress, verifies exact size and SHA-256 digest, and applies the
+//! update (portable atomic `.old` swap with rollback, or silent Inno Setup upgrade + relaunch).
 //!
 //! Zero external crates beyond `sha2`, `serde`, and `serde_json`. Zero `unsafe`, zero `unwrap()`.
 
@@ -98,6 +100,7 @@ pub struct UpdatePlan {
 	pub size: u64,
 	pub sha256: Option<String>,
 	pub checksums_url: Option<String>,
+	pub feed_url: Option<String>,
 }
 
 /// Shared atomic download progress (`0%..100%`) read smoothly by the GPUI sidebar & Settings.
@@ -283,6 +286,13 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 		.filter(|a| is_release_asset_url(&a.browser_download_url, &release.tag_name, "checksums.txt"))
 		.map(|a| a.browser_download_url.clone());
 
+	let feed_url = release
+		.assets
+		.iter()
+		.find(|a| a.name == "feed.json")
+		.filter(|a| is_release_asset_url(&a.browser_download_url, &release.tag_name, "feed.json"))
+		.map(|a| a.browser_download_url.clone());
+
 	let asset = candidates
 		.iter()
 		.find_map(|wanted| release.assets.iter().find(|a| a.name == *wanted));
@@ -297,6 +307,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 			size: 0,
 			sha256: None,
 			checksums_url,
+			feed_url,
 		}));
 	};
 
@@ -318,6 +329,7 @@ pub fn plan_update(body: &str, current_version: &str) -> Result<Option<UpdatePla
 		size: asset.size,
 		sha256,
 		checksums_url,
+		feed_url,
 	}))
 }
 
@@ -405,6 +417,9 @@ pub fn download_update(plan: &UpdatePlan, progress: &Progress) -> Result<StagedU
 	};
 
 	let exe = std::env::current_exe().map_err(|err| format!("Cannot locate the app executable: {err}"))?;
+	// Verify the Ed25519-signed feed.json through the colocated `stuarty update:verify` binary before
+	// downloading the installer (SDD-007 T-35, SDD-009 §10.5).
+	verify_update_feed(plan, &sha256, &exe, fetch_https_text, verify_with_colocated_stuarty)?;
 	let kind = detect_install_kind(&exe);
 	// Stuarty's official Windows release asset `stuarty-desktop-X-Y-Z.exe` is an Inno Setup installer.
 	let effective_kind = if plan.asset_name.starts_with("stuarty-desktop-")
@@ -744,6 +759,175 @@ fn verify_file(path: &Path, size: u64, sha256: &str) -> Result<(), String> {
 	lock_verified(path, size, sha256).map(drop)
 }
 
+/// Temporary `feed.json` written into a fresh staging directory for offline Ed25519 verification; deleted on drop.
+struct TempFeedFile {
+	path: PathBuf,
+}
+
+impl TempFeedFile {
+	fn write(contents: &str) -> Result<Self, String> {
+		let dir = create_staging_dir(&std::env::temp_dir())?;
+		let path = dir.join("feed.json");
+		let mut file = create_download_file(&path)
+			.map_err(|err| format!("Cannot stage feed.json for signature verification: {err}"))?;
+		if let Err(err) = file.write_all(contents.as_bytes()).and_then(|()| file.flush()) {
+			let _ = std::fs::remove_file(&path);
+			let _ = std::fs::remove_dir(&dir);
+			return Err(format!("Cannot write feed.json for signature verification: {err}"));
+		}
+		Ok(Self { path })
+	}
+
+	fn path(&self) -> &Path {
+		&self.path
+	}
+}
+
+impl Drop for TempFeedFile {
+	fn drop(&mut self) {
+		let _ = std::fs::remove_file(&self.path);
+		if let Some(dir) = self.path.parent() {
+			let _ = std::fs::remove_dir(dir);
+		}
+	}
+}
+
+#[derive(Deserialize)]
+struct VerifyOutput {
+	ok: bool,
+	version: String,
+	sha256: String,
+}
+
+/// Locates the colocated `stuarty` binary (`STUARTY_BIN`, or beside `exe`) that holds the build-embedded
+/// Ed25519 public key for `stuarty update:verify`. Never searches `PATH`.
+fn verifier_binary(exe: &Path) -> Result<PathBuf, String> {
+	if let Some(path) = std::env::var_os("STUARTY_BIN").filter(|v| !v.is_empty()) {
+		let candidate = PathBuf::from(path);
+		if candidate.is_file() {
+			return Ok(candidate);
+		}
+		return Err(format!(
+			"Cannot verify update signature: STUARTY_BIN ({}) does not exist.",
+			candidate.display()
+		));
+	}
+
+	let name = format!("stuarty{}", std::env::consts::EXE_SUFFIX);
+	exe.parent()
+		.map(|dir| dir.join(&name))
+		.filter(|path| path.is_file())
+		.ok_or_else(|| format!("Cannot verify update signature: colocated {name} binary was not found beside the app."))
+}
+
+/// Validates the JSON printed by `stuarty update:verify` against the expected version and SHA-256.
+fn parse_verify_output(stdout: &[u8], expected_version: &str, expected_sha256: &str) -> Result<(), String> {
+	let parsed: VerifyOutput = serde_json::from_slice(stdout)
+		.map_err(|_| "Update signature verifier returned an unreadable response.".to_owned())?;
+	if !parsed.ok {
+		return Err("Update signature verification did not succeed.".to_owned());
+	}
+	if parsed.version != expected_version {
+		return Err(format!(
+			"Signed feed verified version {}, not expected {expected_version}.",
+			parsed.version
+		));
+	}
+	if !parsed.sha256.eq_ignore_ascii_case(expected_sha256) {
+		return Err("Signed feed SHA-256 does not match the release asset digest.".to_owned());
+	}
+	Ok(())
+}
+
+/// Runs `<verifier> update:verify` offline to validate the feed and artifact Ed25519 signatures.
+fn invoke_stuarty_verify(
+	verifier: &Path,
+	feed_path: &Path,
+	version: &str,
+	asset_name: &str,
+	sha256: &str,
+	size: u64,
+) -> Result<(), String> {
+	let size_arg = size.to_string();
+	let output = hidden_command(verifier.to_path_buf())
+		.args(["update:verify", "--feed"])
+		.arg(feed_path)
+		.args([
+			"--version",
+			version,
+			"--sha256",
+			sha256,
+			"--asset",
+			asset_name,
+			"--size",
+			&size_arg,
+		])
+		.stdin(Stdio::null())
+		.stdout(Stdio::piped())
+		.stderr(Stdio::piped())
+		.output()
+		.map_err(|err| format!("Cannot run update signature verifier ({}): {err}", verifier.display()))?;
+
+	if !output.status.success() {
+		let stderr = String::from_utf8_lossy(&output.stderr);
+		let reason = stderr.trim();
+		if reason.contains("no feed URL and signing key") {
+			return Err(
+				"This build has no embedded release signing key; download updates manually from GitHub Releases."
+					.to_owned(),
+			);
+		}
+		if reason.is_empty() {
+			return Err("Ed25519 update signature verification failed.".to_owned());
+		}
+		return Err(format!("Ed25519 update signature verification failed: {reason}"));
+	}
+
+	parse_verify_output(&output.stdout, version, sha256)
+}
+
+fn verify_with_colocated_stuarty(
+	exe: &Path,
+	feed_path: &Path,
+	version: &str,
+	asset_name: &str,
+	sha256: &str,
+	size: u64,
+) -> Result<(), String> {
+	let verifier = verifier_binary(exe)?;
+	invoke_stuarty_verify(&verifier, feed_path, version, asset_name, sha256, size)
+}
+
+/// Downloads `feed.json` to a temporary file and verifies the Ed25519 feed and artifact signatures.
+/// Refuses installation whenever `feed.json` is absent, untrusted, or fails signature verification.
+fn verify_update_feed(
+	plan: &UpdatePlan,
+	sha256: &str,
+	exe: &Path,
+	fetch_feed: impl FnOnce(&str) -> Result<String, String>,
+	run_verifier: impl FnOnce(&Path, &Path, &str, &str, &str, u64) -> Result<(), String>,
+) -> Result<(), String> {
+	let Some(feed_url) = plan.feed_url.as_deref() else {
+		return Err("This release has no signed feed.json, so its Ed25519 signature cannot be verified.".to_owned());
+	};
+	if !is_release_asset_url(feed_url, &plan.tag, "feed.json") {
+		return Err("The release feed.json URL is not an official Stuarty download.".to_owned());
+	}
+	let feed_json = fetch_feed(feed_url)?;
+	if feed_json.trim().is_empty() || feed_json.len() as u64 > MAX_TEXT_BYTES {
+		return Err("The release feed.json has an unusable size.".to_owned());
+	}
+	let staged_feed = TempFeedFile::write(&feed_json)?;
+	run_verifier(
+		exe,
+		staged_feed.path(),
+		&plan.version,
+		&plan.asset_name,
+		sha256,
+		plan.size,
+	)
+}
+
 fn hex(bytes: &[u8]) -> String {
 	bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -1028,6 +1212,7 @@ mod tests {
 			"stuarty-desktop-0-68-0.AppImage"
 		};
 		let url = format!("https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/{asset_name}");
+		let feed_url = "https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/feed.json";
 		let body = serde_json::json!({
 			"tag_name": "v0.68.0",
 			"assets": [{
@@ -1035,6 +1220,10 @@ mod tests {
 				"browser_download_url": url,
 				"size": 1024,
 				"digest": format!("sha256:{SHA256_ABC}"),
+			}, {
+				"name": "feed.json",
+				"browser_download_url": feed_url,
+				"size": 512,
 			}]
 		})
 		.to_string();
@@ -1045,6 +1234,27 @@ mod tests {
 		};
 		assert_eq!(plan.version, "0.68.0");
 		assert_eq!(plan.sha256.as_deref(), Some(SHA256_ABC));
+		assert_eq!(plan.feed_url.as_deref(), Some(feed_url));
+
+		let hostile_feed = serde_json::json!({
+			"tag_name": "v0.68.0",
+			"assets": [{
+				"name": asset_name,
+				"browser_download_url": url,
+				"size": 1024,
+				"digest": format!("sha256:{SHA256_ABC}"),
+			}, {
+				"name": "feed.json",
+				"browser_download_url": "https://evil.example/feed.json",
+				"size": 512,
+			}]
+		})
+		.to_string();
+		let plan_without_feed = match plan_update(&hostile_feed, "0.67.0") {
+			Ok(Some(p)) => p,
+			other => panic!("expected update plan with filtered feed_url, got {other:?}"),
+		};
+		assert_eq!(plan_without_feed.feed_url, None);
 
 		let evil = serde_json::json!({
 			"tag_name": "v0.68.0",
@@ -1254,6 +1464,197 @@ mod tests {
 		assert_eq!(relaunch_arguments(&[]), "");
 	}
 
+	/// SDD-007 T-35 (Plan 013): an artifact whose SHA-256 matches on disk is still refused when `feed.json` is
+	/// missing from the release.
+	#[test]
+	fn refuses_artifact_with_valid_sha256_when_feed_is_missing() -> Result<(), String> {
+		let dir = create_staging_dir(&std::env::temp_dir())?;
+		let artifact = dir.join("stuarty-desktop-0-68-0.exe");
+		std::fs::write(&artifact, b"abc").map_err(|err| err.to_string())?;
+		// Proves the artifact's SHA-256 itself is valid ("abc" -> SHA256_ABC).
+		let sha_ok = verify_file(&artifact, 3, SHA256_ABC);
+		discard_download(&artifact, InstallKind::Installer { all_users: false });
+		sha_ok?;
+
+		let plan = UpdatePlan {
+			tag: "v0.68.0".to_owned(),
+			version: "0.68.0".to_owned(),
+			asset_name: "stuarty-desktop-0-68-0.exe".to_owned(),
+			url: "https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/stuarty-desktop-0-68-0.exe"
+				.to_owned(),
+			html_url: GITHUB_LATEST_RELEASE_PAGE.to_owned(),
+			size: 3,
+			sha256: Some(SHA256_ABC.to_owned()),
+			checksums_url: None,
+			feed_url: None,
+		};
+
+		let mut verifier_called = false;
+		let Err(err) = verify_update_feed(
+			&plan,
+			SHA256_ABC,
+			Path::new("stuarty-desktop.exe"),
+			|_| unreachable!("must not fetch when feed_url is missing"),
+			|_, _, _, _, _, _| {
+				verifier_called = true;
+				Ok(())
+			},
+		) else {
+			panic!("missing feed.json must be refused even with a valid SHA-256");
+		};
+
+		assert!(!verifier_called);
+		assert!(err.contains("feed.json"), "unexpected error: {err}");
+		Ok(())
+	}
+
+	/// SDD-007 T-35 (Plan 013): an artifact with a right SHA-256 and a wrong or missing Ed25519 signature is refused,
+	/// and the temporary `feed.json` is cleaned up.
+	#[test]
+	fn refuses_artifact_with_valid_sha256_when_ed25519_signature_fails_or_is_missing() -> Result<(), String> {
+		let dir = create_staging_dir(&std::env::temp_dir())?;
+		let artifact = dir.join("stuarty-desktop-0-68-0.exe");
+		std::fs::write(&artifact, b"abc").map_err(|err| err.to_string())?;
+		let sha_ok = verify_file(&artifact, 3, SHA256_ABC);
+		discard_download(&artifact, InstallKind::Installer { all_users: false });
+		sha_ok?;
+
+		let plan = UpdatePlan {
+			tag: "v0.68.0".to_owned(),
+			version: "0.68.0".to_owned(),
+			asset_name: "stuarty-desktop-0-68-0.exe".to_owned(),
+			url: "https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/stuarty-desktop-0-68-0.exe"
+				.to_owned(),
+			html_url: GITHUB_LATEST_RELEASE_PAGE.to_owned(),
+			size: 3,
+			sha256: Some(SHA256_ABC.to_owned()),
+			checksums_url: None,
+			feed_url: Some("https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/feed.json".to_owned()),
+		};
+
+		for (label, verifier_err) in [
+			(
+				"wrong signature",
+				"Ed25519 update signature verification failed: update: artifact signature is not valid",
+			),
+			(
+				"missing signature",
+				"Ed25519 update signature verification failed: update: the feed is malformed",
+			),
+		] {
+			let mut seen_feed_path = None;
+			let Err(err) = verify_update_feed(
+				&plan,
+				SHA256_ABC,
+				Path::new("stuarty-desktop.exe"),
+				|_| Ok(r#"{"payload":"e30=","signature":"bad"}"#.to_owned()),
+				|_, feed_path, version, asset, sha256, size| {
+					assert!(
+						feed_path.is_file(),
+						"{label}: staged feed file must exist during verify"
+					);
+					assert_eq!(version, "0.68.0");
+					assert_eq!(asset, "stuarty-desktop-0-68-0.exe");
+					assert_eq!(sha256, SHA256_ABC);
+					assert_eq!(size, 3);
+					seen_feed_path = Some(feed_path.to_path_buf());
+					Err(verifier_err.to_owned())
+				},
+			) else {
+				panic!("wrong or missing Ed25519 signature must be refused");
+			};
+
+			assert!(err.contains("signature") || err.contains("malformed"), "{label}: {err}");
+			let Some(staged) = seen_feed_path else {
+				panic!("verifier must be invoked with staged feed.json");
+			};
+			assert!(!staged.exists(), "{label}: staged feed.json must be removed on Drop");
+		}
+
+		Ok(())
+	}
+
+	/// SDD-007 T-35: a valid signed `feed.json` passes the verifier and cleans up its temporary file.
+	#[test]
+	fn accepts_artifact_when_feed_and_ed25519_signature_verify() {
+		let plan = UpdatePlan {
+			tag: "v0.68.0".to_owned(),
+			version: "0.68.0".to_owned(),
+			asset_name: "stuarty-desktop-0-68-0.exe".to_owned(),
+			url: "https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/stuarty-desktop-0-68-0.exe"
+				.to_owned(),
+			html_url: GITHUB_LATEST_RELEASE_PAGE.to_owned(),
+			size: 3,
+			sha256: Some(SHA256_ABC.to_owned()),
+			checksums_url: None,
+			feed_url: Some("https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/feed.json".to_owned()),
+		};
+
+		let mut seen_feed_path = None;
+		let verified = verify_update_feed(
+			&plan,
+			SHA256_ABC,
+			Path::new("stuarty-desktop.exe"),
+			|_| Ok(r#"{"payload":"e30=","signature":"good"}"#.to_owned()),
+			|_, feed_path, _, _, _, _| {
+				let raw = std::fs::read_to_string(feed_path).map_err(|err| err.to_string())?;
+				assert_eq!(raw, r#"{"payload":"e30=","signature":"good"}"#);
+				seen_feed_path = Some(feed_path.to_path_buf());
+				Ok(())
+			},
+		);
+
+		assert_eq!(verified, Ok(()));
+		let Some(staged) = seen_feed_path else {
+			panic!("verifier must receive staged feed.json");
+		};
+		assert!(!staged.exists(), "staged feed.json must be removed after verify");
+	}
+
+	#[test]
+	fn refuses_untrusted_feed_url_even_on_manual_plan() {
+		let plan = UpdatePlan {
+			tag: "v0.68.0".to_owned(),
+			version: "0.68.0".to_owned(),
+			asset_name: "stuarty-desktop-0-68-0.exe".to_owned(),
+			url: "https://github.com/AlexGalhardo/stuarty/releases/download/v0.68.0/stuarty-desktop-0-68-0.exe"
+				.to_owned(),
+			html_url: GITHUB_LATEST_RELEASE_PAGE.to_owned(),
+			size: 3,
+			sha256: Some(SHA256_ABC.to_owned()),
+			checksums_url: None,
+			feed_url: Some("https://evil.example/feed.json".to_owned()),
+		};
+
+		assert!(
+			verify_update_feed(
+				&plan,
+				SHA256_ABC,
+				Path::new("stuarty-desktop.exe"),
+				|_| unreachable!("untrusted feed URL must never be fetched"),
+				|_, _, _, _, _, _| unreachable!("untrusted feed URL must never reach verifier"),
+			)
+			.is_err()
+		);
+	}
+
+	#[test]
+	fn parse_verify_output_checks_ok_version_and_sha256() {
+		let good = format!(r#"{{"ok":true,"version":"0.68.0","platform":"windows-amd64","sha256":"{SHA256_ABC}"}}"#);
+		assert_eq!(parse_verify_output(good.as_bytes(), "0.68.0", SHA256_ABC), Ok(()));
+
+		let not_ok = format!(r#"{{"ok":false,"version":"0.68.0","sha256":"{SHA256_ABC}"}}"#);
+		assert!(parse_verify_output(not_ok.as_bytes(), "0.68.0", SHA256_ABC).is_err());
+
+		let wrong_version = format!(r#"{{"ok":true,"version":"0.67.0","sha256":"{SHA256_ABC}"}}"#);
+		assert!(parse_verify_output(wrong_version.as_bytes(), "0.68.0", SHA256_ABC).is_err());
+
+		let wrong_sha = format!(r#"{{"ok":true,"version":"0.68.0","sha256":"{}"}}"#, "0".repeat(64));
+		assert!(parse_verify_output(wrong_sha.as_bytes(), "0.68.0", SHA256_ABC).is_err());
+
+		assert!(parse_verify_output(b"not-json", "0.68.0", SHA256_ABC).is_err());
+	}
+
 	/// The whole request path against the public releases: the API, then a download that redirects to the storage host.
 	#[test]
 	#[ignore = "reaches GitHub"]
@@ -1277,6 +1678,7 @@ mod tests {
 			size: checksums.len() as u64,
 			sha256: None,
 			checksums_url: None,
+			feed_url: None,
 		};
 		let dir = create_staging_dir(&std::env::temp_dir())?;
 		let file = dir.join("checksums.txt");
