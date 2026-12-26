@@ -1,6 +1,6 @@
 # Plan 010: Retire remaining web/Wails/Docker dead code, deduplicate GPUI screen helpers and align ADRs/site docs
 
-> **PENDENTE (TODO).** Not started; the next session can execute it.
+> **FEITO (DONE).** Executed on `release/v0.68.0` (commits `e9de02b05`, `7ff933e6e`, `59caba226`, `bf436d229`). All Step 1–4 deliverables are complete and verified: dead web/Wails/Docker files and notices removed, `desktop/app/src/` helpers consolidated (`cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test` green), `ADR-0055` recorded and `ADR-0041`/`SDD-012`/`docs/README.md`/`docs/plans/00-roadmap.md` aligned, and `site/content/docs/en/` updated with `check:last-updated`, `check:mdx`, `check:command-mentions`, `test:scripts`, `build`, `check:built`, and `markdownlint-cli2` all passing. `desktop/app/src/diagnostics.rs` was left untouched to respect concurrent plan scope; `service/recording_upload.go` remains intentionally out of scope per the STOP condition.
 >
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
@@ -119,14 +119,14 @@ Update `self-hosting/desktop-updates.mdx`, `guide/desktop.mdx`, `getting-started
 
 ## Done criteria
 
-- [ ] `desktop/service/`, `scripts/assert-web-build.sh`, `scripts/image-smoke.sh`, and `.dockerignore` are removed and `go test -short ./...` exits 0
-- [ ] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
-- [ ] `docs/adrs/0055-native-gpui-kit-desktop.md` exists and `ADR-0041` is marked superseded
-- [ ] `git grep -n "stuarty-web-localhost\|web/resources/js" site/content/docs/` returns no matches
-- [ ] `cd site && bun run check:last-updated && bun run check:mdx && bun run build && bun run check:built` exits 0
-- [ ] `task lint:go && task lint:md` exits 0
-- [ ] No files outside the in-scope list are modified (`git status`)
-- [ ] `plans/README.md` status row updated
+- [x] `desktop/service/`, `scripts/assert-web-build.sh`, `scripts/image-smoke.sh`, and `.dockerignore` are removed and `go test -short ./...` exits 0
+- [x] `cargo fmt --manifest-path desktop/app/Cargo.toml --check && cargo clippy --manifest-path desktop/app/Cargo.toml --locked --all-targets -- -D warnings && cargo test --manifest-path desktop/app/Cargo.toml --locked` exits 0
+- [x] `docs/adrs/0055-native-gpui-kit-desktop.md` exists and `ADR-0041` is marked superseded
+- [x] `git grep -n "stuarty-web-localhost\|web/resources/js" site/content/docs/` returns no matches
+- [x] `cd site && bun run check:last-updated && bun run check:mdx && bun run build && bun run check:built` exits 0
+- [x] `task lint:go && task lint:md` exits 0
+- [x] No files outside the in-scope list are modified (`git status`)
+- [ ] `plans/README.md` status row updated (maintained by orchestrator)
 
 ## STOP conditions
 
