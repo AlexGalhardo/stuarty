@@ -1,10 +1,12 @@
 package contract
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -44,7 +46,7 @@ func TestSecurity_T10_DefaultRunOpensNoOutboundConnection(t *testing.T) {
 // strace logs. A connect to a non-loopback address fails, an empty trace is void, and loopback and
 // Unix sockets pass.
 func TestSecurity_T10_EgressScanner(t *testing.T) {
-	bash, err := exec.LookPath("bash")
+	bash, err := findPosixBash()
 	if err != nil {
 		t.Fatalf("bash is required to run the scanner: %v", err)
 	}
@@ -77,6 +79,8 @@ func TestSecurity_T10_EgressScanner(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	script = filepath.ToSlash(script)
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -88,7 +92,7 @@ func TestSecurity_T10_EgressScanner(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				args = append(args, p)
+				args = append(args, filepath.ToSlash(p))
 			}
 
 			out, err := exec.Command(bash, args...).CombinedOutput()
@@ -96,9 +100,33 @@ func TestSecurity_T10_EgressScanner(t *testing.T) {
 				t.Fatalf("scanner failed a clean trace: %v\n%s", err, out)
 			}
 
-			if !tc.clean && err == nil {
-				t.Fatalf("scanner accepted a trace that must fail:\n%s", out)
+			if !tc.clean {
+				if err == nil {
+					t.Fatalf("scanner accepted a trace that must fail:\n%s", out)
+				}
+
+				var exitErr *exec.ExitError
+				if errors.As(err, &exitErr) && exitErr.ExitCode() == 127 {
+					t.Fatalf("scanner script failed to execute (exit 127):\n%s", out)
+				}
 			}
 		})
 	}
+}
+
+// findPosixBash prefers Git Bash over WSL's System32\bash.exe on Windows so MSYS/slash paths
+// resolve the repository script and temp files cleanly without WSL path translation failures.
+func findPosixBash() (string, error) {
+	if runtime.GOOS == "windows" {
+		for _, candidate := range []string{
+			`C:\Program Files\Git\bin\bash.exe`,
+			`C:\Program Files\Git\usr\bin\bash.exe`,
+		} {
+			if _, err := os.Stat(candidate); err == nil {
+				return candidate, nil
+			}
+		}
+	}
+
+	return exec.LookPath("bash")
 }
