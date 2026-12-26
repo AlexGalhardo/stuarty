@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"hash/crc32"
 	"io"
 	"io/fs"
 	"os"
@@ -35,11 +36,12 @@ func (m *mediaEnv) importBundle(path string, asNew bool) (*service.ProjectCreate
 
 // bundleFile is one entry of a bundle under test.
 type testEntry struct {
-	name   string
-	body   []byte
-	method uint16
-	mode   fs.FileMode
-	flags  uint16
+	name            string
+	body            []byte
+	method          uint16
+	mode            fs.FileMode
+	flags           uint16
+	rawUncompressed uint64
 }
 
 // bundleEntries reads a .vvbundle into editable entries, in file order.
@@ -100,7 +102,15 @@ func writeBundleEntries(t *testing.T, dir, name string, entries []testEntry) str
 			h.SetMode(e.mode)
 		}
 
-		w, err := zw.CreateHeader(h)
+		var w io.Writer
+		if e.rawUncompressed > 0 {
+			h.CRC32 = crc32.ChecksumIEEE(nil)
+			h.CompressedSize64 = uint64(len(e.body))
+			h.UncompressedSize64 = e.rawUncompressed
+			w, err = zw.CreateRaw(h)
+		} else {
+			w, err = zw.CreateHeader(h)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -441,7 +451,7 @@ func TestSecurity_T20_BundleArchiveRules(t *testing.T) {
 		}},
 		{"zip bomb over the ratio", "E_LIMIT_EXCEEDED", func(_ *testing.T, e []testEntry) []testEntry {
 			e[entryIndex(e, mediaName)] = testEntry{
-				name: mediaName, body: make([]byte, 8<<20), method: zip.Deflate,
+				name: mediaName, body: []byte{1, 2, 3, 4}, method: zip.Deflate, rawUncompressed: 8 << 20,
 			}
 
 			return e
