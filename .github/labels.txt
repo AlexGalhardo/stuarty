@@ -75,3 +75,5 @@ area:design|c5def5|design
 area:account|c5def5|account
 area:rpa|c5def5|rpa
 area:status|c5def5|status
+area:capture|c5def5|capture
+area:tests|c5def5|tests

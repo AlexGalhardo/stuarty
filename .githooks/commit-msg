@@ -18,7 +18,7 @@ case "$subject" in
 esac
 
 types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
-scopes='core|timeline|schema|command|plan|lint|engine|raster|ingest|export|image|transcribe|installers|service|workspace|web|api|mcp|cli|ui|site|docs|repo|ci|deps|deps-dev|release|adr|sdd|sdd-[0-9]{3}|go|security|desktop|http|ffmpeg|renderer|docker|library|events|cmd|contract|pathguard|remote|timeval|store|notices|projects|preview|owner|e2e|upgrade|servicetest|auth|secrets|agents|design|account|rpa|status'
+scopes='core|timeline|schema|command|plan|lint|engine|raster|ingest|export|image|transcribe|installers|service|workspace|web|api|mcp|cli|ui|site|docs|repo|ci|deps|deps-dev|release|adr|sdd|sdd-[0-9]{3}|go|security|desktop|http|ffmpeg|renderer|docker|library|events|cmd|contract|pathguard|remote|timeval|store|notices|projects|preview|owner|e2e|upgrade|servicetest|auth|secrets|agents|design|account|rpa|status|capture|tests'
 pattern="^(${types})(\((${scopes})\))?!?: [^A-Z ].*[^. ]$|^(${types})(\((${scopes})\))?!?: [^A-Z ]$"
 
 if [ "${#subject}" -gt 100 ] || ! printf '%s\n' "$subject" | grep -qE "$pattern"; then
