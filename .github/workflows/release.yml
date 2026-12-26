@@ -169,6 +169,16 @@ jobs:
         with:
           name: binaries
           path: binaries
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            desktop/app/target
+            capture/target
+          key: release-cargo-${{ runner.os }}-${{ runner.arch }}-x86_64-pc-windows-msvc-${{ hashFiles('rust-toolchain.toml', 'desktop/app/Cargo.lock', 'capture/Cargo.lock') }}
+          restore-keys: |
+            release-cargo-${{ runner.os }}-${{ runner.arch }}-x86_64-pc-windows-msvc-
       # The C runtime is linked in: a machine without the Visual C++ redistributable has no VCRUNTIME140.dll.
       - name: Build the application
         env:
@@ -220,6 +230,15 @@ jobs:
         with:
           name: binaries
           path: binaries
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            desktop/app/target
+          key: release-cargo-${{ runner.os }}-${{ runner.arch }}-linux-${{ hashFiles('rust-toolchain.toml', 'desktop/app/Cargo.lock') }}
+          restore-keys: |
+            release-cargo-${{ runner.os }}-${{ runner.arch }}-linux-
       - name: Install the GPUI system libraries
         run: |
           sudo apt-get update
@@ -257,7 +276,7 @@ jobs:
     needs: [tag, binaries]
     if: ${{ !cancelled() && !failure() }}
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -277,6 +296,15 @@ jobs:
         with:
           name: binaries
           path: binaries
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            desktop/app/target
+          key: release-cargo-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-${{ hashFiles('rust-toolchain.toml', 'desktop/app/Cargo.lock') }}
+          restore-keys: |
+            release-cargo-${{ runner.os }}-${{ runner.arch }}-${{ matrix.target }}-
       # One Apple silicon runner builds both architectures.
       - name: Build the application
         run: |
@@ -316,8 +344,16 @@ jobs:
 
   goreleaser:
     needs: [tag, preflight, binaries, desktop-windows, desktop-linux, desktop-macos]
-    # preflight is skipped for a pre-release.
-    if: ${{ !cancelled() && !failure() }}
+    # preflight is skipped for a pre-release; every build job (including every desktop-macos matrix entry)
+    # must succeed so a cancelled or failed desktop build never produces a partial release (Plan 021).
+    if: >-
+      ${{ !cancelled()
+      && needs.tag.result == 'success'
+      && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped')
+      && needs.binaries.result == 'success'
+      && needs.desktop-windows.result == 'success'
+      && needs.desktop-linux.result == 'success'
+      && needs.desktop-macos.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
