@@ -94,7 +94,7 @@ regexTarget = "line"
 regexes = [
 	'''EnvAdminPassword\s*=\s*"STUARTY_ADMIN_PASSWORD"''',
 	'''auth\.EnvAdminPassword:\s*"short"''',
-	'''"password":"`\s*\+\s*(?:password|goodPass)\s*\+\s*`"''',
+	'''"password":"`\s*\+\s*(?:password|goodPass|accPassword)\s*\+\s*`"''',
 ]
 
 # The navigation policy test of the desktop shell feeds URLs whose userinfo
@@ -152,3 +152,19 @@ condition = "AND"
 paths = ['''^(?:rpa/src/scenarios/access\.rs|service/account/totp_manager_test\.go)$''']
 regexTarget = "secret"
 regexes = ['''^(?:Recovered-Pass-2!|Secret-2026!)$''']
+
+# Disposable local account password used only by the live-server desktop integration test harness.
+[[allowlists]]
+description = "disposable test password in live desktop integration script"
+condition = "AND"
+paths = ['''^scripts/test-desktop-live\.sh$''']
+regexTarget = "secret"
+regexes = ['''^Correct-Horse-9$''']
+
+# Synthetic JSON payload in the diagnostics redaction unit test proving password/token scrubbing.
+[[allowlists]]
+description = "synthetic redaction fixture in desktop diagnostics unit tests"
+condition = "AND"
+paths = ['''^desktop/app/src/diagnostics\.rs$''']
+regexTarget = "line"
+regexes = ['''"api_key": "abc-def\.123", "password": "My Secret Pass"''']
