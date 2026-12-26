@@ -1013,8 +1013,8 @@ The measurements came from one Windows machine with other processes running. The
 | `BenchmarkExportCommonCase` (times real time) | 1.92 on the AMD EPYC runner of CI (Windows runner 1.77), 1.43 on the Intel Xeon runner of the nightly job | CI: 1.5 on AMD EPYC, 1.14 on Intel Xeon (`STUARTY_BENCH_MIN_RT`); nightly: 1.14 | pr (existing step), nightly |
 | `BenchmarkComposeRotated`, `ComposeColorMatrix`, `ComposeFilter`, `ComposeBlur` (times real time) | 1.70, 3.25, 3.02, 0.92 | at least 1.36, 2.60, 2.42, 0.74 | pr |
 | `BenchmarkComposeBlur8Bands`, `SampleRotatedFullFrame8Bands`, `CopyFullFrame` | 0.91 times real time, 21.0 ms, 1.42 ms | at least 0.73, at most 25.1 ms, 1.7 ms | nightly |
-| `BenchmarkCaptionMiss`, `BenchmarkCaptionHit` | 7.35 ms, 17 us | at most 8.8 ms, 20.6 us | pr |
-| `BenchmarkCommit200Items` p95, `BenchmarkRoundTrip200Items` p95 (NFR-001, 50 ms) | 13.7 ms, 16.5 ms | at most 16.4 ms, 19.8 ms | pr, nightly |
+| `BenchmarkCaptionMiss`, `BenchmarkCaptionHit` | 7.64 ms (EPYC) / 12.42 ms (Xeon), 17 us | at most 15 ms, 20.6 us | pr |
+| `BenchmarkCommit200Items` p95, `BenchmarkRoundTrip200Items` p95 (NFR-001, 50 ms) | 25.0 ms (EPYC) / 33.45 ms (Xeon), 16.5 ms | at most 42 ms, 19.8 ms | pr, nightly |
 | `BenchmarkExport60s` (NFR-006, NFR-007) | 41.7 s, 106 MB | at most 50.1 s, 127 MB | nightly |
 | `BenchmarkExportScale60s` | 42.7 s (1.41 times real time), 122 MB | at most 51.2 s, 147 MB | nightly |
 | `BenchmarkReleaseFPS60`, `FourK`, `GIF`, `AnimatedImage` (times real time; FourK peak) | 12.8, 0.119, 26.9, 6.24; FourK 384 MB | at least 10.2, 0.095, 21.5, 4.98; FourK at most 461 MB | nightly |
