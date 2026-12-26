@@ -112,6 +112,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # install-ffmpeg.sh appends the bin folder to GITHUB_PATH so live asset/brand tests find FFmpeg.
+      - name: Install FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/install-ffmpeg.sh
       - name: Run live-server GPUI screen tests (Linux)
         if: runner.os == 'Linux'
         run: bash scripts/test-desktop-live.sh
