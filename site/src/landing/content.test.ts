@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { shots } from "../../lib/landing-pages";
-import { agents, areas, hero, path, privacy, roadmap, roadmapOnlyTerms, screens, textProject, transparency } from "./content";
+import { agents, areas, hero, path, privacy, roadmapOnlyTerms, screens, textProject, transparency } from "./content";
 import * as content from "./content";
 
 const roadmapFile = resolve(import.meta.dir, "../../../docs/plans/00-roadmap.md");
@@ -44,12 +44,12 @@ function strings(value: unknown, where: string, out: { where: string; text: stri
 	return out;
 }
 const pageCopy = Object.entries(content)
-	.filter(([k]) => k !== "roadmap" && k !== "roadmapOnlyTerms")
+	.filter(([k]) => k !== "roadmapOnlyTerms")
 	.flatMap(([k, v]) => strings(v, k, []));
 // The alt texts of the captures that the alternative pages of the landing show (lib/landing-pages.ts) are copy too.
 const shotAlts = Object.entries(shots).map(([k, s]) => ({ where: `shots.${k}.alt`, text: s.alt }));
 const copyOutsideRoadmap = [...pageCopy, ...shotAlts];
-const contentCopy = [...pageCopy, ...strings(roadmap, "roadmap", [])];
+const contentCopy = [...pageCopy];
 const allCopy = [...contentCopy, ...shotAlts];
 
 describe("the roadmap file", () => {
@@ -71,20 +71,7 @@ describe("released claims", () => {
 });
 
 describe("On the roadmap", () => {
-	// An epic DONE on the integration branch ships with this page, so it is never on the roadmap, and the label of an
-	// item is exact: "In progress" only when one of its epics is IN PROGRESS, "Planned" only when none is.
-	for (const item of roadmap.items) {
-		test(`${item.id} is stated as ${item.state}`, () => {
-			const s = item.epics.map((n) => {
-				expect(status.has(n), `epic ${n} is not in the roadmap`).toBe(true);
-				return status.get(n) ?? "";
-			});
-			for (const [i, x] of s.entries()) expect(x.startsWith("DONE"), `epic ${item.epics[i]} is DONE: move it out of the roadmap`).toBe(false);
-			expect(s.some((x) => x.startsWith("IN PROGRESS"))).toBe(item.state === "in-progress");
-		});
-	}
-
-	test("a feature that is not released appears only in the roadmap", () => {
+	test("unreleased features do not appear in landing copy", () => {
 		for (const { where, text } of copyOutsideRoadmap) {
 			const lower = text.toLowerCase();
 			for (const term of roadmapOnlyTerms) expect(lower, `${where} says "${term}"`).not.toContain(term);
@@ -179,7 +166,5 @@ describe("the design", () => {
 		expect(privacy.title).toBe("On your machine. On your terms.");
 		expect(privacy.subtitle).toBe("No subscriptions. No pay once. Open Source.");
 		expect(areas.items).toHaveLength(12);
-		expect(roadmap.items).toHaveLength(3);
-		expect(roadmap.title).toBe("More of the studio, in the same place.");
 	});
 });
