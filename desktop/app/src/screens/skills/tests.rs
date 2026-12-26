@@ -3,13 +3,13 @@ use serde_json::Value;
 
 use super::*;
 use crate::screens::approvals::common::{set_body, set_text};
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 #[gpui_kit::test]
 #[ignore = "drives a real server"]
 fn a_person_writes_reviews_and_exports_a_skill(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, SkillsScreen::new);
-	let name = format!("e2e-{}", crate::screens::history::clock::now());
+	let name = format!("e2e-{}", crate::format::now_seconds());
 
 	click(cx, "studio-new");
 	let (field, description, source) = screen.read_with(cx, |screen, _| {
@@ -47,7 +47,7 @@ fn a_person_writes_reviews_and_exports_a_skill(cx: &mut TestAppContext) {
 #[ignore = "drives a real server"]
 fn a_person_writes_and_renders_a_prompt_and_an_agent(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, SkillsScreen::new);
-	let name = format!("e2e-{}", crate::screens::history::clock::now());
+	let name = format!("e2e-{}", crate::format::now_seconds());
 
 	click(cx, "studio-tab-1");
 	click(cx, "studio-new");
@@ -94,7 +94,7 @@ fn a_person_imports_a_skill_and_is_asked_before_replacing_one(cx: &mut TestAppCo
 	use gpui_kit::component::WindowExt;
 
 	let (screen, client, cx) = open(cx, SkillsScreen::new);
-	let name = format!("e2e-import-{}", crate::screens::history::clock::now());
+	let name = format!("e2e-import-{}", crate::format::now_seconds());
 	let folder = std::env::temp_dir().join(&name);
 	let text = format!("---\nname: {name}\ndescription: Imported by the end to end test.\n---\n\n# Imported\n");
 

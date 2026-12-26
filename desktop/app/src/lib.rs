@@ -6,11 +6,14 @@
 pub mod api;
 pub mod app;
 pub mod diagnostics;
+pub mod format;
 pub mod load;
 pub mod route;
 pub mod screens;
 pub mod shell;
 pub mod state;
+#[cfg(test)]
+pub(crate) mod testkit;
 pub mod theme;
 pub mod ui;
 pub mod updater;

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::ProjectScreen;
 use crate::screens::projects::model::project_detail;
-use crate::screens::projects::testkit::{dialog_open, unique, window};
+use crate::testkit::{dialog_open, unique, window};
 
 #[gpui_kit::test]
 #[ignore = "needs a running server, see testkit"]

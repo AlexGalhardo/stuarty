@@ -6,8 +6,6 @@ mod kit;
 mod live;
 mod view;
 
-use std::path::PathBuf;
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::Notification;
@@ -18,11 +16,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use self::kit::Kit;
-use super::projects::format::explain;
-use super::projects::thumbs::Thumbs;
-use crate::api::{ApiError, Client, encode};
+use crate::api::{ApiError, Client, encode, home_dir};
+use crate::format::explain;
 use crate::load::{self, Load};
 use crate::state;
+use crate::ui::media::Thumbs;
 use crate::ui::{failure, loading, page, page_header};
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -201,10 +199,7 @@ impl BrandScreen {
 	}
 
 	fn export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		let folder = std::env::var_os("USERPROFILE")
-			.or_else(|| std::env::var_os("HOME"))
-			.map(PathBuf::from)
-			.unwrap_or_default();
+		let folder = home_dir().unwrap_or_default();
 		let kit = self.kit();
 		let chosen = cx.prompt_for_new_path(&folder, Some("brand-kit.json"));
 

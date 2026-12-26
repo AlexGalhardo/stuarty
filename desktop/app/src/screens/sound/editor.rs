@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -25,13 +25,11 @@ use crate::load;
 use crate::route::Route;
 use crate::screens::video::shared::files::{notify_done, notify_error, pick_files};
 use crate::screens::video::shared::format::clock;
-use crate::screens::video::shared::session::{self, Change, Queue};
+use crate::screens::video::shared::session::{self, Change, Queue, Revisioned};
 use crate::state::{self, DocumentHeader};
 use crate::theme::palette;
 use crate::ui::{Tone, badge, failure, loading, mono};
 
-const POLL_EVERY: Duration = Duration::from_secs(4);
-const IDLE_AFTER: Duration = Duration::from_secs(60);
 /// Peaks asked per clip; more than the pixels of a track on a wide window.
 const BUCKETS: usize = 1600;
 
@@ -47,12 +45,6 @@ pub struct VideoProject {
 #[serde(default)]
 struct Projects {
 	projects: Vec<VideoProject>,
-}
-
-#[derive(Deserialize)]
-struct History {
-	#[serde(default)]
-	revision: i64,
 }
 
 /// Properties of a clip and its document that determine the waveform returned by `/waveform?clip_id=...`
@@ -154,7 +146,7 @@ impl Editor {
 
 		cx.defer_in(window, |editor, window, cx| window.focus(&editor.focus, cx));
 		editor.reload(window, cx);
-		editor.follow(window, cx);
+		session::follow(window, cx);
 		load::call(
 			cx,
 			|client| client.get::<Projects>("/projects?limit=50"),
@@ -266,43 +258,6 @@ impl Editor {
 				}
 			},
 		);
-	}
-
-	/// Notices edits made elsewhere (the agent in the chat, the CLI) while the person is here.
-	fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		cx.spawn_in(window, async move |editor, cx| {
-			loop {
-				cx.background_executor().timer(POLL_EVERY).await;
-
-				let alive = editor.update_in(cx, |editor, window, cx| {
-					if editor.queue.is_busy() || editor.last_input.elapsed() > IDLE_AFTER {
-						return;
-					}
-
-					let path = format!("{}/history?limit=1", editor.base());
-					load::call_in(
-						window,
-						cx,
-						move |client| client.get::<History>(&path),
-						|editor, result, window, cx| {
-							let current = editor.sound.as_ref().map(|sound| sound.revision);
-
-							if let Ok(history) = result
-								&& !editor.queue.is_busy()
-								&& current.is_some_and(|current| history.revision > current)
-							{
-								editor.reload(window, cx);
-							}
-						},
-					);
-				});
-
-				if alive.is_err() {
-					break;
-				}
-			}
-		})
-		.detach();
 	}
 
 	pub(super) fn change(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
@@ -723,6 +678,28 @@ impl Render for Editor {
 					.child(self.rack_panel(cx)),
 			)
 			.into_any_element()
+	}
+}
+
+impl Revisioned for Editor {
+	fn revision_base(&self) -> String {
+		self.base()
+	}
+
+	fn current_revision(&self) -> Option<i64> {
+		self.sound.as_ref().map(|sound| sound.revision)
+	}
+
+	fn is_busy(&self) -> bool {
+		self.queue.is_busy()
+	}
+
+	fn last_input(&self) -> Instant {
+		self.last_input
+	}
+
+	fn reload_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		self.reload(window, cx);
 	}
 }
 

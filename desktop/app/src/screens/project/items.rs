@@ -1,6 +1,5 @@
 //! Adding, renaming and saving the items of a project.
 
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui_kit::component::input::{Input, InputState};
@@ -11,10 +10,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Window, div, px};
 use serde_json::{Value, json};
 
-use crate::api::encode;
+use crate::api::{encode, home_dir};
+use crate::format::explain;
 use crate::load;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::{field, muted};
 
@@ -220,10 +219,7 @@ impl Render for ItemForm {
 
 /// Saves the file of an output (the result of an export job) where the person chooses.
 pub fn save_output<V: 'static>(job: String, name: &str, window: &mut Window, cx: &mut Context<V>) {
-	let folder = std::env::var_os("USERPROFILE")
-		.or_else(|| std::env::var_os("HOME"))
-		.map(PathBuf::from)
-		.unwrap_or_default();
+	let folder = home_dir().unwrap_or_default();
 	let chosen = cx.prompt_for_new_path(&folder, Some(name));
 
 	cx.spawn_in(window, async move |view, cx| {

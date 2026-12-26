@@ -10,8 +10,8 @@ use gpui_kit::{Context, Div, SharedString, Stateful, div, px};
 
 use super::model::{Doc, Opened, author, what_happened};
 use super::{FILTERS, WritingScreen, new_text};
+use crate::format::{ago, clock, now_seconds};
 use crate::load::Load;
-use crate::screens::projects::format::{ago, clock, now_seconds};
 use crate::screens::projects::model::{step_state, step_title, text_kind_label};
 use crate::theme::palette;
 use crate::ui::Named as _;

@@ -9,9 +9,9 @@ use serde_json::json;
 
 use super::editor::Editor;
 use super::model::{Corner, Frame, guide};
-use crate::screens::video::shared::images::fitted;
 use crate::screens::video::shared::session::Change;
 use crate::theme::palette;
+use crate::ui::media::fitted;
 use crate::ui::{Tone, badge, mono};
 
 const HANDLE: f32 = 9.;

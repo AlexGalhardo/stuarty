@@ -13,10 +13,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::dialog::{self, Submit};
-use super::format::{explain, money};
 use super::model::{Cost, ProjectSummary, list_projects};
 use crate::api::{ApiError, Client, encode};
 use crate::app::navigate;
+use crate::format::{explain, money};
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::theme::palette;

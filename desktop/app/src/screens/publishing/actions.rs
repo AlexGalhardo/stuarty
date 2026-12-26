@@ -194,9 +194,7 @@ impl PublishingScreen {
 
 	/// Saves the targets of the month shown as an `.ics` file where the person chooses.
 	pub(super) fn export_ics(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-			.map(PathBuf::from)
-			.unwrap_or_default();
+		let home = crate::api::home_dir().unwrap_or_default();
 		let chosen = cx.prompt_for_new_path(&home, Some("stuarty-calendar.ics"));
 
 		cx.spawn_in(window, async move |screen, cx| {

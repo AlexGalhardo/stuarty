@@ -2,7 +2,7 @@ use gpui_kit::TestAppContext;
 use serde_json::Value;
 
 use super::*;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 /// Needs a video timeline with at least two revisions in the workspace.
 #[gpui_kit::test]

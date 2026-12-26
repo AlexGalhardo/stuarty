@@ -9,7 +9,7 @@ use gpui_kit::{AppContext, VisualTestContext};
 use super::{BriefText, Control, Guided};
 use crate::load::Load;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::dialog_open;
+use crate::testkit::dialog_open;
 
 /// Saves the guided answers, then edits the text of the brief.
 pub fn answer(project: &str, cx: &mut VisualTestContext) {

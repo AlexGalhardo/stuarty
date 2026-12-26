@@ -301,30 +301,12 @@ pub fn build_prepared_start_payload(recording_id: &str) -> Value {
 
 /// Formats milliseconds as `HH:MM:SS` for the transport clock.
 pub fn format_clock(ms: i64) -> String {
-	let total_secs = ms.max(0) / 1000;
-	let hours = total_secs / 3600;
-	let mins = (total_secs % 3600) / 60;
-	let secs = total_secs % 60;
-
-	format!("{hours:02}:{mins:02}:{secs:02}")
+	crate::format::clock_hms_ms(ms)
 }
 
-/// Formats byte counts cleanly for live capture size and free-space readouts.
+/// Formats byte counts cleanly for live capture size and free-space readouts using decimal SI units.
 pub fn format_bytes(bytes: i64) -> String {
-	let bytes = bytes.max(0) as f64;
-	const KB: f64 = 1024.0;
-	const MB: f64 = KB * 1024.0;
-	const GB: f64 = MB * 1024.0;
-
-	if bytes >= GB {
-		format!("{:.2} GB", bytes / GB)
-	} else if bytes >= MB {
-		format!("{:.1} MB", bytes / MB)
-	} else if bytes >= KB {
-		format!("{:.0} KB", bytes / KB)
-	} else {
-		format!("{bytes:.0} B")
-	}
+	crate::format::bytes_signed(bytes)
 }
 
 /// Normalizes a 0..=1000 peak level into a 0.0..=1.0 ratio for meter bars.

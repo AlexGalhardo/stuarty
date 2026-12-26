@@ -1,8 +1,6 @@
 //! Settings -> Diagnostics & Error Reports (design 24): view local sanitized error logs, copy the Markdown
 //! report, open a prefilled GitHub issue, explicitly file via `gh` CLI, or clear the log.
 
-use std::path::PathBuf;
-
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -90,9 +88,7 @@ impl SettingsScreen {
 						} else {
 							screen.diagnostics.report_preview.to_string()
 						};
-						let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-							.map(PathBuf::from)
-							.unwrap_or_default();
+						let home = crate::api::home_dir().unwrap_or_default();
 						let chosen = cx.prompt_for_new_path(&home, Some("stuarty-diagnostics.md"));
 						cx.spawn(async move |view, cx| {
 							let Ok(Ok(Some(path))) = chosen.await else { return };

@@ -3,7 +3,8 @@
 use serde::Deserialize;
 
 use crate::api::{ApiError, Client, encode};
-use crate::screens::history::clock::{Day, parse_instant};
+use crate::format::parse_instant;
+use crate::screens::history::clock::Day;
 use crate::ui::Tone;
 
 const PAGE: usize = 500;

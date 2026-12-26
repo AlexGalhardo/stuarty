@@ -23,14 +23,14 @@ use gpui_kit::{
 use serde_json::{Value, json};
 
 use self::model::{Asset, Library, asset_path, library, matches};
-use super::projects::format::{explain, plural};
 use super::projects::generate::{self, Target};
-use super::projects::thumbs::Thumbs;
 use crate::api::{ApiError, Client};
+use crate::format::{explain, plural};
 use crate::load::{self, Load};
 use crate::state;
 use crate::theme::palette;
 use crate::ui::Named as _;
+use crate::ui::media::Thumbs;
 use crate::ui::{Tone, badge, empty, failure, icon_tile, loading, mono, page_header};
 
 /// `""` is every kind.

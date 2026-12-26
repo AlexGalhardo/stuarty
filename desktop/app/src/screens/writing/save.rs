@@ -6,8 +6,8 @@ use gpui_kit::{Context, Window};
 use serde_json::{Value, json};
 
 use super::{Drafts, Unsaved, WritingScreen, model};
+use crate::format::explain;
 use crate::load::{self, Load};
-use crate::screens::projects::format::explain;
 
 impl WritingScreen {
 	/// Sends a new revision, then reads the text again.

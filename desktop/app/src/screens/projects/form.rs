@@ -11,9 +11,9 @@ use gpui_kit::{App, Context, Div, Entity, Window, div, px};
 use serde_json::{Value, json};
 
 use super::dialog::{self, Submit};
-use super::format::{explain, field_errors};
 use super::model::{Goal, ProjectDetail, kind_label};
 use crate::api::encode;
+use crate::format::{explain, field_errors};
 use crate::load;
 use crate::theme::palette;
 use crate::ui::{field, muted, overline};

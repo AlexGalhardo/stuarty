@@ -12,9 +12,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::api::encode;
+use crate::format::{explain, field_errors};
 use crate::load::{self, Load};
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::format::{explain, field_errors};
 use crate::theme::palette;
 use crate::ui::{field, loading, muted};
 

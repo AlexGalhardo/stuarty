@@ -4,7 +4,7 @@ use gpui_kit::{AppContext, VisualTestContext};
 
 use super::{Mode, ProjectForm};
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::dialog_open;
+use crate::testkit::dialog_open;
 
 /// Fills the new project dialog: first empty, which the server refuses, then completely.
 pub fn create(name: &str, cx: &mut VisualTestContext) {

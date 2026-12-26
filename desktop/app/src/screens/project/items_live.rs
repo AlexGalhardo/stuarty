@@ -7,7 +7,7 @@ use std::rc::Rc;
 use super::{ItemForm, Kind};
 use crate::screens::project::ProjectScreen;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::dialog_open;
+use crate::testkit::dialog_open;
 
 fn run(project: &str, kind: Kind, title: &str, cx: &mut VisualTestContext) -> String {
 	let view = cx.update(|window, cx| {

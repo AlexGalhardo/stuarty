@@ -16,9 +16,9 @@ fn formats_clock_and_clamps_negative_values() {
 fn formats_bytes_across_units() {
 	assert_eq!(format_bytes(-10), "0 B");
 	assert_eq!(format_bytes(512), "512 B");
-	assert_eq!(format_bytes(2048), "2 KB");
-	assert_eq!(format_bytes(5 * 1024 * 1024), "5.0 MB");
-	assert_eq!(format_bytes(2 * 1024 * 1024 * 1024), "2.00 GB");
+	assert_eq!(format_bytes(2_000), "2.0 KB");
+	assert_eq!(format_bytes(5_000_000), "5.0 MB");
+	assert_eq!(format_bytes(2_000_000_000), "2.0 GB");
 }
 
 #[test]

@@ -2,10 +2,13 @@
 //! time zone database that `gpui-component` already carries for its calendar.
 
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 use gpui_kit::base::CalendarState;
 use gpui_kit::{AppContext, Context, Window};
+
+use crate::format::{civil_from_days, days_from_civil};
+pub use crate::format::{now_seconds as now, parse_instant};
 
 const DAY: i64 = 86_400;
 const MONTHS: [&str; 12] = [
@@ -33,19 +36,7 @@ pub struct Day(i64);
 impl Day {
 	/// `None` for a date that does not exist, such as 2026-02-30.
 	pub fn new(year: i64, month: u32, day: u32) -> Option<Self> {
-		if !(1..=9999).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-			return None;
-		}
-
-		let shifted = if month <= 2 { year - 1 } else { year };
-		let era = shifted.div_euclid(400);
-		let of_era = shifted - era * 400;
-		let month_of_year = i64::from((month + 9) % 12);
-		let of_year = (153 * month_of_year + 2) / 5 + i64::from(day) - 1;
-		let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-		let found = Self(era * 146_097 + of_cycle - 719_468);
-
-		(found.parts() == (year, month, day)).then_some(found)
+		days_from_civil(year, month, day).map(Self)
 	}
 
 	/// Reads `YYYY-MM-DD`.
@@ -60,21 +51,7 @@ impl Day {
 
 	/// Year, month (1 to 12) and day of the month.
 	pub fn parts(self) -> (i64, u32, u32) {
-		let shifted = self.0 + 719_468;
-		let era = shifted.div_euclid(146_097);
-		let of_cycle = shifted - era * 146_097;
-		let of_era = (of_cycle - of_cycle / 1460 + of_cycle / 36_524 - of_cycle / 146_096) / 365;
-		let of_year = of_cycle - (365 * of_era + of_era / 4 - of_era / 100);
-		let month_of_year = (5 * of_year + 2) / 153;
-		let day = of_year - (153 * month_of_year + 2) / 5 + 1;
-		let month = if month_of_year < 10 {
-			month_of_year + 3
-		} else {
-			month_of_year - 9
-		};
-		let year = of_era + era * 400 + i64::from(month <= 2);
-
-		(year, u32::try_from(month).unwrap_or(1), u32::try_from(day).unwrap_or(1))
+		civil_from_days(self.0)
 	}
 
 	pub fn add(self, days: i64) -> Self {
@@ -134,40 +111,6 @@ fn name_of(names: &[&'static str; 12], month: u32) -> &'static str {
 		.checked_sub(1)
 		.and_then(|index| names.get(usize::try_from(index).ok()?))
 		.copied()
-		.unwrap_or_default()
-}
-
-/// Seconds since 1970 of an RFC 3339 instant such as `2026-12-22T00:53:04.539Z` or `...-03:00`.
-pub fn parse_instant(text: &str) -> Option<i64> {
-	let (date, time) = text.split_once('T')?;
-	let day = Day::parse(date)?;
-	let zone_at = time.find(['Z', '+', '-'])?;
-	let (clock, zone) = time.split_at(zone_at);
-	let mut parts = clock.splitn(3, ':');
-	let hour: i64 = parts.next()?.parse().ok()?;
-	let minute: i64 = parts.next()?.parse().ok()?;
-	let second: i64 = match parts.next() {
-		Some(second) => second.split('.').next()?.parse().ok()?,
-		None => 0,
-	};
-
-	let offset = if zone == "Z" {
-		0
-	} else {
-		let (hours, minutes) = zone.get(1..)?.split_once(':')?;
-		let seconds = hours.parse::<i64>().ok()? * 3600 + minutes.parse::<i64>().ok()? * 60;
-
-		if zone.starts_with('-') { -seconds } else { seconds }
-	};
-
-	Some(day.0 * DAY + hour * 3600 + minute * 60 + second - offset)
-}
-
-pub fn now() -> i64 {
-	SystemTime::now()
-		.duration_since(UNIX_EPOCH)
-		.ok()
-		.and_then(|since| i64::try_from(since.as_secs()).ok())
 		.unwrap_or_default()
 }
 

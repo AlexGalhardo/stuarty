@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 use crate::api::{ApiError, Client, encode};
-use crate::screens::projects::format::{bytes, clock};
+use crate::format::{bytes, clock};
 
 const MAX_PAGES: usize = 20;
 

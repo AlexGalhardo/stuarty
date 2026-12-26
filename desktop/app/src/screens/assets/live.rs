@@ -10,7 +10,7 @@ use super::model::{Asset, asset_path};
 use super::{AssetsScreen, dialogs};
 use crate::load::Load;
 use crate::screens::projects::generate::{self, Target};
-use crate::screens::projects::testkit::{dialog_open, unique, window};
+use crate::testkit::{dialog_open, unique, window};
 
 #[gpui_kit::test]
 #[ignore = "needs a running server, see testkit"]

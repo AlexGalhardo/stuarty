@@ -10,10 +10,10 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, Stateful, Window, di
 use serde_json::Value;
 
 use self::data::{Data, Tools, read, tools_of};
-use super::projects::format::{money, plural};
 use super::projects::model::{ProjectDetail, ProjectSummary, kind_label, step_title, trail_steps};
 use super::projects::{card::kind_icon, form, steps};
 use crate::app::navigate;
+use crate::format::{money, plural};
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
