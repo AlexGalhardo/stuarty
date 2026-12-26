@@ -179,6 +179,74 @@ func TestSessionLifetimes(t *testing.T) {
 	}
 }
 
+func TestSessionShortMaxLifetime(t *testing.T) {
+	t.Parallel()
+
+	clock := newClock()
+	s := NewSessions(clock.now)
+
+	shortID, err := s.CreateWithMax(true, SessionShortMax)
+	if err != nil {
+		t.Fatalf("CreateWithMax(short): %v", err)
+	}
+
+	longID, err := s.Create(true)
+	if err != nil {
+		t.Fatalf("Create(long): %v", err)
+	}
+
+	// Still valid before 12 hours, and active use renews idle time without extending max lifetime.
+	clock.advance(6 * time.Hour)
+
+	if valid, priv := s.Lookup(shortID); !valid || !priv {
+		t.Fatalf("short session at 6h = (%v, %v), want (true, true)", valid, priv)
+	}
+
+	clock.advance(5*time.Hour + 59*time.Minute)
+
+	if valid, priv := s.Lookup(shortID); !valid || !priv {
+		t.Fatalf("short session at 11h59m = (%v, %v), want (true, true)", valid, priv)
+	}
+
+	// Past 12 hours, the non-remembered session expires while the remembered session stays valid.
+	clock.advance(2 * time.Minute)
+
+	if live(s, shortID) {
+		t.Error("non-remembered session outlived 12 hours")
+	}
+
+	if valid, priv := s.Lookup(longID); !valid || !priv {
+		t.Fatalf("remembered session at 12h01m = (%v, %v), want (true, true)", valid, priv)
+	}
+
+	// Non-positive and oversized maxAge values clamp to the 7-day maximum.
+	clampedZero, err := s.CreateWithMax(false, 0)
+	if err != nil {
+		t.Fatalf("CreateWithMax(0): %v", err)
+	}
+
+	clampedHuge, err := s.CreateWithMax(false, 30*24*time.Hour)
+	if err != nil {
+		t.Fatalf("CreateWithMax(30d): %v", err)
+	}
+
+	clock.advance(13 * time.Hour)
+
+	if !live(s, clampedZero) || !live(s, clampedHuge) {
+		t.Fatal("clamped sessions expired before 7 days")
+	}
+
+	for range 7 {
+		clock.advance(23 * time.Hour)
+		live(s, clampedZero)
+		live(s, clampedHuge)
+	}
+
+	if live(s, clampedZero) || live(s, clampedHuge) {
+		t.Error("clamped sessions outlived 7 days")
+	}
+}
+
 func TestActorLabel(t *testing.T) {
 	t.Parallel()
 

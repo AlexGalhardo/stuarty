@@ -560,9 +560,20 @@ func (h *apiHandler) startPersonSession(c *web.Ctx) error {
 }
 
 // startPersonSessionWithRemember makes the session of a person: privileged, in the cookie of this browser.
-// When remember is false, the cookie is session-scoped (MaxAge 0) instead of persisting for auth.SessionMaxAge.
+// When remember is false, the cookie is session-scoped (MaxAge 0) and capped server-side at auth.SessionShortMax
+// instead of persisting for auth.SessionMaxAge.
 func (h *apiHandler) startPersonSessionWithRemember(c *web.Ctx, remember bool) error {
-	id, err := h.Sessions.Create(true)
+	var (
+		id  string
+		err error
+	)
+
+	if remember {
+		id, err = h.Sessions.Create(true)
+	} else {
+		id, err = h.Sessions.CreateWithMax(true, auth.SessionShortMax)
+	}
+
 	if err != nil {
 		return err
 	}

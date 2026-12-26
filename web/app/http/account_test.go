@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	coreaccount "github.com/AlexGalhardo/stuarty/core/account"
 	"github.com/AlexGalhardo/stuarty/core/command"
 	"github.com/AlexGalhardo/stuarty/core/timeline"
 	"github.com/AlexGalhardo/stuarty/internal/testfs"
@@ -670,5 +671,204 @@ func TestAccountLoginRememberMeCookieLifetime(t *testing.T) {
 		}
 
 		a.acc.Lock()
+	}
+}
+
+func TestAccountLoginRememberMeServerSideTTL(t *testing.T) {
+	t.Parallel()
+
+	a := newAccountHarness(t)
+	a.create()
+
+	shortRes := a.browser(
+		http.MethodPost,
+		"/auth/account/login",
+		`{"identity":"stuart","password":"`+accPassword+`","remember_me":false}`,
+		"",
+	)
+	if shortRes.status != http.StatusOK {
+		t.Fatalf("short login = %d %s", shortRes.status, shortRes.body)
+	}
+
+	shortCookie, _, _ := strings.Cut(shortRes.header.Get("Set-Cookie"), ";")
+
+	longRes := a.browser(
+		http.MethodPost,
+		"/auth/account/login",
+		`{"identity":"stuart","password":"`+accPassword+`","remember_me":true}`,
+		"",
+	)
+	if longRes.status != http.StatusOK {
+		t.Fatalf("long login = %d %s", longRes.status, longRes.body)
+	}
+
+	longCookie, _, _ := strings.Cut(longRes.header.Get("Set-Cookie"), ";")
+
+	// Before 12 hours, both sessions are valid.
+	a.clock.advance(11 * time.Hour)
+
+	if res := a.browser(http.MethodGet, "/api/v1/projects", "", shortCookie); res.status != http.StatusOK {
+		t.Fatalf("short session at 11h = %d %s", res.status, res.body)
+	}
+
+	if res := a.browser(http.MethodGet, "/api/v1/projects", "", longCookie); res.status != http.StatusOK {
+		t.Fatalf("long session at 11h = %d %s", res.status, res.body)
+	}
+
+	// Past 12 hours, the non-remembered session expires server-side while the remembered one stays valid.
+	a.clock.advance(2 * time.Hour)
+
+	if res := a.browser(http.MethodGet, "/api/v1/projects", "", shortCookie); res.status != http.StatusUnauthorized {
+		t.Errorf("short session at 13h = %d %s, want 401", res.status, res.body)
+	}
+
+	if res := a.browser(http.MethodGet, "/api/v1/projects", "", longCookie); res.status != http.StatusOK {
+		t.Errorf("long session at 13h = %d %s, want 200", res.status, res.body)
+	}
+}
+
+func TestAccountTOTPHTTPFlow(t *testing.T) {
+	t.Parallel()
+
+	a := newAccountHarness(t)
+	a.create()
+
+	cookie, res := a.signIn(accPassword)
+	if res.status != http.StatusOK {
+		t.Fatalf("sign in = %d %s", res.status, res.body)
+	}
+
+	setup := a.browser(http.MethodPost, "/auth/account/totp/setup", `{}`, cookie)
+	if setup.status != http.StatusOK {
+		t.Fatalf("totp setup = %d %s", setup.status, setup.body)
+	}
+
+	secret, _ := setup.json(t)["secret"].(string)
+	uri, _ := setup.json(t)["uri"].(string)
+	if secret == "" || !strings.HasPrefix(uri, "otpauth://totp/") {
+		t.Fatalf("unexpected setup payload: %s", setup.body)
+	}
+
+	// Wrong code must fail before enabling.
+	bad := a.browser(http.MethodPost, "/auth/account/totp/enable", `{"code":"000000"}`, cookie)
+	if bad.status == http.StatusOK {
+		t.Fatalf("totp enable with wrong code unexpectedly succeeded: %s", bad.body)
+	}
+
+	code, err := coreaccount.TOTPCode(secret, a.clock.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	en := a.browser(http.MethodPost, "/auth/account/totp/enable", `{"code":"`+code+`"}`, cookie)
+	if en.status != http.StatusOK || en.json(t)["totp_enabled"] != true {
+		t.Fatalf("totp enable = %d %s", en.status, en.body)
+	}
+
+	// Lock and verify login without code returns two_factor_required.
+	a.acc.Lock()
+
+	challenge := a.browser(
+		http.MethodPost,
+		"/auth/account/login",
+		`{"identity":"stuart","password":"`+accPassword+`"}`,
+		"",
+	)
+	if challenge.status != http.StatusOK || challenge.json(t)["two_factor_required"] != true {
+		t.Fatalf("login challenge = %d %s", challenge.status, challenge.body)
+	}
+
+	// Advance one 30-second window (anti-replay forbids reusing the enrollment step) and complete login.
+	a.clock.advance(31 * time.Second)
+
+	nextCode, err := coreaccount.TOTPCode(secret, a.clock.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	login := a.browser(
+		http.MethodPost,
+		"/auth/account/login",
+		`{"identity":"stuart","password":"`+accPassword+`","totp_code":"`+nextCode+`"}`,
+		"",
+	)
+	if login.status != http.StatusOK || login.json(t)["state"] != "unlocked" {
+		t.Fatalf("login with totp = %d %s", login.status, login.body)
+	}
+
+	newCookie, _, _ := strings.Cut(login.header.Get("Set-Cookie"), ";")
+
+	dis := a.browser(
+		http.MethodPost,
+		"/auth/account/totp/disable",
+		`{"password":"`+accPassword+`"}`,
+		newCookie,
+	)
+	if dis.status != http.StatusOK || dis.json(t)["totp_enabled"] != false {
+		t.Fatalf("totp disable = %d %s", dis.status, dis.body)
+	}
+}
+
+func TestAccountBackupHTTPAuthorizationAndCorruptZip(t *testing.T) {
+	t.Parallel()
+
+	// Before any account exists (StateNone), a valid local-UI caller can restore a backup,
+	// while an unauthenticated / non-local caller is refused.
+	fresh := newAccountHarness(t)
+	badZip := filepath.Join(testfs.TempDir(t), "corrupt.zip")
+	if err := os.WriteFile(badZip, []byte("not-a-zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	badBody, err := json.Marshal(map[string]string{"path": badZip})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// In StateNone, a local API bearer caller (local:api) is refused, while a local UI launch
+	// session (local:ui with ScopeAdmin) passes the authorization gate and hits zip validation.
+	if res := fresh.do(req{
+		method: http.MethodPost,
+		path:   "/auth/account/backup/restore",
+		body:   string(badBody),
+	}); res.status != http.StatusForbidden {
+		t.Errorf("local:api StateNone restore = %d %s, want 403", res.status, res.body)
+	}
+
+	uiCookie := fresh.sessionWith(t, "")
+	uiRes := fresh.browser(http.MethodPost, "/auth/account/backup/restore", string(badBody), uiCookie)
+	if uiRes.status != http.StatusBadRequest || !strings.Contains(string(uiRes.body), `"code":"E_VALIDATION"`) {
+		t.Errorf("local:ui StateNone corrupt zip restore = %d %s, want 400 E_VALIDATION", uiRes.status, uiRes.body)
+	}
+
+	// Authenticated person in StateUnlocked: corrupt zip must map to E_VALIDATION.
+	a := newAccountHarness(t)
+	a.create()
+
+	cookie, res := a.signIn(accPassword)
+	if res.status != http.StatusOK {
+		t.Fatalf("sign in = %d %s", res.status, res.body)
+	}
+
+	corrupt := a.browser(http.MethodPost, "/auth/account/backup/restore", string(badBody), cookie)
+	if corrupt.status != http.StatusBadRequest || !strings.Contains(string(corrupt.body), `"code":"E_VALIDATION"`) {
+		t.Errorf("corrupt zip restore = %d %s, want 400 E_VALIDATION", corrupt.status, corrupt.body)
+	}
+
+	// Non-person bearer token (local API key) must be rejected on backup export and restore.
+	outZip := filepath.Join(testfs.TempDir(t), "out.zip")
+	outBody, err := json.Marshal(map[string]string{"path": outZip})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, action := range []string{"export", "restore"} {
+		if r := a.do(req{
+			method: http.MethodPost,
+			path:   "/auth/account/backup/" + action,
+			body:   string(outBody),
+		}); r.status != http.StatusForbidden {
+			t.Errorf("bearer %s = %d %s, want 403", action, r.status, r.body)
+		}
 	}
 }
