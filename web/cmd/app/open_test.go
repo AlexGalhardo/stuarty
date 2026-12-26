@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AlexGalhardo/stuarty/internal/outbound"
 	"github.com/AlexGalhardo/stuarty/service/workspace"
 )
 
@@ -57,7 +58,7 @@ func newFixture(t *testing.T, port string, extra map[string]string) *fixture {
 	maps.Copy(vars, extra)
 	f.o = &opener{
 		getenv: func(k string) string { return vars[k] }, stdout: f.out, stderr: f.errOut,
-		client:  &http.Client{Timeout: time.Second}, //nolint:forbidigo // loopback test server
+		client:  outbound.LocalServer(time.Second),
 		self:    func() (string, error) { return "/path/to/stuarty", nil },
 		browse:  func(u string) error { f.browsed = append(f.browsed, u); return nil },
 		timeout: 3 * time.Second,

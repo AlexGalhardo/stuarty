@@ -122,7 +122,6 @@ impl Sandbox {
             .env("STUARTY_MASTER_KEY_FILE", self.dir.join("master.key"))
             .env("STUARTY_MIN_FREE_BYTES", "1")
             .env("STUARTY_NO_BROWSER", "1")
-            .env("STUARTY_NO_UPDATE_CHECK", "1")
             .env("STUARTY_BIN", &self.binaries.server)
             .stdin(Stdio::null());
 
