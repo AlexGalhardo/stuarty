@@ -52,7 +52,7 @@ type opener struct {
 	getenv   func(string) string
 	stdout   io.Writer
 	stderr   io.Writer
-	client   *http.Client //nolint:forbidigo // constructed via outbound.LocalServer (SDD-007 section 10.2)
+	client   *http.Client //nolint:forbidigo // loopback only: constructed via outbound.LocalServer (SDD-007 section 10.2)
 	self     func() (string, error)
 	startSrv func(self string, host, port string, env []string, log string) (exited <-chan error, err error)
 	browse   func(rawURL string) error
