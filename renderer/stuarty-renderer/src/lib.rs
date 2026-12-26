@@ -27,7 +27,7 @@ pub mod rasterhost;
 pub mod resize;
 pub mod tone;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 mod ffi;
 
 /// The version of the boundary between the hosts and the renderer (`vr_api_version`). A host

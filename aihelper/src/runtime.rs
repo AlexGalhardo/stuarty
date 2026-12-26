@@ -209,3 +209,140 @@ pub fn faces(args: &Args, input: &mut impl Read, out: &mut impl Write) -> Result
 	)
 	.map_err(io_err)
 }
+
+#[cfg(test)]
+mod tests {
+	use std::io::{self, Cursor, Read, Write};
+
+	use super::*;
+
+	struct ChunkedReader<'a> {
+		data: &'a [u8],
+		max_chunk: usize,
+	}
+
+	impl Read for ChunkedReader<'_> {
+		fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+			if self.data.is_empty() || buf.is_empty() {
+				return Ok(0);
+			}
+			let n = self.data.len().min(buf.len()).min(self.max_chunk);
+			buf[..n].copy_from_slice(&self.data[..n]);
+			self.data = &self.data[n..];
+			Ok(n)
+		}
+	}
+
+	struct FailingIo;
+
+	impl Read for FailingIo {
+		fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+			Err(io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed"))
+		}
+	}
+
+	impl Write for FailingIo {
+		fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+			Err(io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed"))
+		}
+
+		fn flush(&mut self) -> io::Result<()> {
+			Ok(())
+		}
+	}
+
+	#[test]
+	fn read_frame_returns_false_on_clean_eof() {
+		let mut input = Cursor::new(Vec::<u8>::new());
+		let mut frame = [0_u8; 12];
+		let got = read_frame(&mut input, &mut frame).expect("clean EOF must not error");
+		assert!(!got, "empty stream must signal clean EOF");
+	}
+
+	#[test]
+	fn read_frame_reassembles_split_chunks_then_reaches_eof() {
+		let payload: Vec<u8> = (1_u8..=12_u8).collect();
+		let mut input = ChunkedReader {
+			data: &payload,
+			max_chunk: 3,
+		};
+		let mut frame = [0_u8; 12];
+
+		assert!(
+			read_frame(&mut input, &mut frame).expect("first frame should succeed"),
+			"expected first frame to be read"
+		);
+		assert_eq!(frame, payload.as_slice(), "split-chunk bytes must match");
+
+		assert!(
+			!read_frame(&mut input, &mut frame).expect("EOF after full frame must succeed"),
+			"expected clean EOF after last frame"
+		);
+	}
+
+	#[test]
+	fn read_frame_rejects_truncated_frame_as_short_frame() {
+		let partial = [9_u8; 5];
+		let mut input = ChunkedReader {
+			data: &partial,
+			max_chunk: 2,
+		};
+		let mut frame = [0_u8; 12];
+
+		let err = read_frame(&mut input, &mut frame).expect_err("truncated frame must error");
+		assert_eq!(err.code, "short_frame", "unexpected error code: {err:?}");
+	}
+
+	#[test]
+	fn read_frame_propagates_io_errors() {
+		let mut input = FailingIo;
+		let mut frame = [0_u8; 12];
+
+		let err = read_frame(&mut input, &mut frame).expect_err("broken pipe must error");
+		assert_eq!(err.code, "io", "unexpected error code: {err:?}");
+	}
+
+	#[test]
+	fn write_faces_emits_empty_frame_json_line() {
+		let mut out = Vec::new();
+		write_faces(&mut out, 0, &[]).expect("writing empty faces must succeed");
+
+		let text = String::from_utf8(out).expect("output must be valid UTF-8");
+		assert_eq!(text, "{\"type\":\"frame\",\"index\":0,\"faces\":[]}\n");
+	}
+
+	#[test]
+	fn write_faces_formats_multiple_faces_as_json_line() {
+		let faces = [
+			Face {
+				x: 10.25,
+				y: 20.5,
+				w: 30.0,
+				h: 40.75,
+				score: 0.9125,
+			},
+			Face {
+				x: 100.0,
+				y: 50.0,
+				w: 64.0,
+				h: 64.0,
+				score: 0.75,
+			},
+		];
+		let mut out = Vec::new();
+		write_faces(&mut out, 7, &faces).expect("writing faces must succeed");
+
+		let text = String::from_utf8(out).expect("output must be valid UTF-8");
+		assert_eq!(
+			text,
+			"{\"type\":\"frame\",\"index\":7,\"faces\":[{\"x\":10.2,\"y\":20.5,\"w\":30.0,\"h\":40.8,\"score\":0.913},{\"x\":100.0,\"y\":50.0,\"w\":64.0,\"h\":64.0,\"score\":0.750}]}\n"
+		);
+	}
+
+	#[test]
+	fn write_faces_propagates_io_errors() {
+		let mut out = FailingIo;
+		let err = write_faces(&mut out, 1, &[]).expect_err("broken pipe must error");
+		assert_eq!(err.code, "io", "unexpected error code: {err:?}");
+	}
+}

@@ -314,3 +314,147 @@ pub extern "C" fn vr_put_prepared(id_ptr: u32, id_len: u32, blk_ptr: u32, blk_le
 		RENDERER.with(|r| r.borrow_mut().put_prepared(id, blk))
 	})())
 }
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn vr_api_version_matches_crate_constant() {
+		assert_eq!(vr_api_version(), API_VERSION);
+	}
+
+	#[test]
+	fn layout_aligns_to_8_and_clamps_zero_to_one() {
+		let zero = layout(0).expect("layout(0) must succeed");
+		assert_eq!(
+			zero.size(),
+			1,
+			"zero-length allocation must clamp to 1 byte"
+		);
+		assert_eq!(zero.align(), 8, "allocation must be 8-byte aligned");
+
+		let normal = layout(64).expect("layout(64) must succeed");
+		assert_eq!(normal.size(), 64);
+		assert_eq!(normal.align(), 8);
+	}
+
+	#[test]
+	fn vr_free_ignores_null_pointer() {
+		vr_free(0, 0);
+		vr_free(0, 128);
+	}
+
+	#[test]
+	fn rgba_len_valid_and_overflow_guard() {
+		assert_eq!(rgba_len(0, 0), Ok(0));
+		assert_eq!(rgba_len(1, 1), Ok(4));
+		assert_eq!(rgba_len(1920, 1080), Ok(1920 * 1080 * 4));
+		assert_eq!(rgba_len(32767, 32768), Ok(32767 * 32768 * 4));
+
+		// 32768 * 32768 * 4 == 2^32, one byte past u32::MAX.
+		let boundary = rgba_len(32768, 32768).expect_err("2^32 bytes must overflow u32");
+		assert_eq!(boundary.reason, Reason::LimitExceeded);
+		assert_eq!(boundary.detail, "render_texture_side");
+
+		let huge = rgba_len(65536, 65536).expect_err("65536x65536 must overflow u32");
+		assert_eq!(huge.reason, Reason::LimitExceeded);
+		assert_eq!(huge.detail, "render_texture_side");
+
+		let max_w = rgba_len(u32::MAX, 1).expect_err("u32::MAX*4 must overflow u32");
+		assert_eq!(max_w.reason, Reason::LimitExceeded);
+		assert_eq!(max_w.detail, "render_texture_side");
+	}
+
+	#[test]
+	fn text_accepts_empty_slice_without_dereferencing() {
+		assert_eq!(text(0, 0), Ok(""));
+	}
+
+	#[test]
+	fn vr_put_texture_rejects_rgba_overflow_and_vr_error_reports_full_length() {
+		assert_eq!(vr_init(1024 * 1024, 1024 * 1024), 0);
+		assert_eq!(vr_error(0, 0), 0, "vr_init must clear LAST_ERROR");
+
+		// Empty id_len avoids dereferencing id_ptr while exercising the C-ABI overflow path.
+		let rc = vr_put_texture(0, 0, 65536, 65536, 0, 0);
+		assert_eq!(rc, Reason::LimitExceeded.status());
+
+		// A zero-length caller buffer truncates to 0 bytes copied and returns the full message length.
+		let want = "render_texture_side";
+		assert_eq!(
+			vr_error(0, 0),
+			want.len() as u32,
+			"vr_error(0, 0) must return full error length"
+		);
+		LAST_ERROR.with(|m| assert_eq!(*m.borrow(), want));
+
+		// A subsequent successful call clears the recorded error.
+		assert_eq!(vr_init(1024, 1024), 0);
+		assert_eq!(vr_error(0, 0), 0);
+	}
+
+	#[test]
+	fn vr_put_bitmap_rejects_rgba_overflow() {
+		assert_eq!(vr_init(1024, 1024), 0);
+		let rc = vr_put_bitmap(0, 0, 32768, 32768, 1.0, 1.0, 0.0, 0.0, 0);
+		assert_eq!(rc, Reason::LimitExceeded.status());
+		assert_eq!(vr_error(0, 0), "render_texture_side".len() as u32);
+	}
+
+	#[test]
+	fn status_and_fail_manage_last_error() {
+		let err = Error::new(Reason::InvalidArgument, "an id is not UTF-8");
+		assert_eq!(status(Err(err)), Reason::InvalidArgument.status());
+		assert_eq!(vr_error(0, 0), "an id is not UTF-8".len() as u32);
+		LAST_ERROR.with(|m| assert_eq!(*m.borrow(), "an id is not UTF-8"));
+
+		assert_eq!(status(Ok(())), 0);
+		assert_eq!(vr_error(0, 0), 0);
+	}
+
+	// Pointer-carrying C-ABI calls (`vr_alloc`/`vr_free` round-trip, non-empty `text`, non-empty
+	// `vr_error` buffer writes) encode linear-memory offsets as `u32` and are only sound on
+	// 32-bit targets (such as `wasm32-unknown-unknown`) where `usize` fits losslessly in `u32`.
+	#[cfg(target_pointer_width = "32")]
+	#[test]
+	fn vr_alloc_and_vr_free_round_trip() {
+		let len = 32_u32;
+		let ptr = vr_alloc(len);
+		assert_ne!(ptr, 0, "vr_alloc must return a non-zero offset");
+		assert_eq!(ptr % 8, 0, "vr_alloc must return an 8-byte aligned offset");
+
+		// SAFETY: `ptr` was allocated by `vr_alloc(len)` on a 32-bit target and has not been freed.
+		let dst = unsafe { block_mut(ptr, len) };
+		for (i, b) in dst.iter_mut().enumerate() {
+			*b = i as u8;
+		}
+		// SAFETY: same live allocation, read-only borrow after `dst` is no longer used.
+		let src = unsafe { block(ptr, len) };
+		assert_eq!(src[0], 0);
+		assert_eq!(src[31], 31);
+
+		vr_free(ptr, len);
+	}
+
+	#[cfg(target_pointer_width = "32")]
+	#[test]
+	fn vr_put_texture_rejects_non_utf8_id_and_vr_error_truncates_buffer() {
+		assert_eq!(vr_init(1024, 1024), 0);
+		let bad_id: [u8; 2] = [0xff, 0xfe];
+		let rc = vr_put_texture(
+			bad_id.as_ptr() as usize as u32,
+			bad_id.len() as u32,
+			1,
+			1,
+			0,
+			0,
+		);
+		assert_eq!(rc, Reason::InvalidArgument.status());
+
+		let mut short = [0_u8; 5];
+		let full_len = vr_error(short.as_mut_ptr() as usize as u32, short.len() as u32);
+		assert_eq!(full_len, "an id is not UTF-8".len() as u32);
+		assert_eq!(&short, b"an id");
+	}
+}
