@@ -261,15 +261,16 @@ pub fn run(
         seen_all.extend(seen);
         used_all.extend(used);
 
-        (username, password, codes) = (
-            context.username.clone(),
-            context.password.clone(),
-            context.backup_codes.clone(),
-        );
         let steps = std::mem::take(&mut context.steps);
 
-        // After a success the next scenario goes on in the same window; after a failure it starts clean.
+        // After a success the next scenario goes on in the same window with any rotated credentials;
+        // after a failure, discard unverified credential mutations and restart cleanly.
         if error.is_none() {
+            (username, password, codes) = (
+                context.username.clone(),
+                context.password.clone(),
+                context.backup_codes.clone(),
+            );
             running = Some(context.ui);
         }
 

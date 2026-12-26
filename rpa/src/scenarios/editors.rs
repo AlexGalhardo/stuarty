@@ -50,7 +50,7 @@ fn video(c: &mut Context) -> Result<()> {
     c.step("Add a clip from the media bin", |c| {
         c.click(&button("Media").nth(0))?;
         c.click(&button("Add to the timeline"))?;
-        c.ui.pause(Duration::from_secs(2))
+        c.saved(&["history", "--project", &project], "clip")
     })?;
     c.step("Add a caption", |c| {
         c.click(&button("Add caption"))?;
@@ -60,13 +60,13 @@ fn video(c: &mut Context) -> Result<()> {
         c.click(&button("Text").in_sidebar())?;
         c.fill("Text to add", "Robot title")?;
         c.click(&button("Add at the playhead"))?;
-        c.ui.pause(Duration::from_secs(2))
+        c.saved(&["history", "--project", &project], "Robot title")
     })?;
     c.step("Undo and redo", |c| {
         c.click(&button("Undo (Ctrl+Z)"))?;
-        c.ui.pause(Duration::from_secs(2))?;
+        c.see(&button("Redo (Ctrl+Shift+Z)"))?;
         c.click(&button("Redo (Ctrl+Shift+Z)"))?;
-        c.ui.pause(Duration::from_secs(2))
+        c.saved(&["history", "--project", &project], "Robot title")
     })?;
     c.step("Step through frames and play", |c| {
         c.click(&button("Next frame"))?;
@@ -160,12 +160,25 @@ fn image(c: &mut Context) -> Result<()> {
         c.ui.pause(Duration::from_secs(2))?;
 
         // The dialog may ask where to save, or write to the workspace by itself.
+        let mut saved_external = false;
         if c.ui.has(&any("Salvar como")) || c.ui.has(&any("Save As")) {
             c.ui.file_dialog(&out.to_string_lossy())?;
+            saved_external = true;
         }
 
-        c.ui.pause(Duration::from_secs(5))?;
-        c.press(Press::Escape)
+        c.ui.pause(Duration::from_secs(4))?;
+        c.press(Press::Escape)?;
+
+        if saved_external {
+            let meta = std::fs::metadata(&out)
+                .map_err(|err| anyhow::anyhow!("exported PNG {} was not created: {err}", out.display()))?;
+            if meta.len() == 0 {
+                anyhow::bail!("exported PNG {} is empty", out.display());
+            }
+            Ok(())
+        } else {
+            c.saved(&["image:list"], "QA thumbnail")
+        }
     })?;
     c.step("Leave the editor", |c| {
         c.click(&button("Studio"))?;
@@ -206,9 +219,9 @@ fn sound(c: &mut Context) -> Result<()> {
     })?;
     c.step("Normalize the loudness and undo", |c| {
         c.click(&button("Normalize -14 LUFS"))?;
-        c.ui.pause(Duration::from_secs(4))?;
+        c.ui.wait_within(&button("Undo (Ctrl+Z)"), Duration::from_secs(15))?;
         c.click(&button("Undo (Ctrl+Z)"))?;
-        c.ui.pause(Duration::from_secs(2))
+        c.see(&button("Redo (Ctrl+Shift+Z)"))
     })?;
     c.step("Open the export", |c| {
         c.click(&button("Export").right_of(900))?;
