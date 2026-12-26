@@ -327,60 +327,7 @@ export const downloads = {
 	label: "Downloads and documentation",
 };
 
-export type RoadmapItem = {
-	id: string;
-	icon: IconName;
-	title: string;
-	text: string;
-	/**
-	 * `in-progress`: at least one epic is IN PROGRESS; `planned`: no epic is DONE. An epic DONE on the integration branch
-	 * ships with this page (the site is built from `main` when a release is cut), so it never stays on the roadmap.
-	 */
-	state: "in-progress" | "planned";
-	epics: number[];
-};
-
-/**
- * The only place for what is not released. A feature leaves this list in the change that releases it. The design shows
- * six cards here; three of them (edit by text, vertical cuts, caption styles with blur and studio voice) are epics 69, 70
- * and 71, which are DONE and ship with this page, so they are not here: the test of the roadmap refuses a finished epic.
- * Their places hold other planned work. Screen recording on Windows (epic 62) left this list after the review of epic 95
- * and is a card of `areas`, joined by recording in the browser (epic 63); recording on macOS and Linux stays here.
- */
-export const roadmap = {
-	badge: "Also in Stuarty",
-	title: "More of the studio, in the same place.",
-	lead: "Record on any system, polish the take, let your agent help, and see how each post performs.",
-	stateLabel: { "in-progress": "In progress", planned: "Planned" } as Record<RoadmapItem["state"], string>,
-	items: [
-		{
-			id: "recording-more",
-			icon: "video",
-			title: "Recording on every system",
-			text: "Record on macOS and Linux, just as on Windows.",
-			state: "planned",
-			epics: [67, 68],
-		},
-		{
-			id: "metrics",
-			icon: "file-clock",
-			title: "Post metrics",
-			text: "See how each published post performs, read from your own accounts.",
-			state: "planned",
-			epics: [45],
-		},
-		{
-			id: "local-ai",
-			icon: "cpu",
-			title: "Optional local models",
-			text: "Run small models on your machine, downloaded on request, with size and licence shown first.",
-			state: "planned",
-			epics: [72],
-		},
-	] satisfies RoadmapItem[],
-};
-
-/** Words that name a roadmap-only feature: they must not appear in the copy outside `roadmap`. */
+/** Words that name unreleased features: they must not appear in the landing page copy. */
 export const roadmapOnlyTerms = [
 	// Recording ships on Windows and in the browser, with its finish and its agent tools (epics 62 to 65); on macOS and Linux it does not.
 	"recording on macos", "recording on linux", "record your", "screen capture",

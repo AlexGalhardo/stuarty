@@ -9,7 +9,7 @@ import "@/src/landing/landing.css";
 import "@/src/landing/home.css";
 import Base from "../layouts/Base.astro";
 import { landing } from "@/lib/landing";
-import { agents, areas, downloads, hero, path, privacy, roadmap, screens, textProject, transparency } from "@/src/landing/content";
+import { agents, areas, downloads, hero, path, privacy, screens, textProject, transparency } from "@/src/landing/content";
 import HomeDownloads from "../components/landing/HomeDownloads.astro";
 import HomeFooter from "../components/landing/HomeFooter.astro";
 import HomeDrive from "../components/landing/HomeDrive.astro";
@@ -139,31 +139,7 @@ const stepSizes = "(min-width: 64rem) 45rem, 100vw";
 			</div>
 		</section>
 
-		<!-- 7. On the roadmap: the only place for what is not released -->
-		<section id="roadmap" aria-labelledby="roadmap-title" class="l-section l-band l-roadmap">
-			<div class="l-container l-stack">
-				<div class="l-head" data-reveal>
-					<p class="l-badge"><Icon name="clock" size={16} />{roadmap.badge}</p>
-					<h2 id="roadmap-title" class="l-title">{roadmap.title}</h2>
-					<p class="l-lead">{roadmap.lead}</p>
-				</div>
-				<ul class="l-cards">
-					{
-						roadmap.items.map((r) => (
-							<li class="l-card" data-reveal data-state={r.state}>
-								<div class="l-card-head">
-									<span class="l-tile"><Icon name={r.icon} size={20} /></span>
-									<h3 class="l-h3">{r.title}</h3>
-								</div>
-								<p class="l-small">{r.text}</p>
-							</li>
-						))
-					}
-				</ul>
-			</div>
-		</section>
-
-		<!-- 8. On your machine, on your terms -->
+		<!-- 7. On your machine, on your terms -->
 		<section id="privacy" aria-labelledby="privacy-title" class="l-section l-yours">
 			<div class="l-container l-stack">
 				<div class="l-stack l-stack-tight l-hero-head" data-reveal>
