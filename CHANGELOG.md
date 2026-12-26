@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-26
+
+### Fixed
+
+- **ci:** Sync account, rpa and status scopes across labels, SDD-009 and commit hook ([da092f8](https://github.com/AlexGalhardo/stuarty/commit/da092f8d887e07743296cd0d2d54a6bcea18637b))
+- **renderer:** Re-embed renderer.wasm after harfrust 0.16.2 bump ([1e689b3](https://github.com/AlexGalhardo/stuarty/commit/1e689b38c715d67dd035bf2ff8f68a4ba2d37f48))
+- **ffmpeg:** Retry transient staging directory move on Windows ([2f1268b](https://github.com/AlexGalhardo/stuarty/commit/2f1268bf58a7161a92b8ddedd81492dc7123547a))
+- **mcp:** Decode json.Number structured content in tests via helper ([2705269](https://github.com/AlexGalhardo/stuarty/commit/270526914bf86aa95c6f0710002b5d4c8653eb52))
+- **desktop:** Guard playback, teleprompter, and media reload timers ([b47ea58](https://github.com/AlexGalhardo/stuarty/commit/b47ea582589b58f4ea8e920cc832088c3a3c28f1))
+- **desktop:** Release GPUI decoded images and textures on screen teardown ([3def09b](https://github.com/AlexGalhardo/stuarty/commit/3def09b89ac974fe3ba2ab96b90509e8e25fec8a))
+- **desktop:** Guard ChatDock session races and overlapping poll refreshes ([301cf43](https://github.com/AlexGalhardo/stuarty/commit/301cf433ae0ae970178cc29c4b248f8cf7f5c317))
+- **service:** Sweep leftover run folders for media jobs ([40f2cbb](https://github.com/AlexGalhardo/stuarty/commit/40f2cbb9dc7bf578d8be8c39b7fb292e7bd506ec))
+- **workspace:** Close remaining backup and restore validation gaps ([6e499c7](https://github.com/AlexGalhardo/stuarty/commit/6e499c7bba6a991e4c977da6194fbb7e8c9e2acf))
+- **auth:** Enforce totp step anti-replay, enrollment throttling, and lock recheck ([6948d1a](https://github.com/AlexGalhardo/stuarty/commit/6948d1a94319a3577048f18736791e230ca2224d))
+- **auth:** Honor login remember_me cookie scope and clean up account state ([006b65f](https://github.com/AlexGalhardo/stuarty/commit/006b65fc3ec37cd940eb8f10d87295e8dd8890be))
+- **tests:** Eliminate Windows TempDir cleanup and WAL sidecar flakes ([0c80f4b](https://github.com/AlexGalhardo/stuarty/commit/0c80f4b465b690c8013843a53594654efa707746))
+- **auth:** Cap non-remembered sessions at 12h and add TOTP and backup HTTP tests ([9bf99a0](https://github.com/AlexGalhardo/stuarty/commit/9bf99a0672d9a5ad67c6e69f5be86bb64a05df3d))
+- **site:** Remove More of the studio roadmap section from landing page ([30bd134](https://github.com/AlexGalhardo/stuarty/commit/30bd134162c0b472a84195c0c344e07368827822))
+- **ci:** Sync capture and tests scopes across pr-title, labels, SDD-009 and commit hook ([74ec6c8](https://github.com/AlexGalhardo/stuarty/commit/74ec6c8cb35207449984fd35207ab3179451f835))
+- **secrets:** Allow synthetic test passwords in account, live-desktop and diagnostics tests ([f7f75be](https://github.com/AlexGalhardo/stuarty/commit/f7f75be7dcbd5e6347690b9c574e4a1b8a378b6f))
+- **servicetest:** Craft raw header over MaxDeflateRatio in zip bomb test ([86a124d](https://github.com/AlexGalhardo/stuarty/commit/86a124df6c34264ffa4394e4dd8fc1af865ed527))
+- **ci:** Install FFmpeg before Linux live-server GPUI screen tests ([9fc9f52](https://github.com/AlexGalhardo/stuarty/commit/9fc9f529c78ef83774bcdd42f2fad33d8590d077))
+- **cmd:** Add loopback only marker on opener http client for importcheck ([2366a71](https://github.com/AlexGalhardo/stuarty/commit/2366a7177064ed0f9880914b977a7cb0cbba6707))
+- **ci:** Use CPU-aware export benchmark floor, retry gh api and raise shard timeout ([198f2a3](https://github.com/AlexGalhardo/stuarty/commit/198f2a3a9c9e1543939789e6614365610d8ec48b))
+- **ci:** Calibrate CaptionMiss and Commit200Items bench limits for Xeon runners ([3031016](https://github.com/AlexGalhardo/stuarty/commit/3031016df0d81a1ba59c71ddf58c801773856f12))
+- **ci:** Gate PR export benchmark at NFR-006 1.0x floor across all ubuntu SKUs ([f0de862](https://github.com/AlexGalhardo/stuarty/commit/f0de862e529f3fd33c98c2b716137d5c55e54e76))
+
+### Security
+
+- **security:** Harden desktop diagnostics redaction and atomic private writes ([cb02917](https://github.com/AlexGalhardo/stuarty/commit/cb0291701ba65c67ca04e18cc292784b3a57a032))
+- **security:** Verify desktop updates via offline Ed25519 feed check ([46aeac3](https://github.com/AlexGalhardo/stuarty/commit/46aeac3e34afbde36b3da649dbca516b5e8a25ec))
+
 ## [0.67.0] - 2026-12-25
 
 ### Added
@@ -3244,7 +3276,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **security:** Count retries in the rolling render quota ([1bc8114](https://github.com/AlexGalhardo/vukem-studio/commit/1bc81140afc4efcc346d68dd16bd7e91abbc15f4))
 - **security:** Add a global rolling daily model budget ([7d3afc4](https://github.com/AlexGalhardo/vukem-studio/commit/7d3afc46c8da935e36ad5bcd179ea12a474d0423))
 
-[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.67.0...HEAD
+[Unreleased]: https://github.com/AlexGalhardo/stuarty/compare/v0.68.0...HEAD
+[0.68.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/AlexGalhardo/stuarty/compare/v0.64.0...v0.65.0
