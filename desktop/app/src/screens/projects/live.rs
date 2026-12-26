@@ -7,8 +7,8 @@ use gpui_kit::{AppContext, TestAppContext};
 
 use super::form;
 use super::model::{list_projects, project_detail};
-use super::testkit::{dialog_open, unique, window};
 use super::{ProjectsScreen, bundle};
+use crate::testkit::{dialog_open, unique, window};
 
 #[gpui_kit::test]
 #[ignore = "needs a running server, see testkit"]

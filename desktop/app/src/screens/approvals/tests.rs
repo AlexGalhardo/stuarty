@@ -2,7 +2,7 @@ use gpui_kit::TestAppContext;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 /// Asks for a new approval by copying a publication of the workspace and scheduling the copy.
 fn ask(client: &crate::api::Client) -> String {
@@ -39,7 +39,7 @@ fn state_of(client: &crate::api::Client, id: &str) -> String {
 #[gpui_kit::test]
 #[ignore = "drives a real server"]
 fn a_person_approves_and_rejects_from_the_queue(cx: &mut TestAppContext) {
-	let asked = crate::screens::approvals::testing::sign_in();
+	let asked = crate::testkit::sign_in();
 	let (first, second) = (ask(&asked), ask(&asked));
 	let (screen, client, cx) = open(cx, ApprovalsScreen::new);
 

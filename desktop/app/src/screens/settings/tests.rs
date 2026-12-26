@@ -2,14 +2,14 @@ use gpui_kit::TestAppContext;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 use crate::theme;
 
 #[gpui_kit::test]
 #[ignore = "drives a real server"]
 fn a_person_changes_the_theme_and_keeps_and_revokes_a_key(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, SettingsScreen::new);
-	let name = format!("e2e {}", crate::screens::history::clock::now());
+	let name = format!("e2e {}", crate::format::now_seconds());
 
 	click(cx, "theme-paper");
 	cx.update(|_, cx| assert!(!theme::is_dark(cx)));
@@ -51,7 +51,7 @@ fn a_person_changes_the_theme_and_keeps_and_revokes_a_key(cx: &mut TestAppContex
 #[ignore = "drives a real server"]
 fn a_person_reads_the_checks_and_restores_from_the_trash(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, SettingsScreen::new);
-	let name = format!("Gone {}", crate::screens::history::clock::now());
+	let name = format!("Gone {}", crate::format::now_seconds());
 
 	click(cx, "section-Workspace & system");
 	assert!(screen.read_with(cx, |screen, _| {

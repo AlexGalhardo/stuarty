@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
@@ -17,15 +17,13 @@ use super::model::{Document, Layer};
 use crate::api::{ApiError, encode};
 use crate::load;
 use crate::screens::video::shared::files::{notify_error, pick_files};
-use crate::screens::video::shared::images::{self, FrameView};
-use crate::screens::video::shared::session::{self, Change, Queue};
+use crate::screens::video::shared::session::{self, Change, Queue, Revisioned};
 use crate::screens::video::shared::widgets::{rail, rail_button};
 use crate::state::{self, DocumentHeader};
 use crate::theme::palette;
+use crate::ui::media::{self, FrameView};
 use crate::ui::{failure, loading};
 
-const POLL_EVERY: Duration = Duration::from_secs(4);
-const IDLE_AFTER: Duration = Duration::from_secs(60);
 /// The widest picture asked of the server.
 const RENDER_WIDTH: i64 = 1600;
 
@@ -112,7 +110,7 @@ impl Editor {
 
 		cx.defer_in(window, |editor, window, cx| window.focus(&editor.focus, cx));
 		editor.reload(window, cx);
-		editor.follow(window, cx);
+		session::follow(window, cx);
 		// Without the fonts or the brand kit the inspector only offers less.
 		load::call(
 			cx,
@@ -195,7 +193,7 @@ impl Editor {
 			window,
 			cx,
 			move |client| client.get_bytes(&path),
-			move |editor, result, window, cx| match result.map(images::decode) {
+			move |editor, result, window, cx| match result.map(media::decode) {
 				Ok(Some(image)) => {
 					// A slower answer for an older revision never replaces a newer picture.
 					if editor.rendered.is_none_or(|shown| shown < revision) {
@@ -221,43 +219,6 @@ impl Editor {
 				}
 			},
 		);
-	}
-
-	/// Notices edits made elsewhere (the agent in the chat, the CLI) while the person is here.
-	fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		cx.spawn_in(window, async move |editor, cx| {
-			loop {
-				cx.background_executor().timer(POLL_EVERY).await;
-
-				let alive = editor.update_in(cx, |editor, window, cx| {
-					if editor.queue.is_busy() || editor.last_input.elapsed() > IDLE_AFTER {
-						return;
-					}
-
-					let path = format!("{}/history?limit=1", editor.base());
-					load::call_in(
-						window,
-						cx,
-						move |client| client.get::<History>(&path),
-						|editor, result, window, cx| {
-							let current = editor.document.as_ref().map(|document| document.revision);
-
-							if let Ok(history) = result
-								&& !editor.queue.is_busy()
-								&& current.is_some_and(|current| history.revision > current)
-							{
-								editor.reload(window, cx);
-							}
-						},
-					);
-				});
-
-				if alive.is_err() {
-					break;
-				}
-			}
-		})
-		.detach();
 	}
 
 	pub(super) fn change(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
@@ -515,5 +476,27 @@ impl Render for Editor {
 					.child(self.inspector_panel(cx)),
 			)
 			.into_any_element()
+	}
+}
+
+impl Revisioned for Editor {
+	fn revision_base(&self) -> String {
+		self.base()
+	}
+
+	fn current_revision(&self) -> Option<i64> {
+		self.document.as_ref().map(|document| document.revision)
+	}
+
+	fn is_busy(&self) -> bool {
+		self.queue.is_busy()
+	}
+
+	fn last_input(&self) -> Instant {
+		self.last_input
+	}
+
+	fn reload_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		self.reload(window, cx);
 	}
 }

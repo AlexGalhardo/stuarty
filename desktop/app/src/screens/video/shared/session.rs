@@ -1,11 +1,18 @@
 //! Edits are commands of the server, sent one at a time so that each one names the revision the previous one made.
 
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
+use gpui_kit::{Context, Window};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::api::{ApiError, Client};
+use crate::load;
+
+const POLL_EVERY: Duration = Duration::from_secs(4);
+/// Matches the chrome: a person who is away is not kept signed in by an open editor.
+const IDLE_AFTER: Duration = Duration::from_secs(60);
 
 /// One step the person asked for.
 #[derive(Debug, Clone, PartialEq)]
@@ -83,6 +90,65 @@ pub fn send(
 	}
 
 	client.post(&format!("{base}/{action}"), &body)
+}
+
+#[derive(Deserialize)]
+struct RevisionHead {
+	#[serde(default)]
+	revision: i64,
+}
+
+/// An editor view whose document lives on the local server and can be edited concurrently by the agent or CLI.
+pub trait Revisioned: Sized + 'static {
+	/// API base path of the open document (`/projects/<id>`, `/images/<id>`, or `/audio-docs/<id>`).
+	fn revision_base(&self) -> String;
+	/// Currently loaded document revision, or `None` while loading.
+	fn current_revision(&self) -> Option<i64>;
+	/// Whether a local edit command is currently in flight.
+	fn is_busy(&self) -> bool;
+	/// Timestamp of the last user interaction in the editor.
+	fn last_input(&self) -> Instant;
+	/// Reloads the document after another actor advances its revision.
+	fn reload_document(&mut self, window: &mut Window, cx: &mut Context<Self>);
+}
+
+/// Polls `{base}/history?limit=1` while the editor is active and reloads whenever another actor advances the
+/// document revision.
+pub fn follow<V: Revisioned>(window: &mut Window, cx: &mut Context<V>) {
+	cx.spawn_in(window, async move |editor, cx| {
+		loop {
+			cx.background_executor().timer(POLL_EVERY).await;
+
+			let alive = editor.update_in(cx, |editor, window, cx| {
+				if editor.current_revision().is_none() || editor.is_busy() || editor.last_input().elapsed() > IDLE_AFTER
+				{
+					return;
+				}
+
+				let path = format!("{}/history?limit=1", editor.revision_base());
+				load::call_in(
+					window,
+					cx,
+					move |client| client.get::<RevisionHead>(&path),
+					|editor, result, window, cx| {
+						let current = editor.current_revision();
+
+						if let Ok(history) = result
+							&& !editor.is_busy()
+							&& current.is_some_and(|current| history.revision > current)
+						{
+							editor.reload_document(window, cx);
+						}
+					},
+				);
+			});
+
+			if alive.is_err() {
+				break;
+			}
+		}
+	})
+	.detach();
 }
 
 #[cfg(test)]

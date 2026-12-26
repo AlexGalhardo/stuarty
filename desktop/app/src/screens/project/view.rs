@@ -9,9 +9,9 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, Window, div, px};
 
 use super::{Data, ProjectScreen, items, summary};
 use crate::app::navigate;
+use crate::format::{money, plural, short_date};
 use crate::route::Route;
 use crate::screens::projects::card::kind_icon;
-use crate::screens::projects::format::{money, plural, short_date};
 use crate::screens::projects::model::{
 	Item, ProjectDetail, Step, actor_label, kind_label, step_about, step_state, step_title, text_kind_label,
 };

@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::*;
 use crate::screens::approvals::common::set_text;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 fn publication(client: &crate::api::Client, title: &str) -> Value {
 	let found: Value = client.get("/publications?limit=500").unwrap_or_default();
@@ -20,7 +20,7 @@ fn publication(client: &crate::api::Client, title: &str) -> Value {
 #[ignore = "drives a real server"]
 fn a_person_plans_edits_schedules_and_cancels_a_post(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, PublishingScreen::new);
-	let title = format!("End to end {}", crate::screens::history::clock::now());
+	let title = format!("End to end {}", crate::format::now_seconds());
 
 	click(cx, "new-post");
 	let destination = screen.read_with(cx, |screen, _| {
@@ -127,7 +127,7 @@ fn a_quiet_day_asks_the_person_before_scheduling(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, PublishingScreen::new);
 	let found: Value = client.get("/publications?limit=500").unwrap_or_default();
 	let source = found["publications"][0]["id"].as_str().unwrap_or_default().to_owned();
-	let day = format!("2027-05-{:02}", crate::screens::history::clock::now() % 28 + 1);
+	let day = format!("2027-05-{:02}", crate::format::now_seconds() % 28 + 1);
 	let at = serde_json::json!({"at": format!("{day}T10:00"), "zone": "UTC"});
 	let copy: Value = client
 		.post(&format!("/publications/{source}/duplicate"), &at)

@@ -8,7 +8,7 @@ use gpui_kit::{AppContext, TestAppContext};
 
 use super::kit::Kit;
 use super::{BrandScreen, dialogs, upload_logo};
-use crate::screens::projects::testkit::{dialog_open, window};
+use crate::testkit::{dialog_open, window};
 
 #[gpui_kit::test]
 #[ignore = "needs a running server, see testkit"]

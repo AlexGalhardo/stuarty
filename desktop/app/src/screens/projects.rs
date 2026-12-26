@@ -6,18 +6,14 @@ pub(super) mod card;
 pub(super) mod dialog;
 pub(super) mod focus;
 pub(super) mod form;
-pub(super) mod format;
 pub(super) mod generate;
 mod grid;
 pub(super) mod model;
 pub(super) mod steps;
 pub(super) mod templates;
-pub(super) mod thumbs;
 
 #[cfg(test)]
 mod live;
-#[cfg(test)]
-pub(super) mod testkit;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -28,15 +24,15 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Window};
 use serde_json::{Value, json};
 
-use self::format::explain;
 use self::model::{ProjectSummary, list_projects};
 use self::templates::{Template, list_templates};
-use self::thumbs::Thumbs;
 use crate::api::{ApiError, Client, encode};
 use crate::app::navigate;
+use crate::format::explain;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;
+use crate::ui::media::{self, Thumbs};
 use crate::ui::{failure, loading, page, page_header};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +68,7 @@ pub fn frame_bytes(client: &Client, project: &ProjectSummary) -> Result<Vec<u8>,
 	answer
 		.get("image_base64")
 		.and_then(Value::as_str)
-		.and_then(thumbs::decode_base64)
+		.and_then(media::decode_base64)
 		.ok_or_else(|| ApiError::Decode("the frame answer has no image".to_owned()))
 }
 

@@ -9,9 +9,9 @@ use gpui_kit::{App, Context, Entity, Window, div, px};
 use serde_json::{Value, json};
 
 use super::model::{Asset, asset_path};
+use crate::format::explain;
 use crate::load;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::field;
 

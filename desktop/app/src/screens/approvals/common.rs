@@ -89,24 +89,7 @@ pub fn csv(text: &str) -> Vec<String> {
 
 const MICROS: i64 = 1_000_000;
 
-/// A measure in millionths of a currency unit, with at least two decimals and as many as it needs.
-pub fn money(micros: i64, currency: &str) -> String {
-	let sign = if micros < 0 { "-" } else { "" };
-	let value = micros.unsigned_abs();
-	let unit = MICROS.unsigned_abs();
-	let mut fraction = format!("{:06}", value % unit);
-
-	while fraction.len() > 2 && fraction.ends_with('0') {
-		fraction.pop();
-	}
-
-	let number = format!("{sign}{}.{fraction}", value / unit);
-
-	match currency {
-		"" | "USD" => format!("${number}"),
-		_ => format!("{number} {currency}"),
-	}
-}
+pub use crate::format::money;
 
 /// What a person types as an amount, in millionths. `None` for anything that is not a non-negative amount with at
 /// most six decimals.

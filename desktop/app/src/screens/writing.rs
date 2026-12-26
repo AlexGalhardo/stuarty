@@ -23,7 +23,7 @@ use serde_json::json;
 
 use self::model::{Doc, Hunk, Issue, Opened};
 use super::projects::focus;
-use super::projects::format::explain;
+use crate::format::explain;
 use crate::load::{self, Load};
 use crate::state::{self, DocumentHeader};
 use crate::ui::{empty, failure, loading};

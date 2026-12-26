@@ -10,9 +10,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::dialog::{self, Submit};
-use super::format::{explain, field_errors, plural};
 use super::model::TimeValue;
 use crate::api::{ApiError, Client, encode};
+use crate::format::{explain, field_errors, plural};
 use crate::load;
 use crate::theme::palette;
 use crate::ui::{field, muted};

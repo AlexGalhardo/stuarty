@@ -14,10 +14,10 @@ use serde_json::json;
 
 use super::editor::Editor;
 use super::shared::format::clock;
-use super::shared::images::{self, FrameView};
 use crate::api::{ApiError, encode};
 use crate::load;
 use crate::theme::palette;
+use crate::ui::media::{self, FrameView};
 use crate::ui::{Tone, badge, mono};
 
 const TICK: Duration = Duration::from_millis(40);
@@ -207,7 +207,7 @@ impl Editor {
 				match result {
 					// Answers may arrive out of order: an older frame never replaces a newer one.
 					Ok(bytes) if order > editor.player.shown => {
-						if let Some(image) = images::decode(bytes) {
+						if let Some(image) = media::decode(bytes) {
 							editor.player.view.show(image, window, cx);
 							editor.player.shown = order;
 							editor.player.frames += 1;
@@ -237,7 +237,7 @@ impl Editor {
 		let fps = document.fps();
 		let length = document.length();
 		let (space_width, space_height) = self.preview_space.get();
-		let (width, height) = images::fitted(
+		let (width, height) = media::fitted(
 			(space_width, space_height),
 			(settings.width as f32, settings.height as f32),
 		);

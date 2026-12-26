@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::api::{ApiError, Client};
-use crate::screens::projects::format::plural;
+use crate::format::plural;
 use crate::screens::projects::model::{Cost, ProjectDetail, ProjectSummary, list_projects, project_detail};
 use crate::ui::Tone;
 

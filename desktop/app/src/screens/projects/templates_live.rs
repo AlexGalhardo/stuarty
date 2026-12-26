@@ -5,7 +5,7 @@ use gpui_kit::{AppContext, VisualTestContext};
 
 use super::{Instantiate, Template};
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::{dialog_open, unique};
+use crate::testkit::{dialog_open, unique};
 
 pub fn instantiate(template: Template, cx: &mut VisualTestContext) {
 	let made: Rc<RefCell<String>> = Rc::default();

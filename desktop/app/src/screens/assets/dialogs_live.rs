@@ -6,7 +6,7 @@ use gpui_kit::{AppContext, VisualTestContext};
 use super::{EditAsset, What};
 use crate::screens::assets::model::Asset;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::dialog_open;
+use crate::testkit::dialog_open;
 
 fn submit(asset: &Asset, what: What, first: &str, second: &str, cx: &mut VisualTestContext) {
 	let view = cx.update(|window, cx| {

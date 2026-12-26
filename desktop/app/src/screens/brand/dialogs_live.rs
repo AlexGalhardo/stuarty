@@ -6,7 +6,7 @@ use gpui_kit::{AppContext, VisualTestContext};
 use super::Colour;
 use crate::screens::brand::kit::Kit;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::testkit::dialog_open;
+use crate::testkit::dialog_open;
 
 /// A bad colour is refused by the server and the dialog stays; a good one is saved.
 pub fn add_colour(kit: Kit, cx: &mut VisualTestContext) {

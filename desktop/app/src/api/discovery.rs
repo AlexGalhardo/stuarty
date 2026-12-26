@@ -41,13 +41,24 @@ pub fn locate_or_start() -> Result<Server, ApiError> {
 	running(&home)
 }
 
+/// Resolves the current user's home directory from the platform environment (`USERPROFILE` on Windows with `HOME`
+/// fallback, `HOME` on Unix).
+pub fn home_dir() -> Option<PathBuf> {
+	#[cfg(windows)]
+	let raw = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME"));
+	#[cfg(not(windows))]
+	let raw = env::var_os("HOME");
+
+	raw.filter(|value| !value.is_empty()).map(PathBuf::from)
+}
+
 fn workspace_dir() -> Result<PathBuf, ApiError> {
 	if let Some(path) = env::var_os("STUARTY_HOME").filter(|value| !value.is_empty()) {
 		return Ok(PathBuf::from(path));
 	}
 
-	env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-		.map(|home| PathBuf::from(home).join(".stuarty"))
+	home_dir()
+		.map(|home| home.join(".stuarty"))
 		.ok_or_else(|| ApiError::Offline("the home folder is unknown; set STUARTY_HOME".to_owned()))
 }
 

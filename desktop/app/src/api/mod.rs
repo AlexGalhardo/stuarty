@@ -15,6 +15,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+pub use discovery::home_dir;
 pub use error::{ApiError, Problem};
 
 const BASE: &str = "/api/v1";

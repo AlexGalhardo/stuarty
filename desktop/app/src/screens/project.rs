@@ -13,11 +13,11 @@ use gpui_kit::{App, Context, PathPromptOptions, Window};
 use serde_json::{Value, json};
 
 use self::items::Kind;
-use super::projects::format::explain;
 use super::projects::model::{Item, ProjectDetail, project_detail, step_title};
 use super::projects::{focus, form, steps};
 use crate::api::{ApiError, Client, encode};
 use crate::app::navigate;
+use crate::format::explain;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::state;

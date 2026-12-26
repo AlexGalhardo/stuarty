@@ -1,6 +1,5 @@
 //! The doctor report of the server and the helper tools it can install.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -208,9 +207,7 @@ impl SettingsScreen {
 			bytes: u64,
 		}
 
-		let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-			.map(PathBuf::from)
-			.unwrap_or_default();
+		let home = crate::api::home_dir().unwrap_or_default();
 		let chosen = cx.prompt_for_new_path(&home, Some("stuarty-backup.zip"));
 
 		cx.spawn_in(window, async move |screen, cx| {

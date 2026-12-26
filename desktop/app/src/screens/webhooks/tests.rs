@@ -2,14 +2,14 @@ use gpui_kit::TestAppContext;
 use serde_json::Value;
 
 use super::*;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 /// Needs a receiver on `127.0.0.1:7924` that answers 200; the deliveries stay on this computer.
 #[gpui_kit::test]
 #[ignore = "drives a real server"]
 fn a_person_creates_tests_rotates_redelivers_and_deletes(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, WebhooksScreen::new);
-	let title = format!("Hook {}", crate::screens::history::clock::now());
+	let title = format!("Hook {}", crate::format::now_seconds());
 
 	click(cx, "new-webhook");
 	let (name, url) = screen.read_with(cx, |screen, _| (screen.name.clone(), screen.url.clone()));

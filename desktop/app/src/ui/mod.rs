@@ -2,6 +2,7 @@
 //! instead of styling their own cards, badges and headers, so the two themes stay consistent.
 
 pub mod account;
+pub mod media;
 pub mod qr;
 pub mod tokens;
 mod trail;

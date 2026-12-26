@@ -136,9 +136,7 @@ pub fn save_codes<V: 'static>(
 	cx: &mut Context<V>,
 	done: impl FnOnce(&mut V, Result<Option<PathBuf>, String>, &mut Context<V>) + 'static,
 ) {
-	let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-		.map(PathBuf::from)
-		.unwrap_or_default();
+	let home = crate::api::home_dir().unwrap_or_default();
 	let text = format!(
 		"Stuarty backup codes. Each one sets a new password once.\n\n{}\n",
 		codes.join("\n")

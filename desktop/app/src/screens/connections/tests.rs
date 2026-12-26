@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::*;
 use crate::screens::approvals::common::set_text;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 fn find(client: &crate::api::Client, label: &str) -> Option<String> {
 	let found: Value = client.get("/connections").ok()?;
@@ -17,7 +17,7 @@ fn find(client: &crate::api::Client, label: &str) -> Option<String> {
 #[ignore = "drives a real server"]
 fn a_person_adds_a_key_and_a_blog_then_removes_them(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, ConnectionsScreen::new);
-	let stamp = crate::screens::history::clock::now();
+	let stamp = crate::format::now_seconds();
 	let (key, blog) = (format!("Key {stamp}"), format!("Blog {stamp}"));
 
 	click(cx, "add-connection");

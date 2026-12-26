@@ -14,10 +14,10 @@ use serde_json::{Value, json};
 
 use crate::api::encode;
 use crate::app::navigate;
+use crate::format::explain;
 use crate::load::{self, Load};
 use crate::route::Route;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::format::explain;
 use crate::screens::projects::model::{ProjectSummary, list_projects};
 use crate::theme::palette;
 use crate::ui::{field, loading, muted};

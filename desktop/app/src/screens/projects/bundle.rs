@@ -8,8 +8,8 @@ use gpui_kit::{Context, PathPromptOptions, Window};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::format::explain;
-use crate::api::{ApiError, Client, encode};
+use crate::api::{ApiError, Client, encode, home_dir};
+use crate::format::explain;
 use crate::load;
 
 #[derive(Debug, Default, Deserialize)]
@@ -70,10 +70,7 @@ pub fn import_from(client: &Client, path: &str) -> Result<String, ApiError> {
 
 /// Asks where to save, then exports.
 pub fn export<V: 'static>(project: String, name: &str, window: &mut Window, cx: &mut Context<V>) {
-	let folder = std::env::var_os("USERPROFILE")
-		.or_else(|| std::env::var_os("HOME"))
-		.map(PathBuf::from)
-		.unwrap_or_default();
+	let folder = home_dir().unwrap_or_default();
 	let chosen = cx.prompt_for_new_path(&folder, Some(&format!("{name}.vvbundle")));
 
 	cx.spawn_in(window, async move |view, cx| {

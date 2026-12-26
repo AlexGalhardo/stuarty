@@ -4,8 +4,6 @@
 pub mod common;
 mod limits;
 mod model;
-#[cfg(test)]
-pub mod testing;
 
 use std::collections::HashMap;
 

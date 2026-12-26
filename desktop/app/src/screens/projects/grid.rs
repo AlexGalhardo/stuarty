@@ -9,11 +9,11 @@ use gpui_kit::component::{Icon, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, Window, div, px};
 
-use super::format::{self, now_seconds};
 use super::model::{ProjectSummary, kind_label};
 use super::templates::{Template, aspect};
 use super::{Data, KINDS, ProjectsScreen, VIEWS, View, bundle, card, focus, matches};
 use crate::app::navigate;
+use crate::format::{self, now_seconds};
 use crate::route::Route;
 use crate::theme::palette;
 use crate::ui::Named as _;

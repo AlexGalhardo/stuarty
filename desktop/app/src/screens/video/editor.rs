@@ -22,20 +22,16 @@ use super::inspector::{Inspector, Tab};
 use super::model::{Document, Item};
 use super::player::Player;
 use super::shared::files::notify_error;
-use super::shared::images::Thumbs;
 use super::shared::jobs::Job;
-use super::shared::session::{self, Change, Queue};
+use super::shared::session::{self, Change, Queue, Revisioned};
 use super::shared::widgets::{rail, rail_button};
 use super::timeline::{Drag, Tool};
 use crate::api::{ApiError, encode};
 use crate::load;
 use crate::state::{self, DocumentHeader};
 use crate::theme::palette;
+use crate::ui::media::Thumbs;
 use crate::ui::{empty, failure, loading};
-
-const POLL_EVERY: Duration = Duration::from_secs(4);
-/// Matches the chrome: a person who is away is not kept signed in by this screen.
-const IDLE_AFTER: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
@@ -125,7 +121,7 @@ impl Editor {
 		// The window focuses the chrome after building the screen: take the keyboard after that.
 		cx.defer_in(window, |editor, window, cx| window.focus(&editor.focus, cx));
 		editor.reload(window, cx);
-		editor.follow(window, cx);
+		session::follow(window, cx);
 		editor
 	}
 
@@ -252,21 +248,13 @@ impl Editor {
 			.iter()
 			.filter(|media| media.kind != "audio" && media.state == "ready")
 		{
-			if !self.thumbs.want(&media.asset_id) {
-				continue;
-			}
-
 			let path = format!("{base}/media/{}/thumbnail?width=320", encode(&media.asset_id));
-			let key = media.asset_id.clone();
-			load::call(
+
+			self.thumbs.request(
+				media.asset_id.clone(),
 				cx,
 				move |client| client.get_bytes(&path),
-				move |editor, result, _| {
-					// A card without a picture still names its file.
-					if let Ok(bytes) = result {
-						editor.thumbs.put(key, bytes);
-					}
-				},
+				|editor| &mut editor.thumbs,
 			);
 		}
 	}
@@ -283,43 +271,6 @@ impl Editor {
 				}
 			},
 		);
-	}
-
-	/// Notices edits made elsewhere (the agent in the chat, the CLI) while the person is here.
-	fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-		cx.spawn_in(window, async move |editor, cx| {
-			loop {
-				cx.background_executor().timer(POLL_EVERY).await;
-
-				let alive = editor.update_in(cx, |editor, window, cx| {
-					if editor.project.is_none() || editor.queue.is_busy() || editor.last_input.elapsed() > IDLE_AFTER {
-						return;
-					}
-
-					let path = format!("{}/history?limit=1", editor.base());
-					load::call_in(
-						window,
-						cx,
-						move |client| client.get::<History>(&path),
-						|editor, result, window, cx| {
-							let current = editor.project.as_ref().map(|project| project.revision);
-
-							if let Ok(history) = result
-								&& !editor.queue.is_busy()
-								&& current.is_some_and(|current| history.revision > current)
-							{
-								editor.reload(window, cx);
-							}
-						},
-					);
-				});
-
-				if alive.is_err() {
-					break;
-				}
-			}
-		})
-		.detach();
 	}
 
 	pub(super) fn change(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
@@ -644,5 +595,27 @@ impl Render for Editor {
 			)
 			.child(self.timeline_panel(cx))
 			.into_any_element()
+	}
+}
+
+impl Revisioned for Editor {
+	fn revision_base(&self) -> String {
+		self.base()
+	}
+
+	fn current_revision(&self) -> Option<i64> {
+		self.project.as_ref().map(|project| project.revision)
+	}
+
+	fn is_busy(&self) -> bool {
+		self.queue.is_busy()
+	}
+
+	fn last_input(&self) -> Instant {
+		self.last_input
+	}
+
+	fn reload_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+		self.reload(window, cx);
 	}
 }

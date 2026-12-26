@@ -7,8 +7,8 @@ use gpui_kit::component::{Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Image, ObjectFit, div, img, px};
 
-use super::format::{ago, clock, plural, short_date};
 use super::model::{ProjectSummary, kind_label, step_title, text_kind_label};
+use crate::format::{ago, clock, plural, short_date};
 use crate::theme::palette;
 use crate::ui::{Tone, badge};
 

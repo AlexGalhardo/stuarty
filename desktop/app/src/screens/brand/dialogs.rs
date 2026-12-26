@@ -13,9 +13,9 @@ use serde_json::{Value, json};
 
 use super::change_kit;
 use super::kit::{FontFile, Kit, title, token};
+use crate::format::explain;
 use crate::load;
 use crate::screens::projects::dialog::{self, Submit};
-use crate::screens::projects::format::explain;
 use crate::theme::palette;
 use crate::ui::{field, muted};
 

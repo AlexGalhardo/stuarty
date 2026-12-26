@@ -33,7 +33,7 @@ impl AssetsScreen {
 		}
 
 		if let Some(size) = asset.bytes {
-			rows.push(("Size", crate::screens::projects::format::bytes(size)));
+			rows.push(("Size", crate::format::bytes(size)));
 		}
 
 		rows.push(("Origin", asset.origin_label().to_owned()));

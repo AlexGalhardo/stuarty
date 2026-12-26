@@ -2,13 +2,13 @@ use gpui_kit::TestAppContext;
 use serde_json::Value;
 
 use super::*;
-use crate::screens::approvals::testing::{click, open, type_into};
+use crate::testkit::{click, open, type_into};
 
 #[gpui_kit::test]
 #[ignore = "drives a real server"]
 fn a_person_adds_keeps_and_deletes_a_note(cx: &mut TestAppContext) {
 	let (screen, client, cx) = open(cx, MemoryScreen::new);
-	let fact = format!("End to end fact {}", crate::screens::history::clock::now());
+	let fact = format!("End to end fact {}", crate::format::now_seconds());
 
 	click(cx, "studio-new");
 	let description = screen.read_with(cx, |screen, _| screen.description.clone());

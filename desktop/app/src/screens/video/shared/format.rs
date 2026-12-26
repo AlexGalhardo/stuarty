@@ -2,12 +2,7 @@
 
 /// `00:04.120`, with an hour in front only when there is one.
 pub fn clock(seconds: f64) -> String {
-	let millis = (seconds.max(0.) * 1000.).round() as u64;
-	let (hours, rest) = (millis / 3_600_000, millis % 3_600_000);
-	let (minutes, rest) = (rest / 60_000, rest % 60_000);
-	let tail = format!("{minutes:02}:{:02}.{:03}", rest / 1000, rest % 1000);
-
-	if hours > 0 { format!("{hours}:{tail}") } else { tail }
+	crate::format::clock_millis(seconds)
 }
 
 /// What the person typed, in a form the server reads (SDD-000 time values). `mm:ss.mmm` gains the hours the

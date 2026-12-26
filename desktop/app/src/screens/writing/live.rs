@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::{Mode, WritingScreen, new_text, teleprompter};
 use crate::load::Load;
-use crate::screens::projects::testkit::{dialog_open, unique, window};
+use crate::testkit::{dialog_open, unique, window};
 
 fn revision(screen: &WritingScreen) -> i64 {
 	match &screen.open {
