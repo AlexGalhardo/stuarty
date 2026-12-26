@@ -1,79 +1,71 @@
 ---
-title: "Desktop updates and how to turn them off"
-description: "What the desktop application asks on first use, the one connection an update check makes, what it sends, and how to switch it off."
+title: "Desktop updates"
+description: "How manual update checks work in Stuarty Desktop, what each request sends, and how downloaded releases are verified before install."
 ---
 
 ## You will learn
 
-- what the desktop application asks you the first time you use it;
-- the single connection an update check opens, and what the request carries;
-- how a forged or frozen update file is refused;
-- how to turn the check off, and how to check by hand when it is off.
+- why Stuarty Desktop opens no network connection at start-up;
+- how to check for and install a newer release from **Settings**, **Updates**;
+- what an update check sends and which hosts it may contact;
+- how a downloaded installer or binary is verified before anything runs.
 
 ## The idea
 
-The desktop application is the only part of the product that can look for a newer version. The CLI binary and archives never do (see [Privacy](/docs/self-hosting/privacy)). The check is the one outbound connection of the desktop application, and it happens only with your consent.
+Stuarty Desktop never checks for updates automatically. There is no first-start consent dialog, no background schedule, and no outbound network connection when you open the application (see [Privacy](/docs/self-hosting/privacy)). The CLI binary and server archives never check for updates either.
 
-The first time you start the application it shows a native question, **Check for updates automatically?**, with **Yes** selected and **No** beside it. The text says that the application connects only to the update server, only for this check, and sends nothing about you. Nothing connects before you answer, and your answer is saved. If you close the dialog without answering, that counts as No for this start and is not saved, so the question comes back at the next start.
+An update check happens **only** when you open **Settings**, **Updates** in the native GPUI Kit desktop application and click **Check for updates**.
 
-- **Yes**: the application checks once at start-up, then every 24 hours while it is open. A check that fails because you are offline is silent and tried again after one hour.
-- **No**: the application opens no connection, at start-up or later. A check happens only when you choose **Help**, **Check for updates**, and then it is one check for that action.
-
-The agent surfaces (MCP, the CLI and the HTTP API) cannot start a check or an install. It is a menu action of the desktop window only.
-
-<Callout type="warning" title="The feed is old today">
-The file at `stuarty.com/updates/feed.json` is refreshed only when a tagged release runs the release workflow. At the time of writing it still lists version 0.26.0, so a newer build is offered no update by the menu. Install a newer version from the [releases page](https://github.com/AlexGalhardo/stuarty/releases) by hand until the feed is refreshed.
-</Callout>
+The agent surfaces (MCP, the CLI and the HTTP API) cannot start an update check or an install. It is a manual user action inside the desktop window only.
 
 ## What a check sends
 
-One HTTPS `GET` of `https://stuarty.com/updates/feed.json`, to that single host.
+Clicking **Check for updates** makes one HTTPS `GET` request to GitHub's public releases API:
+
+```text
+GET /repos/AlexGalhardo/stuarty/releases/latest (host: api.github.com)
+```
 
 | The request | Detail |
 | --- | --- |
 | Carries | the request itself and the header `User-Agent: stuarty-desktop/<version>`, where `<version>` is the version you run |
 | Does not carry | a cookie, an identifier, a body, your projects, file names, paths or workspace content |
-| Is restricted | the certificate is always verified; no proxy is used; a redirect is refused; the answer is capped at 1 MiB |
+| Is restricted | HTTPS only; redirects are followed only across official GitHub release hosts (`api.github.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`); response size is capped |
 
-Like any web request, the server sees the connection itself, that is, your network address and the time. The product adds nothing to that. The installer, when you accept an update, is downloaded from the same host and no other.
+Like any HTTPS request, GitHub sees the connection itself (your network address and the time). Stuarty adds nothing else.
+
+When you choose to download an offered release, the desktop application downloads only the matching release asset and `checksums.txt` from `https://github.com/AlexGalhardo/stuarty/releases/download/<tag>/<asset>`, showing `0%..100%` progress in **Settings**, **Updates** and the sidebar.
 
 ## How the update file is trusted
 
-`feed.json` is signed with an Ed25519 key whose public half is built into the application. The application checks the signature before it reads the contents, so a forged file is refused.
+Before anything is installed or replaced, Stuarty Desktop verifies the downloaded artifact:
 
-The signed file also carries two instants, `published_at` and `expires`. A file whose `expires` has passed is refused with the message that the update server has not been refreshed, and nothing is offered or installed. This stops someone from freezing an old file in front of you to hide a newer release. A version that is not strictly newer than yours is never offered.
+1. **Strict version and origin checks.** Pre-releases, drafts, downgrades, and URLs outside the official `AlexGalhardo/stuarty` GitHub release path are refused.
+2. **Exact size and SHA-256 verification.** The downloaded file's size and SHA-256 digest are checked against the release metadata and `checksums.txt`.
+3. **Ed25519 signature verification.** The desktop application verifies the Ed25519 release signature through the colocated `stuarty` binary before applying the update. A file whose signature or digest fails verification is deleted immediately and the current version keeps running.
 
-When you accept an update, the installer is downloaded, its SHA-256 and its own signature are checked, and only then is it run. A file that does not match is deleted and the application keeps running. On Windows the installer is started and the application quits; on macOS and Linux the application replaces itself and restarts, and if the new version does not start within 60 seconds the previous one is restored. See [Verify a release](/docs/self-hosting/verify-a-release) for how the feed is signed.
+On Windows, a verified update either runs the Inno Setup installer silently (for installed copies) or performs an atomic `.old` executable swap with rollback (for portable copies) and relaunches Stuarty Desktop. On macOS and Linux, **Settings**, **Updates** opens the official GitHub release page so you can download the verified disk image or package.
 
-A build made without the feed address and the public key built in (for example one you compiled yourself) has no update check, never asks the question, and says so in the **Help** menu.
+See [Verify a release](/docs/self-hosting/verify-a-release) for manual verification with `cosign` and `gh attestation verify`.
 
 ## Quick start
 
-To turn the automatic check off:
+To check for a newer version by hand:
 
 <Steps>
-1. Open the desktop application and choose **Help**.
-2. Clear the checkbox **Check for updates automatically**. It takes effect at once and the schedule stops.
-3. The application now opens no connection. **Help**, **Check for updates** still makes one check when you ask for it.
+1. Open the Stuarty desktop application.
+2. Go to **Settings**, **Updates**.
+3. Click **Check for updates**. If a newer stable release is published, review the version and asset size, then click **Download & Install** (Windows) or open the release page (macOS and Linux).
 </Steps>
-
-The setting is `update.check` in the file `desktop.json`, in a `stuarty` folder of your user configuration directory (`%AppData%\stuarty` on Windows, `~/Library/Application Support/stuarty` on macOS, `~/.config/stuarty` on Linux). It is never in the workspace. To set it without the menu, close the application and write:
-
-```json
-{ "update.check": false }
-```
-
-With `true` the check is on. When the file is missing, has no such key or is damaged, the application treats the question as not asked yet and shows it; a damaged file never turns the network on.
 
 ## Common mistakes
 
-- Expecting the CLI binary to check for updates: it never does. Only the desktop application has this channel.
-- Turning the setting off and expecting **Check for updates** to be gone: that menu entry is a check you ask for, so it stays.
-- Updating from v0.20.0 or older by the menu: those applications ask the old address and will not find the new feed. Install once by hand, as described in [The desktop application](/docs/guide/desktop).
-- Updating on macOS from v0.29.0 or older (the former name, Vukem Video) by the menu: those versions refuse v0.62.0 and later. Install the disk image once by hand.
+- Expecting Stuarty Desktop to check for updates automatically every 24 hours: it never opens a network connection on its own. Open **Settings**, **Updates** whenever you want to check.
+- Expecting the CLI binary to check for updates: it never does. Only the desktop application has **Settings**, **Updates**.
+- Updating from legacy Wails or browser versions (v0.65.0 and earlier): download and install the native GPUI Kit desktop installer once by hand from the [releases page](https://github.com/AlexGalhardo/stuarty/releases).
 
 ## Next steps
 
-- [Privacy: nothing leaves your machine](/docs/self-hosting/privacy)
+- [Privacy: what can leave your machine](/docs/self-hosting/privacy)
 - [The desktop application](/docs/guide/desktop)
 - [Verify a release](/docs/self-hosting/verify-a-release)

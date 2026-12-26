@@ -11,7 +11,7 @@ description: "Stuarty sends nothing anywhere until you connect a destination, an
 
 ## The short version
 
-- **Your files, projects and notes stay on your computer or your server.** There is no Stuarty cloud and no account with us: the account you create on the first run lives only in your workspace.
+- **Your files, projects and notes stay on your computer.** There is no Stuarty cloud and no account with us: the account you create on the first run lives only in your workspace.
 - **With nothing connected, nothing leaves.** A test starts the server with every setting unset, runs a whole create, import, edit and export, and fails on any outbound connection.
 - **A connection you create is the only way out.** A connection is an address you connected on purpose: a social account, a blog, an AI provider. Each one is listed in Connections with what it may receive and when it was last used, and removing it removes its credentials.
 - **Publishing waits for you.** An agent or a schedule can prepare a post. It becomes an item in the approval queue, with what will be sent, where, and the estimated cost. You approve or reject it.
@@ -30,14 +30,14 @@ description: "Stuarty sends nothing anywhere until you connect a destination, an
 | Your local agent | you connect it in the chat panel | Stuarty opens no connection for it: the agent is a program on your machine, and it talks to its own provider with the sign-in you gave it, as it does outside Stuarty |
 | Transcription API | you set a transcription address and run a transcription | the audio of that one asset, to the host you set |
 | Helper download | you press Install or run `tools:install` | a download from the hosts the command names first |
-| Desktop update check | you answered Yes, or choose **Check for updates** | a request for one signed file; nothing about you |
+| Desktop update check | you open **Settings**, **Updates** and click **Check for updates** | one HTTPS request to GitHub Releases (`AlexGalhardo/stuarty`); nothing about you; opening the app checks nothing |
 | OpenTelemetry | you set an endpoint | request traces, to that endpoint |
 
 That is the whole list. The [privacy page](/docs/self-hosting/privacy) has the detail of each row and how to check it with the tool of your system.
 
 ## What an agent cannot do
 
-No tool of an agent takes a URL, a host or a destination as an argument. An agent works with the destinations you connected, never with an address of its own choosing. It can prepare a publication or a request that costs money, and it cannot run either without the approval queue or a rule that you wrote yourself, from a signed-in browser session. A rule is never created by an agent, and every use of one is recorded in the audit log. Text that comes from a provider or a network is treated as untrusted.
+No tool of an agent takes a URL, a host or a destination as an argument. An agent works with the destinations you connected, never with an address of its own choosing. It can prepare a publication or a request that costs money, and it cannot run either without the approval queue or a rule that you wrote yourself, from your signed-in desktop session. A rule is never created by an agent, and every use of one is recorded in the audit log. Text that comes from a provider or a network is treated as untrusted.
 
 ## Check it yourself
 
@@ -48,7 +48,7 @@ stuarty serve &
 ss -tnp | grep stuarty
 ```
 
-You should see the listening socket and your own browser, and nothing else.
+You should see only the local loopback socket (`127.0.0.1`) and your local desktop or CLI client, and nothing else.
 
 ## Next steps
 
