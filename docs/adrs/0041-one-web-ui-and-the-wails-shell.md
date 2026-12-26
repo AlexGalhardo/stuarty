@@ -1,6 +1,6 @@
 # ADR-0041: One web UI; the desktop is the Wails shell; the Gio window is removed
 
-- Status: Accepted (2026-11-18)
+- Status: **Superseded by ADR-0055** (originally Accepted 2026-11-18; native GPUI Kit desktop pivot in v0.66.0, legacy web preserved on `legacy-web`)
 - Deciders: author
 - Supersedes: ADR-0030
 - Confirms: ADR-0023 (the desktop is a shell around the same binary and the same UI)

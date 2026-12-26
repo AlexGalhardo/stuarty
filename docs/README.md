@@ -8,7 +8,7 @@ Work is driven by the epics of `plans/` (index `plans/00-roadmap.md`): one epic 
 
 The product was a video editor called Vukem Video until 2026-11-18, when it became Stuarty (ADR-0031). What that means for a reader:
 
-- **The PRDs and the ADRs are current.** ADR-0031 to ADR-0054 record the turn; the status line of every older ADR says what amended or superseded it.
+- **The PRDs and the ADRs are current.** ADR-0031 to ADR-0055 record the turn to Stuarty and the v0.66.0 pivot to the native GPUI Kit desktop application; the status line of every older ADR says what amended or superseded it.
 - **The SDDs specify the video editor as built, up to release 0.29.0.** Each one that the turn affects starts with an "Amended" line that names the ADRs to read with it. A new domain (image, publishing, providers and the others) gets its specification from the epic that builds it, before code.
 - **The former name** is in SDD-000 section 13, with the old variables, folder and identifiers that are still read (ADR-0044). Four SDDs (SDD-000, SDD-002, SDD-003, SDD-007) are read by tests and by the site generator.
 - **`security-review-1.0.md` and `agent-benchmark.md` are records** of a review and of benchmark rounds of the editor; they are not rewritten.
@@ -30,7 +30,7 @@ The product was a video editor called Vukem Video until 2026-11-18, when it beca
 | understand why preview and export agree | `adrs/0003-*.md`, `adrs/0029-*.md`, `sdds/004-render-pipeline.md`, `sdds/013-renderer.md` |
 | know why a decision was taken | `adrs/` |
 | follow the recipe of a product commercial or of a long talking video in Portuguese | `guides/pt-BR/recipe-product-commercial.md`, `guides/pt-BR/recipe-long-talking-video.md` (the English pages are in `site/content/docs/en/guide/`) |
-| design or review a screen (tokens, components, content style, accessibility) | `design-system.md`, `design/final/README.md` (`stuarty-redesign-final-trilha.figcraft`), then `sdds/012-ui-architecture.md` |
+| design or review a screen (tokens, components, content style, accessibility) | `design/README.md`, `design/system/README.md` (`design/system/stuarty-design-system.figcraft`), `design/desktop/` (Ink Dark & Paper Light `.figcraft` and `.png` screens), `design-system.md`, then `sdds/012-ui-architecture.md` |
 | see how well small and large AI agents use the editor, round by round | `agent-benchmark.md` |
 
 ## Requirements (`prds/`)
@@ -60,7 +60,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0010 | content-addressed media store; ingest produces normalized media, proxy, thumbnails, peaks |
 | 0011 | FFmpeg: separate process, LGPL build only, encoder selection, argument policy |
 | 0012 | text and shapes rasterized with bundled open fonts |
-| 0013 | browser stack: React, a canvas compositor behind an interface, `<video>` proxies |
+| 0013 | browser stack: React, a canvas compositor behind an interface, `<video>` proxies (**superseded** by 0055) |
 | 0014 | contracts in JSON Schema, generated to TypeScript and to the reference |
 | 0015 | MCP server: tools named by intent, stateless (extended by 0043) |
 | 0016 | CLI on vukem commands, JSON output, exit codes 0, 1, 2 |
@@ -70,7 +70,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0020 | agent safety: trash, limits, marked untrusted text (item 1, no outbound capability, superseded by 0032) |
 | 0021 | transcription behind a provider interface; whisper.cpp local by default (part of 0036) |
 | 0022 | templates are parameterized projects |
-| 0023 | the desktop is a shell around the same binary and the same UI: Wails v3 (confirmed by 0041) |
+| 0023 | the desktop is a shell around the same binary and the same UI: Wails v3 (**superseded** by 0055) |
 | 0024 | documentation site: static, two languages, generated reference |
 | 0025 | releases and CI in the vukem pattern (deferred by 0045) |
 | 0026 | observability without telemetry |
@@ -88,7 +88,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0038 | image editing is a second document type on the same core and the same renderer |
 | 0039 | a project is the container of a whole production |
 | 0040 | memory, skills and prompts are files in the workspace, with an index (amended by 0053: sealed with an account, index in memory) |
-| 0041 | one web UI; the desktop is the Wails shell; the Gio window is removed |
+| 0041 | one web UI; the desktop is the Wails shell; the Gio window is removed (**superseded** by 0055) |
 | 0042 | the video editor's scope for motion, audio and export |
 | 0043 | the MCP server keeps a few tools named by intent, with a domain |
 | 0044 | the code is renamed to Stuarty in one epic, with a workspace migration |
@@ -99,6 +99,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 0052 | a local account with a password opens the studio, and its key encrypts the user's content |
 | 0053 | the library files, the documents, the edit log and the asset notes are sealed too (amends 0052 and 0040) |
 | 0054 | the chat can run on a connected provider, bounded, through Stuarty's own MCP endpoint (amends 0037 item 3; accepted; implemented by epic 107 except Gemini) |
+| 0055 | native GPUI Kit desktop application in `desktop/app/`; browser SPA, Wails shell, Slint and Docker deployment retired to `legacy-web` (supersedes 0013, 0023, 0041; amends 0001, 0007, 0029) |
 
 ## Specifications (`sdds/`)
 
@@ -116,7 +117,7 @@ Which epic delivers each requirement is in the traceability table of `plans/00-r
 | 009 | releases and CI/CD, repository files | ADR-0044, ADR-0045 |
 | 010 | documentation site and its two languages | — |
 | 011 | ingest and media: import, probe, profiles, artifacts, analysis, transcription | — |
-| 012 | editor UI architecture: thin-client rules, state, timeline, preview, command coverage, the desktop shell | ADR-0041 |
+| 012 | editor UI architecture: thin-client rules, state, timeline, preview, command coverage, the desktop shell | ADR-0041, ADR-0055 |
 | 013 | the renderer: the plan as input, the pixel contract, the module and its hosts | ADR-0038 |
 | 014 | connections and the secret vault: the record, the encrypted file, the master key, the outbound gate | ADR-0032, ADR-0033 |
 | 015 | the approval queue, rules and cost ceilings: the decision, the requests, the jobs that wait, the ledger | ADR-0032, ADR-0018 |
