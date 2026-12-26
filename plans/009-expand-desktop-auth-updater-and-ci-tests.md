@@ -1,22 +1,6 @@
 # Plan 009: Expand automated test coverage for auth/2FA, updater, desktop shell, ignored GPUI tests and RPA
 
-> **PARCIAL — Steps 1, 2, 4 e 5 FEITOS (DONE); Step 3 BLOQUEADO (STOP condition).**
-> Steps 1, 4 and 5 landed earlier on `release/v0.68.0`, and Step 2 (desktop Rust unit tests in `updater.rs`,
-> `api/mod.rs`, `screens/auth.rs`, and headless GPUI smoke tests in `tests/smoke.rs`) is now complete.
-> Step 3 (`.github/workflows/desktop.yml` live-server CI job) stopped at the plan's STOP condition because
-> 2 of the 21 existing live-server `screens::` tests fail against a seeded local `stuarty` server:
->
-> - `screens::assets::live::imports_tags_and_renames_a_file` (`desktop/app/src/screens/assets/live.rs:21,59`):
->   copies `STUARTY_TEST_IMAGE` to `{name}.svg`, while the server rejects SVG files (`E_UNSUPPORTED_MEDIA`)
->   and preserves the `.svg` extension on rename when fed PNG bytes (`"renamed-by-test.png.svg"` != `"renamed-by-test.png"`).
-> - `screens::publishing::tests::a_person_plans_edits_schedules_and_cancels_a_post`
->   (`desktop/app/src/screens/publishing/tests.rs:25-42`): passes in isolation, but fails in a shared
->   `--test-threads=1` run because earlier `screens::projects::live::*` tests leave active projects without
->   blog posts at the top of `GET /projects`, and `PublishingScreen::start_post` selects `projects.first()`.
->
-> Note also that `updater::tests::reads_a_published_release_through_its_redirect` is a 22nd `#[ignore]`
-> test (`#[ignore = "reaches GitHub"]`) that contacts GitHub over the network; CI must filter to
-> `--lib screens::` once those two tests are fixed in a targeted follow-up.
+> **FEITO (DONE).** All 5 steps completed on `release/v0.68.0`: Steps 1 & 4 (Go HTTP TOTP/backup + 12h session TTL + `aihelper/runtime.rs` + `renderer/ffi.rs`), Step 5 (`rpa/src/runner.rs` + `editors.rs`), Step 2 (`updater.rs`, `api/mod.rs`, `screens/auth.rs`, `tests/smoke.rs` — 165 unit + 3 smoke tests passing), and Step 3 (`scripts/test-desktop-live.sh` + `.github/workflows/desktop.yml` — all 21/21 live-server `screens::` tests passing after Plan 023).
 >
 > **Executor instructions**: Follow this plan step by step. Run every
 > verification command and confirm the expected result before moving to the
